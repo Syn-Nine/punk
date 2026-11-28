@@ -20,6 +20,7 @@ enum DiagnosticComponent {
     BC_BUILDER,
     COMPILER,
     IR_BUILDER,
+    LANG_TEST,
     LEXER,
     PARSER,
     PLATFORM,
@@ -43,6 +44,7 @@ struct Diagnostic {
     DiagnosticComponent component;
     SourceSpan span;
     String message;
+    String help;
 }
 
 struct Diagnostics (Printable) {
@@ -168,7 +170,9 @@ fn void append_diagnostic(DString* out, Diagnostic* d, String source, String pat
 
     out.append_char('\n');
     out.append_char_repeat(' ', gutter);
-    out.appendf(" └🞂%s(%s):%s:%d:%d: %s\n", d.severity, d.component, path, d.span.line, caret_start - line_start + 1, d.message);
+    out.appendf(" └🞂%s(%s):%s:%d:%d: %s", d.severity, d.component, path, d.span.line, caret_start - line_start + 1, d.message);
+    if (d.help.len > 0) out.appendf(" %s", d.help);
+    out.append_char('\n');
 }
 
 

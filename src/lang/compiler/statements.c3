@@ -24,6 +24,15 @@ enum StmtKind : int {
     WHILE,
 }
 
+enum HandlerKind : int {
+    ENTRY,
+    EVERY,
+    ON,
+    START,
+    TEST,
+    UPDATE,
+}
+
 
 //-----------------------------------------------------------------------------
 // STRUCTURES
@@ -48,9 +57,11 @@ struct StmtExpr {
 }
 
 struct StmtHandler {
+    HandlerKind kind;
     StmtId body;
     ExprId guard;
     String name;
+    String test_name;
     bool has_guard;
 }
 

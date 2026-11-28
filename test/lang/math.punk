@@ -1,3 +1,4 @@
-start {
-    print(5.55)
+@test "math/basic" {
+    expect_eq(1 + 1.0, 2.1)
 }
+

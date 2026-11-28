@@ -143,6 +143,32 @@ fn bool is_whitespace(char c) {
 
 
 //-----------------------------------------------------------------------------
+fn Token? Lexer.scan_string(Lexer* lex) {
+    char c = lex.peek();
+    while (c != '"' && !lex.is_at_end()) {
+        if (c == '\n') {
+            lex.line++;
+        }
+        lex.advance();
+        c = lex.peek();
+    }
+
+    SourceSpan span = { lex.file, lex.line, lex.start, lex.current };
+
+    if (lex.is_at_end()) {
+        String help = "Did you forget a closing \"?";
+        lex.diagnostics.report_lexer_unexpected_end_of_file(span, help);
+        return SRC_ERROR~;
+    }
+
+    lex.advance();
+
+    String text = (String)lex.buffer.bytes[lex.start+1..lex.current-2];
+    return { STRING, text, span };
+}
+
+
+//-----------------------------------------------------------------------------
 fn Token? Lexer.scan_token(Lexer* lex) {
 
     if (lex.is_at_end()) return lex.new_token(EOF);
@@ -155,6 +181,7 @@ fn Token? Lexer.scan_token(Lexer* lex) {
     
     switch (c) {
         // single character tokens
+        case '@': return lex.new_token(AT);
         case ',': return lex.new_token(COMMA);
         case '(': return lex.new_token(L_PAREN);
         case ')': return lex.new_token(R_PAREN);
@@ -183,6 +210,7 @@ fn Token? Lexer.scan_token(Lexer* lex) {
         case '#':
             while (!lex.is_at_end() && c != '\n') { c = lex.advance(); }
             return lex.new_token(EOL);
+        case '"': return lex.scan_string();
 
         default:
             if (is_digit(c)) {
@@ -202,7 +230,5 @@ fn Token? Lexer.scan_token(Lexer* lex) {
             lex.diagnostics.report_lexer_unexpected_character(span, c);
             return SRC_ERROR~;
     }
-
-    // STRING,
-    
+   
 }

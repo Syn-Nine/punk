@@ -61,7 +61,7 @@ fn void? Vm.init(Vm* self, Diagnostics* diagnostics, ProgramImage* image) {
     self.image = image;
     self.string_scratch = mem::new_array(char, MAX_STRING_SCRATCH_BYTES);
     self.stack.create()!;
-	io::printn("Output:");
+    io::printn("Output:");
 }
 
 
@@ -84,6 +84,18 @@ fn void? Vm.dispatch_global(Vm* self) {
 
 //-----------------------------------------------------------------------------
 fn void? Vm.dispatch_if_defined(Vm* self, String name) {
+    if (!self.image.func_lookup.has_key(name)) return;
+    int ftn = self.image.func_lookup.get(name)!;
+    self.inst_ptr = self.image.functions[ftn].code_start;
+    self.push_root_frame(ftn)!;
+    self.execute()!;
+    self.pop_root_frame()!;
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Vm.dispatch_test(Vm* self, String name) {
+    name = string::format(tmem, "__test_%s", name);
     if (!self.image.func_lookup.has_key(name)) return;
     int ftn = self.image.func_lookup.get(name)!;
     self.inst_ptr = self.image.functions[ftn].code_start;

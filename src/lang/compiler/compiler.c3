@@ -48,6 +48,7 @@ fn void? Compiler.compile(Compiler* self, ProgramImage* image, ByteBuffer bytes)
     }
     
     self.image = image;
+    self.image.register_native("expect_eq", 2, &native_expect_eq);
     self.image.register_native("print", 0, &native_print);
     
     IrBuilder b;
@@ -98,7 +99,10 @@ fn void? global_codegen(Ast* ast, IrBuilder* b, int idx) {
 fn void? handler_codegen(Ast* ast, IrBuilder* b, int idx) {
     StmtHandler* stmt = &ast.statements[idx].data.handler_stmt;
     
-    int ftn = b.make_function(stmt.name);
+    String name = stmt.name;
+    if (stmt.kind == TEST) name = string::format(mem, "__test_%s", stmt.test_name);
+
+    int ftn = b.make_function(name);
     b.set_function(ftn);
 
     int bb = b.make_basic_block("entry", ftn);

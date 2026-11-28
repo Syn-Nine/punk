@@ -14,3 +14,16 @@ fn void Diagnostics.report_lexer_unexpected_character(Diagnostics* self, SourceS
     self.push(d);
 }
 
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_lexer_unexpected_end_of_file(Diagnostics* self, SourceSpan span, String help) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = LEXER,
+        .span = span,
+        .message = string::format(mem, "unexpected end of file."),
+        .help = help,
+    };
+    self.push(d);
+}
+

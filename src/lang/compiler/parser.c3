@@ -119,7 +119,7 @@ fn StmtId? Parser.statement(Parser* p) {
     if (p.is_at_end()) return -1; // nothing to do
 
     if (p.check(L_BRACE)) return p.block_stmt()!;
-    if (p.check_any(START)) return p.handler_stmt()!;
+    if (p.check(AT)) return p.handler_stmt()!;
     if (p.check(IDENTIFIER) && p.check_next(L_PAREN)) return p.call_stmt()!;
     // if (p.check(CONST)) return p.const_stmt()!;
     // if (p.check(VAR)) return p.var_stmt()!;
@@ -155,8 +155,26 @@ fn StmtId? Parser.block_stmt(Parser* p) {
 
 //-----------------------------------------------------------------------------
 fn StmtId? Parser.handler_stmt(Parser* p) {
+    p.advance()!; // consume '@'
     Token id = p.advance()!;
-
+    HandlerKind kind;
+    
+    Token test_name = { .kind = INVALID };
+    switch (id.text) {
+        case "entry":  kind = ENTRY;
+        case "every":  kind = EVERY;
+        case "on":     kind = ON;
+        case "start":  kind = START;
+        case "test":
+            kind = TEST;
+            test_name = p.consume(STRING, "expected name for test case.")!;
+        case "update": kind = UPDATE;
+            
+        default:
+            p.diagnostics.report_parser_expected_handler_kind(id);
+            return SRC_ERROR~;
+    }
+        
     if (!p.check(L_BRACE)) {
         p.diagnostics.report_parser_expected_lbrace_for_handler(p.peek());
         return SRC_ERROR~;
@@ -165,7 +183,14 @@ fn StmtId? Parser.handler_stmt(Parser* p) {
     StmtId body = p.statement()!;
     Statement stmt = {
         .kind = HANDLER,
-        .data = { .handler_stmt = { .body = body, .name = id.text } },
+        .data = {
+            .handler_stmt = {
+                .kind = kind,
+                .body = body,
+                .name = id.text,
+                .test_name = test_name.text
+            }
+        },
         .span = id.span
     };
     return p.push_stmt(stmt);

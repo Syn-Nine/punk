@@ -78,6 +78,10 @@ fn void? execute_cases(CaseSpec[] cases) {
 
         if (catch err = s.platform.vm.dispatch_if_defined("start")) {
         }
+
+        s.diagnostics.info(string::format(mem, "Running Case: %s", cases[0].name));
+        if (catch err = s.platform.vm.dispatch_test(cases[0].name)) {
+        }
     }
 
     s.diagnostics.report();
