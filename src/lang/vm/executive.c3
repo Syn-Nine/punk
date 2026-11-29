@@ -3,6 +3,7 @@
 //-----------------------------------------------------------------------------
 module punk;
 import std::io;
+import std::math;
 
 //-----------------------------------------------------------------------------
 fn void? Vm.execute(Vm* vm) {
@@ -11,6 +12,9 @@ fn void? Vm.execute(Vm* vm) {
 
     while (vm.frame_ptr >= 0 && !vm.diagnostics.has_errors) {
         VmInst* inst = &vm.image.code[vm.inst_ptr++];
+        vm.cursor_span = &inst.span;
+        // io::printn(*vm.cursor_span);
+        if (vm.cursor_span.line == 0) io::printn(inst.op);
         if (debug) io::printn(inst.op);
         switch (inst.op) {
             //---------------------------------------------
@@ -27,14 +31,14 @@ fn void? Vm.execute(Vm* vm) {
             case ADD: nextcase;
             case SUB: nextcase;
             case MUL: nextcase;
-            case DIV: 
+            case DIV: nextcase;
+            case POW: nextcase;
+            case MOD:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* lhs = vm.reg(inst.src1)!;
                 VmValue* rhs = vm.reg(inst.src2)!;
-                int ival0;
-                int ival1;
-                float fval0;
-                float fval1;
+                int ival0, ival1;
+                float fval0, fval1;
                 VmValueKind kind = INT;
                 
                 if (lhs.kind == INT) {
@@ -55,16 +59,21 @@ fn void? Vm.execute(Vm* vm) {
                     kind = FLOAT;
                 }
 
+                if (inst.op == DIV) kind = FLOAT;
+
                 dst.kind = kind;
                 if (kind == INT) {
                     if (inst.op == ADD) dst.data.ival = ival0 + ival1;
                     if (inst.op == SUB) dst.data.ival = ival0 - ival1;
                     if (inst.op == MUL) dst.data.ival = ival0 * ival1;
+                    if (inst.op == POW) dst.data.ival = (int)math::pow(ival0, ival1);
+                    if (inst.op == MOD) dst.data.ival = ival0 % ival1;
                 } else if (kind == FLOAT) {
                     if (inst.op == ADD) dst.data.fval = fval0 + fval1;
                     if (inst.op == SUB) dst.data.fval = fval0 - fval1;
                     if (inst.op == MUL) dst.data.fval = fval0 * fval1;
                     if (inst.op == DIV) dst.data.fval = fval0 / fval1;
+                    if (inst.op == POW) dst.data.fval = math::pow(fval0, fval1);
                 }
                 
 

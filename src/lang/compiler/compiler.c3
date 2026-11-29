@@ -82,7 +82,8 @@ fn void Compiler.destroy(Compiler* self) {
 
 //-----------------------------------------------------------------------------
 fn void? global_codegen(Ast* ast, IrBuilder* b, int idx) {
-    int ftn = b.make_function("__global");
+    SourceSpan span = ast.statements[idx].span;
+    int ftn = b.make_function(span, "__global");
     b.set_function(ftn);
 
     int bb = b.make_basic_block("entry", ftn);
@@ -90,7 +91,9 @@ fn void? global_codegen(Ast* ast, IrBuilder* b, int idx) {
 
     stmt_codegen(ast, b, idx)!;
     
-    b.make_ret_void();
+    SourceSpan temp = span;
+    temp.start = temp.end;
+    b.make_ret_void(temp);
     b.verify_func(ftn)!;
 }
 
@@ -98,11 +101,12 @@ fn void? global_codegen(Ast* ast, IrBuilder* b, int idx) {
 //-----------------------------------------------------------------------------
 fn void? handler_codegen(Ast* ast, IrBuilder* b, int idx) {
     StmtHandler* stmt = &ast.statements[idx].data.handler_stmt;
+    SourceSpan span = ast.statements[idx].span;
     
     String name = stmt.name;
     if (stmt.kind == TEST) name = string::format(mem, "__test_%s", stmt.test_name);
 
-    int ftn = b.make_function(name);
+    int ftn = b.make_function(span, name);
     b.set_function(ftn);
 
     int bb = b.make_basic_block("entry", ftn);
@@ -110,7 +114,9 @@ fn void? handler_codegen(Ast* ast, IrBuilder* b, int idx) {
 
     stmt_codegen(ast, b, stmt.body)!;
     
-    b.make_ret_void();
+    SourceSpan temp = ast.statements[stmt.body].span;
+    temp.start = temp.end;
+    b.make_ret_void(temp);
     b.verify_func(ftn)!;
 }
 
@@ -119,9 +125,10 @@ fn void? handler_codegen(Ast* ast, IrBuilder* b, int idx) {
 fn void? stmt_codegen(Ast* ast, IrBuilder* b, int idx) {
     // io::printn("stmt_codegen");
     Statement* stmt = &ast.statements[idx];
+    SourceSpan span = stmt.span;
     switch (stmt.kind) {
         case BLOCK: stmt_codegen_block(ast, b, stmt.data.block_stmt)!;
-        case CALL_NATIVE: stmt_codegen_call_native(ast, b, stmt.data.call_native_stmt)!;
+        case CALL_NATIVE: stmt_codegen_call_native(ast, b,span,  stmt.data.call_native_stmt)!;
         case EXPRESSION: expr_codegen(ast, b, stmt.data.expr_stmt.expr)!;
         default:
             b.diagnostics.report_compiler_unexpected_statement_kind(*stmt);
@@ -139,25 +146,28 @@ fn void? stmt_codegen_block(Ast* ast, IrBuilder* b, StmtBlock stmt) {
 
 
 //-----------------------------------------------------------------------------
-fn void? stmt_codegen_call_native(Ast* ast, IrBuilder* b, StmtCallNative stmt) {
+fn void? stmt_codegen_call_native(Ast* ast, IrBuilder* b, SourceSpan span, StmtCallNative stmt) {
     int id = b.image.native_lookup.get(stmt.id)!;
     List{int} values;
     foreach (p : stmt.params) {
         values.push(expr_codegen(ast, b, p)!);
     }
-    b.make_call_native(id, values, false);
+    b.make_call_native(span, id, values, false);
 }
 
 
 //-----------------------------------------------------------------------------
 fn int? expr_codegen(Ast* ast, IrBuilder* b, int idx) {
     Expression* expr = &ast.expressions[idx];
+    SourceSpan span = expr.span;
+    // io::printn(span);
+
     switch (expr.kind) {
-        case BINARY: return expr_codegen_binary(ast, b, expr.data.binary_expr)!;
+        case BINARY: return expr_codegen_binary(ast, b, span, expr.data.binary_expr)!;
         case GROUP: return expr_codegen_group(ast, b, expr.data.group_expr)!;
-        case LITERAL: return expr_codegen_literal(ast, b, expr.data.literal_expr)!;
-        // case LOGICAL: return expr_codegen_logical(ast, expr.data.logical_expr)!;
-        case UNARY: return expr_codegen_unary(ast, b, expr.data.unary_expr)!;
+        case LITERAL: return expr_codegen_literal(ast, b, span, expr.data.literal_expr)!;
+        // case LOGICAL: return expr_codegen_logical(ast, b, span, expr.data.logical_expr)!;
+        case UNARY: return expr_codegen_unary(ast, b, span, expr.data.unary_expr)!;
         default:
             b.diagnostics.report_compiler_unexpected_expression_kind(*expr);
             break;
@@ -167,15 +177,17 @@ fn int? expr_codegen(Ast* ast, IrBuilder* b, int idx) {
 
 
 //-----------------------------------------------------------------------------
-fn int? expr_codegen_binary(Ast* ast, IrBuilder* b, ExprBinary expr) {
+fn int? expr_codegen_binary(Ast* ast, IrBuilder* b, SourceSpan span, ExprBinary expr) {
     // io::printn("expr_codegen_binary");
     int lhs = expr_codegen(ast, b, expr.lhs)!;
     int rhs = expr_codegen(ast, b, expr.rhs)!;
     switch (expr.op.kind) {
-        case PLUS: return b.make_binary(ADD, lhs, rhs);
-        case MINUS: return b.make_binary(SUB, lhs, rhs);
-        case STAR: return b.make_binary(MUL, lhs, rhs);
-        case SLASH: return b.make_binary(DIV, lhs, rhs);
+        case PLUS: return b.make_binary(expr.op.span, ADD, lhs, rhs);
+        case MINUS: return b.make_binary(expr.op.span, SUB, lhs, rhs);
+        case STAR: return b.make_binary(expr.op.span, MUL, lhs, rhs);
+        case SLASH: return b.make_binary(expr.op.span, DIV, lhs, rhs);
+        case HAT: return b.make_binary(expr.op.span, POW, lhs, rhs);
+        case PERCENT: return b.make_binary(expr.op.span, MOD, lhs, rhs);
         default:
             b.diagnostics.report_compiler_unexpected_binary_kind(expr.op);
             break;
@@ -192,11 +204,11 @@ fn int? expr_codegen_group(Ast* ast, IrBuilder* b, ExprGroup expr) {
 
 
 //-----------------------------------------------------------------------------
-fn int? expr_codegen_literal(Ast* ast, IrBuilder* b, ExprLiteral expr) {
+fn int? expr_codegen_literal(Ast* ast, IrBuilder* b, SourceSpan span, ExprLiteral expr) {
     // io::printn("expr_codegen_literal");
     switch (expr.value.kind) {
-        case INTEGER: return b.make_int(expr.value.text.to_int()!);
-        case FLOAT: return b.make_float(expr.value.text.to_float()!);
+        case INTEGER: return b.make_int(span, expr.value.text.to_int()!);
+        case FLOAT: return b.make_float(span, expr.value.text.to_float()!);
         default:
             b.diagnostics.report_compiler_unexpected_value_kind(expr.value);
             break;
@@ -206,12 +218,12 @@ fn int? expr_codegen_literal(Ast* ast, IrBuilder* b, ExprLiteral expr) {
 
 
 //-----------------------------------------------------------------------------
-fn int? expr_codegen_unary(Ast* ast, IrBuilder* b, ExprUnary expr) {
+fn int? expr_codegen_unary(Ast* ast, IrBuilder* b, SourceSpan span, ExprUnary expr) {
     // io::printn("expr_codegen_unary");
     int rhs = expr_codegen(ast, b, expr.rhs)!;
     switch (expr.op.kind) {
-        case BANG: return b.make_not(rhs);
-        case MINUS: return b.make_neg(rhs);
+        case BANG: return b.make_not(span, rhs);
+        case MINUS: return b.make_neg(span, rhs);
         default:
             b.diagnostics.report_compiler_unexpected_unary_kind(expr.op);
             break;

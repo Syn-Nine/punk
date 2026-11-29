@@ -17,6 +17,8 @@ enum IrOp {
     SUB,
     MUL,
     DIV,
+    POW,
+    MOD,
 
     NEG,
     NOT,
@@ -43,6 +45,7 @@ enum IrTermKind {
 //-----------------------------------------------------------------------------
 
 struct IrInst {
+    SourceSpan span;
     IrOp op;
     int dst;
     int src1;
@@ -162,7 +165,7 @@ fn int IrBuilder.make_basic_block(IrBuilder* b, String name = "", int func_ptr =
 
 
 //-----------------------------------------------------------------------------
-fn int IrBuilder.make_binary(IrBuilder* b, IrOp op, int lhs, int rhs, String name = "") {
+fn int IrBuilder.make_binary(IrBuilder* b, SourceSpan span, IrOp op, int lhs, int rhs, String name = "") {
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
     IrValueKind k0 = fp.values[lhs].kind;
@@ -170,17 +173,20 @@ fn int IrBuilder.make_binary(IrBuilder* b, IrOp op, int lhs, int rhs, String nam
     IrValueKind kind = INT;
     if (k0 == FLOAT || k1 == FLOAT) kind = FLOAT;
     if (op == DIV) kind = FLOAT;
+    if (kind == FLOAT && op == MOD) {
+        b.diagnostics.report_irbuilder_binary_mod_not_int(span);
+    }
     IrValue v = { .kind = kind, .name = name };
     int addr = fp.next_addr();
     fp.values.push(v);
-    IrInst inst = { .op = op, .dst = addr, .src1 = lhs, .src2 = rhs };
+    IrInst inst = { .op = op, .dst = addr, .src1 = lhs, .src2 = rhs, .span = span };
     bp.inst.push(inst);
     return addr;
 }
 
 
 //-----------------------------------------------------------------------------
-fn int IrBuilder.make_call_native(IrBuilder* b, int id, List{int} params, bool is_expr) {
+fn int IrBuilder.make_call_native(IrBuilder* b, SourceSpan span, int id, List{int} params, bool is_expr) {
     // io::printfn("make_call_native: %d", id);
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
@@ -190,15 +196,14 @@ fn int IrBuilder.make_call_native(IrBuilder* b, int id, List{int} params, bool i
     foreach (p : params) {
         b.operands.push(p);
     }
-    IrInst inst = { .op = CALL_NATIVE, .dst = dst, .src1 = id, .src2 = op_start, .src3 = (int)params.len() };
+    IrInst inst = { .op = CALL_NATIVE, .dst = dst, .src1 = id, .src2 = op_start, .src3 = (int)params.len(), .span = span };
     bp.inst.push(inst);
     return 0;
 }
 
 
 //-----------------------------------------------------------------------------
-fn int IrBuilder.make_float(IrBuilder* b, float value, String name = "") {
-    // io::printfn("make_float: %f", value);
+fn int IrBuilder.make_float(IrBuilder* b, SourceSpan span, float value, String name = "") {
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
     
@@ -210,14 +215,14 @@ fn int IrBuilder.make_float(IrBuilder* b, float value, String name = "") {
     int addr = fp.next_addr();
     fp.values.push(v);
 
-    IrInst inst = { .op = LOAD_FLOAT, .dst = addr, .src1 = saddr };
+    IrInst inst = { .op = LOAD_FLOAT, .dst = addr, .src1 = saddr, .span = span };
     bp.inst.push(inst);
     return addr;
 }
 
 
 //-----------------------------------------------------------------------------
-fn int IrBuilder.make_function(IrBuilder* b, String name) {
+fn int IrBuilder.make_function(IrBuilder* b, SourceSpan span, String name) {
     int ftn = (int)b.funcs.len();
     b.funcs.push({ .name = name });
     return ftn;
@@ -225,7 +230,7 @@ fn int IrBuilder.make_function(IrBuilder* b, String name) {
 
 
 //-----------------------------------------------------------------------------
-fn int IrBuilder.make_int(IrBuilder* b, int value, String name = "") {
+fn int IrBuilder.make_int(IrBuilder* b, SourceSpan span, int value, String name = "") {
     // io::printfn("make_int: %d", value);
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
@@ -238,14 +243,14 @@ fn int IrBuilder.make_int(IrBuilder* b, int value, String name = "") {
     int addr = fp.next_addr();
     fp.values.push(v);
 
-    IrInst inst = { .op = LOAD_INT, .dst = addr, .src1 = saddr };
+    IrInst inst = { .op = LOAD_INT, .dst = addr, .src1 = saddr, .span = span };
     bp.inst.push(inst);
     return addr;
 }
 
 
 //-----------------------------------------------------------------------------
-fn int IrBuilder.make_neg(IrBuilder* b, int expr, String name = "") {
+fn int IrBuilder.make_neg(IrBuilder* b, SourceSpan span, int expr, String name = "") {
     // io::printfn("make_neg: %d", expr);
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
@@ -253,14 +258,14 @@ fn int IrBuilder.make_neg(IrBuilder* b, int expr, String name = "") {
     IrValue v = { .kind = kind, .name = name };
     int addr = fp.next_addr();
     fp.values.push(v);
-    IrInst inst = { .op = NEG, .dst = addr, .src1 = expr };
+    IrInst inst = { .op = NEG, .dst = addr, .src1 = expr, .span = span };
     bp.inst.push(inst);
     return addr;
 }
 
 
 //-----------------------------------------------------------------------------
-fn int IrBuilder.make_not(IrBuilder* b, int expr, String name = "") {
+fn int IrBuilder.make_not(IrBuilder* b, SourceSpan span, int expr, String name = "") {
     // io::printfn("make_not: %d", expr);
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
@@ -268,27 +273,27 @@ fn int IrBuilder.make_not(IrBuilder* b, int expr, String name = "") {
     IrValue v = { .kind = kind, .name = name };
     int addr = fp.next_addr();
     fp.values.push(v);
-    IrInst inst = { .op = NOT, .dst = addr, .src1 = expr };
+    IrInst inst = { .op = NOT, .dst = addr, .src1 = expr, .span = span };
     bp.inst.push(inst);
     return addr;
 }
 
 
 //-----------------------------------------------------------------------------
-fn void IrBuilder.make_ret_void(IrBuilder* b) {
+fn void IrBuilder.make_ret_void(IrBuilder* b, SourceSpan span) {
     // io::printfn("make_ret_void");
     IrBlock* bp = b.get_bp();
-    IrInst inst = { .op = RET_VOID };
+    IrInst inst = { .op = RET_VOID, .span = span };
     bp.inst.push(inst);
     bp.term = { .kind = RET_VOID };
 }
 
 
 //-----------------------------------------------------------------------------
-fn void IrBuilder.make_stop(IrBuilder* b) {
+fn void IrBuilder.make_stop(IrBuilder* b, SourceSpan span) {
     // io::printfn("make_halt");
     IrBlock* bp = b.get_bp();
-    IrInst inst = { .op = STOP };
+    IrInst inst = { .op = STOP, .span = span };
     bp.inst.push(inst);
 }
 
@@ -356,6 +361,8 @@ fn void? IrBuilder.dump_block(IrBuilder* b, int ftn, int bidx) {
             case SUB: io::printfn("  %s = SUB %s, %s", b.dump_value(ftn, i.dst), b.dump_value(ftn, i.src1), b.dump_value(ftn, i.src2));
             case MUL: io::printfn("  %s = MUL %s, %s", b.dump_value(ftn, i.dst), b.dump_value(ftn, i.src1), b.dump_value(ftn, i.src2));
             case DIV: io::printfn("  %s = DIV %s, %s", b.dump_value(ftn, i.dst), b.dump_value(ftn, i.src1), b.dump_value(ftn, i.src2));
+            case POW: io::printfn("  %s = POW %s, %s", b.dump_value(ftn, i.dst), b.dump_value(ftn, i.src1), b.dump_value(ftn, i.src2));
+            case MOD: io::printfn("  %s = MOD %s, %s", b.dump_value(ftn, i.dst), b.dump_value(ftn, i.src1), b.dump_value(ftn, i.src2));
             //
             case NEG: io::printfn("  %s = NEG %s", b.dump_value(ftn, i.dst), b.dump_value(ftn, i.src1));
             case NOT: io::printfn("  %s = NOT %s", b.dump_value(ftn, i.dst), b.dump_value(ftn, i.src1));
@@ -368,7 +375,7 @@ fn void? IrBuilder.dump_block(IrBuilder* b, int ftn, int bidx) {
             case RET_VOID: io::printn("  RET_VOID");
             //
             default:
-                b.diagnostics.report_irbuilder_dump_unknown_instruction(i.op);
+                b.diagnostics.report_irbuilder_dump_unknown_instruction(i);
                 return IR_ERROR~;
         }
     }

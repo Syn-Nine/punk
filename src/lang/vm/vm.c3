@@ -37,6 +37,7 @@ struct Vm {
     RegisterStack stack;
     VmFrame[MAX_FRAME_DEPTH] frames;
     HashMap{int,Handler} handler_lookup;
+    SourceSpan* cursor_span;
     char* string_scratch;
     int frame_ptr;
     int inst_ptr;

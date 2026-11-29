@@ -60,7 +60,9 @@ fn void? bc_codegen_block(IrBuilder* b, ProgramImage* image, int ftn, int bidx) 
         VmInst vm_inst = {
             .dst = ir_inst.dst,
             .src1 = ir_inst.src1,
-            .src2 = ir_inst.src2
+            .src2 = ir_inst.src2,
+            .src3 = ir_inst.src3,
+            .span = ir_inst.span,
         };
 
         switch (ir_inst.op) {
@@ -71,6 +73,8 @@ fn void? bc_codegen_block(IrBuilder* b, ProgramImage* image, int ftn, int bidx) 
             case SUB: vm_inst.op = SUB;
             case MUL: vm_inst.op = MUL;
             case DIV: vm_inst.op = DIV;
+            case POW: vm_inst.op = POW;
+            case MOD: vm_inst.op = MOD;
             //
             case NEG: vm_inst.op = NEG;
             case NOT: vm_inst.op = NOT;
@@ -87,7 +91,8 @@ fn void? bc_codegen_block(IrBuilder* b, ProgramImage* image, int ftn, int bidx) 
                     VmInst mov_inst = {
                         .op = MOV,
                         .dst = start_addr + i,
-                        .src1 = b.operands[(sz)(ir_inst.src2 + i)]
+                        .src1 = b.operands[(sz)(ir_inst.src2 + i)],
+                        .span = ir_inst.span
                     };
                     image.code.push(mov_inst);
                 }

@@ -13,6 +13,7 @@ struct Parser {
     Lexer lexer;
     Token next;
     Token next_next;
+    Token previous;
     Ast* ast;
     Diagnostics* diagnostics;
 }
@@ -24,10 +25,10 @@ struct Parser {
 
 //-----------------------------------------------------------------------------
 fn Token? Parser.advance(Parser* p) {
-    Token current = p.next;
+    p.previous = p.next;
     p.next = p.next_next;
     p.next_next = p.lexer.scan_token()!;
-    return current;
+    return p.previous;
 }
 
 
@@ -96,6 +97,7 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
     diagnostics.info("Parsing Module");
     p.init(ast, diagnostics, buffer)!;
     
+    SourceSpan span = p.next.span;
     StmtIdList global;
     while (!p.is_at_end()) {
         StmtId id = p.statement()!;
@@ -104,9 +106,11 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
         if (kind == CONST || kind == VAR) global.push(id);
     }
 
+    span.end = p.previous.span.end;
     Statement stmt = {
         .kind = BLOCK,
         .data = { .block_stmt = { global }},
+        .span = span,
     };
     return p.push_stmt(stmt);
 }
@@ -115,9 +119,10 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
 //-----------------------------------------------------------------------------
 fn StmtId? Parser.statement(Parser* p) {
 
-    while (p.check(EOL)) { p.advance()!; } // skip blank lines
+    if (p.check(EOL)) { p.advance()!; return -1; } // skip blank lines
     if (p.is_at_end()) return -1; // nothing to do
 
+    // io::printfn("statement: %s", p.peek().kind);
     if (p.check(L_BRACE)) return p.block_stmt()!;
     if (p.check(AT)) return p.handler_stmt()!;
     if (p.check(IDENTIFIER) && p.check_next(L_PAREN)) return p.call_stmt()!;
@@ -130,8 +135,8 @@ fn StmtId? Parser.statement(Parser* p) {
 
 //-----------------------------------------------------------------------------
 fn StmtId? Parser.block_stmt(Parser* p) {
-    SourceSpan span;
-    span.start = p.peek().span.start;
+    // io::printn("block_stmt");
+    SourceSpan span = p.peek().span;
     p.advance()!; // consume '{'
 
     StmtIdList body;
@@ -214,7 +219,8 @@ fn StmtId? Parser.call_stmt(Parser* p) {
     p.consume_eol()!;
     Statement stmt = {
         .kind = CALL_NATIVE,
-        .data = { .call_native_stmt = { .id = id.text, .params = params } }
+        .data = { .call_native_stmt = { .id = id.text, .params = params } },
+        .span = id.span,
     };
     return p.push_stmt(stmt);
 }
@@ -261,11 +267,13 @@ fn ExprId? Parser.expression(Parser* p) {
 
 //-----------------------------------------------------------------------------
 fn ExprId? Parser.addition(Parser* p) {
+    SourceSpan span = p.next.span;
     ExprId expr = p.multiplication()!;
     while (p.check_any(TokenKind.PLUS, TokenKind.MINUS)) {
         Token op = p.advance()!;
         ExprId rhs = p.multiplication()!;
-        expr = p.new_binary_expr(expr, op, rhs);
+        span.end = p.previous.span.end;
+        expr = p.new_binary_expr(span, expr, op, rhs);
     }
     return expr;
 }
@@ -273,11 +281,13 @@ fn ExprId? Parser.addition(Parser* p) {
 
 //-----------------------------------------------------------------------------
 fn ExprId? Parser.multiplication(Parser* p) {
+    SourceSpan span = p.next.span;
     ExprId expr = p.power()!;
     while (p.check_any(TokenKind.STAR, TokenKind.SLASH)) {
         Token op = p.advance()!;
         ExprId rhs = p.power()!;
-        expr = p.new_binary_expr(expr, op, rhs);
+        span.end = p.previous.span.end;
+        expr = p.new_binary_expr(span, expr, op, rhs);
     }
     return expr;
 }
@@ -285,11 +295,13 @@ fn ExprId? Parser.multiplication(Parser* p) {
 
 //-----------------------------------------------------------------------------
 fn ExprId? Parser.power(Parser* p) {
+    SourceSpan span = p.next.span;
     ExprId expr = p.modulus()!;
     while (p.check(HAT)) {
         Token op = p.advance()!;
         ExprId rhs = p.modulus()!;
-        expr = p.new_binary_expr(expr, op, rhs);
+        span.end = p.previous.span.end;
+        expr = p.new_binary_expr(span, expr, op, rhs);
     }
     return expr;
 }
@@ -297,11 +309,13 @@ fn ExprId? Parser.power(Parser* p) {
 
 //-----------------------------------------------------------------------------
 fn ExprId? Parser.modulus(Parser* p) {
+    SourceSpan span = p.next.span;
     ExprId expr = p.unary()!;
     while (p.check(PERCENT)) {
         Token op = p.advance()!;
         ExprId rhs = p.unary()!;
-        expr = p.new_binary_expr(expr, op, rhs);
+        span.end = p.previous.span.end;
+        expr = p.new_binary_expr(span, expr, op, rhs);
     }
     return expr;
 }
@@ -309,6 +323,7 @@ fn ExprId? Parser.modulus(Parser* p) {
 
 //-----------------------------------------------------------------------------
 fn ExprId? Parser.unary(Parser* p) {
+    SourceSpan span = p.next.span;
     if (p.check_any(TokenKind.BANG, TokenKind.MINUS)) {
         Token op = p.advance()!;
         ExprId rhs = p.unary()!;
@@ -327,10 +342,12 @@ fn ExprId? Parser.primary(Parser* p) {
     }
 
     if (p.check(L_PAREN)) {
-        p.advance()!; // consume '('
+        Token lparen = p.advance()!; // consume '('
         ExprId expr = p.expression()!;
-        p.consume(R_PAREN, "expected ')' after expression.")!;
-        return p.new_group_expr(expr);
+        Token rparen = p.consume(R_PAREN, "expected ')' after expression.")!;
+        SourceSpan span = lparen.span;
+        span.end = rparen.span.end;
+        return p.new_group_expr(span, expr);
     }
 
     p.diagnostics.report_parser_expected_expression(p.peek());
@@ -352,20 +369,21 @@ fn ExprId Parser.push_expr(Parser* p, Expression expr) {
 
 
 //-----------------------------------------------------------------------------
-fn ExprId Parser.new_binary_expr(Parser* p, ExprId lhs, Token op, ExprId rhs) {
+fn ExprId Parser.new_binary_expr(Parser* p, SourceSpan span, ExprId lhs, Token op, ExprId rhs) {
     Expression expr = {
         .kind = BINARY,
-        .data = { .binary_expr = { lhs, op, rhs } }
+        .data = { .binary_expr = { lhs, op, rhs } },
+        .span = span,
     };
     return p.push_expr(expr);
 }
 
 
 //-----------------------------------------------------------------------------
-fn ExprId Parser.new_group_expr(Parser* p, ExprId value) {
+fn ExprId Parser.new_group_expr(Parser* p, SourceSpan span, ExprId value) {
     Expression expr = {
         .kind = GROUP,
-        .data = { .group_expr = { .expr = value } }
+        .data = { .group_expr = { .expr = value } },
     };
     return p.push_expr(expr);
 }
@@ -375,7 +393,8 @@ fn ExprId Parser.new_group_expr(Parser* p, ExprId value) {
 fn ExprId Parser.new_literal_expr(Parser* p, Token value) {
     Expression expr = {
         .kind = LITERAL,
-        .data = { .literal_expr = { value } }
+        .data = { .literal_expr = { value } },
+        .span = value.span,
     };
     return p.push_expr(expr);
 }
@@ -385,7 +404,8 @@ fn ExprId Parser.new_literal_expr(Parser* p, Token value) {
 fn ExprId Parser.new_unary_expr(Parser* p, Token op, ExprId rhs) {
     Expression expr = {
         .kind = UNARY,
-        .data = { .unary_expr = { op, rhs } }
+        .data = { .unary_expr = { op, rhs } },
+        .span = op.span,
     };
     return p.push_expr(expr);
 }

@@ -28,19 +28,45 @@ fn VmValue native_expect_eq(Vm* vm, VmValue[] args) {
         vm.diagnostics.report_langtest_argument_count_mismatch();
         return {};
     }
-    if (args[0].kind != args[1].kind) {
-        vm.diagnostics.report_langtest_argument_kind_mismatch();
-        return {};
+    
+    int ival0, ival1;
+    float fval0, fval1;
+    VmValueKind kind = INT;
+    
+    switch (args[0].kind) {
+        case INT:
+            ival0 = args[0].data.ival;
+            fval0 = ival0;
+        case FLOAT:
+            fval0 = args[0].data.fval;
+            ival0 = (int)fval0;
+            kind = FLOAT;
+        default:
+            vm.diagnostics.report_langtest_expect_eq_failed(vm.cursor_span);
+            break;
     }
 
-    if (args[0].kind == INT) {
-        if (args[0].data.ival != args[1].data.ival) {
-            vm.diagnostics.report_langtest_expect_eq_failed();
+    switch (args[1].kind) {
+        case INT:
+            ival1 = args[1].data.ival;
+            fval1 = ival1;
+        case FLOAT:
+            fval1 = args[1].data.fval;
+            ival1 = (int)fval1;
+            kind = FLOAT;
+        default:
+            vm.diagnostics.report_langtest_expect_eq_failed(vm.cursor_span);
+            break;
+    }
+    
+    if (kind == INT) {
+        if (ival0 != ival1) {
+            vm.diagnostics.report_langtest_expect_eq_failed(vm.cursor_span);
         }
     }
-    else if (args[0].kind == FLOAT) {
-        if (math::abs(args[0].data.fval - args[1].data.fval) > 1e-13) {
-            vm.diagnostics.report_langtest_expect_eq_failed();
+    else if (kind == FLOAT) {
+        if (math::abs(fval0 - fval1) > 1e-6) {
+            vm.diagnostics.report_langtest_expect_eq_failed(vm.cursor_span);
         }
     }
 

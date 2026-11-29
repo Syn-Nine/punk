@@ -17,6 +17,8 @@ enum VmOp {
     SUB,
     MUL,
     DIV,
+    POW,
+    MOD,
 
     NEG,
     NOT,
@@ -41,6 +43,7 @@ enum VmValueKind {
 //-----------------------------------------------------------------------------
 
 struct VmInst {
+    SourceSpan span;
     VmOp op;
     int dst;
     int src1;
@@ -110,6 +113,8 @@ fn void? ProgramImage.dump(ProgramImage* image) {
             case SUB: io::printfn("  %%%d = SUB %%%d, %%%d", i.dst, i.src1, i.src2);
             case MUL: io::printfn("  %%%d = MUL %%%d, %%%d", i.dst, i.src1, i.src2);
             case DIV: io::printfn("  %%%d = DIV %%%d, %%%d", i.dst, i.src1, i.src2);
+            case POW: io::printfn("  %%%d = POW %%%d, %%%d", i.dst, i.src1, i.src2);
+            case MOD: io::printfn("  %%%d = MOD %%%d, %%%d", i.dst, i.src1, i.src2);
             //
             case NEG: io::printfn("  %%%d = NEG %%%d", i.dst, i.src1);
             case NOT: io::printfn("  %%%d = NOT %%%d", i.dst, i.src1);

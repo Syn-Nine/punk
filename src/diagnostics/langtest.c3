@@ -16,24 +16,24 @@ fn void Diagnostics.report_langtest_argument_count_mismatch(Diagnostics* self) {
 
 
 //-----------------------------------------------------------------------------
-fn void Diagnostics.report_langtest_argument_kind_mismatch(Diagnostics* self) {
+fn void Diagnostics.report_langtest_argument_type_mismatch(Diagnostics* self) {
     Diagnostic d = {
         .severity = ERROR,
         .component = LANG_TEST,
         .span = {},
-        .message = string::format(mem, "argument kind mismatch.")
+        .message = string::format(mem, "argument type mismatch.")
     };
     self.push(d);
 }
 
 
 //-----------------------------------------------------------------------------
-fn void Diagnostics.report_langtest_expect_eq_failed(Diagnostics* self) {
+fn void Diagnostics.report_langtest_expect_eq_failed(Diagnostics* self, SourceSpan* span) {
     Diagnostic d = {
         .severity = ERROR,
         .component = LANG_TEST,
-        .span = {},
-        .message = string::format(mem, "expect_eq failed.")
+        .span = *span,
+        .message = string::format(mem, "expect_eq test failed.")
     };
     self.push(d);
 }
