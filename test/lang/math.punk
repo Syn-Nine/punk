@@ -12,3 +12,9 @@
     expect_eq(-6 + 3 ^ 2 * 2, 12)
 }
 
+# modulus operations
+@test "math/modulus" {
+    expect_eq(7 % 5, 2)
+    expect_eq(7.7 % 5, 2.7)
+    expect_eq(7.7 % 5.1, 2.6)
+}

@@ -15,7 +15,6 @@ enum CaseKind { VALUE }
 
 struct CaseSpec {
     String name;
-    String path;
     CaseKind kind;
 }
 
@@ -29,8 +28,8 @@ struct TestSession {
 //-----------------------------------------------------------------------------
 
 //-----------------------------------------------------------------------------
-fn CaseSpec value_case(String name, String path) {
-    return { .name = name, .path = path, .kind = VALUE };
+fn CaseSpec value_case(String name) {
+    return { .name = name, .kind = VALUE };
 }
 
 
@@ -39,10 +38,11 @@ fn int run_lang_tests() {
     String math = "test/lang/math.punk";
     
     CaseSpec[*] cases = {
-        value_case("math/basic", math),
+        value_case("math/basic"),
+        value_case("math/modulus"),
     };
 
-    if (catch err = execute_cases(&cases)) {
+    if (catch err = execute_cases(math, &cases)) {
         return 1;
     }
     return 0;
@@ -50,41 +50,36 @@ fn int run_lang_tests() {
 
 
 //-----------------------------------------------------------------------------
-fn void? execute_cases(CaseSpec[] cases) {
-
-    // for each case,
-    // - load file fresh
-    // - create compiler
-    // - append instruction for running specific case
-    // - create testing vm
-
-    TestSession s;
+fn void? execute_cases(String path, CaseSpec[] cases) {
 
     // init session
+    TestSession s;
     s.diagnostics.info("Initializing Test Session");
     s.platform.init_headless(&s.diagnostics)!;
 
-
-    String path = cases[0].path;
     s.diagnostics.file_path = path;
     bool loaded = true;
     if (catch err = s.platform.load_cart(&s.cart, path)) {
         loaded = false;
     }
     
-    if (loaded) {
-        if (catch err = s.platform.vm.dispatch_global()) {
+    foreach (c : cases) {    
+        if (loaded) {
+            if (catch err = s.platform.vm.dispatch_global()) {
+            }
+
+            if (catch err = s.platform.vm.dispatch_if_defined("start")) {
+            }
+
+            s.diagnostics.info(string::format(mem, "Running Case: %s", c.name));
+            if (catch err = s.platform.vm.dispatch_test(c.name)) {
+            }
         }
 
-        if (catch err = s.platform.vm.dispatch_if_defined("start")) {
-        }
-
-        s.diagnostics.info(string::format(mem, "Running Case: %s", cases[0].name));
-        if (catch err = s.platform.vm.dispatch_test(cases[0].name)) {
-        }
+        s.diagnostics.report();
+        s.diagnostics.clear();
     }
 
-    s.diagnostics.report();
     s.diagnostics.destroy();
 
 }

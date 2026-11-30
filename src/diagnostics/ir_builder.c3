@@ -27,14 +27,3 @@ fn void Diagnostics.report_irbuilder_func_failed_bb_closed_check(Diagnostics* se
     self.push(d);
 }
 
-
-//-----------------------------------------------------------------------------
-fn void Diagnostics.report_irbuilder_binary_mod_not_int(Diagnostics* self, SourceSpan span) {
-    Diagnostic d = {
-        .severity = ERROR,
-        .component = IR_BUILDER,
-        .span = span,
-        .message = string::format(mem, "binary modulus argument not integer type.")
-    };
-    self.push(d);
-}

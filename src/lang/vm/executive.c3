@@ -5,6 +5,8 @@ module punk;
 import std::io;
 import std::math;
 
+extern fn double fmod(double x, double y);
+
 //-----------------------------------------------------------------------------
 fn void? Vm.execute(Vm* vm) {
     bool debug = false;
@@ -74,6 +76,7 @@ fn void? Vm.execute(Vm* vm) {
                     if (inst.op == MUL) dst.data.fval = fval0 * fval1;
                     if (inst.op == DIV) dst.data.fval = fval0 / fval1;
                     if (inst.op == POW) dst.data.fval = math::pow(fval0, fval1);
+                    if (inst.op == MOD) dst.data.fval = (float)fmod(fval0, fval1);
                 }
                 
 

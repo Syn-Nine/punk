@@ -173,9 +173,6 @@ fn int IrBuilder.make_binary(IrBuilder* b, SourceSpan span, IrOp op, int lhs, in
     IrValueKind kind = INT;
     if (k0 == FLOAT || k1 == FLOAT) kind = FLOAT;
     if (op == DIV) kind = FLOAT;
-    if (kind == FLOAT && op == MOD) {
-        b.diagnostics.report_irbuilder_binary_mod_not_int(span);
-    }
     IrValue v = { .kind = kind, .name = name };
     int addr = fp.next_addr();
     fp.values.push(v);

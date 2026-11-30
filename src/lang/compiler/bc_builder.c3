@@ -86,12 +86,14 @@ fn void? bc_codegen_block(IrBuilder* b, ProgramImage* image, int ftn, int bidx) 
                 int start_addr = b.funcs[ftn].next_addr();
                 int count = ir_inst.src3;
                 for (int i = 0; i < count; i++) {
-                    IrValue v = b.funcs[ftn].values[(sz)(ir_inst.src2 + i)]; // clone contents
+                    sz operidx = (sz)(ir_inst.src2 + i);
+                    sz validx = b.operands[operidx];
+                    IrValue v = b.funcs[ftn].values[validx]; // clone contents
                     b.funcs[ftn].values.push(v); // allocate register
                     VmInst mov_inst = {
                         .op = MOV,
                         .dst = start_addr + i,
-                        .src1 = b.operands[(sz)(ir_inst.src2 + i)],
+                        .src1 = b.operands[operidx],
                         .span = ir_inst.span
                     };
                     image.code.push(mov_inst);

@@ -68,8 +68,16 @@ fn void Diagnostics.info(Diagnostics* self, String message) {
 
 
 //-----------------------------------------------------------------------------
-fn void Diagnostics.destroy(Diagnostics* self) {
+fn void Diagnostics.clear(Diagnostics* self) {
     self.entries.free();
+    self.has_errors = false;
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.destroy(Diagnostics* self) {
+    self.clear();
+    *self = {};
 }
 
 
