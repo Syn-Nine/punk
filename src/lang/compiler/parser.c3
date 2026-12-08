@@ -341,6 +341,10 @@ fn ExprId? Parser.primary(Parser* p) {
         return p.new_literal_expr(p.advance()!);
     }
 
+    if (p.check(PI)) {
+        return p.new_pi_expr(p.advance()!);
+    }
+
     if (p.check(L_PAREN)) {
         Token lparen = p.advance()!; // consume '('
         ExprId expr = p.expression()!;
@@ -350,8 +354,34 @@ fn ExprId? Parser.primary(Parser* p) {
         return p.new_group_expr(span, expr);
     }
 
+    if (p.check(IDENTIFIER) && p.check_next(L_PAREN)) return p.call_expr()!;
+
+
     p.diagnostics.report_parser_expected_expression(p.peek());
     return SRC_ERROR~;
+}
+
+
+//-----------------------------------------------------------------------------
+fn ExprId? Parser.call_expr(Parser* p) {
+    Token id = p.advance()!;
+    p.advance()!; // consume '('
+    ExprIdList params;
+    if (!p.check(R_PAREN)) {
+        while (true) {
+            params.push(p.expression()!);
+            if (p.check(R_PAREN)) break;
+            p.consume(COMMA, "expected ',' after parameter.")!;
+        }
+    }
+    
+    p.consume(R_PAREN, "expected ')' after expression.")!;
+    Expression expr = {
+        .kind = CALL_NATIVE,
+        .data = { .call_native_expr = { .id = id.text, .params = params } },
+        .span = id.span,
+    };
+    return p.push_expr(expr);
 }
 
 
@@ -394,6 +424,16 @@ fn ExprId Parser.new_literal_expr(Parser* p, Token value) {
     Expression expr = {
         .kind = LITERAL,
         .data = { .literal_expr = { value } },
+        .span = value.span,
+    };
+    return p.push_expr(expr);
+}
+
+
+//-----------------------------------------------------------------------------
+fn ExprId Parser.new_pi_expr(Parser* p, Token value) {
+    Expression expr = {
+        .kind = PI,
         .span = value.span,
     };
     return p.push_expr(expr);

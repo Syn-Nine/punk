@@ -40,6 +40,9 @@ fn int run_lang_tests() {
     CaseSpec[*] cases = {
         value_case("math/basic"),
         value_case("math/modulus"),
+        value_case("math/abs"),
+        value_case("math/trig"),
+        value_case("math/utils"),
     };
 
     if (catch err = execute_cases(math, &cases)) {

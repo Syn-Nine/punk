@@ -90,7 +90,7 @@ fn sz? VmValue.to_format(&self, Formatter* formatter) @dynamic {
     DString out = dstring::new(mem); defer out.free();
     switch (self.kind) {
         case INT: out.appendf("%d", self.data.ival);
-        case FLOAT: out.appendf("%f", self.data.fval);
+        case FLOAT: out.appendf("%.8f", self.data.fval);
         default: break;
     }
     return formatter.print(out.str_view());
@@ -151,12 +151,13 @@ fn void ProgramImage.destroy(ProgramImage* image) {
 
 
 //-----------------------------------------------------------------------------
-fn void ProgramImage.register_native(ProgramImage* image, String name, int min_param_count, NativeFnPtr func) {
+fn void ProgramImage.register_native(ProgramImage* image, String name, int min_param_count, NativeFnPtr func, bool has_return) {
     int id = (int)image.native_funcs.len();
     NativeFn new_func = {
         .name = name,
         .min_param_count = min_param_count,
-        .func = func
+        .func = func,
+        .has_return = has_return,
     };
     image.native_funcs.push(new_func);
     image.native_lookup.set(name, id);

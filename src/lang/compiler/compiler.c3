@@ -46,14 +46,42 @@ fn void? Compiler.compile(Compiler* self, ProgramImage* image, ByteBuffer bytes)
             io::printn(e.kind);
         }
     }
-    
+
     self.image = image;
-    self.image.register_native("expect_eq", 2, &native_expect_eq);
-    self.image.register_native("print", 0, &native_print);
+    self.image.register_native("expect_eq", 2, &native_expect_eq, false);
+    self.image.register_native("print", 0, &native_print, false);
+    self.image.register_native("abs", 1, &native_abs, true);
+    self.image.register_native("deg2rad", 1, &native_deg2rad, true);
+    self.image.register_native("rad2deg", 1, &native_rad2deg, true);
+    self.image.register_native("cos", 1, &native_cos, true);
+    self.image.register_native("sin", 1, &native_sin, true);
+    self.image.register_native("tan", 1, &native_tan, true);
+    self.image.register_native("acos", 1, &native_acos, true);
+    self.image.register_native("asin", 1, &native_asin, true);
+    self.image.register_native("atan", 1, &native_atan, true);
+    self.image.register_native("atan2", 2, &native_atan2, true);
+    self.image.register_native("pow", 2, &native_pow, true);
+    self.image.register_native("min", 2, &native_min, true);
+    self.image.register_native("max", 2, &native_max, true);
+    self.image.register_native("sgn", 1, &native_sgn, true);
+    self.image.register_native("floor", 1, &native_floor, true);
+    self.image.register_native("ceil", 1, &native_ceil, true);
+    self.image.register_native("round", 1, &native_round, true);
+    self.image.register_native("fract", 1, &native_fract, true);
+    self.image.register_native("sqrt", 1, &native_sqrt, true);
+    self.image.register_native("exp", 1, &native_exp, true);
+    self.image.register_native("log", 1, &native_log, true);
+    self.image.register_native("log10", 1, &native_log10, true);
+    self.image.register_native("mix", 3, &native_mix, true);
+    self.image.register_native("smoothstep", 3, &native_smoothstep, true);
+    self.image.register_native("smootherstep", 3, &native_smootherstep, true);
+    self.image.register_native("clamp", 3, &native_clamp, true);
     
+    
+
     IrBuilder b;
     b.init(self.diagnostics, self.image);
-    
+
     self.diagnostics.info("Compiling Game");
 
     // codegen handlers
@@ -147,7 +175,11 @@ fn void? stmt_codegen_block(Ast* ast, IrBuilder* b, StmtBlock stmt) {
 
 //-----------------------------------------------------------------------------
 fn void? stmt_codegen_call_native(Ast* ast, IrBuilder* b, SourceSpan span, StmtCallNative stmt) {
-    int id = b.image.native_lookup.get(stmt.id)!;
+    int? id = b.image.native_lookup.get(stmt.id);
+    if (catch err = id) {
+        b.diagnostics.report_compiler_unknown_function_definition(span, stmt.id);
+        return IR_ERROR~;
+    }
     List{int} values;
     foreach (p : stmt.params) {
         values.push(expr_codegen(ast, b, p)!);
@@ -164,9 +196,11 @@ fn int? expr_codegen(Ast* ast, IrBuilder* b, int idx) {
 
     switch (expr.kind) {
         case BINARY: return expr_codegen_binary(ast, b, span, expr.data.binary_expr)!;
+        case CALL_NATIVE: return expr_codegen_call_native(ast, b, span, expr.data.call_native_expr)!;
         case GROUP: return expr_codegen_group(ast, b, expr.data.group_expr)!;
         case LITERAL: return expr_codegen_literal(ast, b, span, expr.data.literal_expr)!;
         // case LOGICAL: return expr_codegen_logical(ast, b, span, expr.data.logical_expr)!;
+        case PI: return b.make_float(span, PI);
         case UNARY: return expr_codegen_unary(ast, b, span, expr.data.unary_expr)!;
         default:
             b.diagnostics.report_compiler_unexpected_expression_kind(*expr);
@@ -193,6 +227,22 @@ fn int? expr_codegen_binary(Ast* ast, IrBuilder* b, SourceSpan span, ExprBinary 
             break;
     }
     return IR_ERROR~;
+}
+
+
+//-----------------------------------------------------------------------------
+fn int? expr_codegen_call_native(Ast* ast, IrBuilder* b, SourceSpan span, ExprCallNative expr) {
+    int? id = b.image.native_lookup.get(expr.id);
+    if (catch err = id) {
+        b.diagnostics.report_compiler_unknown_function_definition(span, expr.id);
+        return IR_ERROR~;
+    }
+
+    List{int} values;
+    foreach (p : expr.params) {
+        values.push(expr_codegen(ast, b, p)!);
+    }
+    return b.make_call_native(span, id, values, true);
 }
 
 

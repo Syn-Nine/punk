@@ -188,14 +188,17 @@ fn int IrBuilder.make_call_native(IrBuilder* b, SourceSpan span, int id, List{in
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
     int dst = -1;
-    if (is_expr) dst = fp.next_addr();
+    if (is_expr) {
+        dst = fp.next_addr();
+        fp.values.push({});
+    }
     int op_start = (int)b.operands.len();
     foreach (p : params) {
         b.operands.push(p);
     }
     IrInst inst = { .op = CALL_NATIVE, .dst = dst, .src1 = id, .src2 = op_start, .src3 = (int)params.len(), .span = span };
     bp.inst.push(inst);
-    return 0;
+    return dst;
 }
 
 
