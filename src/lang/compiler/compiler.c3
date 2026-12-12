@@ -50,7 +50,7 @@ fn void? Compiler.compile(Compiler* self, ProgramImage* image, ByteBuffer bytes)
     }
 
     self.resolver.resolve(&ast, self.diagnostics, global_block)!;
-    self.checker.check(&ast, self.diagnostics, global_block)!;
+    self.checker.check(&ast, self.diagnostics, &self.resolver, global_block)!;
 
     self.image = image;
     self.image.register_native("expect_eq", 2, &native_expect_eq, false);

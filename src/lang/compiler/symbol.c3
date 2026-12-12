@@ -45,8 +45,8 @@ struct Symbol {
     SymbolKind kind;
     SourceSpan declare_span;
     ScopeId scope;
+    TypeId type_id;
     // int ast_declaration;
-    // int type_id;
     // int storage_id;
 }
 
@@ -179,6 +179,7 @@ fn SymbolDeclareResult SymbolTable.declare(
         .kind = kind,
         .declare_span = declare_span,
         .scope = self.current,
+        .type_id = TYPE_INVALID,
     });
     
     scope.declarations.set(name, id); // overwrite on redeclaration

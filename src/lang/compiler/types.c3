@@ -58,6 +58,8 @@ fn TypeId? TypeTable.insert(TypeTable* self, Type type) {
         return self.full_name_to_id.get(type.full_name)!;
     }
 
+    // io::printn(type);
+
     // not in table, add it
     TypeId id = (int)self.types.len();
     self.types.push(type);

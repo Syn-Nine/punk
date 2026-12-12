@@ -52,3 +52,26 @@ fn void Diagnostics.report_checker_expected_type_expression(Diagnostics* self, S
     };
     self.push(d);
 }
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_assignment_has_incompatable_types(Diagnostics* self, SourceSpan span, String name) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = CHECKER,
+        .span = span,
+        .message = string::format(mem, "asignment type is incompatable with target type `%s`.", name),
+    };
+    self.push(d);
+}
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_failed_to_get_symbol_ref(Diagnostics* self, SourceSpan span) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = CHECKER,
+        .span = span,
+        .message = string::format(mem, "failed to get symbol reference."),
+    };
+    self.push(d);
+}
