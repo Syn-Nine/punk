@@ -18,12 +18,14 @@ enum DiagnosticSeverity {
 
 enum DiagnosticComponent {
     BC_BUILDER,
+    CHECKER,
     COMPILER,
     IR_BUILDER,
     LANG_TEST,
     LEXER,
     PARSER,
     PLATFORM,
+    RESOLVER,
     VM,
 }
 

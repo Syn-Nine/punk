@@ -11,5 +11,6 @@ excuse
     SRC_ERROR,
     IR_ERROR,
     BC_ERROR,
-    VM_ERROR
+    VM_ERROR,
+    SYMBOL_ERROR,
     ;

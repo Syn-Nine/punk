@@ -3,6 +3,7 @@
 //-----------------------------------------------------------------------------
 module punk;
 import std::io;
+import std::collections;
 
 
 //-----------------------------------------------------------------------------
@@ -110,9 +111,9 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
     StmtIdList global;
     while (!p.is_at_end()) {
         StmtId id = p.statement()!;
-        if (-1 == id) continue;
+        if (STMT_INVALID == id) continue;
         StmtKind kind = ast.statements[(sz)id].kind;
-        if (kind == CONST || kind == VAR_DECLARATION) global.push(id);
+        if (kind == CONST || kind == VAR_DECL_GROUP) global.push(id);
     }
 
     span.end = p.previous.span.end;
@@ -128,15 +129,24 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
 //-----------------------------------------------------------------------------
 fn StmtId? Parser.statement(Parser* p) {
 
-    if (p.match(EOL)!) return -1; // skip blank lines
-    if (p.is_at_end()) return -1; // nothing to do
+    if (p.match(EOL)!) return STMT_INVALID; // skip blank lines
+    if (p.is_at_end()) return STMT_INVALID; // nothing to do
 
     // io::printfn("statement: %s", p.peek().kind);
     if (p.check(L_BRACE)) return p.block_stmt()!;
     if (p.check(AT)) return p.handler_stmt()!;
     if (p.check(IDENTIFIER) && p.check_next(L_PAREN)) return p.call_stmt()!;
     // if (p.check(CONST)) return p.const_stmt()!;
-    if (p.check_any(TokenKind.VAR_BOOL, TokenKind.VAR_INT, TokenKind.VAR_FLOAT)) return p.var_declaration_stmt()!;
+    if (p.check_any(
+        TokenKind.VAR_BOOL,
+        TokenKind.VAR_ENUM,
+        TokenKind.VAR_FLOAT,
+        TokenKind.VAR_INT,
+        TokenKind.VAR_LIST,
+        TokenKind.VAR_OBJ,
+        TokenKind.VAR_STRING,
+        TokenKind.VAR_VAR
+        )) return p.var_declaration_stmt()!;
 
     return p.expr_stmt();
 }
@@ -151,7 +161,7 @@ fn StmtId? Parser.block_stmt(Parser* p) {
     StmtIdList body;
     while (!p.is_at_end() && !p.check(R_BRACE)) {
         StmtId id = p.statement()!;
-        if (-1 < id) body.push(id);
+        if (STMT_INVALID < id) body.push(id);
     }
     
     span.end = p.peek().span.end;
@@ -242,19 +252,96 @@ fn StmtId? Parser.call_stmt(Parser* p) {
 // }
 
 
+fn ExprId? Parser.parse_type(Parser* p) {
+
+    Token family = p.advance()!;
+    ExprId child = EXPR_INVALID;
+    SourceSpan span = family.span;
+    DString full_name = dstring::new(mem);
+    full_name.append(family.text);
+
+    if (p.match(LESS)!) {
+        if (!p.check_any(
+            TokenKind.VAR_BOOL,
+            TokenKind.VAR_ENUM,
+            TokenKind.VAR_FLOAT,
+            TokenKind.VAR_INT,
+            TokenKind.VAR_LIST,
+            TokenKind.VAR_OBJ,
+            TokenKind.VAR_STRING,
+            TokenKind.VAR_VAR
+            )) {
+            p.diagnostics.report_parser_consume_error(p.next.span, "expected child type.");
+            return SRC_ERROR~;
+        }
+        child = p.parse_type()!;
+        p.consume(GREATER, "expected '>' after child type.")!;
+        full_name.appendf("<%s>", p.ast.expressions[child].data.type_expr.full_name);
+    }
+
+    span.end = p.previous.span.end;
+
+    Expression expr = {
+        .kind = TYPE,
+        .span = span,
+        .data = {
+            .type_expr = {
+                .family = family,
+                .full_name = full_name.str_view(),
+                .child = child,
+            },
+        },
+    };
+    return p.push_expr(expr);
+    
+}
+
 //-----------------------------------------------------------------------------
 fn StmtId? Parser.var_declaration_stmt(Parser* p) {
     SourceSpan span = p.peek().span;
-    Token type = p.advance()!;
-    Token id = p.consume(IDENTIFIER, "expected identifier.")!;
-    ExprId expr = -1;
-    if (p.match(EQUAL)!) expr = p.expression()!;
-    span.end = p.ast.expressions[expr].span.end;
+    ExprId type = p.parse_type()!;
+
+    List{Token} ids;
+    List{SymbolId} symbols;
+    List{ExprId} exprs;
+
+    // get targets
+    while (true) {
+        Token id = p.consume(IDENTIFIER, "expected identifier.")!;
+        ids.push(id);
+        symbols.push(SYMBOL_INVALID);
+        if (p.check(EOL) || p.check(EQUAL)) break;
+        p.consume(COMMA, "Expected ',' after identifier.")!;
+    }
+
+    // get initializers
+    if (p.match(EQUAL)!) {
+        while (true) {
+            ExprId expr = p.expression()!;
+            exprs.push(expr);
+            if (p.check(EOL)) break;
+            p.consume(COMMA, "Expected ',' or EOL after expression.")!;
+        }    
+    }
+    
+    span.end = p.previous.span.end;
+
     p.consume_eol()!;
+
+    if (!exprs.is_empty() && ids.len() != exprs.len()) {
+        p.diagnostics.report_parser_assignment_count_mismatch(span);
+        return SRC_ERROR~;
+    }
     
     Statement stmt = {
-        .kind = VAR_DECLARATION,
-        .data = { .var_decl_stmt = { .type = type, .id = id, .expr = expr }},
+        .kind = VAR_DECL_GROUP,
+        .data = {
+            .var_decl_group_stmt = {
+                .type = type,
+                .ids = ids,
+                .symbols = symbols,
+                .exprs = exprs
+        }},
         .span = span,
     };
     return p.push_stmt(stmt);
@@ -370,7 +457,13 @@ fn ExprId? Parser.primary(Parser* p) {
         return p.new_group_expr(span, expr);
     }
 
-    if (p.check(IDENTIFIER) && p.check_next(L_PAREN)) return p.call_expr()!;
+    if (p.check(IDENTIFIER)) {
+        if (p.check_next(L_PAREN)) {
+            return p.call_expr()!;
+        } else {
+            return p.var_expr()!;
+        }
+    }
 
 
     p.diagnostics.report_parser_expected_expression(p.peek());
@@ -395,6 +488,18 @@ fn ExprId? Parser.call_expr(Parser* p) {
     Expression expr = {
         .kind = CALL_NATIVE,
         .data = { .call_native_expr = { .id = id.text, .params = params } },
+        .span = id.span,
+    };
+    return p.push_expr(expr);
+}
+
+
+//-----------------------------------------------------------------------------
+fn ExprId? Parser.var_expr(Parser* p) {
+    Token id = p.advance()!;
+    Expression expr = {
+        .kind = VAR,
+        .data = { .var_expr = { .id = id.text } },
         .span = id.span,
     };
     return p.push_expr(expr);

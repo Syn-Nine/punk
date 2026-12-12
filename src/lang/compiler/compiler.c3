@@ -14,6 +14,8 @@ struct Compiler {
     List{Ast} modules;
     ProgramImage* image;
     Diagnostics* diagnostics;
+    Resolver resolver;
+    Checker checker;
 }
 
 
@@ -46,6 +48,9 @@ fn void? Compiler.compile(Compiler* self, ProgramImage* image, ByteBuffer bytes)
             io::printn(e.kind);
         }
     }
+
+    self.resolver.resolve(&ast, self.diagnostics, global_block)!;
+    self.checker.check(&ast, self.diagnostics, global_block)!;
 
     self.image = image;
     self.image.register_native("expect_eq", 2, &native_expect_eq, false);
@@ -105,6 +110,8 @@ fn void Compiler.destroy(Compiler* self) {
         m.destroy();
     }
     self.modules.free();
+    self.resolver.destroy();
+    self.checker.destroy();
 }
 
 

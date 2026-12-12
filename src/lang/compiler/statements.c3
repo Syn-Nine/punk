@@ -5,6 +5,7 @@ module punk;
 import std::collections;
 
 alias StmtId = int;
+const StmtId STMT_INVALID = -1;
 alias StmtIdList = List{StmtId};
 
 enum StmtKind : int {
@@ -20,7 +21,7 @@ enum StmtKind : int {
     HANDLER,
     IF,
     RETURN,
-    VAR_DECLARATION,
+    VAR_DECL_GROUP,
     WHILE,
 }
 
@@ -65,10 +66,11 @@ struct StmtHandler {
     bool has_guard;
 }
 
-struct StmtVarDecl {
-    Token type;
-    Token id;
-    ExprId expr;
+struct StmtVarDeclGroup {
+    ExprId type;
+    List{Token} ids;
+    List{SymbolId} symbols;
+    List{ExprId} exprs;
 }
 
 struct StmtWhile {
@@ -83,7 +85,7 @@ union StmtData {
     StmtConst const_stmt;
     StmtExpr expr_stmt;
     StmtHandler handler_stmt;
-    StmtVarDecl   var_decl_stmt;
+    StmtVarDeclGroup   var_decl_group_stmt;
     StmtWhile while_stmt;
 }
 
@@ -91,5 +93,6 @@ struct Statement {
     StmtKind kind;
     StmtData data;
     SourceSpan span;
+    TypeId type_id;
 }
 

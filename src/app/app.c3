@@ -31,6 +31,9 @@ fn int main(String[] argv) {
         if (argv[1] == "test-lang") {
             return testing::lang::run_lang_tests();
         }
+        else if (argv[1] == "test-symbols") {
+            return testing::compiler::run_symbol_tests();
+        }
     }
 
     return sdl3::enterAppMainCallbacks(argv.len, (ZString*)argv, &sdl_app_init, &sdl_app_iter, &sdl_app_evt, &sdl_app_quit);

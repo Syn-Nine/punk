@@ -42,6 +42,7 @@ fn void? Lexer.init(Lexer* lex, Diagnostics* diagnostics, ByteBuffer buffer) {
     lex.keywords["int"] = VAR_INT;
     lex.keywords["list"] = VAR_LIST;
     lex.keywords["obj"] = VAR_OBJ;
+    lex.keywords["string"] = VAR_STRING;
     lex.keywords["var"] = VAR_VAR;
     lex.line = 1;
 }

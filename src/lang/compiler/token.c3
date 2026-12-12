@@ -32,6 +32,7 @@ enum TokenKind {
     VAR_INT,
     VAR_LIST,
     VAR_OBJ,
+    VAR_STRING,
     VAR_VAR,
     
     //

@@ -5,6 +5,7 @@ module punk;
 import std::collections;
 
 alias ExprId = int;
+const ExprId EXPR_INVALID = -1;
 alias ExprIdList = List{ExprId};
 
 //-----------------------------------------------------------------------------
@@ -12,8 +13,8 @@ alias ExprIdList = List{ExprId};
 //-----------------------------------------------------------------------------
 
 enum ExprKind : int {
-    BINARY, LOGICAL, LITERAL, UNARY, GROUP,
-    CALL_NATIVE, PI,
+    BINARY, LOGICAL, LITERAL, UNARY, GROUP, VAR,
+    CALL_NATIVE, PI, TYPE,
     NOOP,
 }
 
@@ -48,9 +49,19 @@ struct ExprLogical {
     Token op;
 }
 
+struct ExprType {
+    Token family;
+    String full_name;
+    ExprId child;
+}
+
 struct ExprUnary {
     Token op;
     ExprId rhs;
+}
+
+struct ExprVar {
+    String id;
 }
 
 union ExprData {
@@ -60,12 +71,16 @@ union ExprData {
     ExprLiteral literal_expr;
     ExprLogical logical_expr;
     ExprUnary unary_expr;
+    ExprType type_expr;
+    ExprVar var_expr;
 }
 
 struct Expression {
     ExprKind kind;
     ExprData data;
     SourceSpan span;
+    SymbolId symbol_id;
+    TypeId    type_id;
 }
 
 

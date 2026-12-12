@@ -1,0 +1,226 @@
+int score = 5
+
+float foo = score
+
+int x, y = 1, 2
+
+print(score)
+print(foo)
+print(x)
+print(y)
+print(x + y)
+print((x + y) * foo)
+
+list<list<int>> l
+
+obj o
+
+list<float> lf
+
+
+//-----------------------------------------------------------------------------
+// @test "basics/checkpoint-tile" {
+//     int checkpoint_tile = 8
+//     expect_eq(checkpoint_tile, 8)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/long-course" {
+//     int checkpoint_tile = 12
+//     expect_eq(checkpoint_tile, 12)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/newlines" {
+//     int bombs = 2
+//     int shields = 1
+//     expect_eq(bombs, 2)
+//     expect_eq(shields, 1)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/semicolon" {
+//     int bombs = 2; int shields = 1
+//     expect_eq(bombs, 2)
+//     expect_eq(shields, 1)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/two-checks" {
+//     string pilot = "Nova"
+//     string ship = "Comet"
+//     expect_eq(pilot, "Nova"); expect_eq(ship, "Comet")
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/comma-error" {
+//     int coins = 8
+//     int gems = 2
+//     expect_eq(coins, 8), expect_eq(gems, 2)  // Expected compile-time error: comma between statements.
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/time-units" {
+//     float delay = 0.5  // Seconds between flashes
+//     expect_eq(delay, 0.5)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/stage-note" {
+//     // The tutorial starts after the player collects the key.
+//     bool has_key = true
+//     expect_eq(has_key, true)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/comment-end" {
+//     int rounds = 3  // Tournament setting; int rounds = 5
+//     expect_eq(rounds, 3)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/block-note" {
+//     /*
+//     The first race awards a small prize.
+//     It covers the cost of the next entry fee.
+//     */
+//     int prize = 25
+//     expect_eq(prize, 25)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/old-setting" {
+//     /* int enemy_count = 12 */
+//     int enemy_count = 6
+//     expect_eq(enemy_count, 6)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/rank" {
+//     string rank = "#1"  // First place
+//     expect_eq(rank, "#1")
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/race-title" {
+//     string title = "RALLY // PRO"  // Event and class
+//     expect_eq(title, "RALLY // PRO")
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/starting-lives" {
+//     int lives = 3
+//     expect_eq(lives, 3)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/two-scores" {
+//     int run_score = 250
+//     int best_score = 900
+//     expect_eq(run_score, 250)
+//     expect_eq(best_score, 900)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/unknown-score" {
+//     int score = 500
+//     expect_eq(scroe, 500)  // Expected compile-time error: unknown name scroe.
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/arrows" {
+//     int arrows = 12
+//     int spare_arrows = 0
+//     expect_eq(arrows, 12)
+//     expect_eq(spare_arrows, 0)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/full-turn" {
+//     int turn_degrees = 360
+//     expect_eq(turn_degrees, 360)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/flash" {
+//     float flash_seconds = 0.25
+//     expect_eq(flash_seconds, 0.25)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/lap" {
+//     float lap_seconds = 42.5
+//     expect_eq(lap_seconds, 42.5)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/door" {
+//     bool door_locked = true
+//     expect_eq(door_locked, true)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/equipment" {
+//     bool has_map = true
+//     bool has_compass = false
+//     expect_eq(has_map, true)
+//     expect_eq(has_compass, false)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/menu" {
+//     string menu_label = "New Game"
+//     expect_eq(menu_label, "New Game")
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/jersey" {
+//     string jersey = "07"
+//     expect_eq(jersey, "07")
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/dialogue" {
+//     string warning = "Don't open the gate!"
+//     expect_eq(warning, "Don't open the gate!")
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/bonus-threshold" {
+//     int extra_life_score = 50_000
+//     expect_eq(extra_life_score, 50000)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/jackpot" {
+//     int jackpot = 1_250_000
+//     expect_eq(jackpot, 1250000)
+// }
+
+
