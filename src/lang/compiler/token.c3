@@ -17,13 +17,22 @@ enum TokenKind {
     IDENTIFIER, STRING, INTEGER, FLOAT, ENUM,
     
     // keywords
+    AS,
     CONST,
     FALSE, 
     TRUE,
     PI,
     START,
     STOP,
-    VAR,
+
+    // types
+    VAR_BOOL,
+    VAR_ENUM,
+    VAR_FLOAT,
+    VAR_INT,
+    VAR_LIST,
+    VAR_OBJ,
+    VAR_VAR,
     
     //
     EOL,
@@ -42,3 +51,5 @@ struct Token {
     String text;
     SourceSpan span;
 }
+
+

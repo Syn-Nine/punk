@@ -1,5 +1,5 @@
-# basic mathematics operations
-#------------------------------------------------------------------------------
+// basic mathematics operations
+//------------------------------------------------------------------------------
 @test "math/basic" {
     expect_eq(1 + 2.2, 3.2)
     expect_eq(5.4 - 8, -2.6)
@@ -13,8 +13,19 @@
 }
 
 
-# modulus operations
-#------------------------------------------------------------------------------
+// numeric separator test
+//------------------------------------------------------------------------------
+@test "math/numeric-separators" {
+    expect_eq(50_000, 50000)
+    expect_eq(1_250_000, 1250000)
+    expect_eq(1_000.25, 1000.25)
+    expect_eq(1.25_0, 1.25)
+}
+
+
+
+// modulus operations
+//------------------------------------------------------------------------------
 @test "math/modulus" {
     expect_eq(7 % 5, 2)
     expect_eq(7.7 % 5, 2.7)
@@ -22,8 +33,8 @@
 }
 
 
-# abs value
-#------------------------------------------------------------------------------
+// abs value
+//------------------------------------------------------------------------------
 @test "math/abs" {
     expect_eq(abs(-5.89), 5.89)
     expect_eq(abs(2.12), 2.12)
@@ -33,8 +44,8 @@
 }
 
 
-# trig ops
-#------------------------------------------------------------------------------
+// trig ops
+//------------------------------------------------------------------------------
 @test "math/trig" {
     expect_eq(pi, 3.1415926535897932384626433832795028841971693993751058)
     expect_eq(deg2rad(90), 1.57079637)
@@ -50,8 +61,8 @@
 }
 
 
-# math utilities
-#------------------------------------------------------------------------------
+// math utilities
+//------------------------------------------------------------------------------
 @test "math/utils" {
     expect_eq(sgn(-5), -1)
     expect_eq(sgn(6.7), 1)
@@ -77,12 +88,12 @@
     expect_eq(min(-5.7, -5.8), -5.8)
     expect_eq(max(5.7, 5.8), 5.8)
     expect_eq(max(-5.7, -5.8), -5.7)
-    expect_eq(mix(1, 3, 0.5), 2.0)                  # mix(a, b, ratio)
+    expect_eq(mix(1, 3, 0.5), 2.0)                  // mix(a, b, ratio)
     expect_eq(mix(0, 1, 0.25), 0.25)
     expect_eq(mix(-7, 3, 0.95), 2.5)
-    expect_eq(smoothstep(1, 2, 1.7), 0.784)         # smoothstep(a, b, x)
-    expect_eq(smootherstep(1, 2, 1.7), 0.83692)     # smootherstep(a, b, x)
-    expect_eq(clamp(3, 2, 4), 3)                    # clamp(x, low, high)
+    expect_eq(smoothstep(1, 2, 1.7), 0.784)         // smoothstep(a, b, x)
+    expect_eq(smootherstep(1, 2, 1.7), 0.83692)     // smootherstep(a, b, x)
+    expect_eq(clamp(3, 2, 4), 3)                    // clamp(x, low, high)
     expect_eq(clamp(1, 2, 4), 2)
     expect_eq(clamp(5, 2, 4), 4)
     expect_eq(clamp(-3, -4, -2), -3)

@@ -39,6 +39,15 @@ fn bool Parser.check(Parser* p, TokenKind kind) {
 
 
 //-----------------------------------------------------------------------------
+fn bool? Parser.match(Parser* p, TokenKind kind) {
+    if (p.is_at_end()) return false;
+    if (!p.check(kind)) return false;
+    p.advance()!;
+    return true;
+}
+
+
+//-----------------------------------------------------------------------------
 fn bool Parser.check_any(Parser* p, TokenKind... kinds) {
     foreach (k : kinds) {
         if (p.next.kind == k) return true;
@@ -103,7 +112,7 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
         StmtId id = p.statement()!;
         if (-1 == id) continue;
         StmtKind kind = ast.statements[(sz)id].kind;
-        if (kind == CONST || kind == VAR) global.push(id);
+        if (kind == CONST || kind == VAR_DECLARATION) global.push(id);
     }
 
     span.end = p.previous.span.end;
@@ -119,7 +128,7 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
 //-----------------------------------------------------------------------------
 fn StmtId? Parser.statement(Parser* p) {
 
-    if (p.check(EOL)) { p.advance()!; return -1; } // skip blank lines
+    if (p.match(EOL)!) return -1; // skip blank lines
     if (p.is_at_end()) return -1; // nothing to do
 
     // io::printfn("statement: %s", p.peek().kind);
@@ -127,7 +136,7 @@ fn StmtId? Parser.statement(Parser* p) {
     if (p.check(AT)) return p.handler_stmt()!;
     if (p.check(IDENTIFIER) && p.check_next(L_PAREN)) return p.call_stmt()!;
     // if (p.check(CONST)) return p.const_stmt()!;
-    // if (p.check(VAR)) return p.var_stmt()!;
+    if (p.check_any(TokenKind.VAR_BOOL, TokenKind.VAR_INT, TokenKind.VAR_FLOAT)) return p.var_declaration_stmt()!;
 
     return p.expr_stmt();
 }
@@ -234,15 +243,22 @@ fn StmtId? Parser.call_stmt(Parser* p) {
 
 
 //-----------------------------------------------------------------------------
-// fn void? Parser.var_stmt(Parser* p) {
-//     // io::printn("var_stmt");
-//     // format: var id = val
-//     p.advance()!; // consume var
-//     Token id = p.consume(IDENTIFIER, "expected identifier.")!;
-//     p.consume(EQUAL, "expected identifier.")!;
-//     ExprId expr = p.expression()!;
-//     p.consume_eol()!;
-// }
+fn StmtId? Parser.var_declaration_stmt(Parser* p) {
+    SourceSpan span = p.peek().span;
+    Token type = p.advance()!;
+    Token id = p.consume(IDENTIFIER, "expected identifier.")!;
+    ExprId expr = -1;
+    if (p.match(EQUAL)!) expr = p.expression()!;
+    span.end = p.ast.expressions[expr].span.end;
+    p.consume_eol()!;
+    
+    Statement stmt = {
+        .kind = VAR_DECLARATION,
+        .data = { .var_decl_stmt = { .type = type, .id = id, .expr = expr }},
+        .span = span,
+    };
+    return p.push_stmt(stmt);
+}
 
 
 //-----------------------------------------------------------------------------

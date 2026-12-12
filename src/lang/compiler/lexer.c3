@@ -29,13 +29,20 @@ struct Lexer {
 fn void? Lexer.init(Lexer* lex, Diagnostics* diagnostics, ByteBuffer buffer) {
     lex.diagnostics = diagnostics;
     lex.buffer = buffer;
+    lex.keywords["as"] = AS;
     lex.keywords["const"] = CONST;
     lex.keywords["pi"] = PI;
     lex.keywords["true"] = TRUE;
     lex.keywords["false"] = FALSE;
     lex.keywords["start"] = START;
     lex.keywords["stop"] = STOP;
-    lex.keywords["var"] = VAR;
+    lex.keywords["bool"] = VAR_BOOL;
+    lex.keywords["enum"] = VAR_ENUM;
+    lex.keywords["float"] = VAR_FLOAT;
+    lex.keywords["int"] = VAR_INT;
+    lex.keywords["list"] = VAR_LIST;
+    lex.keywords["obj"] = VAR_OBJ;
+    lex.keywords["var"] = VAR_VAR;
     lex.line = 1;
 }
 
@@ -97,17 +104,45 @@ fn char Lexer.peek_next(Lexer* lex) {
 //-----------------------------------------------------------------------------
 fn Token Lexer.new_token(Lexer* lex, TokenKind kind) {
     String text = (String)lex.buffer.bytes[lex.start..lex.current-1];
+    if (kind == FLOAT || kind == INTEGER) text = text.replace(mem, "_", ""); // don't save the underscores
     SourceSpan span = { lex.file, lex.line, lex.start, lex.current };
     return { kind, text, span };
 }
 
 
 //-----------------------------------------------------------------------------
-fn Token Lexer.decimal(Lexer* lex) {
+fn Token? Lexer.decimal(Lexer* lex) {
     // consume . and continue
     lex.advance();
-    while (is_digit(lex.peek())) { lex.advance(); }
+    lex.digits()!;
     return lex.new_token(FLOAT);
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Lexer.digits(Lexer* lex) {
+    while (!lex.is_at_end()) {
+        char c = lex.peek();
+        if (is_digit(c)) {
+            lex.advance();
+            continue;
+        }
+        if (c == '_') {
+            if (!is_digit(lex.peek_next())) {
+                SourceSpan span = {
+                    .file_id = lex.file,
+                    .line = lex.line,
+                    .start = lex.current,
+                    .end = lex.current + 1
+                };
+                lex.diagnostics.report_lexer_unexpected_character(span, c);
+                return SRC_ERROR~;
+            }
+            lex.advance();
+            continue;
+        }
+        break;
+    }
 }
 
 
@@ -129,9 +164,9 @@ fn Token Lexer.identifier(Lexer* lex) {
 
 
 //-----------------------------------------------------------------------------
-fn Token Lexer.number(Lexer* lex) {
-    while (is_digit(lex.peek())) { lex.advance(); }
-    if (lex.peek() == '.' && is_digit(lex.peek_next())) return lex.decimal();
+fn Token? Lexer.number(Lexer* lex) {
+    lex.digits()!;
+    if (lex.peek() == '.' && is_digit(lex.peek_next())) return lex.decimal()!;
     return lex.new_token(INTEGER);
 }
 
@@ -139,6 +174,47 @@ fn Token Lexer.number(Lexer* lex) {
 //-----------------------------------------------------------------------------
 fn bool is_whitespace(char c) {
     return c == ' ' || c == '\t' || c == '\r';
+}
+
+
+//-----------------------------------------------------------------------------
+fn Token? Lexer.scan_block_comment(Lexer* lex) {
+    bool saw_newline = false;
+    int newline_start = lex.current;
+    int comment_start = lex.start;
+    int comment_line = lex.line;
+
+    while (!lex.is_at_end()) {
+        char c = lex.advance();
+        if (c == '\n') {
+            saw_newline = true;
+            newline_start = lex.current - 1;
+            lex.line++;
+        }
+        if (c == '*' && lex.peek() == '/') {
+            lex.advance(); // consume slash
+            if (saw_newline) {
+                SourceSpan span = {
+                    .file_id = lex.file,
+                    .line = lex.line,
+                    .start = newline_start,
+                    .end = newline_start + 1
+                };
+                return { EOL, "\n", span };
+            }
+            lex.start = lex.current;
+            return lex.scan_token()!; // keep going after /* ... */ on the same line
+        }
+    }
+
+    SourceSpan span = {
+        .file_id = lex.file,
+        .line = comment_line,
+        .start = comment_start,
+        .end = lex.current
+    };    
+    lex.diagnostics.report_lexer_unexpected_end_of_file(span, "Did you forget a closing */?");
+    return SRC_ERROR~;
 }
 
 
@@ -192,7 +268,6 @@ fn Token? Lexer.scan_token(Lexer* lex) {
         case '+': return lex.new_token(PLUS);
         case '-': return lex.new_token(MINUS);
         case '*': return lex.new_token(STAR);
-        case '/': return lex.new_token(SLASH);
         case '^': return lex.new_token(HAT);
         case '%': return lex.new_token(PERCENT);
         case ';': return lex.new_token(EOL);
@@ -207,14 +282,25 @@ fn Token? Lexer.scan_token(Lexer* lex) {
         case '\n': 
             lex.line++;
             return lex.new_token(EOL);
-        case '#':
-            while (!lex.is_at_end() && c != '\n') { c = lex.advance(); }
-            return lex.new_token(EOL);
+        
+        case '/':
+            if (lex.match('/')) {
+                while (!lex.is_at_end() && lex.peek() != '\n') {
+                    lex.advance();
+                }
+                lex.start = lex.current;
+                return lex.scan_token()!;
+            }
+            if (lex.match('*')) {
+                return lex.scan_block_comment()!;
+            }
+            return lex.new_token(SLASH);
+
         case '"': return lex.scan_string();
 
         default:
             if (is_digit(c)) {
-                return lex.number();
+                return lex.number()!;
             }
             else if (is_alpha(c)) {
                 return lex.identifier();

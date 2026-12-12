@@ -20,7 +20,7 @@ enum StmtKind : int {
     HANDLER,
     IF,
     RETURN,
-    VAR,
+    VAR_DECLARATION,
     WHILE,
 }
 
@@ -65,7 +65,8 @@ struct StmtHandler {
     bool has_guard;
 }
 
-struct StmtVar {
+struct StmtVarDecl {
+    Token type;
     Token id;
     ExprId expr;
 }
@@ -82,7 +83,7 @@ union StmtData {
     StmtConst const_stmt;
     StmtExpr expr_stmt;
     StmtHandler handler_stmt;
-    StmtVar   var_stmt;
+    StmtVarDecl   var_decl_stmt;
     StmtWhile while_stmt;
 }
 
