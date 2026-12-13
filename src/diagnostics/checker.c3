@@ -4,6 +4,18 @@
 module punk;
 
 
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_type_not_basic(Diagnostics* self, SourceSpan span, TypeKind kind) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = CHECKER,
+        .span = span,
+        .message = string::format(mem, "type kind is not a basic type `%s`.", kind),
+    };
+    self.push(d);
+}
+
+
 
 //-----------------------------------------------------------------------------
 fn void Diagnostics.report_checker_unexpected_expression_kind(Diagnostics* self, Expression expr) {
@@ -55,15 +67,28 @@ fn void Diagnostics.report_checker_expected_type_expression(Diagnostics* self, S
 
 
 //-----------------------------------------------------------------------------
-fn void Diagnostics.report_checker_assignment_has_incompatable_types(Diagnostics* self, SourceSpan span, String name) {
+fn void Diagnostics.report_checker_assignment_has_incompatible_types(Diagnostics* self, SourceSpan span, String name) {
     Diagnostic d = {
         .severity = ERROR,
         .component = CHECKER,
         .span = span,
-        .message = string::format(mem, "asignment type is incompatable with target type `%s`.", name),
+        .message = string::format(mem, "asignment type is incompatible with target type `%s`.", name),
     };
     self.push(d);
 }
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_binary_has_incompatible_types(Diagnostics* self, SourceSpan span, String lhs_name, String rhs_name) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = CHECKER,
+        .span = span,
+        .message = string::format(mem, "binary operation has incompatible types `%s` and `%s`.", lhs_name, rhs_name),
+    };
+    self.push(d);
+}
+
 
 //-----------------------------------------------------------------------------
 fn void Diagnostics.report_checker_failed_to_get_symbol_ref(Diagnostics* self, SourceSpan span) {

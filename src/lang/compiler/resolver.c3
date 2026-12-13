@@ -39,20 +39,35 @@ fn void? Resolver.resolve(Resolver* self, Ast* ast, Diagnostics* diagnostics, St
 
     self.table.init();
     self.in_global = true;
+
+    // global block
     self.resolve_stmt(global_block)!;
 
-    // for (int s = 0; s < ast.statements.len(); s++) {
-    //     self.resolve_stmt(s)!;
-    // }
+    // handler blocks
+    for (int s = 0; s < ast.statements.len(); s++) {
+        if (ast.statements[s].kind == HANDLER) {
+            self.resolve_handler(s)!;
+        }
+    }
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Resolver.resolve_handler(Resolver* self, int idx) {
+    StmtHandler* stmt = &self.ast.statements[idx].data.handler_stmt;    
+    self.resolve_stmt(stmt.body)!;
 }
 
 
 //-----------------------------------------------------------------------------
 fn void? Resolver.resolve_stmt(Resolver* self, StmtId idx) {
     Statement* stmt = &self.ast.statements[idx];
+
     switch (stmt.kind) {
         case BLOCK: self.resolve_block(stmt.data.block_stmt)!;
-        case VAR_DECL_GROUP: self.resolve_var_decl_group(stmt.span, &stmt.data.var_decl_group_stmt)!;
+        case CALL: self.resolve_stmt_call(stmt.data.call_stmt)!;
+        case EXPRESSION: self.resolve_expr(stmt.data.expr_stmt.expr)!;
+        case VAR_DECL_GROUP: self.resolve_stmt_var_decl_group(stmt.span, &stmt.data.var_decl_group_stmt)!;
         default:
             self.diagnostics.report_resolver_unexpected_statement_kind(*stmt);
             return IR_ERROR~;
@@ -69,61 +84,38 @@ fn void? Resolver.resolve_block(Resolver* self, StmtBlock stmt) {
 
 
 //-----------------------------------------------------------------------------
-fn void? Resolver.resolve_expr(Resolver* self, ExprId idx) {
-    Expression* expr = &self.ast.expressions[idx];
-    expr.symbol_id = SYMBOL_INVALID;
+fn void? Resolver.resolve_stmt_call(Resolver* self, StmtCall stmt) {
+    // resolve symbol of function
     
-    switch (expr.kind) {
-        case BINARY: return self.resolve_expr_binary(expr.data.binary_expr)!;
-        case GROUP: return self.resolve_expr_group(expr.data.group_expr)!;
-        case LITERAL: return;
-        case PI: return;
-        case UNARY: return self.resolve_expr_unary(expr.data.unary_expr)!;
-        case VAR: return self.resolve_expr_var(idx)!;
-        default:
-            self.diagnostics.report_resolver_unexpected_expression_kind(*expr);
-            break;
-    }
-    return IR_ERROR~;
-}
-
-
-//-----------------------------------------------------------------------------
-fn void? Resolver.resolve_expr_binary(Resolver* self, ExprBinary expr) {
-    self.resolve_expr(expr.lhs)!;
-    self.resolve_expr(expr.rhs)!;
-}
-
-
-//-----------------------------------------------------------------------------
-fn void? Resolver.resolve_expr_group(Resolver* self, ExprGroup expr) {
-    self.resolve_expr(expr.expr)!;
-}
-
-
-//-----------------------------------------------------------------------------
-fn void? Resolver.resolve_expr_unary(Resolver* self, ExprUnary expr) {
-    self.resolve_expr(expr.rhs)!;
-}
-
-
-//-----------------------------------------------------------------------------
-fn void? Resolver.resolve_expr_var(Resolver* self, ExprId idx) {
-    Expression* expr = &self.ast.expressions[idx];
-    SourceSpan span = expr.span;
-    String name = expr.data.var_expr.id;
-
-    SymbolId id = self.table.lookup(name);
+    // does symbol exist
+    SymbolId id = self.table.lookup(stmt.id.text);
     if (id == SYMBOL_INVALID) {
-        self.diagnostics.report_resolver_failed_to_resolve_identifier(expr.span, name);
+        self.diagnostics.report_resolver_failed_to_resolve_identifier(stmt.id);
         return SRC_ERROR~;
     }
-    expr.symbol_id = id;    
+
+    // is it a function?
+    Symbol*? sym = self.table.get_symbol_by_ref(id);
+    if (catch err = sym) {
+        self.diagnostics.report_symbol_failed_to_get_symbol_ref(stmt.id);
+        return SRC_ERROR~;
+    }
+    if (sym.kind != FUNCTION && sym.kind != FUNCTION_NATIVE) {
+        self.diagnostics.report_symbol_symbol_is_not_callable(stmt.id);
+        return SRC_ERROR~;
+    }
+
+    stmt.symbol_id = id;
+    
+    // resolve symbols in arguments
+    foreach (a : stmt.args) {
+        self.resolve_expr(a)!;
+    }
 }
 
 
 //-----------------------------------------------------------------------------
-fn void? Resolver.resolve_var_decl_group(Resolver* self, SourceSpan span, StmtVarDeclGroup* stmt) {
+fn void? Resolver.resolve_stmt_var_decl_group(Resolver* self, SourceSpan span, StmtVarDeclGroup* stmt) {
     // resolve initializers
     foreach (e : stmt.exprs) {
         self.resolve_expr(e)!;
@@ -154,3 +146,74 @@ fn void? Resolver.resolve_var_decl_group(Resolver* self, SourceSpan span, StmtVa
         }
     }
 }
+
+
+//-----------------------------------------------------------------------------
+fn void? Resolver.resolve_expr(Resolver* self, ExprId idx) {
+    Expression* expr = &self.ast.expressions[idx];
+    
+    switch (expr.kind) {
+        case BINARY: return self.resolve_expr_binary(expr.data.binary_expr)!;
+        case CALL: return self.resolve_expr_call(expr.data.call_expr)!;
+        case GROUP: return self.resolve_expr(expr.data.group_expr.expr)!;
+        case LITERAL: return;
+        case PI: return;
+        case UNARY: return self.resolve_expr(expr.data.unary_expr.rhs)!;
+        case VAR: return self.resolve_expr_var(expr.data.var_expr)!;
+        default:
+            self.diagnostics.report_resolver_unexpected_expression_kind(*expr);
+            break;
+    }
+    return IR_ERROR~;
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Resolver.resolve_expr_binary(Resolver* self, ExprBinary expr) {
+    self.resolve_expr(expr.lhs)!;
+    self.resolve_expr(expr.rhs)!;
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Resolver.resolve_expr_call(Resolver* self, ExprCall expr) {
+    // resolve symbol of function
+    
+    // does symbol exist
+    SymbolId id = self.table.lookup(expr.id.text);
+    if (id == SYMBOL_INVALID) {
+        self.diagnostics.report_resolver_failed_to_resolve_identifier(expr.id);
+        return SRC_ERROR~;
+    }
+
+    // is it a function?
+    Symbol*? sym = self.table.get_symbol_by_ref(id);
+    if (catch err = sym) {
+        self.diagnostics.report_symbol_failed_to_get_symbol_ref(expr.id);
+        return SRC_ERROR~;
+    }
+    if (sym.kind != FUNCTION && sym.kind != FUNCTION_NATIVE) {
+        self.diagnostics.report_symbol_symbol_is_not_callable(expr.id);
+        return SRC_ERROR~;
+    }
+
+    expr.symbol_id = id;
+    
+    // resolve symbols in arguments
+    foreach (a : expr.args) {
+        self.resolve_expr(a)!;
+    }
+}
+
+
+
+//-----------------------------------------------------------------------------
+fn void? Resolver.resolve_expr_var(Resolver* self, ExprVar expr) {
+    SymbolId id = self.table.lookup(expr.id.text);
+    if (id == SYMBOL_INVALID) {
+        self.diagnostics.report_resolver_failed_to_resolve_identifier(expr.id);
+        return SRC_ERROR~;
+    }
+    expr.symbol_id = id;
+}
+

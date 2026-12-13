@@ -52,10 +52,10 @@ fn void TypeTable.destroy(TypeTable* self) {
 
 
 //-----------------------------------------------------------------------------
-fn TypeId? TypeTable.insert(TypeTable* self, Type type) {
+fn TypeId TypeTable.insert(TypeTable* self, Type type) {
     // check if already in table
     if (self.full_name_to_id.has_key(type.full_name)) {
-        return self.full_name_to_id.get(type.full_name)!;
+        return self.full_name_to_id.get(type.full_name)!!;
     }
 
     // io::printn(type);

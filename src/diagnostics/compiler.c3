@@ -77,12 +77,12 @@ fn void Diagnostics.report_compiler_unexpected_value_kind(Diagnostics* self, Tok
 
 
 //-----------------------------------------------------------------------------
-fn void Diagnostics.report_compiler_unknown_function_definition(Diagnostics* self, SourceSpan span, String id) {
+fn void Diagnostics.report_compiler_unknown_function_definition(Diagnostics* self, Token id) {
     Diagnostic d = {
         .severity = ERROR,
         .component = COMPILER,
-        .span = span,
-        .message = string::format(mem, "unknown function definition `%s`.", id),
+        .span = id.span,
+        .message = string::format(mem, "unknown function definition `%s`.", id.text),
     };
     self.push(d);
 }

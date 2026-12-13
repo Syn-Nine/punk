@@ -26,6 +26,7 @@ enum DiagnosticComponent {
     PARSER,
     PLATFORM,
     RESOLVER,
+    SYMBOL,
     VM,
 }
 

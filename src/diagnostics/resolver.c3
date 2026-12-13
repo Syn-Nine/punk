@@ -41,12 +41,12 @@ fn void Diagnostics.report_resolver_failed_to_declare_var(Diagnostics* self, Tok
 
 
 //-----------------------------------------------------------------------------
-fn void Diagnostics.report_resolver_failed_to_resolve_identifier(Diagnostics* self, SourceSpan span, String name) {
+fn void Diagnostics.report_resolver_failed_to_resolve_identifier(Diagnostics* self, Token id) {
     Diagnostic d = {
         .severity = ERROR,
         .component = RESOLVER,
-        .span = span,
-        .message = string::format(mem, "failed to resolve identifier `%s`.", name),
+        .span = id.span,
+        .message = string::format(mem, "failed to resolve identifier `%s`.", id.text),
     };
     self.push(d);
 }

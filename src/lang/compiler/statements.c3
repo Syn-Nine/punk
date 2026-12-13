@@ -11,8 +11,7 @@ alias StmtIdList = List{StmtId};
 enum StmtKind : int {
     BLOCK,
     BREAK,
-    CALL_NATIVE,
-    CALL_FN,
+    CALL,
     CONST,
     CONTINUE,
     EXPRESSION,
@@ -43,14 +42,10 @@ struct StmtBlock {
     StmtIdList body;
 }
 
-struct StmtCallNative {
-    String id;
-    ExprIdList params;
-}
-
-struct StmtConst {
+struct StmtCall {
     Token id;
-    ExprId expr;
+    ExprIdList args;
+    SymbolId symbol_id;
 }
 
 struct StmtExpr {
@@ -81,8 +76,7 @@ struct StmtWhile {
 
 union StmtData {
     StmtBlock block_stmt;
-    StmtCallNative call_native_stmt;
-    StmtConst const_stmt;
+    StmtCall call_stmt;
     StmtExpr expr_stmt;
     StmtHandler handler_stmt;
     StmtVarDeclGroup   var_decl_group_stmt;
@@ -93,6 +87,5 @@ struct Statement {
     StmtKind kind;
     StmtData data;
     SourceSpan span;
-    TypeId type_id;
 }
 

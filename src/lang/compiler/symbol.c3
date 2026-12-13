@@ -18,12 +18,14 @@ const ScopeId SCOPE_NONE = -1;
 //-----------------------------------------------------------------------------
 
 enum SymbolKind {
-    GLOBAL_VAR,
-    LOCAL_VAR,
-    // FUNCTION_PARAM,
-    // STATIC_VAR,
     CONSTANT,
     FUNCTION,
+    FUNCTION_NATIVE,
+    FUNCTION_PARAM,
+    GLOBAL_VAR,
+    HANDLER,
+    LOCAL_VAR,
+    STATIC_VAR,
 }
 
 enum SymbolDeclareStatus {

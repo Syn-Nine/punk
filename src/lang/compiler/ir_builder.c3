@@ -25,6 +25,7 @@ enum IrOp {
 
     STOP,
 
+    CALL,
     CALL_NATIVE,
 
     RET,
@@ -183,7 +184,7 @@ fn int IrBuilder.make_binary(IrBuilder* b, SourceSpan span, IrOp op, int lhs, in
 
 
 //-----------------------------------------------------------------------------
-fn int IrBuilder.make_call_native(IrBuilder* b, SourceSpan span, int id, List{int} params, bool is_expr) {
+fn int IrBuilder.make_call_native(IrBuilder* b, SourceSpan span, int id, List{int} args, bool is_expr) {
     // io::printfn("make_call_native: %d", id);
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
@@ -193,10 +194,10 @@ fn int IrBuilder.make_call_native(IrBuilder* b, SourceSpan span, int id, List{in
         fp.values.push({});
     }
     int op_start = (int)b.operands.len();
-    foreach (p : params) {
+    foreach (p : args) {
         b.operands.push(p);
     }
-    IrInst inst = { .op = CALL_NATIVE, .dst = dst, .src1 = id, .src2 = op_start, .src3 = (int)params.len(), .span = span };
+    IrInst inst = { .op = CALL_NATIVE, .dst = dst, .src1 = id, .src2 = op_start, .src3 = (int)args.len(), .span = span };
     bp.inst.push(inst);
     return dst;
 }

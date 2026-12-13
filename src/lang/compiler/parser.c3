@@ -40,20 +40,35 @@ fn bool Parser.check(Parser* p, TokenKind kind) {
 
 
 //-----------------------------------------------------------------------------
-fn bool? Parser.match(Parser* p, TokenKind kind) {
-    if (p.is_at_end()) return false;
-    if (!p.check(kind)) return false;
-    p.advance()!;
-    return true;
-}
-
-
-//-----------------------------------------------------------------------------
 fn bool Parser.check_any(Parser* p, TokenKind... kinds) {
     foreach (k : kinds) {
         if (p.next.kind == k) return true;
     }
     return false;
+}
+
+
+//-----------------------------------------------------------------------------
+fn bool Parser.check_any_basic_type(Parser* p) {
+    return p.check_any(
+        TokenKind.VAR_BOOL,
+        TokenKind.VAR_ENUM,
+        TokenKind.VAR_FLOAT,
+        TokenKind.VAR_INT,
+        TokenKind.VAR_LIST,
+        TokenKind.VAR_OBJ,
+        TokenKind.VAR_STRING,
+        TokenKind.VAR_VAR
+    );
+}
+        
+
+//-----------------------------------------------------------------------------
+fn bool? Parser.match(Parser* p, TokenKind kind) {
+    if (p.is_at_end()) return false;
+    if (!p.check(kind)) return false;
+    p.advance()!;
+    return true;
 }
 
 
@@ -137,16 +152,7 @@ fn StmtId? Parser.statement(Parser* p) {
     if (p.check(AT)) return p.handler_stmt()!;
     if (p.check(IDENTIFIER) && p.check_next(L_PAREN)) return p.call_stmt()!;
     // if (p.check(CONST)) return p.const_stmt()!;
-    if (p.check_any(
-        TokenKind.VAR_BOOL,
-        TokenKind.VAR_ENUM,
-        TokenKind.VAR_FLOAT,
-        TokenKind.VAR_INT,
-        TokenKind.VAR_LIST,
-        TokenKind.VAR_OBJ,
-        TokenKind.VAR_STRING,
-        TokenKind.VAR_VAR
-        )) return p.var_declaration_stmt()!;
+    if (p.check_any_basic_type()) return p.var_declaration_stmt()!;
 
     return p.expr_stmt();
 }
@@ -225,10 +231,10 @@ fn StmtId? Parser.handler_stmt(Parser* p) {
 fn StmtId? Parser.call_stmt(Parser* p) {
     Token id = p.advance()!;
     p.advance()!; // consume '('
-    ExprIdList params;
+    ExprIdList args;
     if (!p.check(R_PAREN)) {
         while (true) {
-            params.push(p.expression()!);
+            args.push(p.expression()!);
             if (p.check(R_PAREN)) break;
             p.consume(COMMA, "expected ',' after parameter.")!;
         }
@@ -237,8 +243,8 @@ fn StmtId? Parser.call_stmt(Parser* p) {
     p.consume(R_PAREN, "expected ')' after expression.")!;
     p.consume_eol()!;
     Statement stmt = {
-        .kind = CALL_NATIVE,
-        .data = { .call_native_stmt = { .id = id.text, .params = params } },
+        .kind = CALL,
+        .data = { .call_stmt = { .id = id, .args = args } },
         .span = id.span,
     };
     return p.push_stmt(stmt);
@@ -252,6 +258,7 @@ fn StmtId? Parser.call_stmt(Parser* p) {
 // }
 
 
+//-----------------------------------------------------------------------------
 fn ExprId? Parser.parse_type(Parser* p) {
 
     Token family = p.advance()!;
@@ -261,16 +268,7 @@ fn ExprId? Parser.parse_type(Parser* p) {
     full_name.append(family.text);
 
     if (p.match(LESS)!) {
-        if (!p.check_any(
-            TokenKind.VAR_BOOL,
-            TokenKind.VAR_ENUM,
-            TokenKind.VAR_FLOAT,
-            TokenKind.VAR_INT,
-            TokenKind.VAR_LIST,
-            TokenKind.VAR_OBJ,
-            TokenKind.VAR_STRING,
-            TokenKind.VAR_VAR
-            )) {
+        if (!p.check_any_basic_type()) {
             p.diagnostics.report_parser_consume_error(p.next.span, "expected child type.");
             return SRC_ERROR~;
         }
@@ -475,10 +473,10 @@ fn ExprId? Parser.primary(Parser* p) {
 fn ExprId? Parser.call_expr(Parser* p) {
     Token id = p.advance()!;
     p.advance()!; // consume '('
-    ExprIdList params;
+    ExprIdList args;
     if (!p.check(R_PAREN)) {
         while (true) {
-            params.push(p.expression()!);
+            args.push(p.expression()!);
             if (p.check(R_PAREN)) break;
             p.consume(COMMA, "expected ',' after parameter.")!;
         }
@@ -486,8 +484,8 @@ fn ExprId? Parser.call_expr(Parser* p) {
     
     p.consume(R_PAREN, "expected ')' after expression.")!;
     Expression expr = {
-        .kind = CALL_NATIVE,
-        .data = { .call_native_expr = { .id = id.text, .params = params } },
+        .kind = CALL,
+        .data = { .call_expr = { .id = id, .args = args } },
         .span = id.span,
     };
     return p.push_expr(expr);
@@ -499,7 +497,7 @@ fn ExprId? Parser.var_expr(Parser* p) {
     Token id = p.advance()!;
     Expression expr = {
         .kind = VAR,
-        .data = { .var_expr = { .id = id.text } },
+        .data = { .var_expr = { .id = id } },
         .span = id.span,
     };
     return p.push_expr(expr);

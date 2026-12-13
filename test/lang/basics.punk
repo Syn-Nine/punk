@@ -1,4 +1,4 @@
-int score = 5
+int score = 5 + 2
 // int s = 5.5
 
 float foo = score

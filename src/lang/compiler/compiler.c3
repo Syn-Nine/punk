@@ -163,7 +163,7 @@ fn void? stmt_codegen(Ast* ast, IrBuilder* b, int idx) {
     SourceSpan span = stmt.span;
     switch (stmt.kind) {
         case BLOCK: stmt_codegen_block(ast, b, stmt.data.block_stmt)!;
-        case CALL_NATIVE: stmt_codegen_call_native(ast, b,span,  stmt.data.call_native_stmt)!;
+        case CALL: stmt_codegen_call(ast, b,span,  stmt.data.call_stmt)!;
         case EXPRESSION: expr_codegen(ast, b, stmt.data.expr_stmt.expr)!;
         default:
             b.diagnostics.report_compiler_unexpected_statement_kind(*stmt);
@@ -181,14 +181,14 @@ fn void? stmt_codegen_block(Ast* ast, IrBuilder* b, StmtBlock stmt) {
 
 
 //-----------------------------------------------------------------------------
-fn void? stmt_codegen_call_native(Ast* ast, IrBuilder* b, SourceSpan span, StmtCallNative stmt) {
-    int? id = b.image.native_lookup.get(stmt.id);
+fn void? stmt_codegen_call(Ast* ast, IrBuilder* b, SourceSpan span, StmtCall stmt) {
+    int? id = b.image.native_lookup.get(stmt.id.text);
     if (catch err = id) {
-        b.diagnostics.report_compiler_unknown_function_definition(span, stmt.id);
+        b.diagnostics.report_compiler_unknown_function_definition(stmt.id);
         return IR_ERROR~;
     }
     List{int} values;
-    foreach (p : stmt.params) {
+    foreach (p : stmt.args) {
         values.push(expr_codegen(ast, b, p)!);
     }
     b.make_call_native(span, id, values, false);
@@ -203,7 +203,7 @@ fn int? expr_codegen(Ast* ast, IrBuilder* b, int idx) {
 
     switch (expr.kind) {
         case BINARY: return expr_codegen_binary(ast, b, span, expr.data.binary_expr)!;
-        case CALL_NATIVE: return expr_codegen_call_native(ast, b, span, expr.data.call_native_expr)!;
+        case CALL: return expr_codegen_call(ast, b, span, expr.data.call_expr)!;
         case GROUP: return expr_codegen_group(ast, b, expr.data.group_expr)!;
         case LITERAL: return expr_codegen_literal(ast, b, span, expr.data.literal_expr)!;
         // case LOGICAL: return expr_codegen_logical(ast, b, span, expr.data.logical_expr)!;
@@ -238,15 +238,15 @@ fn int? expr_codegen_binary(Ast* ast, IrBuilder* b, SourceSpan span, ExprBinary 
 
 
 //-----------------------------------------------------------------------------
-fn int? expr_codegen_call_native(Ast* ast, IrBuilder* b, SourceSpan span, ExprCallNative expr) {
-    int? id = b.image.native_lookup.get(expr.id);
+fn int? expr_codegen_call(Ast* ast, IrBuilder* b, SourceSpan span, ExprCall expr) {
+    int? id = b.image.native_lookup.get(expr.id.text);
     if (catch err = id) {
-        b.diagnostics.report_compiler_unknown_function_definition(span, expr.id);
+        b.diagnostics.report_compiler_unknown_function_definition(expr.id);
         return IR_ERROR~;
     }
 
     List{int} values;
-    foreach (p : expr.params) {
+    foreach (p : expr.args) {
         values.push(expr_codegen(ast, b, p)!);
     }
     return b.make_call_native(span, id, values, true);
