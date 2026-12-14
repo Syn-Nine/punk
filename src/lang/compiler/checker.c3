@@ -11,11 +11,25 @@ import std::collections;
 //-----------------------------------------------------------------------------
 
 
+struct BasicTypeIds {
+    TypeId type_bool;
+    TypeId type_enum;
+    TypeId type_float;
+    TypeId type_int;
+    TypeId type_string;
+    TypeId type_var;
+    TypeId type_numeric;
+}
+
+
 struct Checker {
     Ast* ast;
     Diagnostics* diagnostics;
     SymbolTable* symbols;
+    ProgramImage* image;
     TypeTable table;
+    BasicTypeIds basic_types;
+    SignatureTable signatures;
 }
 
 
@@ -32,10 +46,74 @@ fn void Checker.destroy(Checker* self) {
 
 
 //-----------------------------------------------------------------------------
-fn void? Checker.check(Checker* self, Ast* ast, Diagnostics* diagnostics, Resolver* resolver, StmtId global_block) {
-    self.ast = ast;
+fn void Checker.init(Checker* self, Diagnostics* diagnostics, SymbolTable* symbols) {
+    
     self.diagnostics = diagnostics;
-    self.symbols = &resolver.table;
+    self.symbols = symbols;
+    
+
+    // init basic reusable types
+    
+    // bool
+    self.basic_types.type_bool = self.table.insert({
+        .kind = BOOL,
+        .name = "bool",
+        .full_name = "bool",
+        .child_kind = INVALID,
+        .child_id = TYPE_INVALID,
+    });
+
+    // enum
+    self.basic_types.type_enum = self.table.insert({
+        .kind = ENUM,
+        .name = "enum",
+        .full_name = "enum",
+        .child_kind = INVALID,
+        .child_id = TYPE_INVALID,
+    });
+
+    // float
+    self.basic_types.type_float = self.table.insert({
+        .kind = FLOAT,
+        .name = "float",
+        .full_name = "float",
+        .child_kind = INVALID,
+        .child_id = TYPE_INVALID,
+    });
+
+    // int
+    self.basic_types.type_int = self.table.insert({
+        .kind = INT,
+        .name = "int",
+        .full_name = "int",
+        .child_kind = INVALID,
+        .child_id = TYPE_INVALID,
+    });
+
+    // string
+    self.basic_types.type_string = self.table.insert({
+        .kind = STRING,
+        .name = "string",
+        .full_name = "string",
+        .child_kind = INVALID,
+        .child_id = TYPE_INVALID,
+    });
+
+    // numeric
+    self.basic_types.type_numeric = self.table.insert({
+        .kind = NUMERIC,
+        .name = "numeric",
+        .full_name = "numeric",
+        .child_kind = INVALID,
+        .child_id = TYPE_INVALID,
+    });
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Checker.check(Checker* self, Ast* ast, ProgramImage* image, StmtId global_block) {
+    self.ast = ast;
+    self.image = image;
 
     self.diagnostics.info("Checking Type Compatability");
 
@@ -80,7 +158,13 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
 
     switch (stmt.kind) {
         case BLOCK: self.check_block(stmt.data.block_stmt)!;
-        // case CALL: self.check_stmt_call(idx)!;
+        case CALL: self.check_call(
+            stmt.span,
+            stmt.data.call_stmt.id,
+            stmt.data.call_stmt.symbol_id,
+            stmt.data.call_stmt.args,
+            false
+        )!;
         case EXPRESSION: self.check_expr(stmt.data.expr_stmt.expr)!;
         case VAR_DECL_GROUP: self.check_var_decl_group(idx)!;
         default:
@@ -99,38 +183,55 @@ fn void? Checker.check_block(Checker* self, StmtBlock stmt) {
 
 
 //-----------------------------------------------------------------------------
-// fn void? Checker.check_stmt_call(Checker* self, StmtId idx) {
-//     // check symbol of function
-//     Statement* stmt = &self.ast.statements[idx];
-//     StmtCall* call_stmt = &stmt.data.call_stmt;
-//     String name = call_stmt.id.text;
-//     SourceSpan span = call_stmt.id.span;
-
-//     // does symbol exist
-//     SymbolId id = self.table.lookup(name);
-//     if (id == SYMBOL_INVALID) {
-//         self.diagnostics.report_checker_failed_to_check_identifier(span, name);
-//         return SRC_ERROR~;
-//     }
-
-//     // is it a function?
-//     Symbol*? sym = self.table.get_symbol_by_ref(id);
-//     if (catch err = sym) {
-//         self.diagnostics.report_symbol_failed_to_get_symbol_ref(span);
-//         return SRC_ERROR~;
-//     }
-//     if (sym.kind != FUNCTION && sym.kind != FUNCTION_NATIVE) {
-//         self.diagnostics.report_symbol_symbol_is_not_callable(span, name);
-//         return SRC_ERROR~;
-//     }
-
-//     stmt.symbol_id = id;
+fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, SymbolId callee_id, ExprIdList args, bool has_return) {
     
-//     // check symbols in arguments
-//     foreach (a : call_stmt.args) {
-//         self.check_expr(a)!;
-//     }
-// }
+    // is it a function?
+    Symbol*? sym = self.symbols.get_symbol_by_ref(callee_id);
+    if (catch err = sym) {
+        self.diagnostics.report_symbol_failed_to_get_symbol_ref(callee);
+        return SRC_ERROR~;
+    }
+    if (sym.kind != FUNCTION && sym.kind != FUNCTION_NATIVE) {
+        self.diagnostics.report_symbol_symbol_is_not_callable(callee);
+        return SRC_ERROR~;
+    }
+    
+    // does it have a valid signature
+    if (sym.sig_id == SIGNATURE_INVALID) {
+        self.diagnostics.report_checker_missing_signature(callee);
+        return SRC_ERROR~;
+    }
+
+    Signature sig = self.signatures.sigs[sym.sig_id];
+    int count = (int)args.len();
+
+    // check param count
+    if (count < sig.param_count || (count > sig.param_count && !sig.has_varargs)) {
+        self.diagnostics.report_checker_parameter_count_mismatch(span, callee);
+        return SRC_ERROR~;
+    }
+
+    // make sure function has a return type
+    if (has_return && sig.result_type == TYPE_INVALID) {
+        self.diagnostics.report_checker_function_has_no_return_type(callee);
+        return SRC_ERROR~;
+    }
+
+    // check symbols in arguments
+    foreach (i, arg : args) {
+        TypeId found = self.check_expr(arg)!;
+        if (i > sig.param_count) continue;
+
+        TypeId expected = self.signatures.params[sig.param_start + i];
+        if (!self.can_coerce(found, expected)) {
+            self.diagnostics.report_checker_expected_argument_type(
+                self.ast.expressions[arg].span,
+                self.table.types[expected].name);
+        }
+    }
+    
+    return sig.result_type;
+}
 
 
 
@@ -172,10 +273,16 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx) {
     
     switch (expr.kind) {
         case BINARY: type_id = self.check_expr_binary(span, expr.data.binary_expr)!;
-        // case CALL: type_id = self.check_expr_call(idx)!;
+        case CALL: return self.check_call(
+            span,
+            expr.data.call_expr.id,
+            expr.data.call_expr.symbol_id,
+            expr.data.call_expr.args,
+            true
+        )!;
         case GROUP: type_id = self.check_expr(expr.data.group_expr.expr)!;
         case LITERAL: type_id = self.check_expr_literal(expr.data.literal_expr)!;
-        case PI: type_id = self.make_basic_type(span, FLOAT)!;
+        case PI: type_id = self.basic_types.type_float;
         case UNARY: type_id = self.check_expr(expr.data.unary_expr.rhs)!;
         case VAR: type_id = self.check_expr_var(expr.data.var_expr)!;
         case TYPE: type_id = self.check_expr_type(span, expr.data.type_expr)!;
@@ -193,78 +300,39 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx) {
 fn TypeId? Checker.check_expr_binary(Checker* self, SourceSpan span, ExprBinary expr) {
     TypeId lhs_id = self.check_expr(expr.lhs)!;
     TypeId rhs_id = self.check_expr(expr.rhs)!;
-    TypeKind kind = INVALID;
 
     Type* lhs = &self.table.types[lhs_id];
     Type* rhs = &self.table.types[rhs_id];
 
-    if (lhs.kind == INT && rhs.kind == INT) kind = INT;
-    if ((lhs.kind == INT && rhs.kind == FLOAT) ||
-        (lhs.kind == FLOAT && rhs.kind == INT)) kind = FLOAT;
-    if (lhs.kind == STRING && rhs.kind == STRING) kind = STRING;
-
-    if (kind == INVALID) {
-        self.diagnostics.report_checker_binary_has_incompatible_types(span, lhs.full_name, rhs.full_name);
-        return SRC_ERROR~;
+    if (lhs.kind == INT && rhs.kind == INT) {
+        return self.basic_types.type_int;
+    }
+    if ((lhs.kind == INT && rhs.kind == FLOAT) || (lhs.kind == FLOAT && rhs.kind == INT)) {
+        return self.basic_types.type_float;
+    }
+    if (lhs.kind == STRING && rhs.kind == STRING) {
+        return self.basic_types.type_string;
     }
 
-    return self.make_basic_type(span, kind);
+    self.diagnostics.report_checker_binary_has_incompatible_types(span, lhs.full_name, rhs.full_name);
+    return SRC_ERROR~;
 }
-
-
-
-//-----------------------------------------------------------------------------
-// fn void? Checker.check_expr_call(Checker* self, ExprId idx) {
-//     // check symbol of function
-//     Expression* expr = &self.ast.expressions[idx];
-//     ExprCall* call_expr = &expr.data.call_expr;
-//     String name = call_expr.id.text;
-//     SourceSpan span = call_expr.id.span;
-
-//     // does symbol exist
-//     SymbolId id = self.table.lookup(name);
-//     if (id == SYMBOL_INVALID) {
-//         self.diagnostics.report_checker_failed_to_check_identifier(span, name);
-//         return SRC_ERROR~;
-//     }
-
-//     // is it a function?
-//     Symbol*? sym = self.table.get_symbol_by_ref(id);
-//     if (catch err = sym) {
-//         self.diagnostics.report_symbol_failed_to_get_symbol_ref(span);
-//         return SRC_ERROR~;
-//     }
-//     if (sym.kind != FUNCTION && sym.kind != FUNCTION_NATIVE) {
-//         self.diagnostics.report_symbol_symbol_is_not_callable(span, name);
-//         return SRC_ERROR~;
-//     }
-
-//     expr.symbol_id = id;
-    
-//     // check symbols in arguments
-//     foreach (a : call_expr.args) {
-//         self.check_expr(a)!;
-//     }
-// }
 
 
 //-----------------------------------------------------------------------------
 fn TypeId? Checker.check_expr_literal(Checker* self, ExprLiteral expr) {
-    
-    TypeKind kind;
     switch (expr.value.kind) {
         case FALSE: nextcase;
-        case TRUE: kind = BOOL;
-        case ENUM: kind = ENUM;
-        case FLOAT: kind = FLOAT;
-        case INTEGER: kind = INT;
-        case STRING: kind = STRING;
+        case TRUE: return self.basic_types.type_bool;
+        case ENUM: return self.basic_types.type_enum;
+        case FLOAT: return self.basic_types.type_float;
+        case INTEGER: return self.basic_types.type_int;
+        case STRING: return self.basic_types.type_string;
         default:
             self.diagnostics.report_checker_type_not_recognized(expr.value);
-            return SRC_ERROR~;
+            break;
     }
-
-    return self.make_basic_type(expr.value.span, kind);
+    return SRC_ERROR~;
 }
 
 
@@ -294,7 +362,6 @@ fn TypeId? Checker.check_expr_type(Checker* self, SourceSpan span, ExprType expr
         .full_name = expr.full_name,
         .child_id = TYPE_INVALID,
         .child_kind = INVALID,
-        .span = span,
     };
 
     if (expr.child != EXPR_INVALID) {
@@ -318,7 +385,8 @@ fn TypeId? Checker.check_expr_var(Checker* self, ExprVar expr) {
     if (catch err = sym) {
         self.diagnostics.report_symbol_failed_to_get_symbol_ref(expr.id);
         return SRC_ERROR~;
-    }    
+    }
+    io::printn(sym.name);
     return sym.type_id;
 }
 
@@ -330,34 +398,10 @@ fn bool Checker.can_coerce(Checker* self, TypeId src_id, TypeId dst_id) {
 
     if (src.full_name == dst.full_name) return true;
     if (src.kind == INT && dst.kind == FLOAT) return true;
+    if (src.kind == INT && dst.kind == NUMERIC) return true;
+    if (src.kind == FLOAT && dst.kind == NUMERIC) return true;
     if (dst.kind == VAR) return true;
 
     return false;
 }
 
-
-//-----------------------------------------------------------------------------
-fn TypeId? Checker.make_basic_type(Checker* self, SourceSpan span, TypeKind kind) {
-
-    String name;
-    switch (kind) {
-        case BOOL: name = "bool";
-        case ENUM: name = "enum";
-        case FLOAT: name = "float";
-        case INT: name = "int";
-        case STRING: name = "string";
-        default:
-            self.diagnostics.report_checker_type_not_basic(span, kind);
-            return SRC_ERROR~;
-    }
-
-    Type type = {
-        .kind = kind,
-        .name = name,
-        .full_name = name,
-        .child_id = TYPE_INVALID,
-        .child_kind = INVALID,
-        .span = span,
-    };
-    return self.table.insert(type);
-}

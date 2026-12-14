@@ -13,12 +13,12 @@ struct Cart {
 fn void? Cart.compile(Cart* self) {
     // allocate and init the program image
     self.image = mem::new(ProgramImage);
-    self.image.diagnostics = self.diagnostics;
+    self.image.init(self.diagnostics);
 
     // compile the image using the cart file buffer
     Compiler compiler; defer compiler.destroy();
-    compiler.diagnostics = self.diagnostics;
-    compiler.compile(self.image, self.file_bytes)!;
+    compiler.init(self.diagnostics, self.image);
+    compiler.compile(self.file_bytes)!;
 }
 
 

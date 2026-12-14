@@ -91,6 +91,7 @@ struct IrBuilder {
     List{IrValue} statics;
     ProgramImage* image;
     Diagnostics* diagnostics;
+    SymbolTable* symbols;
     int block_ptr;
     int func_ptr;
 }
@@ -101,8 +102,9 @@ struct IrBuilder {
 //-----------------------------------------------------------------------------
 
 //-----------------------------------------------------------------------------
-fn void IrBuilder.init(IrBuilder* self, Diagnostics* diagnostics, ProgramImage* image) {
+fn void IrBuilder.init(IrBuilder* self, Diagnostics* diagnostics, SymbolTable* symbols, ProgramImage* image) {
     self.diagnostics = diagnostics;
+    self.symbols = symbols;
     self.image = image;
 }
     

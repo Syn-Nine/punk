@@ -15,6 +15,7 @@ const TypeId TYPE_INVALID = -1;
 
 enum TypeKind {
     BOOL, ENUM, FLOAT, INT, LIST, OBJ, STRING, VAR,
+    NUMERIC,
     INVALID,
 }
 
@@ -30,7 +31,6 @@ struct Type {
     TypeKind kind;
     TypeKind child_kind;
     TypeId child_id;
-    SourceSpan span;
 }
 
 struct TypeTable {
@@ -66,3 +66,4 @@ fn TypeId TypeTable.insert(TypeTable* self, Type type) {
     self.full_name_to_id.set(type.full_name, id);
     return id;
 }
+

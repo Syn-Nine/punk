@@ -70,6 +70,7 @@ struct VmFunction {
     int param_count;
 }
 
+
 struct ProgramImage {
     List{VmInst} code;
     List{VmValue} statics;
@@ -78,6 +79,7 @@ struct ProgramImage {
     HashMap{String,int} func_lookup;
     HashMap{String,int} native_lookup;
     Diagnostics* diagnostics;
+    SymbolTable* symbols;
 }
 
 
@@ -141,24 +143,31 @@ fn void? ProgramImage.dump(ProgramImage* image) {
 
 
 //-----------------------------------------------------------------------------
-fn void ProgramImage.destroy(ProgramImage* image) {
-    image.code.free();
-    image.statics.free();
-    image.functions.free();
-    image.native_funcs.free();
-    image.native_lookup.free();
+fn void ProgramImage.destroy(ProgramImage* self) {
+    self.code.free();
+    self.statics.free();
+    self.functions.free();
+    self.native_funcs.free();
+    self.native_lookup.free();
 }
 
 
 //-----------------------------------------------------------------------------
-fn void ProgramImage.register_native(ProgramImage* image, String name, int min_param_count, NativeFnPtr func, bool has_return) {
-    int id = (int)image.native_funcs.len();
-    NativeFn new_func = {
-        .name = name,
-        .min_param_count = min_param_count,
-        .func = func,
-        .has_return = has_return,
-    };
-    image.native_funcs.push(new_func);
-    image.native_lookup.set(name, id);
+fn void ProgramImage.init(ProgramImage* self, Diagnostics* diagnostics) {
+    self.diagnostics = diagnostics;
+}
+
+
+//-----------------------------------------------------------------------------
+fn void ProgramImage.register_native(ProgramImage* self, String name, SignatureId sig_id, NativeFnPtr func) {
+    FuncId idx = (int)self.native_funcs.len();
+    self.native_funcs.push({ name, sig_id, func });
+    self.native_lookup.set(name, idx);
+    self.symbols.declare(
+        name,
+        FUNCTION_NATIVE,
+        {},
+        idx,
+        sig_id
+    );
 }

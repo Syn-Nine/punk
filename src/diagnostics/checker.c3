@@ -91,12 +91,60 @@ fn void Diagnostics.report_checker_binary_has_incompatible_types(Diagnostics* se
 
 
 //-----------------------------------------------------------------------------
-fn void Diagnostics.report_checker_failed_to_get_symbol_ref(Diagnostics* self, SourceSpan span) {
+fn void Diagnostics.report_checker_failed_to_check_identifier(Diagnostics* self, Token id) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = CHECKER,
+        .span = id.span,
+        .message = string::format(mem, "failed to check identifier `%s`.", id.text),
+    };
+    self.push(d);
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_missing_signature(Diagnostics* self, Token id) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = CHECKER,
+        .span = id.span,
+        .message = string::format(mem, "missing function signature for `%s`", id.text),
+    };
+    self.push(d);
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_parameter_count_mismatch(Diagnostics* self, SourceSpan span, Token id) {
     Diagnostic d = {
         .severity = ERROR,
         .component = CHECKER,
         .span = span,
-        .message = string::format(mem, "failed to get symbol reference."),
+        .message = string::format(mem, "parameter count mismatch for function `%s`", id.text),
+    };
+    self.push(d);
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_function_has_no_return_type(Diagnostics* self, Token id) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = CHECKER,
+        .span = id.span,
+        .message = string::format(mem, "function `%s` has no return type", id.text),
+    };
+    self.push(d);
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_expected_argument_type(Diagnostics* self, SourceSpan span, String name) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = CHECKER,
+        .span = span,
+        .message = string::format(mem, "expected argument type `%s`.", name),
     };
     self.push(d);
 }

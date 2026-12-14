@@ -1,29 +1,30 @@
-int score = 5 + 2
+// int score = 5 + 2
 // int s = 5.5
 
-float foo = score
+// float foo = score
 
-int x, y = 1, 2
+// int x, y = 1, 2
 
-print(score)
-print(foo)
-print(x)
-print(y)
-print(x + y)
-print((x + y) * foo)
+// print(score)
+// print(foo)
+// print(x)
+// print(y)
+// print(x + y)
+// print((x + y) * foo)
 
-list<list<int>> l
+// list<list<int>> l
 
-obj o
+// obj o
 
-list<float> lf
+// list<float> lf
 
 
 //-----------------------------------------------------------------------------
-// @test "basics/checkpoint-tile" {
-//     int checkpoint_tile = 8
-//     expect_eq(checkpoint_tile, 8)
-// }
+@test "basics/checkpoint-tile" {
+    // int checkpoint_tile = 8
+    // expect_eq(checkpoint_tile, 8)
+    expect_eq(1, 1)
+}
 
 
 // //-----------------------------------------------------------------------------

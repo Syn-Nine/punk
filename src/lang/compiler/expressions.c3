@@ -81,7 +81,7 @@ struct Expression {
     ExprKind kind;
     ExprData data;
     SourceSpan span;
-    TypeId    type_id;
+    TypeId type_id;
 }
 
 

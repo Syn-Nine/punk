@@ -4,21 +4,34 @@
 module punk;
 import std::io;
 
+struct BcBuilder {
+    IrBuilder* ir;
+    ProgramImage* image;
+    Diagnostics* diagnostics;
+}
+
 
 //-----------------------------------------------------------------------------
-fn void? bc_codegen(IrBuilder* b, ProgramImage* image) {
-    b.diagnostics.info("Generating Bytecode Image");
+fn void BcBuilder.init(BcBuilder* self, Diagnostics* diagnostics, IrBuilder* ir, ProgramImage* image) {
+    self.ir = ir;
+    self.image = image;
+    self.diagnostics = diagnostics;
+}
+
+//-----------------------------------------------------------------------------
+fn void? BcBuilder.codegen(BcBuilder* self) {
+    self.diagnostics.info("Generating Bytecode Image");
 
     // load static values
-    for (int i = 0; i < b.statics.len(); i++) {
-        IrValue* src = &b.statics[i];
+    for (int i = 0; i < self.ir.statics.len(); i++) {
+        IrValue* src = &self.ir.statics[i];
         if (src.kind == INT) {
-            image.statics.push({
+            self.image.statics.push({
                 .kind = INT,
                 .data = { .ival = src.data.ival }
             });
         } else if (src.kind == FLOAT) {
-            image.statics.push({
+            self.image.statics.push({
                 .kind = FLOAT,
                 .data = { .fval = src.data.fval }
             });
@@ -26,37 +39,36 @@ fn void? bc_codegen(IrBuilder* b, ProgramImage* image) {
     }
 
     // gen functions
-    for (int i = 0; i < b.funcs.len(); i++) {
-        image.func_lookup.set(b.funcs[i].name, i);
-        bc_codegen_func(b, image, i)!;
+    foreach (i, f : self.ir.funcs) {
+        self.image.func_lookup.set(f.name, (int)i);
+        self.codegen_func((int)i)!;
     }
     
 }
 
 
 //-----------------------------------------------------------------------------
-fn void? bc_codegen_func(IrBuilder* b, ProgramImage* image, int ftn) {
+fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
     VmFunction func = {
-        .name = b.funcs[ftn].name,
-        .code_start = (int)image.code.len(),
-        .register_count = (int)b.funcs[ftn].values.len(),
+        .name = self.ir.funcs[ftn].name,
+        .code_start = (int)self.image.code.len(),
+        .register_count = (int)self.ir.funcs[ftn].values.len(),
         .param_count = 0
     };
 
-    for (int i = 0; i < b.funcs[ftn].block_ptrs.len(); i++) {
-        int bidx = b.funcs[ftn].block_ptrs[i];
-        bc_codegen_block(b, image, ftn, bidx)!;
+    foreach (bidx : self.ir.funcs[ftn].block_ptrs) {
+        self.codegen_block(ftn, bidx)!;
     }
     
-    func.code_count = (int)image.code.len() - func.code_start;
-    image.functions.push(func);
+    func.code_count = (int)self.image.code.len() - func.code_start;
+    self.image.functions.push(func);
 }
 
 
 //-----------------------------------------------------------------------------
-fn void? bc_codegen_block(IrBuilder* b, ProgramImage* image, int ftn, int bidx) {
+fn void? BcBuilder.codegen_block(BcBuilder* self, int ftn, int bidx) {
 
-    foreach (ir_inst : b.blocks[bidx].inst) {
+    foreach (ir_inst : self.ir.blocks[bidx].inst) {
         VmInst vm_inst = {
             .dst = ir_inst.dst,
             .src1 = ir_inst.src1,
@@ -83,20 +95,20 @@ fn void? bc_codegen_block(IrBuilder* b, ProgramImage* image, int ftn, int bidx) 
             //
             case CALL_NATIVE:
                 // make mov instructions
-                int start_addr = b.funcs[ftn].next_addr();
+                int start_addr = self.ir.funcs[ftn].next_addr();
                 int count = ir_inst.src3;
                 for (int i = 0; i < count; i++) {
                     sz operidx = (sz)(ir_inst.src2 + i);
-                    sz validx = b.operands[operidx];
-                    IrValue v = b.funcs[ftn].values[validx]; // clone contents
-                    b.funcs[ftn].values.push(v); // allocate register
+                    sz validx = self.ir.operands[operidx];
+                    IrValue v = self.ir.funcs[ftn].values[validx]; // clone contents
+                    self.ir.funcs[ftn].values.push(v); // allocate register
                     VmInst mov_inst = {
                         .op = MOV,
                         .dst = start_addr + i,
-                        .src1 = b.operands[operidx],
+                        .src1 = self.ir.operands[operidx],
                         .span = ir_inst.span
                     };
-                    image.code.push(mov_inst);
+                    self.image.code.push(mov_inst);
                 }
                 vm_inst.op = CALL_NATIVE;
                 vm_inst.src1 = ir_inst.src1;
@@ -108,11 +120,11 @@ fn void? bc_codegen_block(IrBuilder* b, ProgramImage* image, int ftn, int bidx) 
             case RET_VOID: vm_inst.op = RET_VOID;
             //
             default:
-                b.diagnostics.report_bcbuilder_unknown_instruction({}, ir_inst.op);
+                self.diagnostics.report_bcbuilder_unknown_instruction({}, ir_inst.op);
                 return IR_ERROR~;
         }
 
-        image.code.push(vm_inst);
+        self.image.code.push(vm_inst);
     }
 }
 

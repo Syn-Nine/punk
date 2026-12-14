@@ -107,7 +107,7 @@ fn void? Vm.execute(Vm* vm) {
                     ];
 
                 NativeFn* native = &vm.image.native_funcs[inst.src1];
-                VmValue result = native.func(vm, args);
+                VmValue result = native.func(vm, &args);
                 if (inst.dst > -1) *vm.reg(inst.dst)! = result;
 
             //---------------------------------------------

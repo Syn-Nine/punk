@@ -2,6 +2,7 @@
 // compiler symbols and lexical scopes
 //-----------------------------------------------------------------------------
 module punk;
+import std::io;
 import std::collections;
 
 alias SymbolId = int;
@@ -48,6 +49,8 @@ struct Symbol {
     SourceSpan declare_span;
     ScopeId scope;
     TypeId type_id;
+    FuncId func_id;
+    SignatureId sig_id;
     // int ast_declaration;
     // int storage_id;
 }
@@ -138,10 +141,10 @@ fn SymbolDeclareResult SymbolTable.declare(
     String name,
     SymbolKind kind,
     SourceSpan declare_span,
-    // int ast_declaration = AST_DECLARATION_NONE
+    FuncId function_id = FUNC_INVALID,
+    SignatureId sig_id = SIGNATURE_INVALID,
     )
 {
-
     bool redeclared = false;
     
     // check for shadowing const or function
@@ -182,7 +185,11 @@ fn SymbolDeclareResult SymbolTable.declare(
         .declare_span = declare_span,
         .scope = self.current,
         .type_id = TYPE_INVALID,
+        .func_id = function_id,
+        .sig_id = sig_id,
     });
+    
+    // io::printfn("symbol declare: %s, %d", name, id);
     
     scope.declarations.set(name, id); // overwrite on redeclaration
 
@@ -204,6 +211,7 @@ fn SymbolDeclareResult SymbolTable.declare(
 
 //-----------------------------------------------------------------------------
 fn SymbolId SymbolTable.lookup(SymbolTable* self, String name) {
+    // io::printfn("symbol lookup: %s", name);
     ScopeId scope = self.current;
     // recursive lookup
     while (scope != SCOPE_NONE) {

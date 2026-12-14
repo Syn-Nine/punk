@@ -13,6 +13,7 @@ import std::io;
 struct Resolver {
     Ast* ast;
     Diagnostics* diagnostics;
+    ProgramImage* image;
     SymbolTable table;
     bool in_global;
 }
@@ -31,13 +32,19 @@ fn void Resolver.destroy(Resolver* self) {
 
 
 //-----------------------------------------------------------------------------
-fn void? Resolver.resolve(Resolver* self, Ast* ast, Diagnostics* diagnostics, StmtId global_block) {
-    self.ast = ast;
+fn void Resolver.init(Resolver* self, Diagnostics* diagnostics) {
     self.diagnostics = diagnostics;
+    self.table.init();
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Resolver.resolve(Resolver* self, Ast* ast, ProgramImage* image, StmtId global_block) {
+    self.ast = ast;
+    self.image = image;
 
     self.diagnostics.info("Resolving Symbols");
 
-    self.table.init();
     self.in_global = true;
 
     // global block
@@ -65,7 +72,7 @@ fn void? Resolver.resolve_stmt(Resolver* self, StmtId idx) {
 
     switch (stmt.kind) {
         case BLOCK: self.resolve_block(stmt.data.block_stmt)!;
-        case CALL: self.resolve_stmt_call(stmt.data.call_stmt)!;
+        case CALL: self.resolve_call(stmt.data.call_stmt.id, stmt.data.call_stmt.args, &stmt.data.call_stmt.symbol_id)!;
         case EXPRESSION: self.resolve_expr(stmt.data.expr_stmt.expr)!;
         case VAR_DECL_GROUP: self.resolve_stmt_var_decl_group(stmt.span, &stmt.data.var_decl_group_stmt)!;
         default:
@@ -84,31 +91,31 @@ fn void? Resolver.resolve_block(Resolver* self, StmtBlock stmt) {
 
 
 //-----------------------------------------------------------------------------
-fn void? Resolver.resolve_stmt_call(Resolver* self, StmtCall stmt) {
+fn void? Resolver.resolve_call(Resolver* self, Token name, ExprIdList args, SymbolId* sym_id) {
     // resolve symbol of function
     
     // does symbol exist
-    SymbolId id = self.table.lookup(stmt.id.text);
+    SymbolId id = self.table.lookup(name.text);
     if (id == SYMBOL_INVALID) {
-        self.diagnostics.report_resolver_failed_to_resolve_identifier(stmt.id);
+        self.diagnostics.report_resolver_failed_to_resolve_identifier(name);
         return SRC_ERROR~;
     }
 
     // is it a function?
     Symbol*? sym = self.table.get_symbol_by_ref(id);
     if (catch err = sym) {
-        self.diagnostics.report_symbol_failed_to_get_symbol_ref(stmt.id);
+        self.diagnostics.report_symbol_failed_to_get_symbol_ref(name);
         return SRC_ERROR~;
     }
     if (sym.kind != FUNCTION && sym.kind != FUNCTION_NATIVE) {
-        self.diagnostics.report_symbol_symbol_is_not_callable(stmt.id);
+        self.diagnostics.report_symbol_symbol_is_not_callable(name);
         return SRC_ERROR~;
     }
 
-    stmt.symbol_id = id;
+    *sym_id = id;
     
     // resolve symbols in arguments
-    foreach (a : stmt.args) {
+    foreach (a : args) {
         self.resolve_expr(a)!;
     }
 }
@@ -154,12 +161,12 @@ fn void? Resolver.resolve_expr(Resolver* self, ExprId idx) {
     
     switch (expr.kind) {
         case BINARY: return self.resolve_expr_binary(expr.data.binary_expr)!;
-        case CALL: return self.resolve_expr_call(expr.data.call_expr)!;
+        case CALL: return self.resolve_call(expr.data.call_expr.id, expr.data.call_expr.args, &expr.data.call_expr.symbol_id)!;
         case GROUP: return self.resolve_expr(expr.data.group_expr.expr)!;
         case LITERAL: return;
         case PI: return;
         case UNARY: return self.resolve_expr(expr.data.unary_expr.rhs)!;
-        case VAR: return self.resolve_expr_var(expr.data.var_expr)!;
+        case VAR: return self.resolve_expr_var(expr.data.var_expr.id, &expr.data.var_expr.symbol_id)!;
         default:
             self.diagnostics.report_resolver_unexpected_expression_kind(*expr);
             break;
@@ -175,45 +182,15 @@ fn void? Resolver.resolve_expr_binary(Resolver* self, ExprBinary expr) {
 }
 
 
-//-----------------------------------------------------------------------------
-fn void? Resolver.resolve_expr_call(Resolver* self, ExprCall expr) {
-    // resolve symbol of function
-    
-    // does symbol exist
-    SymbolId id = self.table.lookup(expr.id.text);
-    if (id == SYMBOL_INVALID) {
-        self.diagnostics.report_resolver_failed_to_resolve_identifier(expr.id);
-        return SRC_ERROR~;
-    }
-
-    // is it a function?
-    Symbol*? sym = self.table.get_symbol_by_ref(id);
-    if (catch err = sym) {
-        self.diagnostics.report_symbol_failed_to_get_symbol_ref(expr.id);
-        return SRC_ERROR~;
-    }
-    if (sym.kind != FUNCTION && sym.kind != FUNCTION_NATIVE) {
-        self.diagnostics.report_symbol_symbol_is_not_callable(expr.id);
-        return SRC_ERROR~;
-    }
-
-    expr.symbol_id = id;
-    
-    // resolve symbols in arguments
-    foreach (a : expr.args) {
-        self.resolve_expr(a)!;
-    }
-}
-
-
 
 //-----------------------------------------------------------------------------
-fn void? Resolver.resolve_expr_var(Resolver* self, ExprVar expr) {
-    SymbolId id = self.table.lookup(expr.id.text);
+fn void? Resolver.resolve_expr_var(Resolver* self, Token name, SymbolId* sym_id) {
+    SymbolId id = self.table.lookup(name.text);
+    // io::printfn("resolver looking up: %s = %d", expr.id.text, id);
     if (id == SYMBOL_INVALID) {
-        self.diagnostics.report_resolver_failed_to_resolve_identifier(expr.id);
+        self.diagnostics.report_resolver_failed_to_resolve_identifier(name);
         return SRC_ERROR~;
     }
-    expr.symbol_id = id;
+    *sym_id = id;
 }
 
