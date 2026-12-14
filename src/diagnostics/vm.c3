@@ -17,6 +17,18 @@ fn void Diagnostics.report_vm_dump_unknown_instruction(Diagnostics* self, VmOp i
 
 
 //-----------------------------------------------------------------------------
+fn void Diagnostics.report_vm_invalid_frame_ptr(Diagnostics* self) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = VM,
+        .span = {},
+        .message = string::format(mem, "invalid VM frame pointer.")
+    };
+    self.push(d);
+}
+
+
+//-----------------------------------------------------------------------------
 fn void Diagnostics.report_vm_invalid_register_address(Diagnostics* self, int idx, int capacity) {
     Diagnostic d = {
         .severity = ERROR,

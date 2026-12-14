@@ -52,14 +52,14 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
     VmFunction func = {
         .name = self.ir.funcs[ftn].name,
         .code_start = (int)self.image.code.len(),
-        .register_count = (int)self.ir.funcs[ftn].values.len(),
-        .param_count = 0
+        .param_count = 0,
     };
 
     foreach (bidx : self.ir.funcs[ftn].block_ptrs) {
         self.codegen_block(ftn, bidx)!;
     }
-    
+
+    func.register_count = (int)self.ir.funcs[ftn].values.len();
     func.code_count = (int)self.image.code.len() - func.code_start;
     self.image.functions.push(func);
 }

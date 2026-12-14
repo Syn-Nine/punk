@@ -50,6 +50,8 @@ fn void? Resolver.resolve(Resolver* self, Ast* ast, ProgramImage* image, StmtId 
     // global block
     self.resolve_stmt(global_block)!;
 
+    self.in_global = false;
+
     // handler blocks
     for (int s = 0; s < ast.statements.len(); s++) {
         if (ast.statements[s].kind == HANDLER) {
@@ -61,8 +63,10 @@ fn void? Resolver.resolve(Resolver* self, Ast* ast, ProgramImage* image, StmtId 
 
 //-----------------------------------------------------------------------------
 fn void? Resolver.resolve_handler(Resolver* self, int idx) {
-    StmtHandler* stmt = &self.ast.statements[idx].data.handler_stmt;    
+    StmtHandler* stmt = &self.ast.statements[idx].data.handler_stmt;
+    self.table.enter_scope();
     self.resolve_stmt(stmt.body)!;
+    self.table.leave_scope()!;
 }
 
 

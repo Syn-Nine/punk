@@ -273,7 +273,7 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx) {
     
     switch (expr.kind) {
         case BINARY: type_id = self.check_expr_binary(span, expr.data.binary_expr)!;
-        case CALL: return self.check_call(
+        case CALL: type_id = self.check_call(
             span,
             expr.data.call_expr.id,
             expr.data.call_expr.symbol_id,

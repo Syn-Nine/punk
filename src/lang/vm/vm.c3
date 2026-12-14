@@ -139,11 +139,15 @@ fn VmFrame* Vm.current_frame(Vm* self) {
 
 //-----------------------------------------------------------------------------
 fn VmValue*? Vm.reg(Vm* self, int idx) {
-    if (idx < 0 || idx >= self.stack.capacity) {
-        self.diagnostics.report_vm_invalid_register_address(idx, self.stack.capacity);
+    if (self.frame_ptr < 0) {
+        self.diagnostics.report_vm_invalid_frame_ptr();
         return VM_ERROR~;
     }
-    return &self.stack.data[self.current_frame().register_base + idx];
+
+    VmFrame* frame = self.current_frame();
+    if (idx < 0 || idx >= frame.register_count) {
+        self.diagnostics.report_vm_invalid_register_address(idx, frame.register_count);
+        return VM_ERROR~;
+    }
+    return &self.stack.data[frame.register_base + idx];
 }
-
-
