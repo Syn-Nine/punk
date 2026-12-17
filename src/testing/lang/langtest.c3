@@ -42,6 +42,7 @@ fn int run_lang_tests() {
     String constants = "test/lang/constants.punk";
     String expressions = "test/lang/expressions.punk";
     String decisions = "test/lang/decisions.punk";
+    String strings = "test/lang/strings.punk";
     
     // CaseSpec[*] cases = {
     //     // value_case("math/basic"),
@@ -213,37 +214,81 @@ fn int run_lang_tests() {
     // }
 
 
+    // CaseSpec[*] cases = {
+    //     value_case("decisions/key-gate"),
+    //     value_case("decisions/dash-cost"),
+    //     value_case("decisions/finish-message"),
+    //     value_case("decisions/target-result"),
+    //     value_case("decisions/medal-thresholds"),
+    //     value_case("decisions/independent-versus-exclusive"),
+    //     value_case("decisions/optional-fallback"),
+    //     value_case("decisions/chest-distance"),
+    //     value_case("decisions/scanner-messages"),
+    //     value_case("decisions/block-local-reward"),
+    //     value_case("decisions/separate-blocks"),
+    //     value_case("decisions/shadow-speed"),
+    //     value_case("decisions/update-outer-speed"),
+    //     value_case("decisions/pause-label"),
+    //     value_case("decisions/shield-damage-value"),
+    //     value_case("decisions/selected-branch"),
+    //     value_case("decisions/branch-continuation"),
+    //     value_case("decisions/nested-ternary"),
+
+    //     // compile time error checks
+    //     // value_case("decisions/non-boolean-condition"),
+    //     // value_case("decisions/missing-braces"),
+    //     // value_case("decisions/out-of-scope-damage"),
+    //     // value_case("decisions/repeated-inner-declaration"),
+    //     // value_case("decisions/ternary-assignment"),
+
+    // };
+
+    
+    // if (catch err = execute_cases(decisions, &cases)) {
+    //     return 1;
+    // }
+
+
     CaseSpec[*] cases = {
-        value_case("decisions/key-gate"),
-        value_case("decisions/dash-cost"),
-        value_case("decisions/finish-message"),
-        value_case("decisions/target-result"),
-        value_case("decisions/medal-thresholds"),
-        value_case("decisions/independent-versus-exclusive"),
-        value_case("decisions/optional-fallback"),
-        value_case("decisions/chest-distance"),
-        value_case("decisions/scanner-messages"),
-        value_case("decisions/block-local-reward"),
-        value_case("decisions/separate-blocks"),
-        value_case("decisions/shadow-speed"),
-        value_case("decisions/update-outer-speed"),
-        value_case("decisions/pause-label"),
-        value_case("decisions/shield-damage-value"),
-        value_case("decisions/selected-branch"),
-        value_case("decisions/branch-continuation"),
-        value_case("decisions/nested-ternary"),
+        value_case("strings/character-name"),
+        value_case("strings/empty-entry"),
+        value_case("strings/international-title"),
+        value_case("strings/access-word"),
+        value_case("strings/empty-versus-space"),
+        value_case("strings/exact-answer"),
+        value_case("strings/welcome-message"),
+        value_case("strings/build-entry"),
+        value_case("strings/match-banner"),
+        value_case("strings/remaining-slots"),
+        value_case("strings/unicode-length"),
+        value_case("strings/name-edges"),
+        value_case("strings/unicode-index"),
+        value_case("strings/guard-empty-entry"),
+        value_case("strings/correct-name"),
+        value_case("strings/accented-replacement"),
+        value_case("strings/independent-draft"),
+        value_case("strings/message-snapshot"),
+        value_case("strings/copy-constant"),
+        value_case("strings/score-label"),
+        value_case("strings/round-label"),
+        value_case("strings/completed-meter-label"),
 
-        // compile time error checks
-        // value_case("decisions/non-boolean-condition"),
-        // value_case("decisions/missing-braces"),
-        // value_case("decisions/out-of-scope-damage"),
-        // value_case("decisions/repeated-inner-declaration"),
-        // value_case("decisions/ternary-assignment"),
+        // compile time error tests
 
+        value_case("strings/mixed-concatenation"),
+        value_case("strings/constant-character-write"),
+        value_case("strings/invalid-numeric-cast"),
+
+        // runtime error test
+
+        value_case("strings/index-past-end"),
+        value_case("strings/negative-index"),
+        value_case("strings/multiple-character-replacement"),
+        value_case("strings/empty-character-replacement"),
     };
 
     
-    if (catch err = execute_cases(decisions, &cases)) {
+    if (catch err = execute_cases(strings, &cases)) {
         return 1;
     }
 

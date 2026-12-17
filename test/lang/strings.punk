@@ -1,0 +1,301 @@
+//-----------------------------------------------------------------------------
+@test "strings/character-name" {
+    string name = "Nova"
+    expect_eq(name, "Nova")
+    name = "Echo"
+    expect_eq(name, "Echo")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/empty-entry" {
+    string name = ""
+    expect_eq(name, "")
+    name = "N"
+    expect_eq(name, "N")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/international-title" {
+    string title = "Café // 2"
+    expect_eq(title, "Café // 2")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/access-word" {
+    string required = "OPEN"
+    string entered = "OPEN"
+    expect_eq(entered == required, true)
+    expect_eq(entered != required, false)
+
+    entered = "open"
+    expect_eq(entered == required, false)
+    expect_eq(entered != required, true)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/empty-versus-space" {
+    string entry = ""
+    expect_eq(entry == "", true)
+    entry = " "
+    expect_eq(entry == "", false)
+    expect_eq(entry != "", true)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/exact-answer" {
+    string answer = "STAR"
+    string entered = "STARS"
+    expect_eq(entered == answer, false)
+    entered = "STAR"
+    expect_eq(entered == answer, true)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/welcome-message" {
+    string name = "Nova"
+    string greeting = "Welcome " + name
+    expect_eq(greeting, "Welcome Nova")
+    expect_eq("Welcome" + name, "WelcomeNova")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/build-entry" {
+    string entry = ""
+    entry = entry + "N"
+    expect_eq(entry, "N")
+    entry = entry + "O"
+    expect_eq(entry, "NO")
+    entry = entry + "V"
+    expect_eq(entry, "NOV")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/match-banner" {
+    string first = "Nova"
+    string second = "Echo"
+    string banner = first + " vs " + second
+    expect_eq(banner, "Nova vs Echo")
+    expect_eq(first, "Nova")
+    expect_eq(second, "Echo")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/remaining-slots" {
+    string entry = ""
+    expect_eq(len(entry), 0)
+    expect_eq(7 - len(entry), 7)
+
+    entry = "NOVA"
+    expect_eq(len(entry), 4)
+    expect_eq(7 - len(entry), 3)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/unicode-length" {
+    string name = "José"
+    string location = "Café"
+    expect_eq(len(name), 4)
+    expect_eq(len(location), 4)
+    expect_eq(len(name + " " + location), 9)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/name-edges" {
+    string name = "NOVA"
+    string first = name[0]
+    string last = name[len(name) - 1]
+    expect_eq(first, "N")
+    expect_eq(last, "A")
+    expect_eq(name, "NOVA")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/unicode-index" {
+    string town = "Éon"
+    expect_eq(town[0], "É")
+    expect_eq(town[1], "o")
+    expect_eq(town[2], "n")
+    expect_eq(len(town[0]), 1)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/guard-empty-entry" {
+    string entry = ""
+    string preview = ""
+    if len(entry) > 0 {
+        preview = entry[0]
+    }
+    expect_eq(preview, "")
+
+    entry = "N"
+    if len(entry) > 0 {
+        preview = entry[0]
+    }
+    expect_eq(preview, "N")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/correct-name" {
+    string name = "NOVE"
+    int cursor = 3
+    name[cursor] = "A"
+    expect_eq(name, "NOVA")
+    expect_eq(name[2], "V")
+    expect_eq(len(name), 4)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/accented-replacement" {
+    string shop = "Cafe"
+    shop[3] = "é"
+    expect_eq(shop, "Café")
+    expect_eq(len(shop), 4)
+    expect_eq(shop[3], "é")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/independent-draft" {
+    string submitted = "NOVA"
+    string draft = submitted
+    draft[0] = "R"
+    expect_eq(draft, "ROVA")
+    expect_eq(submitted, "NOVA")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/message-snapshot" {
+    string active = "WAIT"
+    string recorded = ""
+    recorded = active
+
+    active[0] = "B"
+    expect_eq(active, "BAIT")
+    expect_eq(recorded, "WAIT")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/copy-constant" {
+    const string DEFAULT_NAME = "AAA"
+    string entry = DEFAULT_NAME
+    entry[0] = "X"
+    expect_eq(entry, "XAA")
+    expect_eq(DEFAULT_NAME, "AAA")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/score-label" {
+    int score = 120
+    string label = "Score " + (score as string)
+    expect_eq(label, "Score 120")
+    expect_eq(score, 120)
+
+    score += 5
+    label = "Score " + (score as string)
+    expect_eq(label, "Score 125")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/round-label" {
+    int round_number = 2
+    const int ROUND_LIMIT = 3
+    string label = "Round " + (round_number as string) + " of " + (ROUND_LIMIT as string)
+    expect_eq(label, "Round 2 of 3")
+
+    round_number += 1
+    label = "Round " + (round_number as string) + " of " + (ROUND_LIMIT as string)
+    expect_eq(label, "Round 3 of 3")
+    expect_eq(ROUND_LIMIT, 3)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/completed-meter-label" {
+    float distance = 12.75
+    string label = "Points " + (distance as int as string)
+    expect_eq(label, "Points 12")
+    expect_eq(distance, 12.75)
+}
+
+
+
+// compile time error tests
+
+// //-----------------------------------------------------------------------------
+// @test "strings/mixed-concatenation" {
+//     int score = 120
+//     string label = "Score " + score  // Expected compile-time error: concatenation requires two strings.
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "strings/constant-character-write" {
+//     const string TITLE = "Moon Rally"
+//     TITLE[0] = "S"  // Expected compile-time error: cannot modify a constant string.
+// }
+
+// //-----------------------------------------------------------------------------
+// @test "strings/invalid-numeric-cast" {
+//     string entered = "120"
+//     int score = entered as int  // Expected compile-time error: numeric parsing is not supported by string casts.
+// }
+
+
+
+// // runtime error test
+
+// //-----------------------------------------------------------------------------
+// @test "strings/index-past-end" {
+//     string name = "NOVA"
+//     int index = 3
+//     index += 1
+//     string character = name[index]  // Expected runtime error: string index is out of bounds.
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "strings/negative-index" {
+//     string name = "NOVA"
+//     int index = 0
+//     index -= 1
+//     string character = name[index]  // Expected runtime error: negative string index.
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "strings/multiple-character-replacement" {
+//     string name = "NOVA"
+//     string replacement = "A"
+//     replacement = "XY"
+//     name[0] = replacement  // Expected runtime error: indexed replacement must contain one Unicode scalar.
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "strings/empty-character-replacement" {
+//     string name = "NOVA"
+//     string replacement = "N"
+//     replacement = ""
+//     name[0] = replacement  // Expected runtime error: indexed replacement must contain one Unicode scalar.
+// }
+
+
