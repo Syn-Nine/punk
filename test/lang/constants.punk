@@ -177,6 +177,31 @@ int viewport_width = SCREEN_WIDTH
     expect_eq(REWARD, 5)
 }
 
+//-----------------------------------------------------------------------------
+@test "constants/logical-folding" {
+    const bool ALIVE = true
+    const bool PAUSED = false
+    const bool CAN_MOVE = ALIVE && !PAUSED
+    const bool NEEDS_OVERLAY = !ALIVE || PAUSED
+    const bool CAN_RESUME = PAUSED || (ALIVE && !!CAN_MOVE)
+    expect_eq(CAN_MOVE, true)
+    expect_eq(NEEDS_OVERLAY, false)
+    expect_eq(CAN_RESUME, true)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "constants/logical-short-circuit" {
+    bool runtime_flag = true
+    const bool DISABLED = false && runtime_flag
+    const bool ALWAYS_ON = true || runtime_flag
+    const bool NESTED = (DISABLED && runtime_flag) || (ALWAYS_ON && !DISABLED)
+    expect_eq(DISABLED, false)
+    expect_eq(ALWAYS_ON, true)
+    expect_eq(NESTED, true)
+}
+
+
 // //-----------------------------------------------------------------------------
 // // Expected compile-time error: an explicit constant type is required.
 // @test "constants/missing-type" {

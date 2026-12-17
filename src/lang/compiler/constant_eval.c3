@@ -85,6 +85,10 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
 
         case UNARY:
             ExprUnary unary = expr.data.unary_expr;
+            if (unary.op.kind == BANG) {
+                ConstValue operand = self.eval_constant(unary.rhs)!;
+                return { .kind = BOOL, .data = { .bval = !operand.data.bval } };
+            }
             if (unary.op.kind != MINUS) {
                 return self.const_error(unary.op.span, "unsupported unary operator in constant initializer.");
             }
@@ -101,6 +105,13 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
                 return { .kind = FLOAT, .data = { .fval = -value.data.fval } };
             }
             return self.const_error(unary.op.span, "negation in a constant requires a numeric operand.");
+
+        case LOGICAL:
+            ExprLogical logical = expr.data.logical_expr;
+            ConstValue left = self.eval_constant(logical.lhs)!;
+            // both operands were type-checked before folding.
+            if (logical.op.kind == AND ? !left.data.bval : left.data.bval) return left;
+            return self.eval_constant(logical.rhs);
 
         case BINARY:
             ExprBinary binary = expr.data.binary_expr;

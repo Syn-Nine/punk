@@ -592,9 +592,9 @@ fn ExprId? Parser.unary(Parser* p) {
 fn ExprId? Parser.power(Parser* p) {
     SourceSpan span = p.next.span;
     ExprId expr = p.primary()!;
-    while (p.check(HAT)) {
+    if (p.check(HAT)) {
         Token op = p.advance()!;
-        ExprId rhs = p.power()!;
+        ExprId rhs = p.unary()!;
         span.end = p.previous.span.end;
         expr = p.new_binary_expr(span, expr, op, rhs);
     }
