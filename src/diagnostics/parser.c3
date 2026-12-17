@@ -17,7 +17,7 @@ fn void Diagnostics.report_parser_assignment_count_mismatch(Diagnostics* self, S
 }
 
 
-
+// todo break these into individual coded errors
 //-----------------------------------------------------------------------------
 fn void Diagnostics.report_parser_consume_error(Diagnostics* self, SourceSpan span, String message) {
     Diagnostic d = {

@@ -197,3 +197,15 @@ fn void Diagnostics.report_checker_expected_argument_type(Diagnostics* self, Sou
     };
     self.push(d);
 }
+
+
+// todo break these into individual coded errors
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_const_eval_error(Diagnostics* self, SourceSpan span, String message) {
+    self.push({
+        .severity = ERROR,
+        .component = CHECKER,
+        .span = span,
+        .message = message,
+    });
+}

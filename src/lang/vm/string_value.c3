@@ -4,17 +4,17 @@
 module punk;
 
 //-----------------------------------------------------------------------------
-fn VmValue? Vm.concat_string_values(Vm* vm, SourceSpan span, String left, String right) {
+fn VmValue? Vm.concat_string_values(Vm* vm, SourceSpan span, String lhs, String rhs) {
 
     // runtime strings use one allocation for the owner followed by the UTF-8 bytes
     usz max_bytes = (usz)int::max - RuntimeString::size;
-    if (left.len > max_bytes || right.len > max_bytes - left.len) {
+    if (lhs.len > max_bytes || rhs.len > max_bytes - lhs.len) {
         vm.diagnostics.report_vm_runtime_string_too_large(span);
         return VM_ERROR~;
     }
 
     // allocate the buffer for the ref counter and string
-    usz length = left.len + right.len;
+    usz length = lhs.len + rhs.len;
     RuntimeString*? owner = (RuntimeString*)alloc::malloc_try(
         mem, (sz)(RuntimeString::size + length)
     );
@@ -26,12 +26,8 @@ fn VmValue? Vm.concat_string_values(Vm* vm, SourceSpan span, String left, String
 
     // concatenate the strings
     char* data = (char*)owner + RuntimeString::size; // string and .ref don't overlap
-    foreach (i, ch : left) {
-        data[i] = ch;
-    }
-    foreach (i, ch : right) {
-        data[left.len + i] = ch;
-    }
+    foreach (i, ch : lhs) data[i] = ch;
+    foreach (i, ch : rhs) data[lhs.len + i] = ch;
 
     return {
         .kind = STRING,

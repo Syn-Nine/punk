@@ -147,3 +147,29 @@ fn void Diagnostics.report_compiler_storage_root_doesnt_match_frame_root(Diagnos
     };
     self.push(d);
 }
+
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_compiler_invalid_constant_location(Diagnostics* self, SourceSpan span) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = COMPILER,
+        .span = span,
+        .message = "invalid constant location.",
+    };
+    self.push(d);
+}
+
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_compiler_invalid_constant_value_kind(Diagnostics* self, SourceSpan span) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = COMPILER,
+        .span = span,
+        .message = "invalid constant valud kind.",
+    };
+    self.push(d);
+}

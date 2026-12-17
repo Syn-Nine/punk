@@ -150,7 +150,7 @@ fn void? Compiler.stmt_codegen(Compiler* self, int idx) {
         case EXPRESSION:      self.expr_codegen(stmt.data.expr_stmt.expr)!;
         case ASSIGN:          self.stmt_codegen_assign(&stmt.data.assign_stmt)!;
         case COMPOUND_ASSIGN: self.stmt_codegen_compound_assign(&stmt.data.compound_assign_stmt)!;
-        case CONST: nextcase;
+        case CONST: return;
         case VAR_DECL_GROUP: self.stmt_var_decl_group(stmt.data.var_decl_group_stmt)!;
         default:
             self.diagnostics.report_compiler_unexpected_statement_kind(*stmt);
@@ -240,7 +240,7 @@ fn void? Compiler.store_variable(Compiler* self, Token target, SymbolId id, int 
         return SRC_ERROR~;
     }
 
-    StorageLocation loc = self.resolver.table.storage.locations[symbol.storage_id];
+    StorageLocation loc = self.resolver.table.storage.locations[symbol.location.storage_id];
 
     IrOp op;
     switch (loc.kind) {
@@ -397,7 +397,27 @@ fn int? Compiler.expr_codegen_var(Compiler* self, SourceSpan span, ExprVar expr)
         return SRC_ERROR~;
     }
 
-    StorageLocation loc = self.resolver.table.storage.locations[symbol.storage_id];
+    if (symbol.kind == CONSTANT) {
+        ConstId id = symbol.location.const_id;
+        if (id == CONST_INVALID) {
+            self.diagnostics.report_compiler_invalid_constant_location(span);
+            return IR_ERROR~;
+        }
+    
+        ConstValue value = self.checker.constants[id];
+        switch (value.kind) {
+            case INT: return self.ir_builder.make_int(span, value.data.ival);
+            case FLOAT: return self.ir_builder.make_float(span, value.data.fval);
+            case BOOL: return self.ir_builder.make_bool(span, value.data.bval);
+            case STRING: return self.ir_builder.make_static_string(span, value.data.sval);
+            default: 
+                self.diagnostics.report_compiler_invalid_constant_value_kind(span);
+                return IR_ERROR~;
+        }
+    }
+
+    // must happen after verifying that this symbol is not a constant
+    StorageLocation loc = self.resolver.table.storage.locations[symbol.location.storage_id];
     TypeKind type_kind = self.checker.table.types[symbol.type_id].kind;
 
     IrValueKind kind;

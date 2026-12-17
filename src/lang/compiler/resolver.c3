@@ -165,10 +165,15 @@ fn void? Resolver.resolve_stmt_var_decl_group(Resolver* self, SourceSpan span, S
     // resolve targets
     for (int i = 0; i < stmt.ids.len(); i++) {
         Token* t = &stmt.ids[i];
-        StorageId storage_id = self.table.make_storage(
-            self.in_global ? GLOBAL_SLOT : FRAME_SLOT,
-            self.storage_root
+
+        // make storage slots if variables are not constants
+        StorageId storage_id = STORAGE_INVALID;
+        if (!is_const) {
+            storage_id = self.table.make_storage(
+                self.in_global ? GLOBAL_SLOT : FRAME_SLOT, self.storage_root
             );
+        }
+    
         SymbolDeclareResult result = self.table.declare(
             t.text,
             is_const ? CONSTANT : (self.in_global ? GLOBAL_VAR : LOCAL_VAR),

@@ -8,10 +8,12 @@ import std::collections;
 alias SymbolId = int;
 alias ScopeId = int;
 alias StorageId = int;
+alias ConstId = int;
 
 const SymbolId SYMBOL_INVALID = -1;
 const ScopeId SCOPE_NONE = -1;
 const StorageId STORAGE_INVALID = -1;
+const ConstId CONST_INVALID = -1;
 
 //-----------------------------------------------------------------------------
 // ENUMERATIONS
@@ -48,6 +50,12 @@ enum StorageKind {
 //-----------------------------------------------------------------------------
 
 
+// read based on Symbol.kind, callable symbols have no value location
+union SymbolLocation {
+    StorageId storage_id;
+    ConstId const_id;
+}
+
 struct Symbol {
     String name;
     SymbolKind kind;
@@ -56,7 +64,7 @@ struct Symbol {
     TypeId type_id;
     FuncId func_id;
     SignatureId sig_id;
-    StorageId storage_id;
+    SymbolLocation location;
 }
 
 struct SymbolDeclareResult {
@@ -198,13 +206,16 @@ fn SymbolDeclareResult SymbolTable.declare(
     
     SymbolId id = (SymbolId)self.symbols.len();
     
+    SymbolLocation location = { .storage_id = storage_id };
+    if (kind == CONSTANT) location.const_id = CONST_INVALID;
+
     self.symbols.push({
         .name = name,
         .kind = kind,
         .declare_span = declare_span,
         .scope = self.current,
         .type_id = TYPE_INVALID,
-        .storage_id = storage_id,
+        .location = location,
         .func_id = function_id,
         .sig_id = sig_id,
     });

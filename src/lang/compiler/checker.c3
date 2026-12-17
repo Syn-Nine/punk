@@ -30,6 +30,7 @@ struct Checker {
     TypeTable table;
     BasicTypeIds basic_types;
     SignatureTable signatures;
+    List{ConstValue} constants;
 }
 
 
@@ -41,6 +42,7 @@ struct Checker {
 
 //-----------------------------------------------------------------------------
 fn void Checker.destroy(Checker* self) {
+    self.constants.free();
     self.table.destroy();
 }
 
@@ -316,23 +318,6 @@ fn void? Checker.check_stmt_compound_assign(Checker* self, StmtCompoundAssign* s
 
 
 //-----------------------------------------------------------------------------
-fn bool Checker.is_constant_literal(Checker* self, ExprId id) {
-    Expression* expr = &self.ast.expressions[id];
-    switch (expr.kind) {
-        case LITERAL: return true;
-        case PI: return true;
-        case GROUP: return self.is_constant_literal(expr.data.group_expr.expr);
-        case UNARY:
-            ExprUnary unary = expr.data.unary_expr;
-            if (unary.op.kind != MINUS) return false;
-            TypeKind kind = self.table.types[expr.type_id].kind;
-            return (kind == INT || kind == FLOAT) && self.is_constant_literal(unary.rhs);
-        default: return false;
-    }
-}
-
-
-//-----------------------------------------------------------------------------
 fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
     Statement* stmt = &self.ast.statements[idx];
     StmtVarDeclGroup vdg = stmt.data.var_decl_group_stmt;
@@ -350,10 +335,6 @@ fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
     // get source types
     foreach (e : vdg.exprs) {
         TypeId src = self.check_expr(e)!;
-        if (stmt.kind == CONST && !self.is_constant_literal(e)) {
-            self.diagnostics.report_checker_invalid_constant_initializer_type(self.ast.expressions[e].span);
-            return SRC_ERROR~;
-        }
         if (!self.can_coerce(src, tgt)) {
             Expression* expr = &self.ast.expressions[e];
             self.diagnostics.report_checker_assignment_has_incompatible_types(expr.span, self.table.types[tgt].full_name);
@@ -369,6 +350,14 @@ fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
             return SRC_ERROR~;
         }
         sym.type_id = tgt;
+        if (stmt.kind == CONST) {
+            ConstValue value = self.eval_constant(vdg.exprs[i])!;
+            if (self.table.types[tgt].kind == FLOAT && value.kind == INT) {
+                value = { .kind = FLOAT, .data = { .fval = (float)value.data.ival } };
+            }
+            sym.location.const_id = (ConstId)self.constants.len();
+            self.constants.push(value);
+        }
     }
 }
 

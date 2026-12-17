@@ -14,6 +14,7 @@ import std::collections;
 struct ProgramImage {
     List{VmInst} code;
     List{VmValue} statics;
+    List{String} folded_const_strings;
     List{VmFunction} functions;
     List{NativeFn} native_funcs;
     HashMap{String,int} func_lookup;
@@ -89,6 +90,10 @@ fn void? ProgramImage.dump(ProgramImage* image) {
 fn void ProgramImage.destroy(ProgramImage* self) {
     self.code.free();
     self.statics.free();
+    foreach (text : self.folded_const_strings) {
+        mem::free(text.ptr);
+    }
+    self.folded_const_strings.free();
     self.functions.free();
     self.native_funcs.free();
     self.native_lookup.free();
