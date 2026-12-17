@@ -196,6 +196,7 @@ fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, Symb
         return SRC_ERROR~;
     }
     
+
     // does it have a valid signature
     if (sym.sig_id == SIGNATURE_INVALID) {
         self.diagnostics.report_checker_missing_signature(callee);
@@ -220,7 +221,7 @@ fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, Symb
     // check symbols in arguments
     foreach (i, arg : args) {
         TypeId found = self.check_expr(arg)!;
-        if (i > sig.param_count) continue;
+        if (i >= sig.param_count) continue;
 
         TypeId expected = self.signatures.params[sig.param_start + i];
         if (!self.can_coerce(found, expected)) {
@@ -386,7 +387,7 @@ fn TypeId? Checker.check_expr_var(Checker* self, ExprVar expr) {
         self.diagnostics.report_symbol_failed_to_get_symbol_ref(expr.id);
         return SRC_ERROR~;
     }
-    io::printn(sym.name);
+    // io::printfn("%s, %s", sym.name, self.table.types[sym.type_id].full_name);
     return sym.type_id;
 }
 

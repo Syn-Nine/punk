@@ -80,6 +80,13 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int ftn, int bidx) {
         switch (ir_inst.op) {
             case LOAD_INT: vm_inst.op = LOAD_INT;
             case LOAD_FLOAT: vm_inst.op = LOAD_FLOAT;
+            case CAST_INT_TO_FLOAT: vm_inst.op = CAST_INT_TO_FLOAT;
+            //
+            case LOAD_GLOBAL: vm_inst.op = LOAD_GLOBAL;
+            case STORE_GLOBAL: vm_inst.op = STORE_GLOBAL;
+            //
+            case LOAD_LOCAL: vm_inst.op = LOAD_LOCAL;
+            case STORE_LOCAL: vm_inst.op = STORE_LOCAL;
             //
             case ADD: vm_inst.op = ADD;
             case SUB: vm_inst.op = SUB;

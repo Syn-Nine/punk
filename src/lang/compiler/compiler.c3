@@ -18,6 +18,7 @@ struct Compiler {
     Diagnostics* diagnostics;
     Resolver resolver;
     Checker checker;
+    int active_frame_root;
 }
 
 
@@ -80,6 +81,7 @@ fn void? Compiler.compile(Compiler* self, ByteBuffer bytes) {
     self.ir_builder.dump()!;
 
     self.bc_builder.codegen()!;
+    self.image.reserve_globals(self.resolver.table.storage.alloca_count.get(global_block)!!);
     self.image.dump()!;
 }
 
@@ -101,6 +103,7 @@ fn void? Compiler.global_codegen(Compiler* self, int idx) {
     int bb = self.ir_builder.make_basic_block("entry", ftn);
     self.ir_builder.set_block(bb);
 
+    self.active_frame_root = idx;
     self.stmt_codegen(idx)!;
     
     SourceSpan temp = span;
@@ -121,9 +124,12 @@ fn void? Compiler.handler_codegen(Compiler* self, int idx) {
     int ftn = self.ir_builder.make_function(span, name);
     self.ir_builder.set_function(ftn);
 
+    self.ir_builder.reserve_slots(self.resolver.table.storage.alloca_count.get(idx)!!);
+
     int bb = self.ir_builder.make_basic_block("entry", ftn);
     self.ir_builder.set_block(bb);
 
+    self.active_frame_root = idx;
     self.stmt_codegen(stmt.body)!;
     
     SourceSpan temp = self.ast.statements[stmt.body].span;
@@ -142,6 +148,7 @@ fn void? Compiler.stmt_codegen(Compiler* self, int idx) {
         case BLOCK: self.stmt_codegen_block(stmt.data.block_stmt)!;
         case CALL: self.codegen_call(span, stmt.data.call_stmt.id, stmt.data.call_stmt.symbol_id, stmt.data.call_stmt.args, false)!;
         case EXPRESSION: self.expr_codegen(stmt.data.expr_stmt.expr)!;
+        case VAR_DECL_GROUP: self.stmt_var_decl_group(stmt.data.var_decl_group_stmt)!;
         default:
             self.diagnostics.report_compiler_unexpected_statement_kind(*stmt);
             return IR_ERROR~;
@@ -158,12 +165,87 @@ fn void? Compiler.stmt_codegen_block(Compiler* self, StmtBlock stmt) {
 
 
 //-----------------------------------------------------------------------------
+fn void? Compiler.stmt_var_decl_group(Compiler* self, StmtVarDeclGroup stmt) {
+    List{int} values; defer values.free();
+
+    foreach (i, id : stmt.symbols) {
+        TypeId expected = self.resolver.table.symbols[id].type_id;
+
+        if (stmt.exprs.is_empty()) {
+            SourceSpan span = self.resolver.table.symbols[id].declare_span;
+            values.push(self.codegen_default_value(span, expected)!);
+        } else {
+            ExprId src = stmt.exprs[i];
+            int value = self.expr_codegen(src)!;
+            Expression* expr = &self.ast.expressions[src];
+            TypeId actual = expr.type_id;
+            SourceSpan span = expr.span;
+            values.push(self.codegen_store_coercion(span, value, actual, expected)!);
+        }
+    }
+
+    foreach (i, id : stmt.symbols) {
+        Symbol*? symbol = self.ir_builder.symbols.get_symbol_by_ref(id);
+        if (catch err = symbol) {
+            self.diagnostics.report_symbol_failed_to_get_symbol_ref(stmt.ids[i]);
+            return SRC_ERROR~;
+        }
+
+        StorageLocation loc = self.resolver.table.storage.locations[symbol.storage_id];
+        
+        IrOp op;
+        switch (loc.kind) {
+            case GLOBAL_SLOT: op = STORE_GLOBAL;
+            case FRAME_SLOT:
+                if (loc.frame_root != self.active_frame_root) {
+                    return IR_ERROR~;
+                }
+                op = STORE_LOCAL;
+            default:
+            return IR_ERROR~;
+        }
+
+        return self.ir_builder.make_store_var(op, stmt.ids[i].span, loc.slot, values[i]);
+    }
+}
+
+
+//-----------------------------------------------------------------------------
+fn int? Compiler.codegen_default_value(Compiler* self, SourceSpan span, TypeId type) {
+    switch (self.checker.table.types[type].kind) {
+        case INT: return self.ir_builder.make_int(span, 0);
+        case FLOAT: return self.ir_builder.make_float(span, 0.0);
+        default:
+            self.diagnostics.report_compiler_cannot_make_default_value(span);
+            break;
+    }
+    return IR_ERROR~;
+}
+
+
+//-----------------------------------------------------------------------------
+fn int? Compiler.codegen_store_coercion(Compiler* self, SourceSpan span, int value, TypeId src, TypeId dst) {
+    if (src == dst) return value;
+
+    Type* src_type = &self.checker.table.types[src];
+    Type* dst_type = &self.checker.table.types[dst];
+    
+    if (src_type.kind == INT && dst_type.kind == FLOAT) {
+        return self.ir_builder.make_cast_int_to_float(span, value);
+    }
+
+    self.diagnostics.report_compiler_cannot_coerce_types(span, src_type.full_name, dst_type.full_name);
+    return IR_ERROR~;
+}
+
+
+//-----------------------------------------------------------------------------
 fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, SymbolId sym_id, ExprIdList args, bool has_return) {
     Symbol*? callee = self.ir_builder.symbols.get_symbol_by_ref(sym_id);
     if (catch err = callee) {
         self.diagnostics.report_symbol_failed_to_get_symbol_ref(name);
         return SRC_ERROR~;
-    }    
+    }
     
     List{int} values;
     foreach (arg : args) {
@@ -187,6 +269,7 @@ fn int? Compiler.expr_codegen(Compiler* self, int idx) {
         // case LOGICAL: return self.expr_codegen_logical(span, expr.data.logical_expr)!;
         case PI: return self.ir_builder.make_float(span, PI);
         case UNARY: return self.expr_codegen_unary(span, expr.data.unary_expr)!;
+        case VAR: return self.expr_codegen_var(span, expr.data.var_expr)!;
         default:
             self.diagnostics.report_compiler_unexpected_expression_kind(*expr);
             break;
@@ -245,3 +328,39 @@ fn int? Compiler.expr_codegen_unary(Compiler* self, SourceSpan span, ExprUnary e
     }
     return IR_ERROR~;
 }
+
+
+//-----------------------------------------------------------------------------
+fn int? Compiler.expr_codegen_var(Compiler* self, SourceSpan span, ExprVar expr) {
+    Symbol*? symbol = self.ir_builder.symbols.get_symbol_by_ref(expr.symbol_id);
+    if (catch err = symbol) {
+        self.diagnostics.report_symbol_failed_to_get_symbol_ref(expr.id);
+        return SRC_ERROR~;
+    }
+
+    StorageLocation loc = self.resolver.table.storage.locations[symbol.storage_id];
+    TypeKind type_kind = self.checker.table.types[symbol.type_id].kind;
+
+    IrValueKind kind;
+    switch (type_kind) {
+        case INT:   kind = IrValueKind.INT;
+        case FLOAT: kind = IrValueKind.FLOAT;
+        default:    return IR_ERROR~;
+    }
+
+    IrOp op;
+    switch (loc.kind) {
+        case GLOBAL_SLOT: op = LOAD_GLOBAL;
+        case FRAME_SLOT:
+            if (loc.frame_root != self.active_frame_root) {
+                return IR_ERROR~;
+            }
+            op = LOAD_LOCAL;
+        default:
+        return IR_ERROR~;
+    }
+
+    return self.ir_builder.make_load_var(op, kind, span, loc.slot);
+}
+
+

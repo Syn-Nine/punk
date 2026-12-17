@@ -19,6 +19,26 @@ fn void? Vm.execute(Vm* vm) {
         if (vm.cursor_span.line == 0) io::printn(inst.op);
         if (debug) io::printn(inst.op);
         switch (inst.op) {
+
+            case CAST_INT_TO_FLOAT:
+                VmValue* dst = vm.reg(inst.dst)!;
+                VmValue* src = vm.reg(inst.src1)!;
+                *dst = *src;
+                dst.kind = FLOAT;
+                dst.data.fval = (float)(dst.data.ival);
+            
+            //---------------------------------------------
+            case LOAD_GLOBAL:
+                VmValue* src = vm.global_at(inst.src1)!;
+                VmValue* dst = vm.reg(inst.dst)!;
+                *dst = *src;
+
+            //---------------------------------------------
+            case STORE_GLOBAL:
+                VmValue* src = vm.reg(inst.src1)!;
+                VmValue* dst = vm.global_at(inst.dst)!;
+                *dst = *src;
+            
             //---------------------------------------------
             case LOAD_INT:
                 VmValue* dst = vm.reg(inst.dst)!;
@@ -85,13 +105,14 @@ fn void? Vm.execute(Vm* vm) {
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;
                 if (src.kind == INT) {
-                    src.data.ival = -src.data.ival;
+                    dst.data.ival = -src.data.ival;
                 } else {
-                    src.data.fval = -src.data.fval;
+                    dst.data.fval = -src.data.fval;
                 }
-                *dst = *src;
 
             //---------------------------------------------
+            case LOAD_LOCAL: nextcase;
+            case STORE_LOCAL: nextcase;
             case MOV:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;
@@ -100,15 +121,24 @@ fn void? Vm.execute(Vm* vm) {
             //---------------------------------------------
             case CALL_NATIVE:
                 VmFrame* frame = vm.current_frame();
-                VmValue[] args = vm.stack.data[
-                    frame.register_base + inst.src2
-                    ..
-                    frame.register_base + inst.src2 + inst.src3 - 1
-                    ];
+                int start = inst.src2;
+                int count = inst.src3;
+                int limit = frame.register_count;
 
+                if (start < 0 || count < 0 || start > limit || count > limit - start) {
+                    vm.diagnostics.report_vm_invalid_argument_range(inst.span);
+                    return VM_ERROR~;
+                }
+
+                VmValue[] args = {};
+                if (count > 0) {
+                    int first = frame.register_base + start;
+                    args = vm.stack.data[first..(first + count - 1)];
+                }
+                
                 NativeFn* native = &vm.image.native_funcs[inst.src1];
                 VmValue result = native.func(vm, &args);
-                if (inst.dst > -1) *vm.reg(inst.dst)! = result;
+                if (inst.dst >= 0) *vm.reg(inst.dst)! = result;
 
             //---------------------------------------------
             case STOP:

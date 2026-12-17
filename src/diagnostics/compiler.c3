@@ -17,6 +17,30 @@ fn void Diagnostics.report_compiler_module_is_empty(Diagnostics* self) {
 
 
 //-----------------------------------------------------------------------------
+fn void Diagnostics.report_compiler_cannot_coerce_types(Diagnostics* self, SourceSpan span, String src, String dst) {
+    Diagnostic d = {
+        .severity = WARNING,
+        .component = COMPILER,
+        .span = span,
+        .message = string::format(mem, "cannot coerce type from `%s` to `%s`.", src, dst),
+    };
+    self.push(d);
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_compiler_cannot_make_default_value(Diagnostics* self, SourceSpan span) {
+    Diagnostic d = {
+        .severity = WARNING,
+        .component = COMPILER,
+        .span = span,
+        .message = string::format(mem, "cannot make default value for type."),
+    };
+    self.push(d);
+}
+
+
+//-----------------------------------------------------------------------------
 fn void Diagnostics.report_compiler_unexpected_binary_kind(Diagnostics* self, Token token) {
     Diagnostic d = {
         .severity = ERROR,

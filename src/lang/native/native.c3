@@ -38,7 +38,10 @@ fn void Compiler.register_punk_natives(Compiler* self) {
     sig_id = self.checker.signatures.insert( { type_numeric, type_numeric }, type_void, false);
     self.image.register_native("expect_eq", sig_id, &native_expect_eq);
     
+    sig_id = self.checker.signatures.insert( { }, type_void, true);
+    self.image.register_native("print", sig_id, &native_print);
     
+
         // self.image.register_native("expect_eq", 2, &native_expect_eq, false);
     // self.image.register_native("print", 0, &native_print, false);
     // self.image.register_native("abs", 1, &native_abs, true);
@@ -70,41 +73,6 @@ fn void Compiler.register_punk_natives(Compiler* self) {
 
 
     
-    // self.register_native({
-    //     .name = "cos",
-    //     .func = &native_cos,
-    //     .param_types = { type_float },
-    //     .result_type = type_float,
-    // });
-
-    // self.register_native({
-    //     .name = "abs",
-    //     .func = &native_abs,
-    //     .param_types = { type_int },
-    //     .result_type = type_int,
-    // });
-
-    // self.register_native({
-    //     .name = "absf",
-    //     .func = &native_absf,
-    //     .param_types = { type_float },
-    //     .result_type = type_float,
-    // });
-
-    
-    // self.register_native({
-    //     .name = "expect_eqf",
-    //     .func = &native_expect_eqf,
-    //     .param_types = { type_float, type_float },
-    //     .result_type = type_float,
-    // });
-
-    // self.register_native({
-    //     .name = "print",
-    //     .func = &native_print,
-    //     .has_varargs = true,
-    //     .result_type = type_void,
-    // });
 }
 
 
@@ -158,15 +126,15 @@ fn VmValue native_expect_eq(Vm* vm, VmValue[]* args) {
 }
 
 
-// //-----------------------------------------------------------------------------
-// fn VmValue native_print(Vm* vm, VmValue[] args) {
-//     DString out = dstring::new(mem); defer out.free();
-//     foreach (a : args) {
-//         out.appendf("%s", a);
-//     }
-//     io::printn(out);
-//     return {};
-// }
+//-----------------------------------------------------------------------------
+fn VmValue native_print(Vm* vm, VmValue[]* args) {
+    DString out = dstring::new(mem); defer out.free();
+    foreach (a : *args) {
+        out.appendf("%s", a);
+    }
+    io::printn(out);
+    return {};
+}
 
 
 // //-----------------------------------------------------------------------------

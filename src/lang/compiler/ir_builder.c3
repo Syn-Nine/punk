@@ -13,6 +13,14 @@ enum IrOp {
     LOAD_INT,
     LOAD_FLOAT,
 
+    LOAD_GLOBAL,
+    STORE_GLOBAL,
+
+    LOAD_LOCAL,
+    STORE_LOCAL,
+
+    CAST_INT_TO_FLOAT,
+
     ADD,
     SUB,
     MUL,
@@ -34,6 +42,7 @@ enum IrOp {
 
 enum IrValueKind {
     INT, FLOAT,
+    INVALID,
 }
 
 enum IrTermKind {
@@ -233,6 +242,20 @@ fn int IrBuilder.make_function(IrBuilder* b, SourceSpan span, String name) {
 
 
 //-----------------------------------------------------------------------------
+fn int IrBuilder.make_load_var(IrBuilder* b, IrOp op, IrValueKind kind, SourceSpan span, int slot) {
+    IrFunction* fp = b.get_fp();
+    IrBlock* bp = b.get_bp();
+
+    int addr = fp.next_addr();
+    fp.values.push({ .kind = kind });
+
+    IrInst inst = { .op = op, .dst = addr, .src1 = slot, .span = span };
+    bp.inst.push(inst);
+    return addr;
+}
+
+
+//-----------------------------------------------------------------------------
 fn int IrBuilder.make_int(IrBuilder* b, SourceSpan span, int value, String name = "") {
     // io::printfn("make_int: %d", value);
     IrFunction* fp = b.get_fp();
@@ -247,6 +270,22 @@ fn int IrBuilder.make_int(IrBuilder* b, SourceSpan span, int value, String name 
     fp.values.push(v);
 
     IrInst inst = { .op = LOAD_INT, .dst = addr, .src1 = saddr, .span = span };
+    bp.inst.push(inst);
+    return addr;
+}
+
+
+//-----------------------------------------------------------------------------
+fn int IrBuilder.make_cast_int_to_float(IrBuilder* b, SourceSpan span, int value, String name = "") {
+    // io::printfn("make_int: %d", value);
+    IrFunction* fp = b.get_fp();
+    IrBlock* bp = b.get_bp();
+    
+    IrValue v = { .kind = FLOAT, .name = name };
+    int addr = fp.next_addr();
+    fp.values.push(v);
+
+    IrInst inst = { .op = CAST_INT_TO_FLOAT, .dst = addr, .src1 = value, .span = span };
     bp.inst.push(inst);
     return addr;
 }
@@ -300,6 +339,24 @@ fn void IrBuilder.make_stop(IrBuilder* b, SourceSpan span) {
     bp.inst.push(inst);
 }
 
+
+//-----------------------------------------------------------------------------
+fn void IrBuilder.make_store_var(IrBuilder* b, IrOp op, SourceSpan span, int slot, int src) {
+    IrFunction* fp = b.get_fp();
+    IrBlock* bp = b.get_bp();
+
+    IrInst inst = { .op = op, .dst = slot, .src1 = src, .span = span };
+    bp.inst.push(inst);
+}
+
+
+//-----------------------------------------------------------------------------
+fn void IrBuilder.reserve_slots(IrBuilder* b, int count) {
+    IrFunction* fp = b.get_fp();
+    for (int i = 0; i < count; i++) {
+        fp.values.push({ .kind =  INVALID});
+    }
+}
 
 //-----------------------------------------------------------------------------
 fn void IrBuilder.set_block(IrBuilder* b, int idx) {
@@ -359,6 +416,14 @@ fn void? IrBuilder.dump_block(IrBuilder* b, int ftn, int bidx) {
         switch (i.op) {
             case LOAD_INT:   io::printfn("  %s = LOAD_INT %d", b.dump_value(ftn, i.dst), b.statics[i.src1].data.ival);
             case LOAD_FLOAT: io::printfn("  %s = LOAD_FLOAT %f", b.dump_value(ftn, i.dst), b.statics[i.src1].data.fval);
+            //
+            case CAST_INT_TO_FLOAT: io::printfn("  %s = CAST_INT_TO_FLOAT %s", b.dump_value(ftn, i.dst), b.dump_value(ftn, i.src1));
+            //
+            case LOAD_GLOBAL: io::printfn("  %s = LOAD_GLOBAL %d", b.dump_value(ftn, i.dst), i.src1);
+            case STORE_GLOBAL: io::printfn("  STORE_GLOBAL %d, %s", i.dst, b.dump_value(ftn, i.src1));
+            //
+            case LOAD_LOCAL: io::printfn("  %s = LOAD_LOCAL %d", b.dump_value(ftn, i.dst), i.src1);
+            case STORE_LOCAL: io::printfn("  STORE_LOCAL %d, %s", i.dst, b.dump_value(ftn, i.src1));
             //
             case ADD: io::printfn("  %s = ADD %s, %s", b.dump_value(ftn, i.dst), b.dump_value(ftn, i.src1), b.dump_value(ftn, i.src2));
             case SUB: io::printfn("  %s = SUB %s, %s", b.dump_value(ftn, i.dst), b.dump_value(ftn, i.src1), b.dump_value(ftn, i.src2));

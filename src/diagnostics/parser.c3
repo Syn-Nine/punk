@@ -67,3 +67,14 @@ fn void Diagnostics.report_parser_expected_lbrace_for_handler(Diagnostics* self,
 }
 
 
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_parser_invalid_statement_in_global(Diagnostics* self, SourceSpan span) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = PARSER,
+        .span = span,
+        .message = "invalid statement in global namespace.",
+    };
+    self.push(d);
+}
+

@@ -38,6 +38,7 @@ struct Vm {
     VmFrame[MAX_FRAME_DEPTH] frames;
     HashMap{int,Handler} handler_lookup;
     SourceSpan* cursor_span;
+    List{VmValue} globals;
     char* string_scratch;
     int frame_ptr;
     int inst_ptr;
@@ -62,6 +63,7 @@ fn void? Vm.init(Vm* self, Diagnostics* diagnostics, ProgramImage* image) {
     self.image = image;
     self.string_scratch = mem::new_array(char, MAX_STRING_SCRATCH_BYTES);
     self.stack.create()!;
+    self.reserve_globals();
     io::printn("Output:");
 }
 
@@ -69,6 +71,7 @@ fn void? Vm.init(Vm* self, Diagnostics* diagnostics, ProgramImage* image) {
 //-----------------------------------------------------------------------------
 fn void Vm.destroy(Vm* self) {
     free(self.string_scratch);
+    self.globals.free();
     self.stack.destroy();
 }
 
@@ -106,6 +109,7 @@ fn void? Vm.dispatch_test(Vm* self, String name) {
 }
 
 
+
 //-----------------------------------------------------------------------------
 fn void? Vm.push_root_frame(Vm* self, int func_idx) {
     VmFunction* func = &self.image.functions[func_idx];
@@ -132,6 +136,14 @@ fn void? Vm.pop_root_frame(Vm* self) {
 
 
 //-----------------------------------------------------------------------------
+fn void Vm.reserve_globals(Vm* self) {
+    for (int i = 0; i < self.image.global_count; i++) {
+        self.globals.push({ .kind = INVALID });
+    }
+}
+
+
+//-----------------------------------------------------------------------------
 fn VmFrame* Vm.current_frame(Vm* self) {
     return &self.frames[self.frame_ptr];
 }
@@ -150,4 +162,14 @@ fn VmValue*? Vm.reg(Vm* self, int idx) {
         return VM_ERROR~;
     }
     return &self.stack.data[frame.register_base + idx];
+}
+
+
+//-----------------------------------------------------------------------------
+fn VmValue*? Vm.global_at(Vm* self, int idx) {
+    if (idx < 0 || idx >= self.globals.len()) {
+        self.diagnostics.report_vm_invalid_global_address(idx, (int)self.globals.len());
+        return VM_ERROR~;
+    }
+    return &self.globals[idx];
 }

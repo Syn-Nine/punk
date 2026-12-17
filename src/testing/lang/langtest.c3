@@ -52,7 +52,8 @@ fn int run_lang_tests() {
     // }
 
     CaseSpec[*] cases = {
-        value_case("basics/checkpoint-tile"),
+        value_case("storage/global-read"),
+        // value_case("basics/checkpoint-tile"),
         // value_case("basics/long-course"),
         // value_case("basics/newlines"),
         // value_case("basics/semicolon"),

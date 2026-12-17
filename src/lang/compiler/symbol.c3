@@ -7,12 +7,11 @@ import std::collections;
 
 alias SymbolId = int;
 alias ScopeId = int;
+alias StorageId = int;
 
 const SymbolId SYMBOL_INVALID = -1;
 const ScopeId SCOPE_NONE = -1;
-// const int AST_DECLARATION_NONE = -1;
-// const int SYMBOL_TYPE_UNRESOLVED = -1;
-// const int SYMBOL_STORAGE_UNASSIGNED = -1;
+const StorageId STORAGE_INVALID = -1;
 
 //-----------------------------------------------------------------------------
 // ENUMERATIONS
@@ -38,6 +37,12 @@ enum SymbolDeclareStatus {
 }
 
 
+enum StorageKind {
+    GLOBAL_SLOT,
+    FRAME_SLOT,
+}
+
+
 //-----------------------------------------------------------------------------
 // STRUCTURES
 //-----------------------------------------------------------------------------
@@ -51,8 +56,7 @@ struct Symbol {
     TypeId type_id;
     FuncId func_id;
     SignatureId sig_id;
-    // int ast_declaration;
-    // int storage_id;
+    StorageId storage_id;
 }
 
 struct SymbolDeclareResult {
@@ -66,9 +70,21 @@ struct SymbolScope {
     HashMap{String, SymbolId} declarations;
 }
 
+struct StorageLocation {
+    StorageKind kind;
+    StmtId frame_root;
+    int slot;
+}
+
+struct Storage {
+    List{StorageLocation} locations;
+    HashMap{StmtId, int} alloca_count;
+}
+
 struct SymbolTable {
     List{Symbol} symbols;
     List{SymbolScope} scopes;
+    Storage storage;
     ScopeId current;
 }
 
@@ -92,6 +108,8 @@ fn void SymbolTable.destroy(SymbolTable* self) {
     }
     self.symbols.free();
     self.scopes.free();
+    self.storage.locations.free();
+    self.storage.alloca_count.free();
     *self = {};
 }
 
@@ -141,6 +159,7 @@ fn SymbolDeclareResult SymbolTable.declare(
     String name,
     SymbolKind kind,
     SourceSpan declare_span,
+    StorageId storage_id = STORAGE_INVALID,
     FuncId function_id = FUNC_INVALID,
     SignatureId sig_id = SIGNATURE_INVALID,
     )
@@ -185,6 +204,7 @@ fn SymbolDeclareResult SymbolTable.declare(
         .declare_span = declare_span,
         .scope = self.current,
         .type_id = TYPE_INVALID,
+        .storage_id = storage_id,
         .func_id = function_id,
         .sig_id = sig_id,
     });
@@ -237,3 +257,29 @@ fn Symbol*? SymbolTable.get_symbol_by_ref(SymbolTable* self, SymbolId id) {
 //     Symbol* sym = self.get_symbol_by_ref(id)!;
 //     return sym.kind == CONSTANT;
 // }
+
+
+fn void SymbolTable.init_storage(SymbolTable* self, StmtId root) {
+    // io::printfn("init storage: %d", root);
+    self.storage.alloca_count.set(root, 0);
+}
+
+
+//-----------------------------------------------------------------------------
+fn StorageId SymbolTable.make_storage(SymbolTable* self, StorageKind kind, StmtId root) {
+    // increment alloca count for frame root
+    // io::printfn("make storage: %d", root);
+    int slot = self.storage.alloca_count.get(root)!!;
+    self.storage.alloca_count.set(root, slot + 1);
+
+    // make new storage location
+    StorageId id = (int)self.storage.locations.len();
+    self.storage.locations.push({
+        .kind = kind,
+        .frame_root = root,
+        .slot = slot,
+    });
+
+    return id;    
+}
+

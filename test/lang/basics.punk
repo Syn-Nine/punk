@@ -1,16 +1,10 @@
-// int score = 5 + 2
-// int s = 5.5
+int score = 5 + 2
+int s = 5
 
-// float foo = score
+float foo = score
 
-// int x, y = 1, 2
+int x, y = 1, 2
 
-// print(score)
-// print(foo)
-// print(x)
-// print(y)
-// print(x + y)
-// print((x + y) * foo)
 
 // list<list<int>> l
 
@@ -18,13 +12,29 @@
 
 // list<float> lf
 
+int score = 40
+int bonus = 2
+float zero = 0.0
+float scale = 1
 
 //-----------------------------------------------------------------------------
-@test "basics/checkpoint-tile" {
-    // int checkpoint_tile = 8
-    // expect_eq(checkpoint_tile, 8)
-    expect_eq(1, 1)
+@test "storage/global-read" {
+    expect_eq(score, 40)
+    expect_eq(score + bonus + zero, 42)
+    expect_eq(scale, 1)
+    print(score)
+    print(bonus)
+    print(zero)
+    print(scale)
 }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/checkpoint-tile" {
+//     // int checkpoint_tile = 8
+//     // expect_eq(checkpoint_tile, 8)
+//     expect_eq(1, 1)
+// }
 
 
 // //-----------------------------------------------------------------------------

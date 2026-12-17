@@ -13,6 +13,14 @@ enum VmOp {
     LOAD_INT,
     LOAD_FLOAT,
 
+    LOAD_GLOBAL,
+    STORE_GLOBAL,
+
+    LOAD_LOCAL,
+    STORE_LOCAL,
+
+    CAST_INT_TO_FLOAT,
+
     ADD,
     SUB,
     MUL,
@@ -35,6 +43,7 @@ enum VmOp {
 enum VmValueKind {
     INT,
     FLOAT,
+    INVALID,
 }
 
 
@@ -80,12 +89,14 @@ struct ProgramImage {
     HashMap{String,int} native_lookup;
     Diagnostics* diagnostics;
     SymbolTable* symbols;
+    int global_count;
 }
 
 
 //-----------------------------------------------------------------------------
 // FUNCTIONS
 //-----------------------------------------------------------------------------
+
 
 //-----------------------------------------------------------------------------
 fn sz? VmValue.to_format(&self, Formatter* formatter) @dynamic {
@@ -110,6 +121,14 @@ fn void? ProgramImage.dump(ProgramImage* image) {
         switch (i.op) {
             case LOAD_INT:   io::printfn("  %%%d = LOAD_INT %d", i.dst, image.statics[i.src1].data.ival);
             case LOAD_FLOAT: io::printfn("  %%%d = LOAD_FLOAT %f", i.dst, image.statics[i.src1].data.fval);
+            //
+            case CAST_INT_TO_FLOAT: io::printfn("  %%%d = CAST_INT_TO_FLOAT %%%d", i.dst, i.src1);
+            //
+            case LOAD_GLOBAL: io::printfn("  %%%d = LOAD_GLOBAL %d", i.dst, i.src1);
+            case STORE_GLOBAL: io::printfn("  STORE_GLOBAL %d, %%%d", i.dst, i.src1);
+            //
+            case LOAD_LOCAL: io::printfn("  %s = LOAD_LOCAL %s", i.dst, i.src1);
+            case STORE_LOCAL: io::printfn("  STORE_LOCAL %s, %s", i.dst, i.src1);
             //
             case ADD: io::printfn("  %%%d = ADD %%%d, %%%d", i.dst, i.src1, i.src2);
             case SUB: io::printfn("  %%%d = SUB %%%d, %%%d", i.dst, i.src1, i.src2);
@@ -167,7 +186,14 @@ fn void ProgramImage.register_native(ProgramImage* self, String name, SignatureI
         name,
         FUNCTION_NATIVE,
         {},
+        STORAGE_INVALID,
         idx,
         sig_id
     );
+}
+
+
+//-----------------------------------------------------------------------------
+fn void ProgramImage.reserve_globals(ProgramImage* self, int count) {
+    self.global_count = count;
 }

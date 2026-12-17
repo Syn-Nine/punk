@@ -15,6 +15,7 @@ struct Resolver {
     Diagnostics* diagnostics;
     ProgramImage* image;
     SymbolTable table;
+    StmtId storage_root;
     bool in_global;
 }
 
@@ -48,6 +49,8 @@ fn void? Resolver.resolve(Resolver* self, Ast* ast, ProgramImage* image, StmtId 
     self.in_global = true;
 
     // global block
+    self.storage_root = global_block;
+    self.table.init_storage(self.storage_root);
     self.resolve_stmt(global_block)!;
 
     self.in_global = false;
@@ -55,6 +58,8 @@ fn void? Resolver.resolve(Resolver* self, Ast* ast, ProgramImage* image, StmtId 
     // handler blocks
     for (int s = 0; s < ast.statements.len(); s++) {
         if (ast.statements[s].kind == HANDLER) {
+            self.storage_root = s;
+            self.table.init_storage(self.storage_root);
             self.resolve_handler(s)!;
         }
     }
@@ -135,10 +140,15 @@ fn void? Resolver.resolve_stmt_var_decl_group(Resolver* self, SourceSpan span, S
     // resolve targets
     for (int i = 0; i < stmt.ids.len(); i++) {
         Token* t = &stmt.ids[i];
+        StorageId storage_id = self.table.make_storage(
+            self.in_global ? GLOBAL_SLOT : FRAME_SLOT,
+            self.storage_root
+            );
         SymbolDeclareResult result = self.table.declare(
             t.text,
             self.in_global ? GLOBAL_VAR : LOCAL_VAR,
-            span
+            span,
+            storage_id,
         );
 
         if (result.success) {

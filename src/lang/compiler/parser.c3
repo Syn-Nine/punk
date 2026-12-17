@@ -128,7 +128,16 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
         StmtId id = p.statement()!;
         if (STMT_INVALID == id) continue;
         StmtKind kind = ast.statements[(sz)id].kind;
-        if (kind == CONST || kind == VAR_DECL_GROUP) global.push(id);
+        switch (kind) {
+            case CONST: nextcase;
+            case VAR_DECL_GROUP:
+                global.push(id);
+            case HANDLER:
+                break;
+            default:
+                diagnostics.report_parser_invalid_statement_in_global(ast.statements[(sz)id].span);
+                return SRC_ERROR~;
+        }
     }
 
     span.end = p.previous.span.end;
