@@ -1,0 +1,293 @@
+const int SCREEN_TILE = 16
+const int SCREEN_COLUMNS = 20
+const int SCREEN_WIDTH = SCREEN_TILE * SCREEN_COLUMNS
+const string TITLE_PREFIX = "カラス"
+const string GAME_TITLE = TITLE_PREFIX + " ⛩️"
+int viewport_width = SCREEN_WIDTH
+
+
+//-----------------------------------------------------------------------------
+@test "constants/scalar-literals" {
+    const int STARTING_LIVES = 3
+    const float FLASH_SECONDS = 0.25
+    const bool IS_TUTORIAL = true
+    const bool IS_PAUSED = false
+    const string MENU_LABEL = "New Game"
+
+    expect_eq(STARTING_LIVES, 3)
+    expect_eq(FLASH_SECONDS, 0.25)
+    expect_eq(IS_TUTORIAL, true)
+    expect_eq(IS_PAUSED, false)
+    expect_eq(MENU_LABEL, "New Game")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "constants/earlier-constant-chain" {
+    const int ROOM_WIDTH = SCREEN_WIDTH - 304
+    expect_eq(ROOM_WIDTH, 16)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "constants/grouped-initializers" {
+    const int HERO_START_X, HERO_START_Y = SCREEN_TILE * 2, SCREEN_TILE * 3
+
+    expect_eq(HERO_START_X, 32)
+    expect_eq(HERO_START_Y, 48)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "constants/integer-arithmetic" {
+    const int BONUS = 10 + 3 * 4
+    const int GROUPED_BONUS = (10 + 3) * 4
+    const int DAMAGE = 30 - (4 * 3)
+
+    expect_eq(BONUS, 22)
+    expect_eq(GROUPED_BONUS, 52)
+    expect_eq(DAMAGE, 18)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "constants/signed-remainder" {
+    const int LEFT_OFFSET = -7 % 3
+    const int RIGHT_OFFSET = 7 % -3
+
+    expect_eq(LEFT_OFFSET, -1)
+    expect_eq(RIGHT_OFFSET, 1)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "constants/integer-powers" {
+    const int COMBO_CAP = 2 ^ 8
+    const int EMPTY_COMBO = 5 ^ 0
+    const int ODD_DIRECTION = (-2) ^ 3
+    const int EVEN_DIRECTION = (-2) ^ 4
+
+    expect_eq(COMBO_CAP, 256)
+    expect_eq(EMPTY_COMBO, 1)
+    expect_eq(ODD_DIRECTION, -8)
+    expect_eq(EVEN_DIRECTION, 16)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "constants/integer-bounds" {
+    const int MIN_SCORE = -2_147_483_648
+    const int MAX_SCORE = 2_147_483_647
+    const int NEXT_SCORE = MIN_SCORE + 1
+
+    expect_eq(NEXT_SCORE, -2147483647)
+    expect_eq(MAX_SCORE - 1, 2147483646)
+    expect_eq(MIN_SCORE + MAX_SCORE, -1)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "constants/division-and-promotion" {
+    const float HALF_STEP = 1 / 2
+    const float TILE_WIDTH = SCREEN_TILE
+    const float WIDE_STEP = HALF_STEP + 2
+    int numerator = 1
+    int denominator = 2
+
+    expect_eq(HALF_STEP, 0.5)
+    expect_eq(HALF_STEP, numerator / denominator)
+    expect_eq(TILE_WIDTH, 16.0)
+    expect_eq(WIDE_STEP, 2.5)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "constants/float-arithmetic" {
+    const float OFFSET = -(2.5 + 0.25)
+    const float FADE = 0.5 ^ 2
+    const float WRAPPED_TIME = 5.5 % 2
+
+    expect_eq(OFFSET, -2.75)
+    expect_eq(FADE, 0.25)
+    expect_eq(WRAPPED_TIME, 1.5)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "constants/pi" {
+    const float FULL_TURN = 2 * pi
+    float turns = 2
+
+    expect_eq(FULL_TURN, 6.2831853)
+    expect_eq(FULL_TURN, turns * pi)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "constants/utf8-concatenation" {
+    const string HUD_TITLE = "[" + GAME_TITLE + "]"
+    const string CAPTION = HUD_TITLE + " prêt"
+
+    expect_eq(GAME_TITLE, "カラス ⛩️")
+    expect_eq(HUD_TITLE, "[カラス ⛩️]")
+    expect_eq(CAPTION, "[カラス ⛩️] prêt")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "constants/empty-concatenation" {
+    const string EMPTY = ""
+    const string LEFT_EMPTY = EMPTY + GAME_TITLE
+    const string RIGHT_EMPTY = GAME_TITLE + EMPTY
+    const string BOTH_EMPTY = EMPTY + EMPTY
+
+    expect_eq(LEFT_EMPTY, GAME_TITLE)
+    expect_eq(RIGHT_EMPTY, GAME_TITLE)
+    expect_eq(BOTH_EMPTY, "")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "constants/mutable-copy" {
+    int width = SCREEN_WIDTH
+    string title = GAME_TITLE
+
+    width -= SCREEN_TILE
+    title += "!"
+
+    expect_eq(width, 304)
+    expect_eq(SCREEN_WIDTH, 320)
+    expect_eq(title, "カラス ⛩️!")
+    expect_eq(GAME_TITLE, "カラス ⛩️")
+    expect_eq(viewport_width, 320)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "constants/local-name-first-handler" {
+    const int REWARD = 20
+    const int DOUBLE_REWARD = REWARD * 2
+    expect_eq(DOUBLE_REWARD, 40)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "constants/local-name-second-handler" {
+    const int REWARD = 5
+    expect_eq(REWARD, 5)
+}
+
+// //-----------------------------------------------------------------------------
+// // Expected compile-time error: an explicit constant type is required.
+// @test "constants/missing-type" {
+//     const REWARD = 10
+// }
+
+// //-----------------------------------------------------------------------------
+// // Expected compile-time error: a constant initializer is required.
+// @test "constants/missing-initializer" {
+//     const int REWARD
+// }
+
+// //-----------------------------------------------------------------------------
+// // Expected compile-time error: group arity mismatch.
+// @test "constants/group-arity" {
+//     const int X, Y = 1
+// }
+
+// //-----------------------------------------------------------------------------
+// // Expected compile-time error: a dynamic constant type is prohibited.
+// @test "constants/dynamic-type" {
+//     const var REWARD = 10
+// }
+
+// //-----------------------------------------------------------------------------
+// // Expected compile-time error: a list constant is prohibited.
+// @test "constants/container-type" {
+//     const list<int> REWARD = 10
+// }
+
+// //-----------------------------------------------------------------------------
+// // Expected compile-time error: float division requires explicit narrowing to int.
+// @test "constants/implicit-narrowing" {
+//     const int HALF = 1 / 2
+// }
+
+// //-----------------------------------------------------------------------------
+// // Expected compile-time error: a mutable read cannot initialize a constant.
+// @test "constants/mutable-source" {
+//     int reward = 10
+//     const int BONUS = reward + 1
+// }
+
+// //-----------------------------------------------------------------------------
+// // Expected compile-time error: a later constant is unavailable here.
+// @test "constants/forward-reference" {
+//     const int BONUS = REWARD + 1
+//     const int REWARD = 10
+// }
+
+// //-----------------------------------------------------------------------------
+// // Expected compile-time error: a name from this group is unavailable in its sources.
+// @test "constants/group-source-scope" {
+//     const int REWARD, BONUS = 10, REWARD + 1
+// }
+
+// //-----------------------------------------------------------------------------
+// // Expected compile-time error: a handler-local constant is unavailable in another handler.
+// @test "constants/leaking-local-source" {
+//     const int BONUS = REWARD
+// }
+
+// //-----------------------------------------------------------------------------
+// // Expected compile-time error: ordinary assignment cannot write a constant.
+// @test "constants/write-constant" {
+//     const int REWARD = 10
+//     REWARD = 20
+// }
+
+// //-----------------------------------------------------------------------------
+// // Expected compile-time error: compound assignment cannot write a constant.
+// @test "constants/compound-write-constant" {
+//     const int REWARD = 10
+//     REWARD += 5
+// }
+
+// //-----------------------------------------------------------------------------
+// // Expected compile-time error: a parallel assignment target is a constant.
+// @test "constants/parallel-write-constant" {
+//     const int REWARD = 10
+//     int score = 0
+//     score, REWARD = 5, 20
+// }
+
+// //-----------------------------------------------------------------------------
+// // Expected compile-time error: the literal exceeds the int range.
+// @test "constants/literal-overflow" {
+//     const int REWARD = 2_147_483_648
+// }
+
+// //-----------------------------------------------------------------------------
+// // Expected compile-time error: the addition exceeds the int range.
+// @test "constants/addition-overflow" {
+//     const int REWARD = 2_147_483_647 + 1
+// }
+
+// //-----------------------------------------------------------------------------
+// // Expected compile-time error: the power exceeds the int range.
+// @test "constants/power-overflow" {
+//     const int REWARD = 2 ^ 31
+// }
+
+// //-----------------------------------------------------------------------------
+// // Expected compile-time error: negating the minimum int exceeds the int range.
+// @test "constants/negation-overflow" {
+//     const int MIN_SCORE = -2_147_483_648
+//     const int POS_SCORE = -MIN_SCORE
+// }
+
+// //-----------------------------------------------------------------------------
+// // Expected compile-time error: integer remainder by zero.
+// @test "constants/remainder-by-zero" {
+//     const int REWARD = 10 % 0
+// }

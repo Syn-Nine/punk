@@ -38,6 +38,7 @@ fn int run_lang_tests() {
     String math = "test/lang/math.punk";
     String basics = "test/lang/basics.punk";
     String variables = "test/lang/variables.punk";
+    String constants = "test/lang/constants.punk";
     
     // CaseSpec[*] cases = {
     //     // value_case("math/basic"),
@@ -80,36 +81,80 @@ fn int run_lang_tests() {
     // }
 
 
+    // CaseSpec[*] cases = {
+    //     value_case("variables/checkpoint-room"),
+    //     // value_case("variables/quoted-count"),
+    //     // value_case("variables/unseen-room"),
+    //     value_case("variables/explicit-zero"),
+    //     value_case("variables/ticket-count"),
+    //     value_case("variables/health-after-hit"),
+    //     value_case("variables/checkpoint-history"),
+    //     value_case("variables/rescue-beacon"),
+    //     value_case("variables/boss-title"),
+    //     // value_case("variables/invalid-flag"),
+    //     value_case("variables/team-tickets"),
+    //     // value_case("variables/missing-count"),
+    //     // value_case("variables/room-order"),
+    //     value_case("variables/swap-leaders"),
+    //     value_case("variables/lost-leader"),
+    //     value_case("variables/trail-step"),
+    //     value_case("variables/treasure"),
+    //     value_case("variables/dash-cost"),
+    //     value_case("variables/combo-award"),
+    //     value_case("variables/round-limit"),
+    //     value_case("variables/title-screen"),
+    //     // value_case("variables/constant-write"),
+    //     // value_case("variables/missing-constant-type"),
+    //     value_case("variables/respawn"),
+    //     value_case("variables/timer-names"),
+    //     value_case("variables/gate-name"),
+    // };
+
+    // if (catch err = execute_cases(variables, &cases)) {
+    //     return 1;
+    // }
+
+
     CaseSpec[*] cases = {
-        value_case("variables/checkpoint-room"),
-        // value_case("variables/quoted-count"),
-        // value_case("variables/unseen-room"),
-        value_case("variables/explicit-zero"),
-        value_case("variables/ticket-count"),
-        value_case("variables/health-after-hit"),
-        value_case("variables/checkpoint-history"),
-        value_case("variables/rescue-beacon"),
-        value_case("variables/boss-title"),
-        // value_case("variables/invalid-flag"),
-        value_case("variables/team-tickets"),
-        // value_case("variables/missing-count"),
-        // value_case("variables/room-order"),
-        value_case("variables/swap-leaders"),
-        value_case("variables/lost-leader"),
-        value_case("variables/trail-step"),
-        value_case("variables/treasure"),
-        value_case("variables/dash-cost"),
-        value_case("variables/combo-award"),
-        value_case("variables/round-limit"),
-        value_case("variables/title-screen"),
-        // value_case("variables/constant-write"),
-        // value_case("variables/missing-constant-type"),
-        value_case("variables/respawn"),
-        value_case("variables/timer-names"),
-        value_case("variables/gate-name"),
+        value_case("constants/scalar-literals"),
+        value_case("constants/earlier-constant-chain"),
+        value_case("constants/grouped-initializers"),
+        value_case("constants/integer-arithmetic"),
+        value_case("constants/signed-remainder"),
+        value_case("constants/integer-powers"),
+        value_case("constants/integer-bounds"),
+        value_case("constants/division-and-promotion"),
+        value_case("constants/float-arithmetic"),
+        value_case("constants/pi"),
+        value_case("constants/utf8-concatenation"),
+        value_case("constants/empty-concatenation"),
+        value_case("constants/mutable-copy"),
+        value_case("constants/local-name-first-handler"),
+        value_case("constants/local-name-second-handler"),
+
+        // compile time error cases
+        // value_case("constants/missing-type"),
+        // value_case("constants/missing-initializer"),
+        // value_case("constants/group-arity"),
+        // value_case("constants/dynamic-type"),
+        // value_case("constants/container-type"),
+        // value_case("constants/implicit-narrowing"),
+        // value_case("constants/mutable-source"),
+        // value_case("constants/forward-reference"),
+        // value_case("constants/group-source-scope"),
+        // value_case("constants/leaking-local-source"),
+        // value_case("constants/write-constant"),
+        // value_case("constants/compound-write-constant"),
+        // value_case("constants/parallel-write-constant"),
+        // value_case("constants/literal-overflow"),
+        // value_case("constants/addition-overflow"),
+        // value_case("constants/power-overflow"),
+        // value_case("constants/negation-overflow"),
+        // value_case("constants/remainder-by-zero"),
+
     };
 
-    if (catch err = execute_cases(variables, &cases)) {
+    if (catch err = execute_cases(constants, &cases)) {
         return 1;
     }
 
