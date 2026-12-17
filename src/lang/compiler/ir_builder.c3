@@ -12,6 +12,7 @@ import std::collections;
 enum IrOp {
     LOAD_INT,
     LOAD_FLOAT,
+    LOAD_STRING,
 
     LOAD_GLOBAL,
     STORE_GLOBAL,
@@ -44,7 +45,7 @@ enum IrOp {
 }
 
 enum IrValueKind {
-    BOOL, INT, FLOAT,
+    BOOL, INT, FLOAT, STRING,
     INVALID,
 }
 
@@ -69,12 +70,12 @@ struct IrInst {
 union IrValueData {
     int ival;
     float fval;
+    String sval;
 }
 
 struct IrValue {
     IrValueKind kind;
     IrValueData data;
-    String name;
     bool constant;
 }
 
@@ -86,7 +87,6 @@ struct IrTerm {
 struct IrBlock {
     List{IrInst} inst;
     IrTerm term;
-    String name;
     int ftn;
 }
 
@@ -165,11 +165,10 @@ fn int IrBuilder.next_static(IrBuilder* b) {
 
 
 //-----------------------------------------------------------------------------
-fn int IrBuilder.make_basic_block(IrBuilder* b, String name = "", int func_ptr = -1) {
+fn int IrBuilder.make_basic_block(IrBuilder* b, int func_ptr = -1) {
     int idx = (int)b.blocks.len();
     b.blocks.push({
         .ftn = func_ptr,
-        .name = name,
         .term = { .kind = OPEN }
     });
     if (func_ptr > -1) {
@@ -180,7 +179,7 @@ fn int IrBuilder.make_basic_block(IrBuilder* b, String name = "", int func_ptr =
 
 
 //-----------------------------------------------------------------------------
-fn int IrBuilder.make_binary(IrBuilder* b, SourceSpan span, IrOp op, int lhs, int rhs, String name = "") {
+fn int IrBuilder.make_binary(IrBuilder* b, SourceSpan span, IrOp op, int lhs, int rhs) {
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
     IrValueKind k0 = fp.values[lhs].kind;
@@ -188,7 +187,7 @@ fn int IrBuilder.make_binary(IrBuilder* b, SourceSpan span, IrOp op, int lhs, in
     IrValueKind kind = INT;
     if (k0 == FLOAT || k1 == FLOAT) kind = FLOAT;
     if (op == DIV) kind = FLOAT;
-    IrValue v = { .kind = kind, .name = name };
+    IrValue v = { .kind = kind };
     int addr = fp.next_addr();
     fp.values.push(v);
     IrInst inst = { .op = op, .dst = addr, .src1 = lhs, .src2 = rhs, .span = span };
@@ -198,11 +197,11 @@ fn int IrBuilder.make_binary(IrBuilder* b, SourceSpan span, IrOp op, int lhs, in
 
 
 //-----------------------------------------------------------------------------
-fn int IrBuilder.make_bool(IrBuilder* b, SourceSpan span, bool value, String name = "") {
+fn int IrBuilder.make_bool(IrBuilder* b, SourceSpan span, bool value) {
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
     
-    IrValue v = { .kind = BOOL, .name = name };
+    IrValue v = { .kind = BOOL };
     int addr = fp.next_addr();
     fp.values.push(v);
 
@@ -234,15 +233,34 @@ fn int IrBuilder.make_call_native(IrBuilder* b, SourceSpan span, int id, List{in
 
 
 //-----------------------------------------------------------------------------
-fn int IrBuilder.make_float(IrBuilder* b, SourceSpan span, float value, String name = "") {
+fn int IrBuilder.make_empty_string(IrBuilder* b, SourceSpan span) {
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
     
-    IrValue sval = { .kind = FLOAT, .data = { .fval = value }, .constant = true, .name = name };
+    String value = string::format(mem, "");
+    IrValue sval = { .kind = STRING, .data = { .sval = value }, .constant = true };
     int saddr = b.next_static();
     b.statics.push(sval);
     
-    IrValue v = { .kind = sval.kind, .name = name };
+    IrValue v = { .kind = sval.kind };
+    int addr = fp.next_addr();
+    fp.values.push(v);
+
+    IrInst inst = { .op = LOAD_STRING, .dst = addr, .src1 = saddr, .span = span };
+    bp.inst.push(inst);
+    return addr;
+}
+
+//-----------------------------------------------------------------------------
+fn int IrBuilder.make_float(IrBuilder* b, SourceSpan span, float value) {
+    IrFunction* fp = b.get_fp();
+    IrBlock* bp = b.get_bp();
+    
+    IrValue sval = { .kind = FLOAT, .data = { .fval = value }, .constant = true };
+    int saddr = b.next_static();
+    b.statics.push(sval);
+    
+    IrValue v = { .kind = sval.kind };
     int addr = fp.next_addr();
     fp.values.push(v);
 
@@ -275,16 +293,16 @@ fn int IrBuilder.make_load_var(IrBuilder* b, IrOp op, IrValueKind kind, SourceSp
 
 
 //-----------------------------------------------------------------------------
-fn int IrBuilder.make_int(IrBuilder* b, SourceSpan span, int value, String name = "") {
+fn int IrBuilder.make_int(IrBuilder* b, SourceSpan span, int value) {
     // io::printfn("make_int: %d", value);
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
     
-    IrValue sval = { .kind = INT, .data = { .ival = value }, .constant = true, .name = name };
+    IrValue sval = { .kind = INT, .data = { .ival = value }, .constant = true };
     int saddr = b.next_static();
     b.statics.push(sval);
     
-    IrValue v = { .kind = sval.kind, .name = name };
+    IrValue v = { .kind = sval.kind };
     int addr = fp.next_addr();
     fp.values.push(v);
 
@@ -295,12 +313,12 @@ fn int IrBuilder.make_int(IrBuilder* b, SourceSpan span, int value, String name 
 
 
 //-----------------------------------------------------------------------------
-fn int IrBuilder.make_cast_int_to_float(IrBuilder* b, SourceSpan span, int value, String name = "") {
+fn int IrBuilder.make_cast_int_to_float(IrBuilder* b, SourceSpan span, int value) {
     // io::printfn("make_int: %d", value);
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
     
-    IrValue v = { .kind = FLOAT, .name = name };
+    IrValue v = { .kind = FLOAT };
     int addr = fp.next_addr();
     fp.values.push(v);
 
@@ -311,12 +329,12 @@ fn int IrBuilder.make_cast_int_to_float(IrBuilder* b, SourceSpan span, int value
 
 
 //-----------------------------------------------------------------------------
-fn int IrBuilder.make_neg(IrBuilder* b, SourceSpan span, int expr, String name = "") {
+fn int IrBuilder.make_neg(IrBuilder* b, SourceSpan span, int expr) {
     // io::printfn("make_neg: %d", expr);
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
     IrValueKind kind = fp.values[expr].kind;
-    IrValue v = { .kind = kind, .name = name };
+    IrValue v = { .kind = kind };
     int addr = fp.next_addr();
     fp.values.push(v);
     IrInst inst = { .op = NEG, .dst = addr, .src1 = expr, .span = span };
@@ -326,12 +344,12 @@ fn int IrBuilder.make_neg(IrBuilder* b, SourceSpan span, int expr, String name =
 
 
 //-----------------------------------------------------------------------------
-fn int IrBuilder.make_not(IrBuilder* b, SourceSpan span, int expr, String name = "") {
+fn int IrBuilder.make_not(IrBuilder* b, SourceSpan span, int expr) {
     // io::printfn("make_not: %d", expr);
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
     IrValueKind kind = fp.values[expr].kind;
-    IrValue v = { .kind = kind, .name = name };
+    IrValue v = { .kind = kind };
     int addr = fp.next_addr();
     fp.values.push(v);
     IrInst inst = { .op = NOT, .dst = addr, .src1 = expr, .span = span };
@@ -347,6 +365,25 @@ fn void IrBuilder.make_ret_void(IrBuilder* b, SourceSpan span) {
     IrInst inst = { .op = RET_VOID, .span = span };
     bp.inst.push(inst);
     bp.term = { .kind = RET_VOID };
+}
+
+
+//-----------------------------------------------------------------------------
+fn int IrBuilder.make_static_string(IrBuilder* b, SourceSpan span, String value) {
+    IrFunction* fp = b.get_fp();
+    IrBlock* bp = b.get_bp();
+    
+    IrValue sval = { .kind = STRING, .data = { .sval = value }, .constant = true };
+    int saddr = b.next_static();
+    b.statics.push(sval);
+    
+    IrValue v = { .kind = sval.kind };
+    int addr = fp.next_addr();
+    fp.values.push(v);
+
+    IrInst inst = { .op = LOAD_STRING, .dst = addr, .src1 = saddr, .span = span };
+    bp.inst.push(inst);
+    return addr;
 }
 
 
@@ -396,11 +433,9 @@ fn void? IrBuilder.verify_func(IrBuilder* b, int ftn) {
     for (int i = 0; i < b.funcs[ftn].block_ptrs.len(); i++) {
         int bidx = b.funcs[ftn].block_ptrs[i];
         if (b.blocks[bidx].term.kind == OPEN) {
-            String bbname = b.blocks[bidx].name;
-            if (bbname.len == 0) bbname = string::format(mem, "BB_%d", bidx);
             b.diagnostics.report_irbuilder_func_failed_bb_closed_check(
                 b.funcs[ftn].name,
-                bbname
+                bidx
             );
             return IR_ERROR~;
         }
@@ -425,37 +460,34 @@ fn void? IrBuilder.dump(IrBuilder* b) {
 //-----------------------------------------------------------------------------
 fn void? IrBuilder.dump_block(IrBuilder* b, int ftn, int bidx) {
     
-    if (b.blocks[bidx].name.len == 0) {
-        io::printfn("BB_%d:", bidx);
-    } else {
-        io::printfn("BB_%s:", b.blocks[bidx].name);
-    }
-
+    io::printfn("BB_%d:", bidx);
+    
     foreach (i : b.blocks[bidx].inst) {
         switch (i.op) {
-            case LOAD_INT:   io::printfn("  %s = LOAD_INT %d", b.dump_value(ftn, i.dst), b.statics[i.src1].data.ival);
-            case LOAD_FLOAT: io::printfn("  %s = LOAD_FLOAT %f", b.dump_value(ftn, i.dst), b.statics[i.src1].data.fval);
+            case LOAD_INT:   io::printfn("  %%%d = LOAD_INT %d", i.dst, b.statics[i.src1].data.ival);
+            case LOAD_FLOAT: io::printfn("  %%%d = LOAD_FLOAT %f", i.dst, b.statics[i.src1].data.fval);
+            case LOAD_STRING: io::printfn("  %%%d = LOAD_STRING \"%s\"", i.dst, b.statics[i.src1].data.sval);
             //
-            case CAST_INT_TO_FLOAT: io::printfn("  %s = CAST_INT_TO_FLOAT %s", b.dump_value(ftn, i.dst), b.dump_value(ftn, i.src1));
+            case CAST_INT_TO_FLOAT: io::printfn("  %%%d = CAST_INT_TO_FLOAT %%%d", i.dst, i.src1);
             //
-            case LOAD_GLOBAL: io::printfn("  %s = LOAD_GLOBAL %d", b.dump_value(ftn, i.dst), i.src1);
-            case STORE_GLOBAL: io::printfn("  STORE_GLOBAL %d, %s", i.dst, b.dump_value(ftn, i.src1));
+            case LOAD_GLOBAL: io::printfn("  %%%d = LOAD_GLOBAL %d", i.dst, i.src1);
+            case STORE_GLOBAL: io::printfn("  STORE_GLOBAL %d, %%%d", i.dst, i.src1);
             //
-            case LOAD_LOCAL: io::printfn("  %s = LOAD_LOCAL %d", b.dump_value(ftn, i.dst), i.src1);
-            case STORE_LOCAL: io::printfn("  STORE_LOCAL %d, %s", i.dst, b.dump_value(ftn, i.src1));
+            case LOAD_LOCAL: io::printfn("  %%%d = LOAD_LOCAL %d", i.dst, i.src1);
+            case STORE_LOCAL: io::printfn("  STORE_LOCAL %d, %%%d", i.dst, i.src1);
             //
-            case LOAD_FALSE: io::printfn("  %s = LOAD_FALSE", b.dump_value(ftn, i.dst));
-            case LOAD_TRUE: io::printfn("  %s = LOAD_TRUE", b.dump_value(ftn, i.dst));
+            case LOAD_FALSE: io::printfn("  %%%d = LOAD_FALSE", i.dst);
+            case LOAD_TRUE: io::printfn("  %%%d = LOAD_TRUE", i.dst);
             //
-            case ADD: io::printfn("  %s = ADD %s, %s", b.dump_value(ftn, i.dst), b.dump_value(ftn, i.src1), b.dump_value(ftn, i.src2));
-            case SUB: io::printfn("  %s = SUB %s, %s", b.dump_value(ftn, i.dst), b.dump_value(ftn, i.src1), b.dump_value(ftn, i.src2));
-            case MUL: io::printfn("  %s = MUL %s, %s", b.dump_value(ftn, i.dst), b.dump_value(ftn, i.src1), b.dump_value(ftn, i.src2));
-            case DIV: io::printfn("  %s = DIV %s, %s", b.dump_value(ftn, i.dst), b.dump_value(ftn, i.src1), b.dump_value(ftn, i.src2));
-            case POW: io::printfn("  %s = POW %s, %s", b.dump_value(ftn, i.dst), b.dump_value(ftn, i.src1), b.dump_value(ftn, i.src2));
-            case MOD: io::printfn("  %s = MOD %s, %s", b.dump_value(ftn, i.dst), b.dump_value(ftn, i.src1), b.dump_value(ftn, i.src2));
+            case ADD: io::printfn("  %%%d = ADD %%%d, %%%d", i.dst, i.src1, i.src2);
+            case SUB: io::printfn("  %%%d = SUB %%%d, %%%d", i.dst, i.src1, i.src2);
+            case MUL: io::printfn("  %%%d = MUL %%%d, %%%d", i.dst, i.src1, i.src2);
+            case DIV: io::printfn("  %%%d = DIV %%%d, %%%d", i.dst, i.src1, i.src2);
+            case POW: io::printfn("  %%%d = POW %%%d, %%%d", i.dst, i.src1, i.src2);
+            case MOD: io::printfn("  %%%d = MOD %%%d, %%%d", i.dst, i.src1, i.src2);
             //
-            case NEG: io::printfn("  %s = NEG %s", b.dump_value(ftn, i.dst), b.dump_value(ftn, i.src1));
-            case NOT: io::printfn("  %s = NOT %s", b.dump_value(ftn, i.dst), b.dump_value(ftn, i.src1));
+            case NEG: io::printfn("  %%%d = NEG %%%d", i.dst, i.src1);
+            case NOT: io::printfn("  %%%d = NOT %%%d", i.dst, i.src1);
             //
             case STOP: io::printn("  STOP");
             //
@@ -494,17 +526,4 @@ fn void? IrBuilder.dump_statics(IrBuilder* b) {
             io::printfn("  %d: FLOAT: %f", i, b.statics[i].data.fval);
         }
     }
-}
-
-
-//-----------------------------------------------------------------------------
-fn String IrBuilder.dump_value(IrBuilder* b, int ftn, int idx) {
-    String ret = b.funcs[ftn].values[idx].name;
-    if (ret.len == 0) {
-        ret = string::format(mem, "%%%d", idx);
-    }
-    else {
-        ret = string::format(mem, "%%%s", ret);
-    }
-    return ret;
 }

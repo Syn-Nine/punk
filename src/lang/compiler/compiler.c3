@@ -100,7 +100,7 @@ fn void? Compiler.global_codegen(Compiler* self, int idx) {
     int ftn = self.ir_builder.make_function(span, "__global");
     self.ir_builder.set_function(ftn);
 
-    int bb = self.ir_builder.make_basic_block("entry", ftn);
+    int bb = self.ir_builder.make_basic_block(ftn);
     self.ir_builder.set_block(bb);
 
     self.active_frame_root = idx;
@@ -126,7 +126,7 @@ fn void? Compiler.handler_codegen(Compiler* self, int idx) {
 
     self.ir_builder.reserve_slots(self.resolver.table.storage.alloca_count.get(idx)!!);
 
-    int bb = self.ir_builder.make_basic_block("entry", ftn);
+    int bb = self.ir_builder.make_basic_block(ftn);
     self.ir_builder.set_block(bb);
 
     self.active_frame_root = idx;
@@ -145,9 +145,9 @@ fn void? Compiler.stmt_codegen(Compiler* self, int idx) {
     Statement* stmt = &self.ast.statements[idx];
     SourceSpan span = stmt.span;
     switch (stmt.kind) {
-        case BLOCK: self.stmt_codegen_block(stmt.data.block_stmt)!;
-        case CALL: self.codegen_call(span, stmt.data.call_stmt.id, stmt.data.call_stmt.symbol_id, stmt.data.call_stmt.args, false)!;
-        case EXPRESSION: self.expr_codegen(stmt.data.expr_stmt.expr)!;
+        case BLOCK:          self.stmt_codegen_block(stmt.data.block_stmt)!;
+        case CALL:           self.codegen_call(span, stmt.data.call_stmt.id, stmt.data.call_stmt.symbol_id, stmt.data.call_stmt.args, false)!;
+        case EXPRESSION:     self.expr_codegen(stmt.data.expr_stmt.expr)!;
         case VAR_DECL_GROUP: self.stmt_var_decl_group(stmt.data.var_decl_group_stmt)!;
         default:
             self.diagnostics.report_compiler_unexpected_statement_kind(*stmt);
@@ -213,9 +213,10 @@ fn void? Compiler.stmt_var_decl_group(Compiler* self, StmtVarDeclGroup stmt) {
 //-----------------------------------------------------------------------------
 fn int? Compiler.codegen_default_value(Compiler* self, SourceSpan span, TypeId type) {
     switch (self.checker.table.types[type].kind) {
-        case BOOL: return self.ir_builder.make_bool(span, false);
-        case FLOAT: return self.ir_builder.make_float(span, 0.0);
-        case INT: return self.ir_builder.make_int(span, 0);
+        case BOOL:   return self.ir_builder.make_bool(span, false);
+        case FLOAT:  return self.ir_builder.make_float(span, 0.0);
+        case INT:    return self.ir_builder.make_int(span, 0);
+        case STRING: return self.ir_builder.make_empty_string(span);
         default:
             self.diagnostics.report_compiler_cannot_make_default_value(span);
             break;
@@ -263,14 +264,14 @@ fn int? Compiler.expr_codegen(Compiler* self, int idx) {
     // io::printn(span);
 
     switch (expr.kind) {
-        case BINARY: return self.expr_codegen_binary(span, expr.data.binary_expr)!;
-        case CALL: return self.codegen_call(span, expr.data.call_expr.id, expr.data.call_expr.symbol_id, expr.data.call_expr.args, true)!;
-        case GROUP: return self.expr_codegen(expr.data.group_expr.expr)!;
+        case BINARY:  return self.expr_codegen_binary(span, expr.data.binary_expr)!;
+        case CALL:    return self.codegen_call(span, expr.data.call_expr.id, expr.data.call_expr.symbol_id, expr.data.call_expr.args, true)!;
+        case GROUP:   return self.expr_codegen(expr.data.group_expr.expr)!;
         case LITERAL: return self.expr_codegen_literal(span, expr.data.literal_expr)!;
         // case LOGICAL: return self.expr_codegen_logical(span, expr.data.logical_expr)!;
-        case PI: return self.ir_builder.make_float(span, PI);
-        case UNARY: return self.expr_codegen_unary(span, expr.data.unary_expr)!;
-        case VAR: return self.expr_codegen_var(span, expr.data.var_expr)!;
+        case PI:      return self.ir_builder.make_float(span, PI);
+        case UNARY:   return self.expr_codegen_unary(span, expr.data.unary_expr)!;
+        case VAR:     return self.expr_codegen_var(span, expr.data.var_expr)!;
         default:
             self.diagnostics.report_compiler_unexpected_expression_kind(*expr);
             break;
@@ -285,11 +286,11 @@ fn int? Compiler.expr_codegen_binary(Compiler* self, SourceSpan span, ExprBinary
     int lhs = self.expr_codegen(expr.lhs)!;
     int rhs = self.expr_codegen(expr.rhs)!;
     switch (expr.op.kind) {
-        case PLUS: return self.ir_builder.make_binary(expr.op.span, ADD, lhs, rhs);
-        case MINUS: return self.ir_builder.make_binary(expr.op.span, SUB, lhs, rhs);
-        case STAR: return self.ir_builder.make_binary(expr.op.span, MUL, lhs, rhs);
-        case SLASH: return self.ir_builder.make_binary(expr.op.span, DIV, lhs, rhs);
-        case HAT: return self.ir_builder.make_binary(expr.op.span, POW, lhs, rhs);
+        case PLUS:    return self.ir_builder.make_binary(expr.op.span, ADD, lhs, rhs);
+        case MINUS:   return self.ir_builder.make_binary(expr.op.span, SUB, lhs, rhs);
+        case STAR:    return self.ir_builder.make_binary(expr.op.span, MUL, lhs, rhs);
+        case SLASH:   return self.ir_builder.make_binary(expr.op.span, DIV, lhs, rhs);
+        case HAT:     return self.ir_builder.make_binary(expr.op.span, POW, lhs, rhs);
         case PERCENT: return self.ir_builder.make_binary(expr.op.span, MOD, lhs, rhs);
         default:
             self.diagnostics.report_compiler_unexpected_binary_kind(expr.op);
@@ -299,17 +300,17 @@ fn int? Compiler.expr_codegen_binary(Compiler* self, SourceSpan span, ExprBinary
 }
 
 
-//---------------------------
 
 
 //-----------------------------------------------------------------------------
 fn int? Compiler.expr_codegen_literal(Compiler* self, SourceSpan span, ExprLiteral expr) {
     // io::printn("expr_codegen_literal");
     switch (expr.value.kind) {
-        case FALSE: return self.ir_builder.make_bool(span, false);
-        case TRUE: return self.ir_builder.make_bool(span, true);
+        case FALSE:   return self.ir_builder.make_bool(span, false);
+        case TRUE:    return self.ir_builder.make_bool(span, true);
         case INTEGER: return self.ir_builder.make_int(span, expr.value.text.to_int()!);
-        case FLOAT: return self.ir_builder.make_float(span, expr.value.text.to_float()!);
+        case FLOAT:   return self.ir_builder.make_float(span, expr.value.text.to_float()!);
+        case STRING:  return self.ir_builder.make_static_string(span, expr.value.text);
         default:
             self.diagnostics.report_compiler_unexpected_value_kind(expr.value);
             break;
@@ -323,7 +324,7 @@ fn int? Compiler.expr_codegen_unary(Compiler* self, SourceSpan span, ExprUnary e
     // io::printn("expr_codegen_unary");
     int rhs = self.expr_codegen(expr.rhs)!;
     switch (expr.op.kind) {
-        case BANG: return self.ir_builder.make_not(span, rhs);
+        case BANG:  return self.ir_builder.make_not(span, rhs);
         case MINUS: return self.ir_builder.make_neg(span, rhs);
         default:
             self.diagnostics.report_compiler_unexpected_unary_kind(expr.op);
@@ -346,9 +347,10 @@ fn int? Compiler.expr_codegen_var(Compiler* self, SourceSpan span, ExprVar expr)
 
     IrValueKind kind;
     switch (type_kind) {
-        case BOOL:     kind = BOOL;
-        case INT:   kind = INT;
-        case FLOAT: kind = FLOAT;
+        case BOOL:   kind = BOOL;
+        case INT:    kind = INT;
+        case FLOAT:  kind = FLOAT;
+        case STRING: kind = STRING;
         default:
             self.diagnostics.report_compiler_unexpected_ir_type_kind(span, type_kind);
             return IR_ERROR~;

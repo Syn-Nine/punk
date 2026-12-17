@@ -80,7 +80,6 @@ fn void Compiler.register_punk_natives(Compiler* self) {
 
 //-----------------------------------------------------------------------------
 fn VmValue native_expect_eq(Vm* vm, VmValue[]* args) {
-    bool bval0, bval1;
     int ival0, ival1;
     float fval0, fval1;
     VmValueKind kind = INT;
@@ -106,9 +105,17 @@ fn VmValue native_expect_eq(Vm* vm, VmValue[]* args) {
             return {};
         }
         else if (lhs_kind == BOOL) {
-            bval0 = (*args)[0].data.bval;
-            bval1 = (*args)[1].data.bval;
+            bool bval0 = (*args)[0].data.bval;
+            bool bval1 = (*args)[1].data.bval;
             if (bval0 != bval1) {
+                vm.diagnostics.report_langtest_expect_eq_failed(vm.cursor_span);
+            }
+            return {};
+        }
+        else if (lhs_kind == STRING) {
+            String sval0 = (*args)[0].data.sval;
+            String sval1 = (*args)[1].data.sval;
+            if (sval0 != sval1) {
                 vm.diagnostics.report_langtest_expect_eq_failed(vm.cursor_span);
             }
             return {};

@@ -20,6 +20,22 @@ fn void? Vm.execute(Vm* vm) {
         if (debug) io::printn(inst.op);
         switch (inst.op) {
 
+            //---------------------------------------------
+            case LOAD_INT:
+                VmValue* dst = vm.reg(inst.dst)!;
+                *dst = vm.image.statics[inst.src1];
+
+            //---------------------------------------------
+            case LOAD_FLOAT:
+                VmValue* dst = vm.reg(inst.dst)!;
+                *dst = vm.image.statics[inst.src1];
+                
+            //---------------------------------------------
+            case LOAD_STRING:
+                VmValue* dst = vm.reg(inst.dst)!;
+                *dst = vm.image.statics[inst.src1];
+                
+            //---------------------------------------------
             case CAST_INT_TO_FLOAT:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;
@@ -39,16 +55,6 @@ fn void? Vm.execute(Vm* vm) {
                 VmValue* dst = vm.global_at(inst.dst)!;
                 *dst = *src;
             
-            //---------------------------------------------
-            case LOAD_INT:
-                VmValue* dst = vm.reg(inst.dst)!;
-                *dst = vm.image.statics[inst.src1];
-
-            //---------------------------------------------
-            case LOAD_FLOAT:
-                VmValue* dst = vm.reg(inst.dst)!;
-                *dst = vm.image.statics[inst.src1];
-                
             //---------------------------------------------
             case LOAD_FALSE:
                 VmValue* dst = vm.reg(inst.dst)!;

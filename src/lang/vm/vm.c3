@@ -13,10 +13,86 @@ const int MAX_FRAME_DEPTH = 1024;
 const int MAX_STRING_SCRATCH_BYTES = 64 * 1024;
 const int MAX_STACK_SIZE = 64 * 1024 * 1024;
 
+//-----------------------------------------------------------------------------
+// ENUMERATIONS
+//-----------------------------------------------------------------------------
+
+enum VmOp {
+    LOAD_INT,
+    LOAD_FLOAT,
+    LOAD_STRING,
+
+    LOAD_GLOBAL,
+    STORE_GLOBAL,
+
+    LOAD_LOCAL,
+    STORE_LOCAL,
+
+    LOAD_FALSE,
+    LOAD_TRUE,
+
+    CAST_INT_TO_FLOAT,
+
+    ADD,
+    SUB,
+    MUL,
+    DIV,
+    POW,
+    MOD,
+
+    NEG,
+    NOT,
+
+    STOP,
+
+    CALL_NATIVE,
+    MOV,
+
+    RET,
+    RET_VOID,
+}
+
+enum VmValueKind {
+    BOOL, INT, FLOAT, STRING,
+    INVALID,
+}
+
 
 //-----------------------------------------------------------------------------
 // STRUCTURES
 //-----------------------------------------------------------------------------
+
+
+struct VmInst {
+    SourceSpan span;
+    VmOp op;
+    int dst;
+    int src1;
+    int src2;
+    int src3;
+}
+
+union VmValueData {
+    int ival;
+    float fval;
+    bool bval;
+    String sval;
+}
+
+struct VmValue (Printable) {
+    VmValueKind kind;
+    VmValueData data;
+}
+
+
+struct VmFunction {
+    String name;
+    int code_start;
+    int code_count;
+    int register_count;
+    int param_count;
+}
+
 
 struct VmFrame {
     int function; 
@@ -27,7 +103,7 @@ struct VmFrame {
 }
 
 struct Handler {
-    int    function;
+    int  function;
     bool has_guard;
 }
 
@@ -172,4 +248,20 @@ fn VmValue*? Vm.global_at(Vm* self, int idx) {
         return VM_ERROR~;
     }
     return &self.globals[idx];
+}
+
+
+//-----------------------------------------------------------------------------
+fn sz? VmValue.to_format(&self, Formatter* formatter) @dynamic {
+    DString out = dstring::new(mem); defer out.free();
+    switch (self.kind) {
+        case BOOL: out.appendf(self.data.bval ? "true" : "false");
+        case INT: out.appendf("%d", self.data.ival);
+        case FLOAT: out.appendf("%.8f", self.data.fval);
+        case STRING: out.append(self.data.sval);
+        default:
+            out.appendf("VmValue cannot print type: %s", self.kind);
+            break;
+    }
+    return formatter.print(out.str_view());
 }

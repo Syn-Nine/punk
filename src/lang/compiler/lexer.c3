@@ -67,8 +67,8 @@ fn bool is_alpha_numeric(char c) {
 
 
 //-----------------------------------------------------------------------------
-fn char Lexer.advance(Lexer* lex) {
-    lex.current++;
+fn char Lexer.advance(Lexer* lex, int count = 1) {
+    lex.current += count;
     return lex.buffer.bytes[lex.current - 1];
 }
 
@@ -219,28 +219,79 @@ fn Token? Lexer.scan_block_comment(Lexer* lex) {
 }
 
 
+// returns width of one valid UTF-8 scalar, or zero for malformed input
 //-----------------------------------------------------------------------------
-fn Token? Lexer.scan_string(Lexer* lex) {
-    char c = lex.peek();
-    while (c != '"' && !lex.is_at_end()) {
-        if (c == '\n') {
-            lex.line++;
-        }
-        lex.advance();
-        c = lex.peek();
+fn int Lexer.string_scalar_width(Lexer* lex) {
+    int start = lex.current;
+    uint lead = (uint)lex.buffer.bytes[start] & 0xff;
+    if (lead <= 0x7f) return 1;
+
+    int width;
+    uint scalar;
+    uint minimum;
+    if (lead >= 0xc2 && lead <= 0xdf) {
+        width = 2;
+        scalar = lead & 0x1f;
+        minimum = 0x80;
+    } else if (lead >= 0xe0 && lead <= 0xef) {
+        width = 3;
+        scalar = lead & 0x0f;
+        minimum = 0x800;
+    } else if (lead >= 0xf0 && lead <= 0xf4) {
+        width = 4;
+        scalar = lead & 0x07;
+        minimum = 0x10000;
+    } else {
+        return 0;
     }
 
-    SourceSpan span = { lex.file, lex.line, lex.start, lex.current };
+    if (width > (int)lex.buffer.bytes.len - start) return 0;
 
+    for (int i = 1; i < width; i++) {
+        uint byte = (uint)lex.buffer.bytes[start + i] & 0xff;
+        if (byte < 0x80 || byte > 0xbf) return 0;
+        scalar = (scalar << 6) | (byte & 0x3f);
+    }
+
+    if (scalar < minimum || scalar > 0x10ffff) return 0;
+    if (scalar >= 0xd800 && scalar <= 0xdfff) return 0;
+    return width;
+}
+
+
+//-----------------------------------------------------------------------------
+fn Token? Lexer.scan_string(Lexer* lex) {
+    int opening_line = lex.line;
+    int content_start = lex.current;
+
+    while (!lex.is_at_end() && lex.peek() != '"') {
+        int width = lex.string_scalar_width();
+        if (width == 0) {
+            SourceSpan span = { lex.file, lex.line, lex.current, lex.current + 1 };
+            lex.diagnostics.report_lexer_invalid_utf8_sequence_in_string_literal(span);
+            return SRC_ERROR~;
+        }
+        if (lex.peek() == '\n') lex.line++;
+        lex.advance(width);
+    }
+
+    SourceSpan span = { lex.file, opening_line, lex.start, lex.current };
     if (lex.is_at_end()) {
-        String help = "Did you forget a closing \"?";
-        lex.diagnostics.report_lexer_unexpected_end_of_file(span, help);
+        lex.diagnostics.report_lexer_unexpected_end_of_file(
+            span, "Did you forget a closing \"?"
+        );
         return SRC_ERROR~;
     }
 
+    int content_end = lex.current; // byte offset of the closing quote
     lex.advance();
 
-    String text = (String)lex.buffer.bytes[lex.start+1..lex.current-2];
+    String text = "";
+    if (content_end > content_start) {
+        text = (String)lex.buffer.bytes[content_start..content_end - 1];
+    }
+    span.end = span.start + (int)text.utf8_codepoints() + 2;
+
     return { STRING, text, span };
 }
 

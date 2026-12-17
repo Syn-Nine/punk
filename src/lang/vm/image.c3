@@ -5,84 +5,10 @@ module punk;
 import std::io;
 import std::collections;
 
-//-----------------------------------------------------------------------------
-// ENUMERATIONS
-//-----------------------------------------------------------------------------
-
-enum VmOp {
-    LOAD_INT,
-    LOAD_FLOAT,
-
-    LOAD_GLOBAL,
-    STORE_GLOBAL,
-
-    LOAD_LOCAL,
-    STORE_LOCAL,
-
-    LOAD_FALSE,
-    LOAD_TRUE,
-
-    CAST_INT_TO_FLOAT,
-
-    ADD,
-    SUB,
-    MUL,
-    DIV,
-    POW,
-    MOD,
-
-    NEG,
-    NOT,
-
-    STOP,
-
-    CALL_NATIVE,
-    MOV,
-
-    RET,
-    RET_VOID,
-}
-
-enum VmValueKind {
-    BOOL,
-    INT,
-    FLOAT,
-    INVALID,
-}
-
 
 //-----------------------------------------------------------------------------
 // STRUCTURES
 //-----------------------------------------------------------------------------
-
-struct VmInst {
-    SourceSpan span;
-    VmOp op;
-    int dst;
-    int src1;
-    int src2;
-    int src3;
-}
-
-union VmValueData {
-    int ival;
-    float fval;
-    bool bval;
-}
-
-struct VmValue (Printable) {
-    VmValueKind kind;
-    VmValueData data;
-}
-
-
-struct VmFunction {
-    String name;
-    int code_start;
-    int code_count;
-    int register_count;
-    int param_count;
-}
 
 
 struct ProgramImage {
@@ -104,21 +30,6 @@ struct ProgramImage {
 
 
 //-----------------------------------------------------------------------------
-fn sz? VmValue.to_format(&self, Formatter* formatter) @dynamic {
-    DString out = dstring::new(mem); defer out.free();
-    switch (self.kind) {
-        case BOOL: out.appendf(self.data.bval ? "true" : "false");
-        case INT: out.appendf("%d", self.data.ival);
-        case FLOAT: out.appendf("%.8f", self.data.fval);
-        default:
-            out.appendf("VmValue cannot print type: %s", self.kind);
-            break;
-    }
-    return formatter.print(out.str_view());
-}
-
-
-//-----------------------------------------------------------------------------
 fn void? ProgramImage.dump(ProgramImage* image) {
 
     io::printn("\nImage Dump:");
@@ -129,6 +40,7 @@ fn void? ProgramImage.dump(ProgramImage* image) {
         switch (i.op) {
             case LOAD_INT:   io::printfn("  %%%d = LOAD_INT %d", i.dst, image.statics[i.src1].data.ival);
             case LOAD_FLOAT: io::printfn("  %%%d = LOAD_FLOAT %f", i.dst, image.statics[i.src1].data.fval);
+            case LOAD_STRING: io::printfn("  %%%d = LOAD_STRING \"%s\"", i.dst, image.statics[i.src1].data.sval);
             //
             case CAST_INT_TO_FLOAT: io::printfn("  %%%d = CAST_INT_TO_FLOAT %%%d", i.dst, i.src1);
             //

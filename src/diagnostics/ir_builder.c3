@@ -17,12 +17,12 @@ fn void Diagnostics.report_irbuilder_dump_unknown_instruction(Diagnostics* self,
 
 
 //-----------------------------------------------------------------------------
-fn void Diagnostics.report_irbuilder_func_failed_bb_closed_check(Diagnostics* self, String ftn, String block) {
+fn void Diagnostics.report_irbuilder_func_failed_bb_closed_check(Diagnostics* self, String ftn, int block) {
     Diagnostic d = {
         .severity = ERROR,
         .component = IR_BUILDER,
         .span = {},
-        .message = string::format(mem, "function `%s` basic block `%s` not closed.", ftn, block)
+        .message = string::format(mem, "function `%s` basic block `BB_%d` not closed.", ftn, block)
     };
     self.push(d);
 }

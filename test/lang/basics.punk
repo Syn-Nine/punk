@@ -22,6 +22,18 @@
 }
 
 
+string game_title = "カラス⛩️"
+
+@test "storage/unicode-strings" {
+    string title = game_title
+    string copy = title
+    string empty
+
+    expect_eq(copy, "カラス⛩️")
+    expect_eq(empty, "")
+}
+
+
 // //-----------------------------------------------------------------------------
 // @test "basics/two-checks" {
 //     string pilot = "Nova"

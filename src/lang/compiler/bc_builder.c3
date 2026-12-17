@@ -35,6 +35,11 @@ fn void? BcBuilder.codegen(BcBuilder* self) {
                 .kind = FLOAT,
                 .data = { .fval = src.data.fval }
             });
+        } else if (src.kind == STRING) {
+            self.image.statics.push({
+                .kind = STRING,
+                .data = { .sval = src.data.sval }
+            });
         }
     }
 
@@ -80,6 +85,8 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int ftn, int bidx) {
         switch (ir_inst.op) {
             case LOAD_INT: vm_inst.op = LOAD_INT;
             case LOAD_FLOAT: vm_inst.op = LOAD_FLOAT;
+            case LOAD_STRING: vm_inst.op = LOAD_STRING;
+            //
             case CAST_INT_TO_FLOAT: vm_inst.op = CAST_INT_TO_FLOAT;
             //
             case LOAD_GLOBAL: vm_inst.op = LOAD_GLOBAL;
