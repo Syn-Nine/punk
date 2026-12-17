@@ -60,7 +60,56 @@ fn void Diagnostics.report_checker_expected_type_expression(Diagnostics* self, S
         .severity = ERROR,
         .component = CHECKER,
         .span = span,
-        .message = string::format(mem, "expected type expression."),
+        .message = "expected type expression.",
+    };
+    self.push(d);
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_cannot_assign_to_constant(Diagnostics* self, Token target) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = CHECKER,
+        .span = target.span,
+        .message = string::format(mem, "cannot assign to constant `%s`.", target.text),
+    };
+    self.push(d);
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_invalid_assignment_target(Diagnostics* self, Token target) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = CHECKER,
+        .span = target.span,
+        .message = string::format(mem, "invalid assignment target `%s`.", target.text),
+    };
+    self.push(d);
+}
+
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_invalid_constant_type(Diagnostics* self, SourceSpan span) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = CHECKER,
+        .span = span,
+        .message = "invalid constant type.",
+    };
+    self.push(d);
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_invalid_constant_initializer_type(Diagnostics* self, SourceSpan span) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = CHECKER,
+        .span = span,
+        .message = "invalid constant initializer type.",
     };
     self.push(d);
 }
@@ -108,7 +157,7 @@ fn void Diagnostics.report_checker_missing_signature(Diagnostics* self, Token id
         .severity = ERROR,
         .component = CHECKER,
         .span = id.span,
-        .message = string::format(mem, "missing function signature for `%s`", id.text),
+        .message = string::format(mem, "missing function signature for `%s`.", id.text),
     };
     self.push(d);
 }
@@ -120,7 +169,7 @@ fn void Diagnostics.report_checker_parameter_count_mismatch(Diagnostics* self, S
         .severity = ERROR,
         .component = CHECKER,
         .span = span,
-        .message = string::format(mem, "parameter count mismatch for function `%s`", id.text),
+        .message = string::format(mem, "parameter count mismatch for function `%s`.", id.text),
     };
     self.push(d);
 }
@@ -132,7 +181,7 @@ fn void Diagnostics.report_checker_function_has_no_return_type(Diagnostics* self
         .severity = ERROR,
         .component = CHECKER,
         .span = id.span,
-        .message = string::format(mem, "function `%s` has no return type", id.text),
+        .message = string::format(mem, "function `%s` has no return type.", id.text),
     };
     self.push(d);
 }

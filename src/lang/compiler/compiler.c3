@@ -145,9 +145,12 @@ fn void? Compiler.stmt_codegen(Compiler* self, int idx) {
     Statement* stmt = &self.ast.statements[idx];
     SourceSpan span = stmt.span;
     switch (stmt.kind) {
-        case BLOCK:          self.stmt_codegen_block(stmt.data.block_stmt)!;
-        case CALL:           self.codegen_call(span, stmt.data.call_stmt.id, stmt.data.call_stmt.symbol_id, stmt.data.call_stmt.args, false)!;
-        case EXPRESSION:     self.expr_codegen(stmt.data.expr_stmt.expr)!;
+        case BLOCK:           self.stmt_codegen_block(&stmt.data.block_stmt)!;
+        case CALL:            self.codegen_call(span, stmt.data.call_stmt.id, stmt.data.call_stmt.symbol_id, stmt.data.call_stmt.args, false)!;
+        case EXPRESSION:      self.expr_codegen(stmt.data.expr_stmt.expr)!;
+        case ASSIGN:          self.stmt_codegen_assign(&stmt.data.assign_stmt)!;
+        case COMPOUND_ASSIGN: self.stmt_codegen_compound_assign(&stmt.data.compound_assign_stmt)!;
+        case CONST: nextcase;
         case VAR_DECL_GROUP: self.stmt_var_decl_group(stmt.data.var_decl_group_stmt)!;
         default:
             self.diagnostics.report_compiler_unexpected_statement_kind(*stmt);
@@ -157,7 +160,7 @@ fn void? Compiler.stmt_codegen(Compiler* self, int idx) {
 
 
 //-----------------------------------------------------------------------------
-fn void? Compiler.stmt_codegen_block(Compiler* self, StmtBlock stmt) {
+fn void? Compiler.stmt_codegen_block(Compiler* self, StmtBlock* stmt) {
     foreach (s : stmt.body) {
         self.stmt_codegen(s)!;
     }
@@ -185,28 +188,73 @@ fn void? Compiler.stmt_var_decl_group(Compiler* self, StmtVarDeclGroup stmt) {
     }
 
     foreach (i, id : stmt.symbols) {
-        Symbol*? symbol = self.ir_builder.symbols.get_symbol_by_ref(id);
-        if (catch err = symbol) {
-            self.diagnostics.report_symbol_failed_to_get_symbol_ref(stmt.ids[i]);
-            return SRC_ERROR~;
-        }
-
-        StorageLocation loc = self.resolver.table.storage.locations[symbol.storage_id];
-        
-        IrOp op;
-        switch (loc.kind) {
-            case GLOBAL_SLOT: op = STORE_GLOBAL;
-            case FRAME_SLOT:
-                if (loc.frame_root != self.active_frame_root) {
-                    return IR_ERROR~;
-                }
-                op = STORE_LOCAL;
-            default:
-            return IR_ERROR~;
-        }
-
-        self.ir_builder.make_store_var(op, stmt.ids[i].span, loc.slot, values[i]);
+        self.store_variable(stmt.ids[i], id, values[i])!;
     }
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Compiler.stmt_codegen_assign(Compiler* self, StmtAssign* stmt) {
+    List{int} values;
+    defer values.free();
+
+    // Capture every RHS in source order before the first store.
+    foreach (source : stmt.sources) {
+        values.push(self.expr_codegen(source)!);
+    }
+
+    foreach (i, id : stmt.symbols) {
+        Token target = stmt.targets[i];
+        ExprId source = stmt.sources[i];
+        TypeId actual = self.ast.expressions[source].type_id;
+        TypeId expected = self.resolver.table.symbols[id].type_id;
+        SourceSpan span = self.ast.expressions[source].span;
+        int value = self.codegen_store_coercion(span, values[i], actual, expected)!;
+        self.store_variable(target, id, value)!;
+    }
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Compiler.stmt_codegen_compound_assign(Compiler* self, StmtCompoundAssign* stmt) {
+    // generate rhs
+    int rhs = self.expr_codegen(stmt.source)!;
+    
+    // make compound operation
+    TypeId target_type = self.resolver.table.symbols[stmt.symbol_id].type_id;
+    ExprVar target = { .id = stmt.target, .symbol_id = stmt.symbol_id };
+    int old_value = self.expr_codegen_var(stmt.target.span, target)!;
+    int result = self.codegen_binary_operation(stmt.op, target_type, old_value, rhs)!;
+    int value = self.codegen_store_coercion(stmt.op.span, result, stmt.result_type, target_type)!;
+    
+    // make store
+    self.store_variable(stmt.target, stmt.symbol_id, value)!;
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Compiler.store_variable(Compiler* self, Token target, SymbolId id, int value) {
+    Symbol*? symbol = self.ir_builder.symbols.get_symbol_by_ref(id);
+    if (catch err = symbol) {
+        self.diagnostics.report_symbol_failed_to_get_symbol_ref(target);
+        return SRC_ERROR~;
+    }
+
+    StorageLocation loc = self.resolver.table.storage.locations[symbol.storage_id];
+
+    IrOp op;
+    switch (loc.kind) {
+        case GLOBAL_SLOT: op = STORE_GLOBAL;
+        case FRAME_SLOT:
+            if (loc.frame_root != self.active_frame_root) {
+                return IR_ERROR~;
+            }
+            op = STORE_LOCAL;
+        default:
+        return IR_ERROR~;
+    }
+
+    self.ir_builder.make_store_var(op, target.span, loc.slot, value);
 }
 
 
@@ -285,24 +333,28 @@ fn int? Compiler.expr_codegen_binary(Compiler* self, SourceSpan span, ExprBinary
     // io::printn("expr_codegen_binary");
     int lhs = self.expr_codegen(expr.lhs)!;
     int rhs = self.expr_codegen(expr.rhs)!;
-    switch (expr.op.kind) {
+    TypeId lhs_type = self.ast.expressions[expr.lhs].type_id;
+    return self.codegen_binary_operation(expr.op, lhs_type, lhs, rhs);
+}
+
+
+//-----------------------------------------------------------------------------
+fn int? Compiler.codegen_binary_operation(Compiler* self, Token op, TypeId lhs_type, int lhs, int rhs) {
+    switch (op.kind) {
         case PLUS:
-            TypeId lhs_type = self.ast.expressions[expr.lhs].type_id;
-            IrOp op = lhs_type == self.checker.basic_types.type_string ? CONCAT_STRING : ADD;
-            return self.ir_builder.make_binary(expr.op.span, op, lhs, rhs);
-        case MINUS:   return self.ir_builder.make_binary(expr.op.span, SUB, lhs, rhs);
-        case STAR:    return self.ir_builder.make_binary(expr.op.span, MUL, lhs, rhs);
-        case SLASH:   return self.ir_builder.make_binary(expr.op.span, DIV, lhs, rhs);
-        case HAT:     return self.ir_builder.make_binary(expr.op.span, POW, lhs, rhs);
-        case PERCENT: return self.ir_builder.make_binary(expr.op.span, MOD, lhs, rhs);
+            IrOp ir_op = lhs_type == self.checker.basic_types.type_string ? CONCAT_STRING : ADD;
+            return self.ir_builder.make_binary(op.span, ir_op, lhs, rhs);
+        case MINUS:   return self.ir_builder.make_binary(op.span, SUB, lhs, rhs);
+        case STAR:    return self.ir_builder.make_binary(op.span, MUL, lhs, rhs);
+        case SLASH:   return self.ir_builder.make_binary(op.span, DIV, lhs, rhs);
+        case HAT:     return self.ir_builder.make_binary(op.span, POW, lhs, rhs);
+        case PERCENT: return self.ir_builder.make_binary(op.span, MOD, lhs, rhs);
         default:
-            self.diagnostics.report_compiler_unexpected_binary_kind(expr.op);
+            self.diagnostics.report_compiler_unexpected_binary_kind(op);
             break;
     }
     return IR_ERROR~;
 }
-
-
 
 
 //-----------------------------------------------------------------------------

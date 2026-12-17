@@ -80,10 +80,14 @@ fn void? Resolver.resolve_stmt(Resolver* self, StmtId idx) {
     Statement* stmt = &self.ast.statements[idx];
 
     switch (stmt.kind) {
-        case BLOCK: self.resolve_block(stmt.data.block_stmt)!;
+        case BLOCK: self.resolve_block(&stmt.data.block_stmt)!;
         case CALL: self.resolve_call(stmt.data.call_stmt.id, stmt.data.call_stmt.args, &stmt.data.call_stmt.symbol_id)!;
         case EXPRESSION: self.resolve_expr(stmt.data.expr_stmt.expr)!;
-        case VAR_DECL_GROUP: self.resolve_stmt_var_decl_group(stmt.span, &stmt.data.var_decl_group_stmt)!;
+        case ASSIGN: self.resolve_stmt_assign(&stmt.data.assign_stmt)!;
+        case COMPOUND_ASSIGN: self.resolve_smt_compound_assign(&stmt.data.compound_assign_stmt)!;
+        case CONST: nextcase;
+        case VAR_DECL_GROUP:
+            self.resolve_stmt_var_decl_group(stmt.span, &stmt.data.var_decl_group_stmt, stmt.kind == CONST)!;
         default:
             self.diagnostics.report_resolver_unexpected_statement_kind(*stmt);
             return IR_ERROR~;
@@ -92,7 +96,7 @@ fn void? Resolver.resolve_stmt(Resolver* self, StmtId idx) {
 
 
 //-----------------------------------------------------------------------------
-fn void? Resolver.resolve_block(Resolver* self, StmtBlock stmt) {
+fn void? Resolver.resolve_block(Resolver* self, StmtBlock* stmt) {
     foreach (s : stmt.body) {
         self.resolve_stmt(s)!;
     }    
@@ -131,7 +135,28 @@ fn void? Resolver.resolve_call(Resolver* self, Token name, ExprIdList args, Symb
 
 
 //-----------------------------------------------------------------------------
-fn void? Resolver.resolve_stmt_var_decl_group(Resolver* self, SourceSpan span, StmtVarDeclGroup* stmt) {
+fn void? Resolver.resolve_stmt_assign(Resolver* self, StmtAssign* stmt) {
+    // resolve sources
+    foreach (source : stmt.sources) {
+        self.resolve_expr(source)!;
+    }
+
+    // resolve targets
+    foreach (i, target : stmt.targets) {
+        self.resolve_expr_var(target, &stmt.symbols[i])!;
+    }
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Resolver.resolve_smt_compound_assign(Resolver* self, StmtCompoundAssign* stmt) {
+    self.resolve_expr(stmt.source)!;
+    self.resolve_expr_var(stmt.target, &stmt.symbol_id)!;
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Resolver.resolve_stmt_var_decl_group(Resolver* self, SourceSpan span, StmtVarDeclGroup* stmt, bool is_const) {
     // resolve initializers
     foreach (e : stmt.exprs) {
         self.resolve_expr(e)!;
@@ -146,7 +171,7 @@ fn void? Resolver.resolve_stmt_var_decl_group(Resolver* self, SourceSpan span, S
             );
         SymbolDeclareResult result = self.table.declare(
             t.text,
-            self.in_global ? GLOBAL_VAR : LOCAL_VAR,
+            is_const ? CONSTANT : (self.in_global ? GLOBAL_VAR : LOCAL_VAR),
             span,
             storage_id,
         );

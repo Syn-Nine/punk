@@ -159,9 +159,22 @@ fn StmtId? Parser.statement(Parser* p) {
     // io::printfn("statement: %s", p.peek().kind);
     if (p.check(L_BRACE)) return p.block_stmt()!;
     if (p.check(AT)) return p.handler_stmt()!;
-    if (p.check(IDENTIFIER) && p.check_next(L_PAREN)) return p.call_stmt()!;
-    // if (p.check(CONST)) return p.const_stmt()!;
-    if (p.check_any_basic_type()) return p.var_declaration_stmt()!;
+    if (p.check(IDENTIFIER)) {
+        // call statement
+        if (p.check_next(L_PAREN)) {
+            return p.call_stmt()!;
+        }
+
+        // assignment statement
+        if (p.check_next(COMMA) || p.check_next(EQUAL)) {
+            return p.assign_stmt()!;
+        }
+        
+        // compound assignment statement
+        TokenKind op = compound_binary_operator(p.next_next.kind);
+        if (op != INVALID) return p.compound_assignment_stmt(op)!;
+    }
+    if (p.check(CONST) || p.check_any_basic_type()) return p.var_declaration_stmt()!;
 
     return p.expr_stmt();
 }
@@ -306,6 +319,13 @@ fn ExprId? Parser.parse_type(Parser* p) {
 //-----------------------------------------------------------------------------
 fn StmtId? Parser.var_declaration_stmt(Parser* p) {
     SourceSpan span = p.peek().span;
+    
+    // is this a constant declaratoin?
+    bool is_const = p.match(CONST)!;
+    if (!p.check_any_basic_type()) {
+        p.diagnostics.report_parser_consume_error(p.peek().span, "expected an explicit constant type.");
+        return SRC_ERROR~;
+    }
     ExprId type = p.parse_type()!;
 
     List{Token} ids;
@@ -322,6 +342,11 @@ fn StmtId? Parser.var_declaration_stmt(Parser* p) {
     }
 
     // get initializers
+    if (is_const && !p.check(EQUAL)) {
+        p.diagnostics.report_parser_consume_error(p.peek().span, "expected a constant initializer.");
+        return SRC_ERROR~;
+    }
+
     if (p.match(EQUAL)!) {
         while (true) {
             ExprId expr = p.expression()!;
@@ -341,7 +366,7 @@ fn StmtId? Parser.var_declaration_stmt(Parser* p) {
     }
     
     Statement stmt = {
-        .kind = VAR_DECL_GROUP,
+        .kind = is_const ? CONST : VAR_DECL_GROUP,
         .data = {
             .var_decl_group_stmt = {
                 .type = type,
@@ -352,6 +377,90 @@ fn StmtId? Parser.var_declaration_stmt(Parser* p) {
         .span = span,
     };
     return p.push_stmt(stmt);
+}
+
+
+//-----------------------------------------------------------------------------
+fn TokenKind compound_binary_operator(TokenKind kind) {
+    switch (kind) {
+        case PLUS_EQUAL:    return PLUS;
+        case MINUS_EQUAL:   return MINUS;
+        case STAR_EQUAL:    return STAR;
+        case SLASH_EQUAL:   return SLASH;
+        case PERCENT_EQUAL: return PERCENT;
+        case HAT_EQUAL:     return HAT;
+        default:            return INVALID;
+    }
+}
+
+
+//-----------------------------------------------------------------------------
+fn StmtId? Parser.assign_stmt(Parser* p) {
+
+    // peek is sitting on first identifier
+    SourceSpan span = p.peek().span;
+    StmtAssign assign;
+    bool stored = false;
+    defer {
+        // free lists on parsing error
+        if (!stored) {
+            assign.targets.free();
+            assign.symbols.free();
+            assign.sources.free();
+        }
+    }
+
+    do {
+        assign.targets.push(p.consume(IDENTIFIER, "expected an assignment target.")!);
+        assign.symbols.push(SYMBOL_INVALID);
+    } while (p.match(COMMA)!);
+
+    p.consume(EQUAL, "expected '=' after assignment targets.")!;
+
+    do {
+        assign.sources.push(p.expression()!);
+    } while (p.match(COMMA)!);
+
+    span.end = p.previous.span.end;
+    p.consume_eol()!;
+    if (assign.targets.len() != assign.sources.len()) {
+        p.diagnostics.report_parser_assignment_count_mismatch(span);
+        return SRC_ERROR~;
+    }
+
+    StmtId id = p.push_stmt({
+        .kind = ASSIGN,
+        .data = { .assign_stmt = assign },
+        .span = span,
+    });
+    stored = true;
+    return id;
+}
+
+
+//-----------------------------------------------------------------------------
+fn StmtId? Parser.compound_assignment_stmt(Parser* p, TokenKind binary_op) {
+    Token target = p.advance()!;     // consume target identifier
+    SourceSpan span = target.span;
+    
+    Token op = p.advance()!;         // consume compound operator
+    op.kind = binary_op;         // replace kind with non-compound kind
+
+    ExprId source = p.expression()!;
+    span.end = p.previous.span.end;
+    p.consume_eol()!;
+
+    return p.push_stmt({
+        .kind = COMPOUND_ASSIGN,
+        .span = span,
+        .data = { .compound_assign_stmt = {
+            .target = target,
+            .symbol_id = SYMBOL_INVALID,
+            .op = op,
+            .source = source,
+            .result_type = TYPE_INVALID,
+        } },
+    });
 }
 
 

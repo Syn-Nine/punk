@@ -9,6 +9,8 @@ const StmtId STMT_INVALID = -1;
 alias StmtIdList = List{StmtId};
 
 enum StmtKind : int {
+    ASSIGN,
+    COMPOUND_ASSIGN,
     BLOCK,
     BREAK,
     CALL,
@@ -68,6 +70,20 @@ struct StmtVarDeclGroup {
     List{ExprId} exprs;
 }
 
+struct StmtAssign {
+    List{Token} targets;
+    List{SymbolId} symbols;
+    ExprIdList sources;
+}
+
+struct StmtCompoundAssign {
+    Token target;
+    SymbolId symbol_id;
+    Token op;
+    ExprId source;
+    TypeId result_type; // type after the binary operation.
+}
+
 struct StmtWhile {
     ExprId condition;
     ExprId post;
@@ -75,6 +91,8 @@ struct StmtWhile {
 }
 
 union StmtData {
+    StmtAssign assign_stmt;
+    StmtCompoundAssign compound_assign_stmt;
     StmtBlock block_stmt;
     StmtCall call_stmt;
     StmtExpr expr_stmt;

@@ -308,7 +308,6 @@ fn Token? Lexer.scan_token(Lexer* lex) {
     lex.start = lex.current-1;
     
     switch (c) {
-        // single character tokens
         case '@': return lex.new_token(AT);
         case ',': return lex.new_token(COMMA);
         case '(': return lex.new_token(L_PAREN);
@@ -317,20 +316,20 @@ fn Token? Lexer.scan_token(Lexer* lex) {
         case '}': return lex.new_token(R_BRACE);
         case '[': return lex.new_token(L_BRACKET);
         case ']': return lex.new_token(R_BRACKET);
-        case '+': return lex.new_token(PLUS);
-        case '-': return lex.new_token(MINUS);
-        case '*': return lex.new_token(STAR);
-        case '^': return lex.new_token(HAT);
-        case '%': return lex.new_token(PERCENT);
         case ';': return lex.new_token(EOL);
+        case '+': return lex.match('=') ? lex.new_token(PLUS_EQUAL)    : lex.new_token(PLUS);
+        case '-': return lex.match('=') ? lex.new_token(MINUS_EQUAL)   : lex.new_token(MINUS);
+        case '*': return lex.match('=') ? lex.new_token(STAR_EQUAL)    : lex.new_token(STAR);
+        case '^': return lex.match('=') ? lex.new_token(HAT_EQUAL)     : lex.new_token(HAT);
+        case '%': return lex.match('=') ? lex.new_token(PERCENT_EQUAL) : lex.new_token(PERCENT);
+        case '=': return lex.match('=') ? lex.new_token(EQUAL_EQUAL)   : lex.new_token(EQUAL);
+        case '!': return lex.match('=') ? lex.new_token(BANG_EQUAL)    : lex.new_token(BANG);
+        case '<': return lex.match('=') ? lex.new_token(LESS_EQUAL)    : lex.new_token(LESS);
+        case '>': return lex.match('=') ? lex.new_token(GREATER_EQUAL) : lex.new_token(GREATER);
         case ':': return is_alpha(lex.peek()) ? lex.enumval() : SRC_ERROR~;
         case '.': return is_digit(lex.peek()) ? lex.decimal() : SRC_ERROR~;
-        case '=': return lex.match('=') ? lex.new_token(EQUAL_EQUAL) : lex.new_token(EQUAL);
-        case '!': return lex.match('=') ? lex.new_token(BANG_EQUAL) : lex.new_token(BANG);
-        case '<': return lex.match('=') ? lex.new_token(LESS_EQUAL) : lex.new_token(LESS);
-        case '>': return lex.match('=') ? lex.new_token(GREATER_EQUAL) : lex.new_token(GREATER);
-        case '&': return lex.match('&') ? lex.new_token(AND) : SRC_ERROR~;
-        case '|': return lex.match('|') ? lex.new_token(OR) : SRC_ERROR~;
+        case '&': return lex.match('&') ? lex.new_token(AND)  : SRC_ERROR~;
+        case '|': return lex.match('|') ? lex.new_token(OR)   : SRC_ERROR~;
         case '\n': 
             lex.line++;
             return lex.new_token(EOL);
@@ -346,7 +345,7 @@ fn Token? Lexer.scan_token(Lexer* lex) {
             if (lex.match('*')) {
                 return lex.scan_block_comment()!;
             }
-            return lex.new_token(SLASH);
+            return lex.match('=') ? lex.new_token(SLASH_EQUAL) : lex.new_token(SLASH);
 
         case '"': return lex.scan_string();
 

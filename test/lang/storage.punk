@@ -55,3 +55,5 @@ string prefix = "カラス"
     expect_eq("" + title, title)
     expect_eq(prefix, "カラス")
 }
+
+

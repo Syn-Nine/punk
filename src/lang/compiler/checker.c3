@@ -167,7 +167,7 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
     Statement* stmt = &self.ast.statements[idx];
 
     switch (stmt.kind) {
-        case BLOCK: self.check_block(stmt.data.block_stmt)!;
+        case BLOCK: self.check_block(&stmt.data.block_stmt)!;
         case CALL: self.check_call(
             stmt.span,
             stmt.data.call_stmt.id,
@@ -176,6 +176,9 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
             false
         )!;
         case EXPRESSION: self.check_expr(stmt.data.expr_stmt.expr)!;
+        case ASSIGN: self.check_stmt_assign(&stmt.data.assign_stmt)!;
+        case COMPOUND_ASSIGN: self.check_stmt_compound_assign(&stmt.data.compound_assign_stmt)!;
+        case CONST: nextcase;
         case VAR_DECL_GROUP: self.check_var_decl_group(idx)!;
         default:
             self.diagnostics.report_checker_unexpected_statement_kind(*stmt);
@@ -185,7 +188,7 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
 
 
 //-----------------------------------------------------------------------------
-fn void? Checker.check_block(Checker* self, StmtBlock stmt) {
+fn void? Checker.check_block(Checker* self, StmtBlock* stmt) {
     foreach (s : stmt.body) {
         self.check_stmt(s)!;
     }    
@@ -245,6 +248,89 @@ fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, Symb
 }
 
 
+// check if target is a writable type
+//-----------------------------------------------------------------------------
+fn TypeId? Checker.writable_target_type(Checker* self, Token target, SymbolId id) {
+    Symbol*? sym = self.symbols.get_symbol_by_ref(id)!;
+    if (catch err = sym) {
+        self.diagnostics.report_symbol_failed_to_get_symbol_ref(target);
+        return SRC_ERROR~;
+    }
+
+    switch (sym.kind) {
+        case GLOBAL_VAR:
+        case LOCAL_VAR:
+        case STATIC_VAR:
+        case FUNCTION_PARAM:
+            return sym.type_id;
+        case CONSTANT:
+            self.diagnostics.report_checker_cannot_assign_to_constant(target);
+            return SRC_ERROR~;
+        default:
+            self.diagnostics.report_checker_invalid_assignment_target(target);
+            return SRC_ERROR~;
+    }
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Checker.check_assignment_store(Checker* self, ExprId source, TypeId actual, TypeId expected) {
+    if (!self.can_coerce(actual, expected)) {
+        self.diagnostics.report_checker_assignment_has_incompatible_types(
+            self.ast.expressions[source].span, self.table.types[expected].full_name
+        );
+        return SRC_ERROR~;
+    }
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Checker.check_stmt_assign(Checker* self, StmtAssign* stmt) {
+    // check sources
+    foreach (source : stmt.sources) {
+        self.check_expr(source)!;
+    }
+
+    // target symbols
+    foreach (i, id : stmt.symbols) {
+        ExprId source = stmt.sources[i];
+        TypeId expected = self.writable_target_type(stmt.targets[i], id)!;
+        self.check_assignment_store(source, self.ast.expressions[source].type_id, expected)!;
+    }
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Checker.check_stmt_compound_assign(Checker* self, StmtCompoundAssign* stmt) {
+    // check rhs
+    TypeId rhs_type = self.check_expr(stmt.source)!;
+
+    // check binary op
+    TypeId target_type = self.writable_target_type(stmt.target, stmt.symbol_id)!;
+    TypeId result = self.check_binary_types(stmt.op.span, stmt.op.kind, target_type, rhs_type)!;
+
+    // check binary result store
+    self.check_assignment_store(stmt.source, result, target_type)!;
+    stmt.result_type = result;
+}
+
+
+//-----------------------------------------------------------------------------
+fn bool Checker.is_constant_literal(Checker* self, ExprId id) {
+    Expression* expr = &self.ast.expressions[id];
+    switch (expr.kind) {
+        case LITERAL: return true;
+        case PI: return true;
+        case GROUP: return self.is_constant_literal(expr.data.group_expr.expr);
+        case UNARY:
+            ExprUnary unary = expr.data.unary_expr;
+            if (unary.op.kind != MINUS) return false;
+            TypeKind kind = self.table.types[expr.type_id].kind;
+            return (kind == INT || kind == FLOAT) && self.is_constant_literal(unary.rhs);
+        default: return false;
+    }
+}
+
 
 //-----------------------------------------------------------------------------
 fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
@@ -253,10 +339,21 @@ fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
 
     // get target type
     TypeId tgt = self.check_expr(vdg.type)!;
+    if (stmt.kind == CONST) {
+        TypeKind kind = self.table.types[tgt].kind;
+        if (kind != INT && kind != FLOAT && kind != BOOL && kind != STRING) {
+            self.diagnostics.report_checker_invalid_constant_type(stmt.span);
+            return SRC_ERROR~;
+        }
+    }
     
     // get source types
     foreach (e : vdg.exprs) {
         TypeId src = self.check_expr(e)!;
+        if (stmt.kind == CONST && !self.is_constant_literal(e)) {
+            self.diagnostics.report_checker_invalid_constant_initializer_type(self.ast.expressions[e].span);
+            return SRC_ERROR~;
+        }
         if (!self.can_coerce(src, tgt)) {
             Expression* expr = &self.ast.expressions[e];
             self.diagnostics.report_checker_assignment_has_incompatible_types(expr.span, self.table.types[tgt].full_name);
@@ -311,12 +408,17 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx) {
 fn TypeId? Checker.check_expr_binary(Checker* self, SourceSpan span, ExprBinary expr) {
     TypeId lhs_id = self.check_expr(expr.lhs)!;
     TypeId rhs_id = self.check_expr(expr.rhs)!;
+    return self.check_binary_types(span, expr.op.kind, lhs_id, rhs_id);
+}
 
+
+//-----------------------------------------------------------------------------
+fn TypeId? Checker.check_binary_types(Checker* self, SourceSpan span, TokenKind op, TypeId lhs_id, TypeId rhs_id) {
     Type* lhs = &self.table.types[lhs_id];
     Type* rhs = &self.table.types[rhs_id];
 
     
-    if (expr.op.kind == SLASH) {
+    if (op == SLASH) {
         if ((lhs.kind != INT && lhs.kind != FLOAT) ||
             (rhs.kind != INT && rhs.kind != FLOAT)) {
                 self.diagnostics.report_checker_binary_has_incompatible_types(span, lhs.full_name, rhs.full_name);
@@ -334,7 +436,7 @@ fn TypeId? Checker.check_expr_binary(Checker* self, SourceSpan span, ExprBinary 
         return self.basic_types.type_float;
     }
     if (lhs.kind == STRING && rhs.kind == STRING) {
-        if (expr.op.kind == PLUS) return self.basic_types.type_string;
+        if (op == PLUS) return self.basic_types.type_string;
     }
 
     self.diagnostics.report_checker_binary_has_incompatible_types(span, lhs.full_name, rhs.full_name);

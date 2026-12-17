@@ -26,5 +26,21 @@ struct Ast {
 fn void Ast.destroy(Ast* ast) {
     ast.globals.free();
     ast.expressions.free();
+    foreach (&stmt : ast.statements) {
+        switch (stmt.kind) {
+            case ASSIGN:
+                stmt.data.assign_stmt.targets.free();
+                stmt.data.assign_stmt.symbols.free();
+                stmt.data.assign_stmt.sources.free();
+
+            case VAR_DECL_GROUP:
+                stmt.data.var_decl_group_stmt.ids.free();
+                stmt.data.var_decl_group_stmt.symbols.free();
+                stmt.data.var_decl_group_stmt.exprs.free();
+                
+            default:
+                break;
+        }
+    }
     ast.statements.free();
 }
