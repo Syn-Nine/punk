@@ -33,6 +33,14 @@ enum IrOp {
     POW,
     MOD,
 
+    CMP_EQ,
+    CMP_NE,
+    CMP_LT,
+    CMP_LE,
+    CMP_GT,
+    CMP_GE,
+    MOV,
+
     NEG,
     NOT,
 
@@ -82,7 +90,10 @@ struct IrValue {
 
 struct IrTerm {
     IrTermKind kind;
+    SourceSpan span;
+    int condition;
     int jmp_tgt;
+    int false_tgt;
 }
 
 struct IrBlock {
@@ -189,6 +200,15 @@ fn int IrBuilder.make_binary(IrBuilder* b, SourceSpan span, IrOp op, int lhs, in
     if (k0 == FLOAT || k1 == FLOAT) kind = FLOAT;
     if (op == DIV) kind = FLOAT;
     if (op == CONCAT_STRING) kind = STRING;
+    switch (op) {
+        case CMP_EQ:
+        case CMP_NE:
+        case CMP_LT:
+        case CMP_LE:
+        case CMP_GT:
+        case CMP_GE: kind = BOOL;
+        default: break;
+    }
     IrValue v = { .kind = kind };
     int addr = fp.next_addr();
     fp.values.push(v);
@@ -361,6 +381,36 @@ fn int IrBuilder.make_not(IrBuilder* b, SourceSpan span, int expr) {
 
 
 //-----------------------------------------------------------------------------
+fn int IrBuilder.reserve_bool(IrBuilder* b) {
+    IrFunction* func = b.get_fp();
+    int dst = func.next_addr();
+    func.values.push({ .kind = BOOL });
+    return dst;
+}
+
+
+//-----------------------------------------------------------------------------
+fn void IrBuilder.emit_mov(IrBuilder* b, SourceSpan span, int dst, int src) {
+    b.get_bp().inst.push({ .op = MOV, .span = span, .dst = dst, .src1 = src });
+}
+
+
+//-----------------------------------------------------------------------------
+fn void IrBuilder.end_jump(IrBuilder* b, SourceSpan span, int target) {
+    b.get_bp().term = { .kind = JUMP, .span = span, .jmp_tgt = target };
+}
+
+
+//-----------------------------------------------------------------------------
+fn void IrBuilder.end_branch(IrBuilder* b, SourceSpan span, int condition, int true_target, int false_target) {
+    b.get_bp().term = {
+        .kind = BRANCH, .span = span, .condition = condition,
+        .jmp_tgt = true_target, .false_tgt = false_target,
+    };
+}
+
+
+//-----------------------------------------------------------------------------
 fn void IrBuilder.make_ret_void(IrBuilder* b, SourceSpan span) {
     // io::printfn("make_ret_void");
     IrBlock* bp = b.get_bp();
@@ -441,7 +491,32 @@ fn void? IrBuilder.verify_func(IrBuilder* b, int ftn) {
             );
             return IR_ERROR~;
         }
+
+        IrTerm term = b.blocks[bidx].term;
+        if (term.kind == JUMP || term.kind == BRANCH) {
+            if (!b.valid_target(ftn, term.jmp_tgt)) {
+                b.diagnostics.report_irbuilder_func_failed_invalid_branch_jump_target(term.span);
+                return IR_ERROR~;
+            }
+        }
+        if (term.kind == BRANCH) {
+            if (!b.valid_target(ftn, term.false_tgt)) {
+                b.diagnostics.report_irbuilder_func_failed_invalid_false_target(term.span);
+                return IR_ERROR~;
+            }
+            if (term.condition < 0 || term.condition >= b.funcs[ftn].values.len() ||
+                b.funcs[ftn].values[term.condition].kind != BOOL) {
+                b.diagnostics.report_irbuilder_func_failed_invalid_branch_condition(term.span);
+                return IR_ERROR~;
+            }
+        }
     }
+}
+
+
+//-----------------------------------------------------------------------------
+fn bool IrBuilder.valid_target(IrBuilder* b, int ftn, int target) {
+    return target >= 0 && target < b.blocks.len() && b.blocks[target].ftn == ftn;
 }
 
 
@@ -489,6 +564,13 @@ fn void? IrBuilder.dump_block(IrBuilder* b, int ftn, int bidx) {
             case POW: io::printfn("  %%%d = POW %%%d, %%%d", i.dst, i.src1, i.src2);
             case MOD: io::printfn("  %%%d = MOD %%%d, %%%d", i.dst, i.src1, i.src2);
             //
+            case CMP_EQ: io::printfn("  %%%d = CMP_EQ %%%d, %%%d", i.dst, i.src1, i.src2);
+            case CMP_NE: io::printfn("  %%%d = CMP_NE %%%d, %%%d", i.dst, i.src1, i.src2);
+            case CMP_LT: io::printfn("  %%%d = CMP_LT %%%d, %%%d", i.dst, i.src1, i.src2);
+            case CMP_LE: io::printfn("  %%%d = CMP_LE %%%d, %%%d", i.dst, i.src1, i.src2);
+            case CMP_GT: io::printfn("  %%%d = CMP_GT %%%d, %%%d", i.dst, i.src1, i.src2);
+            case CMP_GE: io::printfn("  %%%d = CMP_GE %%%d, %%%d", i.dst, i.src1, i.src2);
+            case MOV: io::printfn("  %%%d = MOV %%%d", i.dst, i.src1);
             case NEG: io::printfn("  %%%d = NEG %%%d", i.dst, i.src1);
             case NOT: io::printfn("  %%%d = NOT %%%d", i.dst, i.src1);
             //
@@ -503,6 +585,14 @@ fn void? IrBuilder.dump_block(IrBuilder* b, int ftn, int bidx) {
                 b.diagnostics.report_irbuilder_dump_unknown_instruction(i);
                 return IR_ERROR~;
         }
+    }
+
+    IrTerm term = b.blocks[bidx].term;
+    switch (term.kind) {
+        case JUMP: io::printfn("  JUMP BB_%d", term.jmp_tgt);
+        case BRANCH:
+            io::printfn("  BRANCH %%%d, BB_%d, BB_%d", term.condition, term.jmp_tgt, term.false_tgt);
+        default: break;
     }
 }
 

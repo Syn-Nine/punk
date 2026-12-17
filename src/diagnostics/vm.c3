@@ -4,15 +4,48 @@
 module punk;
 import std::io;
 
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_vm_boolean_operand_required(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+        .component = VM,
+        .span = span,
+        .message = "expected a bool operand.",
+    });
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_vm_invalid_comparison(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+        .component = VM,
+        .span = span,
+        .message = "incompatible comparison operands.",
+    });
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_vm_cannot_compare_equality_of_floats(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+        .component = VM,
+        .span = span,
+        .message = "cannot compare equality of float values.",
+    });
+}
+
+
 //-----------------------------------------------------------------------------
 fn void Diagnostics.report_vm_dump_unknown_instruction(Diagnostics* self, VmOp inst) {
-    Diagnostic d = {
+    self.push({
         .severity = ERROR,
         .component = VM,
         .span = {},
         .message = string::format(mem, "unknown instruction in image dump `%s`.", inst)
-    };
-    self.push(d);
+    });
 }
 
 

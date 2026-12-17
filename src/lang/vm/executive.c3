@@ -136,6 +136,43 @@ fn void? Vm.execute(Vm* vm) {
                 
 
             //---------------------------------------------
+            case JUMP:
+                vm.inst_ptr = inst.src1;
+
+            //---------------------------------------------
+            case BRANCH_BOOL:
+                VmValue* condition = vm.reg(inst.src1)!;
+                if (condition.kind != BOOL) {
+                    vm.diagnostics.report_vm_boolean_operand_required(inst.span);
+                    return VM_ERROR~;
+                }
+                vm.inst_ptr = condition.data.bval ? inst.src2 : inst.src3;
+
+            //---------------------------------------------
+            case NOT:
+                VmValue* dst = vm.reg(inst.dst)!;
+                VmValue* src = vm.reg(inst.src1)!;
+                if (src.kind != BOOL) {
+                    vm.diagnostics.report_vm_boolean_operand_required(inst.span);
+                    return VM_ERROR~;
+                }
+                bool value = !src.data.bval;
+                dst.replace_value({ .kind = BOOL, .data = { .bval = value } });
+
+            //---------------------------------------------
+            case CMP_EQ:
+            case CMP_NE:
+            case CMP_LT:
+            case CMP_LE:
+            case CMP_GT:
+            case CMP_GE:
+                VmValue* dst = vm.reg(inst.dst)!;
+                VmValue* lhs = vm.reg(inst.src1)!;
+                VmValue* rhs = vm.reg(inst.src2)!;
+                bool value = vm.compare_values(inst, lhs, rhs)!;
+                dst.replace_value({ .kind = BOOL, .data = { .bval = value } });
+
+            //---------------------------------------------
             case NEG:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;

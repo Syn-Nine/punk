@@ -3,6 +3,7 @@
 //-----------------------------------------------------------------------------
 module punk;
 import std::io;
+import std::collections;
 
 struct BcBuilder {
     IrBuilder* ir;
@@ -60,8 +61,37 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
         .param_count = 0,
     };
 
+    HashMap{int, int} block_starts;
+    defer block_starts.free();
+    List{int} fixups;
+    defer fixups.free();
+
     foreach (bidx : self.ir.funcs[ftn].block_ptrs) {
+        block_starts.set(bidx, (int)self.image.code.len());
         self.codegen_block(ftn, bidx)!;
+        IrTerm term = self.ir.blocks[bidx].term;
+        switch (term.kind) {
+            case JUMP:
+                fixups.push((int)self.image.code.len());
+                self.image.code.push({ .op = JUMP, .span = term.span, .src1 = term.jmp_tgt });
+            case BRANCH:
+                fixups.push((int)self.image.code.len());
+                self.image.code.push({
+                    .op = BRANCH_BOOL, .span = term.span,
+                    .src1 = term.condition, .src2 = term.jmp_tgt, .src3 = term.false_tgt,
+                });
+            default: break;
+        }
+    }
+
+    foreach (ip : fixups) {
+        VmInst* inst = &self.image.code[ip];
+        if (inst.op == JUMP) {
+            inst.src1 = block_starts.get(inst.src1)!;
+        } else {
+            inst.src2 = block_starts.get(inst.src2)!;
+            inst.src3 = block_starts.get(inst.src3)!;
+        }
     }
 
     func.register_count = (int)self.ir.funcs[ftn].values.len();
@@ -106,6 +136,13 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int ftn, int bidx) {
             case POW: vm_inst.op = POW;
             case MOD: vm_inst.op = MOD;
             //
+            case CMP_EQ: vm_inst.op = CMP_EQ;
+            case CMP_NE: vm_inst.op = CMP_NE;
+            case CMP_LT: vm_inst.op = CMP_LT;
+            case CMP_LE: vm_inst.op = CMP_LE;
+            case CMP_GT: vm_inst.op = CMP_GT;
+            case CMP_GE: vm_inst.op = CMP_GE;
+            case MOV: vm_inst.op = MOV;
             case NEG: vm_inst.op = NEG;
             case NOT: vm_inst.op = NOT;
             //

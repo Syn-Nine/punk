@@ -41,6 +41,15 @@ enum VmOp {
     POW,
     MOD,
 
+    CMP_EQ,
+    CMP_NE,
+    CMP_LT,
+    CMP_LE,
+    CMP_GT,
+    CMP_GE,
+    JUMP,
+    BRANCH_BOOL,
+
     NEG,
     NOT,
 

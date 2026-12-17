@@ -205,6 +205,7 @@ fn void? Resolver.resolve_expr(Resolver* self, ExprId idx) {
     
     switch (expr.kind) {
         case BINARY: return self.resolve_expr_binary(expr.data.binary_expr)!;
+        case LOGICAL: return self.resolve_expr_logical(expr.data.logical_expr)!;
         case CALL: return self.resolve_call(expr.data.call_expr.id, expr.data.call_expr.args, &expr.data.call_expr.symbol_id)!;
         case GROUP: return self.resolve_expr(expr.data.group_expr.expr)!;
         case LITERAL: return;
@@ -226,6 +227,11 @@ fn void? Resolver.resolve_expr_binary(Resolver* self, ExprBinary expr) {
 }
 
 
+//-----------------------------------------------------------------------------
+fn void? Resolver.resolve_expr_logical(Resolver* self, ExprLogical expr) {
+    self.resolve_expr(expr.lhs)!;
+    self.resolve_expr(expr.rhs)!;
+}
 
 //-----------------------------------------------------------------------------
 fn void? Resolver.resolve_expr_var(Resolver* self, Token name, SymbolId* sym_id) {

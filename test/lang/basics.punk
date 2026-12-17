@@ -32,14 +32,6 @@
 
 
 //-----------------------------------------------------------------------------
-// @test "basics/comma-error" {
-//     int coins = 8
-//     int gems = 2
-//     expect_eq(coins, 8), expect_eq(gems, 2)  // Expected compile-time error: comma between statements.
-// }
-
-
-//-----------------------------------------------------------------------------
 @test "basics/time-units" {
     float delay = 0.5  // Seconds between flashes
     expect_eq(delay, 0.5)
@@ -78,13 +70,6 @@
     int enemy_count = 6
     expect_eq(enemy_count, 6)
 }
-
-
-// //-----------------------------------------------------------------------------
-// @test "basics/unknown-score" {
-//     int score = 500
-//     expect_eq(scroe, 500)  // Expected compile-time error: unknown name scroe.
-// }
 
 
 //-----------------------------------------------------------------------------
@@ -130,3 +115,24 @@
     expect_eq(tile_x, 12)
     expect_eq(tile_y, 4)
 }
+
+
+
+// compile time error checks
+
+
+//-----------------------------------------------------------------------------
+// @test "basics/comma-error" {
+//     int coins = 8
+//     int gems = 2
+//     expect_eq(coins, 8), expect_eq(gems, 2)  // Expected compile-time error: comma between statements.
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "basics/unknown-score" {
+//     int score = 500
+//     expect_eq(scroe, 500)  // Expected compile-time error: unknown name scroe.
+// }
+
+

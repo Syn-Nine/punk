@@ -7,19 +7,6 @@
 }
 
 
-// //-----------------------------------------------------------------------------
-// @test "variables/quoted-count" {
-//     int ammunition = "12"  // Expected compile-time error: a string cannot initialize an int.
-// }
-
-
-// //-----------------------------------------------------------------------------
-// @test "variables/unseen-room" {
-//     int checkpoint_room = current_room  // Expected compile-time error: current_room is unknown here.
-//     int current_room = 7
-// }
-
-
 //-----------------------------------------------------------------------------
 @test "variables/explicit-zero" {
     int moves
@@ -84,13 +71,6 @@
 }
 
 
-// //-----------------------------------------------------------------------------
-// @test "variables/invalid-flag" {
-//     bool paused = false
-//     paused = "Paused"  // Expected compile-time error: a bool cannot hold a string.
-// }
-
-
 //-----------------------------------------------------------------------------
 @test "variables/team-tickets" {
     int allowance = 5
@@ -99,18 +79,6 @@
     expect_eq(red_tickets, 4)
     expect_eq(blue_tickets, 5)
 }
-
-
-// //-----------------------------------------------------------------------------
-// @test "variables/missing-count" {
-//     int red_keys, blue_keys = 1  // Expected compile-time error: two names require two initializers.
-// }
-
-
-// //-----------------------------------------------------------------------------
-// @test "variables/room-order" {
-//     int start_room, checkpoint_room = 7, start_room  // Expected compile-time error: start_room is unknown here.
-// }
 
 
 //-----------------------------------------------------------------------------
@@ -199,19 +167,6 @@
 }
 
 
-// //-----------------------------------------------------------------------------
-// @test "variables/constant-write" {
-//     const int STARTING_LIVES = 3
-//     STARTING_LIVES = 2  // Expected compile-time error: cannot assign to a constant.
-// }
-
-
-// //-----------------------------------------------------------------------------
-// @test "variables/missing-constant-type" {
-//     const STAGE_BONUS = 500  // Expected compile-time error: a constant requires an explicit type.
-// }
-
-
 //-----------------------------------------------------------------------------
 @test "variables/respawn" {
     const int STARTING_HEALTH = 100
@@ -243,3 +198,54 @@
     is_gate_open = true
     expect_eq(is_gate_open, true)
 }
+
+
+
+// compile time error tests
+
+
+// //-----------------------------------------------------------------------------
+// @test "variables/quoted-count" {
+//     int ammunition = "12"  // Expected compile-time error: a string cannot initialize an int.
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "variables/unseen-room" {
+//     int checkpoint_room = current_room  // Expected compile-time error: current_room is unknown here.
+//     int current_room = 7
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "variables/invalid-flag" {
+//     bool paused = false
+//     paused = "Paused"  // Expected compile-time error: a bool cannot hold a string.
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "variables/missing-count" {
+//     int red_keys, blue_keys = 1  // Expected compile-time error: two names require two initializers.
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "variables/room-order" {
+//     int start_room, checkpoint_room = 7, start_room  // Expected compile-time error: start_room is unknown here.
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "variables/constant-write" {
+//     const int STARTING_LIVES = 3
+//     STARTING_LIVES = 2  // Expected compile-time error: cannot assign to a constant.
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "variables/missing-constant-type" {
+//     const STAGE_BONUS = 500  // Expected compile-time error: a constant requires an explicit type.
+// }
+
+

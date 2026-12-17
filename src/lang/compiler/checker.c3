@@ -370,6 +370,7 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx) {
     
     switch (expr.kind) {
         case BINARY: type_id = self.check_expr_binary(span, expr.data.binary_expr)!;
+        case LOGICAL: type_id = self.check_expr_logical(span, expr.data.logical_expr)!;
         case CALL: type_id = self.check_call(
             span,
             expr.data.call_expr.id,
@@ -380,7 +381,7 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx) {
         case GROUP: type_id = self.check_expr(expr.data.group_expr.expr)!;
         case LITERAL: type_id = self.check_expr_literal(expr.data.literal_expr)!;
         case PI: type_id = self.basic_types.type_float;
-        case UNARY: type_id = self.check_expr(expr.data.unary_expr.rhs)!;
+        case UNARY: type_id = self.check_expr_unary(expr.data.unary_expr)!;
         case VAR: type_id = self.check_expr_var(expr.data.var_expr)!;
         case TYPE: type_id = self.check_expr_type(span, expr.data.type_expr)!;
         default:
@@ -394,6 +395,16 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx) {
 
 
 //-----------------------------------------------------------------------------
+fn void? Checker.check_bool_operand(Checker* self, ExprId id) {
+    TypeId type = self.check_expr(id)!;
+    if (type != self.basic_types.type_bool) {
+        self.diagnostics.report_checker_boolean_operand_required(self.ast.expressions[id].span);
+        return SRC_ERROR~;
+    }
+}
+
+
+//-----------------------------------------------------------------------------
 fn TypeId? Checker.check_expr_binary(Checker* self, SourceSpan span, ExprBinary expr) {
     TypeId lhs_id = self.check_expr(expr.lhs)!;
     TypeId rhs_id = self.check_expr(expr.rhs)!;
@@ -402,11 +413,41 @@ fn TypeId? Checker.check_expr_binary(Checker* self, SourceSpan span, ExprBinary 
 
 
 //-----------------------------------------------------------------------------
+fn TypeId? Checker.check_expr_logical(Checker* self, SourceSpan span, ExprLogical expr) {
+    self.check_bool_operand(expr.lhs)!;
+    self.check_bool_operand(expr.rhs)!;
+    return self.basic_types.type_bool;
+}
+
+
+//-----------------------------------------------------------------------------
 fn TypeId? Checker.check_binary_types(Checker* self, SourceSpan span, TokenKind op, TypeId lhs_id, TypeId rhs_id) {
     Type* lhs = &self.table.types[lhs_id];
     Type* rhs = &self.table.types[rhs_id];
-
     
+    switch (op) {
+        case EQUAL_EQUAL:
+        case BANG_EQUAL:
+        case LESS:
+        case LESS_EQUAL:
+        case GREATER:
+        case GREATER_EQUAL:
+            bool numeric = (lhs.kind == INT || lhs.kind == FLOAT) &&
+                           (rhs.kind == INT || rhs.kind == FLOAT);
+            bool equality = op == EQUAL_EQUAL || op == BANG_EQUAL;
+            if (equality && lhs.kind == FLOAT && rhs.kind == FLOAT) {
+                self.diagnostics.report_vm_cannot_compare_equality_of_floats(span);
+                return SRC_ERROR~;    
+            }
+            if (numeric || (equality && lhs.kind == rhs.kind &&
+                            (lhs.kind == BOOL || lhs.kind == STRING))) {
+                return self.basic_types.type_bool;
+            }
+            self.diagnostics.report_checker_binary_has_incompatible_types(span, lhs.full_name, rhs.full_name);
+            return SRC_ERROR~;
+        default: break;
+    }
+
     if (op == SLASH) {
         if ((lhs.kind != INT && lhs.kind != FLOAT) ||
             (rhs.kind != INT && rhs.kind != FLOAT)) {
@@ -449,6 +490,15 @@ fn TypeId? Checker.check_expr_literal(Checker* self, ExprLiteral expr) {
     return SRC_ERROR~;
 }
 
+
+//-----------------------------------------------------------------------------
+fn TypeId? Checker.check_expr_unary(Checker* self, ExprUnary expr) {
+    if (expr.op.kind == BANG) {
+        self.check_bool_operand(expr.rhs)!;
+        return self.basic_types.type_bool;
+    }
+    return self.check_expr(expr.rhs)!;
+}
 
 
 //-----------------------------------------------------------------------------

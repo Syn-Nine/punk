@@ -27,3 +27,40 @@ fn void Diagnostics.report_irbuilder_func_failed_bb_closed_check(Diagnostics* se
     self.push(d);
 }
 
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_irbuilder_func_failed_invalid_branch_jump_target(Diagnostics* self, SourceSpan span) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = IR_BUILDER,
+        .span = span,
+        .message = string::format(mem, "function verification failed for invalid branch/jump target"),
+    };
+    self.push(d);
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_irbuilder_func_failed_invalid_false_target(Diagnostics* self, SourceSpan span) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = IR_BUILDER,
+        .span = span,
+        .message = string::format(mem, "function verification failed for invalid false target"),
+    };
+    self.push(d);
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_irbuilder_func_failed_invalid_branch_condition(Diagnostics* self, SourceSpan span) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = IR_BUILDER,
+        .span = span,
+        .message = string::format(mem, "function verification failed for invalid branch condition"),
+    };
+    self.push(d);
+}
+
+

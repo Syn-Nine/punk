@@ -3,6 +3,15 @@
 //-----------------------------------------------------------------------------
 module punk;
 
+fn void Diagnostics.report_checker_boolean_operand_required(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+        .component = CHECKER,
+        .span = span,
+        .message = "logical operand must have type bool.",
+    });
+}
+
 
 //-----------------------------------------------------------------------------
 fn void Diagnostics.report_checker_type_not_basic(Diagnostics* self, SourceSpan span, TypeKind kind) {

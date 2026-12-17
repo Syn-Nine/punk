@@ -550,22 +550,8 @@ fn ExprId? Parser.addition(Parser* p) {
 //-----------------------------------------------------------------------------
 fn ExprId? Parser.multiplication(Parser* p) {
     SourceSpan span = p.next.span;
-    ExprId expr = p.power()!;
-    while (p.check_any(TokenKind.STAR, TokenKind.SLASH)) {
-        Token op = p.advance()!;
-        ExprId rhs = p.power()!;
-        span.end = p.previous.span.end;
-        expr = p.new_binary_expr(span, expr, op, rhs);
-    }
-    return expr;
-}
-
-
-//-----------------------------------------------------------------------------
-fn ExprId? Parser.power(Parser* p) {
-    SourceSpan span = p.next.span;
     ExprId expr = p.modulus()!;
-    while (p.check(HAT)) {
+    while (p.check_any(TokenKind.STAR, TokenKind.SLASH)) {
         Token op = p.advance()!;
         ExprId rhs = p.modulus()!;
         span.end = p.previous.span.end;
@@ -573,6 +559,7 @@ fn ExprId? Parser.power(Parser* p) {
     }
     return expr;
 }
+
 
 
 //-----------------------------------------------------------------------------
@@ -597,7 +584,21 @@ fn ExprId? Parser.unary(Parser* p) {
         ExprId rhs = p.unary()!;
         return p.new_unary_expr(op, rhs);
     }
-    return p.primary();
+    return p.power();
+}
+
+
+//-----------------------------------------------------------------------------
+fn ExprId? Parser.power(Parser* p) {
+    SourceSpan span = p.next.span;
+    ExprId expr = p.primary()!;
+    while (p.check(HAT)) {
+        Token op = p.advance()!;
+        ExprId rhs = p.power()!;
+        span.end = p.previous.span.end;
+        expr = p.new_binary_expr(span, expr, op, rhs);
+    }
+    return expr;
 }
 
 

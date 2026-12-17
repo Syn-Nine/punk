@@ -2,6 +2,7 @@
 // punk language test cases
 //-----------------------------------------------------------------------------
 module punk::testing::lang;
+import std::io;
 
 //-----------------------------------------------------------------------------
 // ENUMERATIONS
@@ -58,23 +59,26 @@ fn int run_lang_tests() {
     //     // value_case("storage/global-read"),
     //     // value_case("storage/unicode-strings"),
     //     // value_case("storage/runtime-concat"),
-    //     // value_case("basics/checkpoint-tile"),
-    //     // value_case("basics/newlines"),
-    //     // value_case("basics/semicolon"),
+    //     value_case("basics/checkpoint-tile"),
+    //     value_case("basics/newlines"),
+    //     value_case("basics/semicolon"),
     //     value_case("basics/two-checks"),
-    //     // // value_case("basics/comma-error"),
-    //     // value_case("basics/time-units"),
-    //     // value_case("basics/stage-note"),
-    //     // value_case("basics/comment-end"),
-    //     // value_case("basics/block-note"),
-    //     // value_case("basics/old-setting"),
-    //     // // value_case("basics/unknown-score"),
-    //     // value_case("basics/equipment"),
+    //     value_case("basics/time-units"),
+    //     value_case("basics/stage-note"),
+    //     value_case("basics/comment-end"),
+    //     value_case("basics/block-note"),
+    //     value_case("basics/old-setting"),
+    //     value_case("basics/equipment"),
     //     value_case("basics/dialogue"),
-    //     // value_case("basics/bonus-threshold"),
-    //     // value_case("basics/jackpot"),
+    //     value_case("basics/bonus-threshold"),
+    //     value_case("basics/jackpot"),
     //     value_case("basics/duplicate-score"),
     //     value_case("basics/spawn-position"),
+
+    //     // compile time error checks
+    //     // value_case("basics/comma-error"),
+    //     // value_case("basics/unknown-score"),
+        
     // };
 
     // if (catch err = execute_cases(basics, &cases)) {
@@ -84,18 +88,13 @@ fn int run_lang_tests() {
 
     // CaseSpec[*] cases = {
     //     value_case("variables/checkpoint-room"),
-    //     // value_case("variables/quoted-count"),
-    //     // value_case("variables/unseen-room"),
     //     value_case("variables/explicit-zero"),
     //     value_case("variables/ticket-count"),
     //     value_case("variables/health-after-hit"),
     //     value_case("variables/checkpoint-history"),
     //     value_case("variables/rescue-beacon"),
     //     value_case("variables/boss-title"),
-    //     // value_case("variables/invalid-flag"),
     //     value_case("variables/team-tickets"),
-    //     // value_case("variables/missing-count"),
-    //     // value_case("variables/room-order"),
     //     value_case("variables/swap-leaders"),
     //     value_case("variables/lost-leader"),
     //     value_case("variables/trail-step"),
@@ -104,11 +103,19 @@ fn int run_lang_tests() {
     //     value_case("variables/combo-award"),
     //     value_case("variables/round-limit"),
     //     value_case("variables/title-screen"),
-    //     // value_case("variables/constant-write"),
-    //     // value_case("variables/missing-constant-type"),
     //     value_case("variables/respawn"),
     //     value_case("variables/timer-names"),
     //     value_case("variables/gate-name"),
+
+    //     // compile time error tests
+    //     // value_case("variables/quoted-count"),
+    //     // value_case("variables/unseen-room"),
+    //     // value_case("variables/invalid-flag"),
+    //     // value_case("variables/missing-count"),
+    //     // value_case("variables/room-order"),
+    //     // value_case("variables/constant-write"),
+    //     // value_case("variables/missing-constant-type"),
+        
     // };
 
     // if (catch err = execute_cases(variables, &cases)) {
@@ -159,6 +166,7 @@ fn int run_lang_tests() {
     //     return 1;
     // }
 
+    
     CaseSpec[*] cases = {
         value_case("expressions/treasure-reward"),
         value_case("expressions/shield-damage"),
@@ -172,30 +180,30 @@ fn int run_lang_tests() {
         value_case("expressions/cycling-frames"),
         value_case("expressions/signed-remainder"),
         value_case("expressions/square-area"),
-        // value_case("expressions/chained-powers"),
-        // value_case("expressions/objective-equality"),
-        // value_case("expressions/affordable-dash"),
-        // value_case("expressions/countdown-boundary"),
-        // value_case("expressions/dash-requirements"),
-        // value_case("expressions/door-access"),
-        // value_case("expressions/negated-pause"),
-        // value_case("expressions/short-circuit-and"),
-        // value_case("expressions/short-circuit-or"),
-        // value_case("expressions/non-boolean-operand"),
-        // value_case("expressions/reward-grouping"),
-        // value_case("expressions/negative-power"),
-        // value_case("expressions/combined-requirements"),
+        value_case("expressions/chained-powers"),
+        value_case("expressions/objective-equality"),
+        value_case("expressions/affordable-dash"),
+        value_case("expressions/countdown-boundary"),
+        value_case("expressions/dash-requirements"),
+        value_case("expressions/door-access"),
+        value_case("expressions/negated-pause"),
+        value_case("expressions/short-circuit-and"),
+        value_case("expressions/short-circuit-or"),
+        value_case("expressions/reward-grouping"),
+        value_case("expressions/negative-power"),
+        value_case("expressions/combined-requirements"),
+        value_case("expressions/logical-branch-layout"),
         
         // compile time error cases
         // value_case("expressions/division-narrowing"),
-
+        // value_case("expressions/non-boolean-operand"),
+        
         // runtime error cases
         // value_case("expressions/zero-integer-divisor"),
         // value_case("expressions/zero-remainder-divisor"),
-        
-        
     };
 
+    
     if (catch err = execute_cases(expressions, &cases)) {
         return 1;
     }

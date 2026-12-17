@@ -316,7 +316,7 @@ fn int? Compiler.expr_codegen(Compiler* self, int idx) {
         case CALL:    return self.codegen_call(span, expr.data.call_expr.id, expr.data.call_expr.symbol_id, expr.data.call_expr.args, true)!;
         case GROUP:   return self.expr_codegen(expr.data.group_expr.expr)!;
         case LITERAL: return self.expr_codegen_literal(span, expr.data.literal_expr)!;
-        // case LOGICAL: return self.expr_codegen_logical(span, expr.data.logical_expr)!;
+        case LOGICAL: return self.expr_codegen_logical(span, expr.data.logical_expr)!;
         case PI:      return self.ir_builder.make_float(span, PI);
         case UNARY:   return self.expr_codegen_unary(span, expr.data.unary_expr)!;
         case VAR:     return self.expr_codegen_var(span, expr.data.var_expr)!;
@@ -325,6 +325,31 @@ fn int? Compiler.expr_codegen(Compiler* self, int idx) {
             break;
     }
     return IR_ERROR~;
+}
+
+
+//-----------------------------------------------------------------------------
+fn int? Compiler.expr_codegen_logical(Compiler* self, SourceSpan span, ExprLogical expr) {
+    IrBuilder* b = &self.ir_builder;
+    int lhs = self.expr_codegen(expr.lhs)!;
+    int result = b.reserve_bool();
+    b.emit_mov(span, result, lhs);
+
+    int rhs_block = b.make_basic_block(b.func_ptr);
+    int join_block = b.make_basic_block(b.func_ptr);
+    if (expr.op.kind == AND) {
+        b.end_branch(expr.op.span, lhs, rhs_block, join_block);
+    } else {
+        b.end_branch(expr.op.span, lhs, join_block, rhs_block);
+    }
+
+    b.set_block(rhs_block);
+    int rhs = self.expr_codegen(expr.rhs)!;
+    // Nested logical expressions leave their own join block active.
+    b.emit_mov(span, result, rhs);
+    b.end_jump(span, join_block);
+    b.set_block(join_block);
+    return result;
 }
 
 
@@ -349,6 +374,12 @@ fn int? Compiler.codegen_binary_operation(Compiler* self, Token op, TypeId lhs_t
         case SLASH:   return self.ir_builder.make_binary(op.span, DIV, lhs, rhs);
         case HAT:     return self.ir_builder.make_binary(op.span, POW, lhs, rhs);
         case PERCENT: return self.ir_builder.make_binary(op.span, MOD, lhs, rhs);
+        case EQUAL_EQUAL: return self.ir_builder.make_binary(op.span, CMP_EQ, lhs, rhs);
+        case BANG_EQUAL: return self.ir_builder.make_binary(op.span, CMP_NE, lhs, rhs);
+        case LESS: return self.ir_builder.make_binary(op.span, CMP_LT, lhs, rhs);
+        case LESS_EQUAL: return self.ir_builder.make_binary(op.span, CMP_LE, lhs, rhs);
+        case GREATER: return self.ir_builder.make_binary(op.span, CMP_GT, lhs, rhs);
+        case GREATER_EQUAL: return self.ir_builder.make_binary(op.span, CMP_GE, lhs, rhs);
         default:
             self.diagnostics.report_compiler_unexpected_binary_kind(op);
             break;

@@ -62,6 +62,14 @@ fn void? ProgramImage.dump(ProgramImage* image) {
             case POW: io::printfn("  %%%d = POW %%%d, %%%d", i.dst, i.src1, i.src2);
             case MOD: io::printfn("  %%%d = MOD %%%d, %%%d", i.dst, i.src1, i.src2);
             //
+            case CMP_EQ: io::printfn("  %%%d = CMP_EQ %%%d, %%%d", i.dst, i.src1, i.src2);
+            case CMP_NE: io::printfn("  %%%d = CMP_NE %%%d, %%%d", i.dst, i.src1, i.src2);
+            case CMP_LT: io::printfn("  %%%d = CMP_LT %%%d, %%%d", i.dst, i.src1, i.src2);
+            case CMP_LE: io::printfn("  %%%d = CMP_LE %%%d, %%%d", i.dst, i.src1, i.src2);
+            case CMP_GT: io::printfn("  %%%d = CMP_GT %%%d, %%%d", i.dst, i.src1, i.src2);
+            case CMP_GE: io::printfn("  %%%d = CMP_GE %%%d, %%%d", i.dst, i.src1, i.src2);
+            case JUMP: io::printfn("  JUMP %d", i.src1);
+            case BRANCH_BOOL: io::printfn("  BRANCH_BOOL %%%d, %d, %d", i.src1, i.src2, i.src3);
             case NEG: io::printfn("  %%%d = NEG %%%d", i.dst, i.src1);
             case NOT: io::printfn("  %%%d = NOT %%%d", i.dst, i.src1);
             //
