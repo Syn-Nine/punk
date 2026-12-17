@@ -36,6 +36,9 @@ fn void Compiler.register_punk_natives(Compiler* self) {
 
     SignatureId sig_id;
 
+    sig_id = self.checker.signatures.insert( { type_int, type_int }, type_int, false);
+    self.image.register_native("div", sig_id, &native_div);
+    
     sig_id = self.checker.signatures.insert( { type_var, type_var }, type_void, false);
     self.image.register_native("expect_eq", sig_id, &native_expect_eq);
     
@@ -76,6 +79,18 @@ fn void Compiler.register_punk_natives(Compiler* self) {
     
 }
 
+
+//-----------------------------------------------------------------------------
+fn VmValue native_div(Vm* vm, VmValue[]* args) {
+    VmValue ret = { .kind = INT };
+    int ival0 = (*args)[0].data.ival;
+    int ival1 = (*args)[1].data.ival;
+    if (ival1 == 0) {
+        vm.diagnostics.report_vm_runtime_divide_by_zero(vm.cursor_span);
+        return {};
+    }
+    return { .kind = INT, .data = { .ival = (int)(ival0 / ival1) }};
+}
 
 
 //-----------------------------------------------------------------------------

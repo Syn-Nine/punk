@@ -118,3 +118,25 @@ fn void Diagnostics.report_vm_failed_to_allocate_runtime_string(Diagnostics* sel
         .message = "failed to allocate runtime string.",
     });
 }
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_vm_runtime_divide_by_zero(Diagnostics* self, SourceSpan* span) {
+    self.push({
+        .severity = ERROR,
+        .component = VM,
+        .span = *span,
+        .message = "runtime error divide by zero.",
+    });
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_vm_runtime_modulus_by_zero(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+        .component = VM,
+        .span = span,
+        .message = "runtime error modulus by zero.",
+    });
+}

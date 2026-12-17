@@ -1,0 +1,295 @@
+//-----------------------------------------------------------------------------
+@test "expressions/treasure-reward" {
+    int gems = 6
+    int points_per_gem = 15
+    int award = gems * points_per_gem
+    int score = 40 + award
+    expect_eq(award, 90)
+    expect_eq(score, 130)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "expressions/shield-damage" {
+    int shield = 60
+    int damage = 18
+    int remaining = shield - damage
+    expect_eq(remaining, 42)
+    expect_eq(shield, 60)
+    expect_eq(damage, 18)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "expressions/fractional-movement" {
+    int speed = 6
+    float elapsed = 0.25
+    float distance = speed * elapsed
+    float position = 20 + distance
+    expect_eq(distance, 1.5)
+    expect_eq(position, 21.5)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "expressions/reverse-direction" {
+    int velocity = 4
+    velocity = -velocity
+    expect_eq(velocity, -4)
+    velocity = -velocity
+    expect_eq(velocity, 4)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "expressions/average-points" {
+    int points = 7
+    int rounds = 2
+    float average = points / rounds
+    expect_eq(average, 3.5)
+    expect_eq(points, 7)
+}
+
+
+// //-----------------------------------------------------------------------------
+@test "expressions/course-progress" {
+    int completed = 3
+    int sections = 8
+    float progress = completed / sections
+    expect_eq(progress, 0.375)
+    completed = 8
+    progress = completed / sections
+    expect_eq(progress, 1.0)
+}
+
+
+
+//-----------------------------------------------------------------------------
+@test "expressions/full-crates" {
+    int potions = 23
+    int capacity = 5
+    int crates = div(potions, capacity)
+    expect_eq(crates, 4)
+    expect_eq(crates * capacity, 20)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "expressions/signed-quotient" {
+    int distance = 7
+    expect_eq(div(distance, 3), 2)
+    distance = -7
+    expect_eq(div(distance, 3), -2)
+}
+
+
+
+//-----------------------------------------------------------------------------
+@test "expressions/loose-potions" {
+    int potions = 23
+    int capacity = 5
+    int crates = div(potions, capacity)
+    int loose = potions % capacity
+    expect_eq(crates, 4)
+    expect_eq(loose, 3)
+    expect_eq(crates * capacity + loose, 23)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "expressions/cycling-frames" {
+    int tick = 3
+    expect_eq(tick % 4, 3)
+    tick += 1
+    expect_eq(tick % 4, 0)
+    tick += 1
+    expect_eq(tick % 4, 1)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "expressions/signed-remainder" {
+    int offset = -7
+    int width = 3
+    int remainder = offset % width
+    expect_eq(remainder, -1)
+    expect_eq(div(offset, width) * width + remainder, -7)
+}
+
+
+
+//-----------------------------------------------------------------------------
+@test "expressions/square-area" {
+    int side = 8
+    expect_eq(side ^ 2 == 64, true)
+    expect_eq(side ^ 2 == side * side, true)
+}
+
+
+// //-----------------------------------------------------------------------------
+// @test "expressions/chained-powers" {
+//     expect_eq(2 ^ 3 ^ 2 == 512, true)
+//     expect_eq(2 ^ (3 ^ 2) == 512, true)
+//     expect_eq((2 ^ 3) ^ 2 == 64, true)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "expressions/objective-equality" {
+//     int activated = 2
+//     int required = 3
+//     expect_eq(activated == required, false)
+//     expect_eq(activated != required, true)
+//     activated = 3
+//     expect_eq(activated == required, true)
+//     expect_eq(activated != required, false)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "expressions/affordable-dash" {
+//     int energy = 12
+//     int cost = 12
+//     expect_eq(energy >= cost, true)
+//     expect_eq(energy > cost, false)
+//     energy = 11
+//     expect_eq(energy >= cost, false)
+//     expect_eq(energy > cost, false)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "expressions/countdown-boundary" {
+//     float remaining = 0.0
+//     expect_eq(remaining <= 0.0, true)
+//     expect_eq(remaining < 0.0, false)
+//     remaining = -0.25
+//     expect_eq(remaining <= 0.0, true)
+//     expect_eq(remaining < 0.0, true)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "expressions/dash-requirements" {
+//     bool grounded = true
+//     int energy = 12
+//     expect_eq(grounded && (energy >= 12), true)
+//     grounded = false
+//     expect_eq(grounded && (energy >= 12), false)
+//     grounded = true
+//     energy = 11
+//     expect_eq(grounded && (energy >= 12), false)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "expressions/door-access" {
+//     bool has_key = false
+//     bool override_active = true
+//     expect_eq(has_key || override_active, true)
+//     has_key = true
+//     expect_eq(has_key || override_active, true)
+//     has_key = false
+//     override_active = false
+//     expect_eq(has_key || override_active, false)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "expressions/negated-pause" {
+//     bool paused = false
+//     expect_eq(!paused, true)
+//     paused = true
+//     expect_eq(!paused, false)
+//     expect_eq(paused, true)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "expressions/short-circuit-and" {
+//     int supplies = 12
+//     int pack_size = 0
+//     bool can_pack = (pack_size > 0) && (div(supplies, pack_size) >= 2)
+//     expect_eq(can_pack, false)
+//     pack_size = 5
+//     can_pack = (pack_size > 0) && (div(supplies, pack_size) >= 2)
+//     expect_eq(can_pack, true)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "expressions/short-circuit-or" {
+//     int supplies = 12
+//     int pack_size = 0
+//     bool alert = (pack_size == 0) || (div(supplies, pack_size) < 2)
+//     expect_eq(alert, true)
+//     pack_size = 3
+//     alert = (pack_size == 0) || (div(supplies, pack_size) < 2)
+//     expect_eq(alert, false)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "expressions/non-boolean-operand" {
+//     int lives = 3
+//     bool timer_active = true
+//     bool can_continue = lives && timer_active  // Expected compile-time error: && requires Boolean operands.
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "expressions/reward-grouping" {
+//     int completion = 20
+//     int target = 5
+//     int targets = 3
+//     expect_eq(completion + target * targets, 35)
+//     expect_eq((completion + target) * targets, 75)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "expressions/negative-power" {
+//     int magnitude = 2
+//     expect_eq(-magnitude ^ 2 == -4, true)
+//     expect_eq((-magnitude) ^ 2 == 4, true)
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "expressions/combined-requirements" {
+//     bool alive = false
+//     bool has_key = false
+//     bool override_active = true
+//     expect_eq(alive && (has_key || override_active), false)
+//     expect_eq((alive && has_key) || override_active, true)
+//     alive = true
+//     expect_eq(alive && (has_key || override_active), true)
+// }
+
+
+// compile time errors
+
+// //-----------------------------------------------------------------------------
+// @test "expressions/division-narrowing" {
+//     int fuel = 7
+//     int vehicles = 2
+//     int share = fuel / vehicles  // Expected compile-time error: cannot implicitly convert float to int.
+// }
+
+// runtime errors
+
+//-----------------------------------------------------------------------------
+// @test "expressions/zero-integer-divisor" {
+//     int group_size = 1
+//     group_size = 0
+//     int waves = div(12, group_size)  // Expected runtime error: integer division by zero.
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "expressions/zero-remainder-divisor" {
+//     int frames = 4
+//     frames = 0
+//     int frame = 7 % frames  // Expected runtime error: integer remainder by zero.
+// }
+

@@ -274,13 +274,6 @@ fn StmtId? Parser.call_stmt(Parser* p) {
 
 
 //-----------------------------------------------------------------------------
-// fn void? Parser.const_stmt(Parser* p) {
-//     // io::printn("const_stmt");
-//     Token prev = p.advance()!;
-// }
-
-
-//-----------------------------------------------------------------------------
 fn ExprId? Parser.parse_type(Parser* p) {
 
     Token family = p.advance()!;
@@ -485,6 +478,62 @@ fn ExprId? Parser.expression(Parser* p) {
 
 
 //-----------------------------------------------------------------------------
+fn ExprId? Parser.or(Parser* p) {
+    SourceSpan span = p.next.span;
+    ExprId expr = p.and()!;
+    while (p.check(TokenKind.OR)) {
+        Token op = p.advance()!;
+        ExprId rhs = p.and()!;
+        span.end = p.previous.span.end;
+        expr = p.new_logical_expr(span, expr, op, rhs);
+    }
+    return expr;
+}
+
+
+//-----------------------------------------------------------------------------
+fn ExprId? Parser.and(Parser* p) {
+    SourceSpan span = p.next.span;
+    ExprId expr = p.equality()!;
+    while (p.check(TokenKind.AND)) {
+        Token op = p.advance()!;
+        ExprId rhs = p.equality()!;
+        span.end = p.previous.span.end;
+        expr = p.new_logical_expr(span, expr, op, rhs);
+    }
+    return expr;
+}
+
+
+//-----------------------------------------------------------------------------
+fn ExprId? Parser.equality(Parser* p) {
+    SourceSpan span = p.next.span;
+    ExprId expr = p.comparison()!;
+    while (p.check_any(TokenKind.BANG_EQUAL, TokenKind.EQUAL_EQUAL)) {
+        Token op = p.advance()!;
+        ExprId rhs = p.comparison()!;
+        span.end = p.previous.span.end;
+        expr = p.new_binary_expr(span, expr, op, rhs);
+    }
+    return expr;
+}
+
+
+//-----------------------------------------------------------------------------
+fn ExprId? Parser.comparison(Parser* p) {
+    SourceSpan span = p.next.span;
+    ExprId expr = p.addition()!;
+    while (p.check_any(TokenKind.GREATER, TokenKind.GREATER_EQUAL, TokenKind.LESS, TokenKind.LESS_EQUAL)) {
+        Token op = p.advance()!;
+        ExprId rhs = p.addition()!;
+        span.end = p.previous.span.end;
+        expr = p.new_binary_expr(span, expr, op, rhs);
+    }
+    return expr;
+}
+
+
+//-----------------------------------------------------------------------------
 fn ExprId? Parser.addition(Parser* p) {
     SourceSpan span = p.next.span;
     ExprId expr = p.multiplication()!;
@@ -662,6 +711,17 @@ fn ExprId Parser.new_literal_expr(Parser* p, Token value) {
         .kind = LITERAL,
         .data = { .literal_expr = { value } },
         .span = value.span,
+    };
+    return p.push_expr(expr);
+}
+
+
+//-----------------------------------------------------------------------------
+fn ExprId Parser.new_logical_expr(Parser* p, SourceSpan span, ExprId lhs, Token op, ExprId rhs) {
+    Expression expr = {
+        .kind = LOGICAL,
+        .data = { .binary_expr = { lhs, op, rhs } },
+        .span = span,
     };
     return p.push_expr(expr);
 }

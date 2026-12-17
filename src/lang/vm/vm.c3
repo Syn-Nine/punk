@@ -193,7 +193,10 @@ fn void? Vm.dispatch_if_defined(Vm* self, String name) {
 //-----------------------------------------------------------------------------
 fn void? Vm.dispatch_test(Vm* self, String name) {
     name = string::format(tmem, "__test_%s", name);
-    if (!self.image.func_lookup.has_key(name)) return;
+    if (!self.image.func_lookup.has_key(name)) {
+        io::printfn("Test Case `%s` not found.", name);
+        return VM_ERROR~;
+    }
     int ftn = self.image.func_lookup.get(name)!;
     self.inst_ptr = self.image.functions[ftn].code_start;
     self.push_root_frame(ftn)!;

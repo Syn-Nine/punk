@@ -118,7 +118,13 @@ fn void? Vm.execute(Vm* vm) {
                     if (inst.op == SUB) dst.data.ival = ival0 - ival1;
                     if (inst.op == MUL) dst.data.ival = ival0 * ival1;
                     if (inst.op == POW) dst.data.ival = (int)math::pow(ival0, ival1);
-                    if (inst.op == MOD) dst.data.ival = ival0 % ival1;
+                    if (inst.op == MOD) {
+                        if (0 == ival1) {
+                            vm.diagnostics.report_vm_runtime_modulus_by_zero(inst.span);
+                            return VM_ERROR~;
+                        }
+                        dst.data.ival = ival0 % ival1;
+                    }
                 } else if (kind == FLOAT) {
                     if (inst.op == ADD) dst.data.fval = fval0 + fval1;
                     if (inst.op == SUB) dst.data.fval = fval0 - fval1;

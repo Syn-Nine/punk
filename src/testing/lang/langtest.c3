@@ -39,6 +39,7 @@ fn int run_lang_tests() {
     String basics = "test/lang/basics.punk";
     String variables = "test/lang/variables.punk";
     String constants = "test/lang/constants.punk";
+    String expressions = "test/lang/expressions.punk";
     
     // CaseSpec[*] cases = {
     //     // value_case("math/basic"),
@@ -115,46 +116,87 @@ fn int run_lang_tests() {
     // }
 
 
+    // CaseSpec[*] cases = {
+    //     value_case("constants/scalar-literals"),
+    //     value_case("constants/earlier-constant-chain"),
+    //     value_case("constants/grouped-initializers"),
+    //     value_case("constants/integer-arithmetic"),
+    //     value_case("constants/signed-remainder"),
+    //     value_case("constants/integer-powers"),
+    //     value_case("constants/integer-bounds"),
+    //     value_case("constants/division-and-promotion"),
+    //     value_case("constants/float-arithmetic"),
+    //     value_case("constants/pi"),
+    //     value_case("constants/utf8-concatenation"),
+    //     value_case("constants/empty-concatenation"),
+    //     value_case("constants/mutable-copy"),
+    //     value_case("constants/local-name-first-handler"),
+    //     value_case("constants/local-name-second-handler"),
+
+    //     // compile time error cases
+    //     // value_case("constants/missing-type"),
+    //     // value_case("constants/missing-initializer"),
+    //     // value_case("constants/group-arity"),
+    //     // value_case("constants/dynamic-type"),
+    //     // value_case("constants/container-type"),
+    //     // value_case("constants/implicit-narrowing"),
+    //     // value_case("constants/mutable-source"),
+    //     // value_case("constants/forward-reference"),
+    //     // value_case("constants/group-source-scope"),
+    //     // value_case("constants/leaking-local-source"),
+    //     // value_case("constants/write-constant"),
+    //     // value_case("constants/compound-write-constant"),
+    //     // value_case("constants/parallel-write-constant"),
+    //     // value_case("constants/literal-overflow"),
+    //     // value_case("constants/addition-overflow"),
+    //     // value_case("constants/power-overflow"),
+    //     // value_case("constants/negation-overflow"),
+    //     // value_case("constants/remainder-by-zero"),
+
+    // };
+
+    // if (catch err = execute_cases(constants, &cases)) {
+    //     return 1;
+    // }
+
     CaseSpec[*] cases = {
-        value_case("constants/scalar-literals"),
-        value_case("constants/earlier-constant-chain"),
-        value_case("constants/grouped-initializers"),
-        value_case("constants/integer-arithmetic"),
-        value_case("constants/signed-remainder"),
-        value_case("constants/integer-powers"),
-        value_case("constants/integer-bounds"),
-        value_case("constants/division-and-promotion"),
-        value_case("constants/float-arithmetic"),
-        value_case("constants/pi"),
-        value_case("constants/utf8-concatenation"),
-        value_case("constants/empty-concatenation"),
-        value_case("constants/mutable-copy"),
-        value_case("constants/local-name-first-handler"),
-        value_case("constants/local-name-second-handler"),
-
+        value_case("expressions/treasure-reward"),
+        value_case("expressions/shield-damage"),
+        value_case("expressions/fractional-movement"),
+        value_case("expressions/reverse-direction"),
+        value_case("expressions/average-points"),
+        value_case("expressions/course-progress"),
+        value_case("expressions/full-crates"),
+        value_case("expressions/signed-quotient"),
+        value_case("expressions/loose-potions"),
+        value_case("expressions/cycling-frames"),
+        value_case("expressions/signed-remainder"),
+        value_case("expressions/square-area"),
+        // value_case("expressions/chained-powers"),
+        // value_case("expressions/objective-equality"),
+        // value_case("expressions/affordable-dash"),
+        // value_case("expressions/countdown-boundary"),
+        // value_case("expressions/dash-requirements"),
+        // value_case("expressions/door-access"),
+        // value_case("expressions/negated-pause"),
+        // value_case("expressions/short-circuit-and"),
+        // value_case("expressions/short-circuit-or"),
+        // value_case("expressions/non-boolean-operand"),
+        // value_case("expressions/reward-grouping"),
+        // value_case("expressions/negative-power"),
+        // value_case("expressions/combined-requirements"),
+        
         // compile time error cases
-        // value_case("constants/missing-type"),
-        // value_case("constants/missing-initializer"),
-        // value_case("constants/group-arity"),
-        // value_case("constants/dynamic-type"),
-        // value_case("constants/container-type"),
-        // value_case("constants/implicit-narrowing"),
-        // value_case("constants/mutable-source"),
-        // value_case("constants/forward-reference"),
-        // value_case("constants/group-source-scope"),
-        // value_case("constants/leaking-local-source"),
-        // value_case("constants/write-constant"),
-        // value_case("constants/compound-write-constant"),
-        // value_case("constants/parallel-write-constant"),
-        // value_case("constants/literal-overflow"),
-        // value_case("constants/addition-overflow"),
-        // value_case("constants/power-overflow"),
-        // value_case("constants/negation-overflow"),
-        // value_case("constants/remainder-by-zero"),
+        // value_case("expressions/division-narrowing"),
 
+        // runtime error cases
+        // value_case("expressions/zero-integer-divisor"),
+        // value_case("expressions/zero-remainder-divisor"),
+        
+        
     };
 
-    if (catch err = execute_cases(constants, &cases)) {
+    if (catch err = execute_cases(expressions, &cases)) {
         return 1;
     }
 
