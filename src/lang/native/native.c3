@@ -31,11 +31,12 @@ fn void Compiler.register_punk_natives(Compiler* self) {
     TypeId type_int = self.checker.basic_types.type_int;
     TypeId type_float = self.checker.basic_types.type_float;
     TypeId type_numeric = self.checker.basic_types.type_numeric;
+    TypeId type_var = self.checker.basic_types.type_var;
     TypeId type_void = TYPE_INVALID;
 
     SignatureId sig_id;
 
-    sig_id = self.checker.signatures.insert( { type_numeric, type_numeric }, type_void, false);
+    sig_id = self.checker.signatures.insert( { type_var, type_var }, type_void, false);
     self.image.register_native("expect_eq", sig_id, &native_expect_eq);
     
     sig_id = self.checker.signatures.insert( { }, type_void, true);

@@ -53,60 +53,30 @@
 }
 
 
-// //-----------------------------------------------------------------------------
-// @test "basics/comment-end" {
-//     int rounds = 3  // Tournament setting; int rounds = 5
-//     expect_eq(rounds, 3)
-// }
+//-----------------------------------------------------------------------------
+@test "basics/comment-end" {
+    int rounds = 3  // Tournament setting; int rounds = 5
+    expect_eq(rounds, 3)
+}
 
 
-// //-----------------------------------------------------------------------------
-// @test "basics/block-note" {
-//     /*
-//     The first race awards a small prize.
-//     It covers the cost of the next entry fee.
-//     */
-//     int prize = 25
-//     expect_eq(prize, 25)
-// }
+//-----------------------------------------------------------------------------
+@test "basics/block-note" {
+    /*
+    The first race awards a small prize.
+    It covers the cost of the next entry fee.
+    */
+    int prize = 25
+    expect_eq(prize, 25)
+}
 
 
-// //-----------------------------------------------------------------------------
-// @test "basics/old-setting" {
-//     /* int enemy_count = 12 */
-//     int enemy_count = 6
-//     expect_eq(enemy_count, 6)
-// }
-
-
-// //-----------------------------------------------------------------------------
-// @test "basics/rank" {
-//     string rank = "#1"  // First place
-//     expect_eq(rank, "#1")
-// }
-
-
-// //-----------------------------------------------------------------------------
-// @test "basics/race-title" {
-//     string title = "RALLY // PRO"  // Event and class
-//     expect_eq(title, "RALLY // PRO")
-// }
-
-
-// //-----------------------------------------------------------------------------
-// @test "basics/starting-lives" {
-//     int lives = 3
-//     expect_eq(lives, 3)
-// }
-
-
-// //-----------------------------------------------------------------------------
-// @test "basics/two-scores" {
-//     int run_score = 250
-//     int best_score = 900
-//     expect_eq(run_score, 250)
-//     expect_eq(best_score, 900)
-// }
+//-----------------------------------------------------------------------------
+@test "basics/old-setting" {
+    /* int enemy_count = 12 */
+    int enemy_count = 6
+    expect_eq(enemy_count, 6)
+}
 
 
 // //-----------------------------------------------------------------------------
@@ -116,64 +86,13 @@
 // }
 
 
-// //-----------------------------------------------------------------------------
-// @test "basics/arrows" {
-//     int arrows = 12
-//     int spare_arrows = 0
-//     expect_eq(arrows, 12)
-//     expect_eq(spare_arrows, 0)
-// }
-
-
-// //-----------------------------------------------------------------------------
-// @test "basics/full-turn" {
-//     int turn_degrees = 360
-//     expect_eq(turn_degrees, 360)
-// }
-
-
-// //-----------------------------------------------------------------------------
-// @test "basics/flash" {
-//     float flash_seconds = 0.25
-//     expect_eq(flash_seconds, 0.25)
-// }
-
-
-// //-----------------------------------------------------------------------------
-// @test "basics/lap" {
-//     float lap_seconds = 42.5
-//     expect_eq(lap_seconds, 42.5)
-// }
-
-
-// //-----------------------------------------------------------------------------
-// @test "basics/door" {
-//     bool door_locked = true
-//     expect_eq(door_locked, true)
-// }
-
-
-// //-----------------------------------------------------------------------------
-// @test "basics/equipment" {
-//     bool has_map = true
-//     bool has_compass = false
-//     expect_eq(has_map, true)
-//     expect_eq(has_compass, false)
-// }
-
-
-// //-----------------------------------------------------------------------------
-// @test "basics/menu" {
-//     string menu_label = "New Game"
-//     expect_eq(menu_label, "New Game")
-// }
-
-
-// //-----------------------------------------------------------------------------
-// @test "basics/jersey" {
-//     string jersey = "07"
-//     expect_eq(jersey, "07")
-// }
+//-----------------------------------------------------------------------------
+@test "basics/equipment" {
+    bool has_map = true
+    bool has_compass = false
+    expect_eq(has_map, true)
+    expect_eq(has_compass, false)
+}
 
 
 // //-----------------------------------------------------------------------------
@@ -183,17 +102,17 @@
 // }
 
 
-// //-----------------------------------------------------------------------------
-// @test "basics/bonus-threshold" {
-//     int extra_life_score = 50_000
-//     expect_eq(extra_life_score, 50000)
-// }
+//-----------------------------------------------------------------------------
+@test "basics/bonus-threshold" {
+    int extra_life_score = 50_000
+    expect_eq(extra_life_score, 50000)
+}
 
 
-// //-----------------------------------------------------------------------------
-// @test "basics/jackpot" {
-//     int jackpot = 1_250_000
-//     expect_eq(jackpot, 1250000)
-// }
+//-----------------------------------------------------------------------------
+@test "basics/jackpot" {
+    int jackpot = 1_250_000
+    expect_eq(jackpot, 1250000)
+}
 
 

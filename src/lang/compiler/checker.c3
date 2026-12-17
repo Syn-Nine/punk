@@ -99,6 +99,15 @@ fn void Checker.init(Checker* self, Diagnostics* diagnostics, SymbolTable* symbo
         .child_id = TYPE_INVALID,
     });
 
+    // var
+    self.basic_types.type_var = self.table.insert({
+        .kind = VAR,
+        .name = "var",
+        .full_name = "var",
+        .child_kind = INVALID,
+        .child_id = TYPE_INVALID,
+    });
+
     // numeric
     self.basic_types.type_numeric = self.table.insert({
         .kind = NUMERIC,
@@ -107,6 +116,7 @@ fn void Checker.init(Checker* self, Diagnostics* diagnostics, SymbolTable* symbo
         .child_kind = INVALID,
         .child_id = TYPE_INVALID,
     });
+
 }
 
 
