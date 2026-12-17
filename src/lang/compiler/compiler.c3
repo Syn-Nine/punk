@@ -205,7 +205,7 @@ fn void? Compiler.stmt_var_decl_group(Compiler* self, StmtVarDeclGroup stmt) {
             return IR_ERROR~;
         }
 
-        return self.ir_builder.make_store_var(op, stmt.ids[i].span, loc.slot, values[i]);
+        self.ir_builder.make_store_var(op, stmt.ids[i].span, loc.slot, values[i]);
     }
 }
 

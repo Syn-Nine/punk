@@ -305,6 +305,15 @@ fn TypeId? Checker.check_expr_binary(Checker* self, SourceSpan span, ExprBinary 
     Type* lhs = &self.table.types[lhs_id];
     Type* rhs = &self.table.types[rhs_id];
 
+    
+    if (expr.op.kind == SLASH) {
+        if ((lhs.kind != INT && lhs.kind != FLOAT) ||
+            (rhs.kind != INT && rhs.kind != FLOAT)) {
+                self.diagnostics.report_checker_binary_has_incompatible_types(span, lhs.full_name, rhs.full_name);
+            return SRC_ERROR~;
+        }
+        return self.basic_types.type_float;
+    }
     if (lhs.kind == INT && rhs.kind == INT) {
         return self.basic_types.type_int;
     }
@@ -312,7 +321,7 @@ fn TypeId? Checker.check_expr_binary(Checker* self, SourceSpan span, ExprBinary 
         return self.basic_types.type_float;
     }
     if (lhs.kind == STRING && rhs.kind == STRING) {
-        return self.basic_types.type_string;
+        if (expr.op.kind == PLUS) return self.basic_types.type_string;
     }
 
     self.diagnostics.report_checker_binary_has_incompatible_types(span, lhs.full_name, rhs.full_name);

@@ -104,7 +104,8 @@ fn void? Vm.execute(Vm* vm) {
             case NEG:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;
-                if (src.kind == INT) {
+                *dst = *src;
+                if (dst.kind == INT) {
                     dst.data.ival = -src.data.ival;
                 } else {
                     dst.data.fval = -src.data.fval;
