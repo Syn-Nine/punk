@@ -104,23 +104,31 @@ fn void? execute_cases(String path, CaseSpec[] cases) {
         loaded = false;
     }
     
+	bool success = true;
     foreach (c : cases) {    
         if (loaded) {
             if (catch err = s.platform.vm.dispatch_global()) {
+				success = false;
             }
 
             if (catch err = s.platform.vm.dispatch_if_defined("start")) {
+				success = false;
             }
 
             s.diagnostics.info(string::format(mem, "Running Case: %s", c.name));
             if (catch err = s.platform.vm.dispatch_test(c.name)) {
+				success = false;
             }
         }
+
+		if (s.diagnostics.has_errors) success = false;
 
         s.diagnostics.report();
         s.diagnostics.clear();
     }
 
     s.diagnostics.destroy();
+
+	if (!loaded || !success) return punk::TEST_ERROR~;
 
 }
