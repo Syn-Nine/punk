@@ -21,6 +21,7 @@ enum VmOp {
     LOAD_INT,
     LOAD_FLOAT,
     LOAD_STRING,
+    CONCAT_STRING,
 
     LOAD_GLOBAL,
     STORE_GLOBAL,
@@ -72,12 +73,25 @@ struct VmInst {
     int src3;
 }
 
+
+struct RuntimeString {
+    int refs; // string reference counter
+}
+
+
+struct VmString {
+    String text;
+    RuntimeString* owner; // null for a borrowed static literal
+}
+
+
 union VmValueData {
     int ival;
     float fval;
     bool bval;
-    String sval;
+    VmString sval;
 }
+
 
 struct VmValue (Printable) {
     VmValueKind kind;
@@ -147,6 +161,9 @@ fn void? Vm.init(Vm* self, Diagnostics* diagnostics, ProgramImage* image) {
 //-----------------------------------------------------------------------------
 fn void Vm.destroy(Vm* self) {
     free(self.string_scratch);
+    foreach (&value : self.globals) {
+        value.clear_value();
+    }
     self.globals.free();
     self.stack.destroy();
 }
@@ -158,7 +175,7 @@ fn void? Vm.dispatch_global(Vm* self) {
     self.inst_ptr = self.image.functions[ftn].code_start;
     self.push_root_frame(ftn)!;
     self.execute()!;
-    self.pop_root_frame()!;
+    self.pop_root_frame();
 }
 
 
@@ -169,7 +186,7 @@ fn void? Vm.dispatch_if_defined(Vm* self, String name) {
     self.inst_ptr = self.image.functions[ftn].code_start;
     self.push_root_frame(ftn)!;
     self.execute()!;
-    self.pop_root_frame()!;
+    self.pop_root_frame();
 }
 
 
@@ -181,7 +198,7 @@ fn void? Vm.dispatch_test(Vm* self, String name) {
     self.inst_ptr = self.image.functions[ftn].code_start;
     self.push_root_frame(ftn)!;
     self.execute()!;
-    self.pop_root_frame()!;
+    self.pop_root_frame();
 }
 
 
@@ -199,6 +216,10 @@ fn void? Vm.push_root_frame(Vm* self, int func_idx) {
         .return_register = -1
     };
     
+    for (int i = 0; i < frame.register_count; i++) {
+        self.stack.data[frame.register_base + i] = { .kind = INVALID };
+    }
+
     self.frames[0] = frame;
     self.frame_ptr = 0;
     self.register_count = frame.register_count;
@@ -206,8 +227,15 @@ fn void? Vm.push_root_frame(Vm* self, int func_idx) {
 
 
 //-----------------------------------------------------------------------------
-fn void? Vm.pop_root_frame(Vm* self) {
+fn void Vm.pop_root_frame(Vm* self) {
+    // RET and STOP may already have set frame_ptr to -1.
+    VmFrame* frame = &self.frames[0];
+    for (int i = 0; i < frame.register_count; i++) {
+        VmValue* value = &self.stack.data[frame.register_base + i];
+        value.clear_value();
+    }
     self.frame_ptr = -1;
+    self.register_count = 0;
 }
 
 
@@ -258,7 +286,7 @@ fn sz? VmValue.to_format(&self, Formatter* formatter) @dynamic {
         case BOOL: out.appendf(self.data.bval ? "true" : "false");
         case INT: out.appendf("%d", self.data.ival);
         case FLOAT: out.appendf("%.8f", self.data.fval);
-        case STRING: out.append(self.data.sval);
+        case STRING: out.append(self.data.sval.text);
         default:
             out.appendf("VmValue cannot print type: %s", self.kind);
             break;

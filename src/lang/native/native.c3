@@ -113,8 +113,8 @@ fn VmValue native_expect_eq(Vm* vm, VmValue[]* args) {
             return {};
         }
         else if (lhs_kind == STRING) {
-            String sval0 = (*args)[0].data.sval;
-            String sval1 = (*args)[1].data.sval;
+            String sval0 = (*args)[0].data.sval.text;
+            String sval1 = (*args)[1].data.sval.text;
             if (sval0 != sval1) {
                 vm.diagnostics.report_langtest_expect_eq_failed(vm.cursor_span);
             }

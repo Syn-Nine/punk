@@ -23,48 +23,60 @@ fn void? Vm.execute(Vm* vm) {
             //---------------------------------------------
             case LOAD_INT:
                 VmValue* dst = vm.reg(inst.dst)!;
-                *dst = vm.image.statics[inst.src1];
+                dst.copy_value(vm.image.statics[inst.src1]);
 
             //---------------------------------------------
             case LOAD_FLOAT:
                 VmValue* dst = vm.reg(inst.dst)!;
-                *dst = vm.image.statics[inst.src1];
+                dst.copy_value(vm.image.statics[inst.src1]);
                 
             //---------------------------------------------
             case LOAD_STRING:
                 VmValue* dst = vm.reg(inst.dst)!;
-                *dst = vm.image.statics[inst.src1];
+                dst.copy_value(vm.image.statics[inst.src1]);
                 
             //---------------------------------------------
             case CAST_INT_TO_FLOAT:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;
-                *dst = *src;
-                dst.kind = FLOAT;
-                dst.data.fval = (float)(dst.data.ival);
+                float value = (float)src.data.ival;
+                dst.replace_value({ .kind = FLOAT, .data = { .fval = value } });
             
             //---------------------------------------------
             case LOAD_GLOBAL:
                 VmValue* src = vm.global_at(inst.src1)!;
                 VmValue* dst = vm.reg(inst.dst)!;
-                *dst = *src;
+                dst.copy_value(*src);
 
             //---------------------------------------------
             case STORE_GLOBAL:
                 VmValue* src = vm.reg(inst.src1)!;
                 VmValue* dst = vm.global_at(inst.dst)!;
-                *dst = *src;
+                dst.copy_value(*src);
             
             //---------------------------------------------
             case LOAD_FALSE:
                 VmValue* dst = vm.reg(inst.dst)!;
-                *dst = { .kind = BOOL, .data = { .bval = false } };
+                dst.replace_value({ .kind = BOOL, .data = { .bval = false } });
             
             //---------------------------------------------
             case LOAD_TRUE:
                 VmValue* dst = vm.reg(inst.dst)!;
-                *dst = { .kind = BOOL, .data = { .bval = true } };
+                dst.replace_value({ .kind = BOOL, .data = { .bval = true } });
             
+            //---------------------------------------------
+            case CONCAT_STRING:
+                VmValue* dst = vm.reg(inst.dst)!;
+                VmValue* lhs = vm.reg(inst.src1)!;
+                VmValue* rhs = vm.reg(inst.src2)!;
+                if (lhs.kind != STRING || rhs.kind != STRING) {
+                    vm.diagnostics.report_vm_string_concat_expected_two_strings(inst.span);
+                    return VM_ERROR~;
+                }
+
+                VmValue value = vm.concat_string_values(inst.span, lhs.data.sval.text, rhs.data.sval.text)!;
+                dst.replace_value(value);
+
             //---------------------------------------------
             case ADD: nextcase;
             case SUB: nextcase;
@@ -99,6 +111,7 @@ fn void? Vm.execute(Vm* vm) {
 
                 if (inst.op == DIV) kind = FLOAT;
 
+                dst.clear_value();
                 dst.kind = kind;
                 if (kind == INT) {
                     if (inst.op == ADD) dst.data.ival = ival0 + ival1;
@@ -120,12 +133,17 @@ fn void? Vm.execute(Vm* vm) {
             case NEG:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;
-                *dst = *src;
-                if (dst.kind == INT) {
-                    dst.data.ival = -src.data.ival;
-                } else {
-                    dst.data.fval = -src.data.fval;
+                if (src.kind != INT && src.kind != FLOAT) {
+                    vm.diagnostics.report_vm_negation_requires_numeric_operand(inst.span);
+                    return VM_ERROR~;
                 }
+                VmValue value = *src;
+                if (value.kind == INT) {
+                    value.data.ival = -value.data.ival;
+                } else {
+                    value.data.fval = -value.data.fval;
+                }
+                dst.replace_value(value);
 
             //---------------------------------------------
             case LOAD_LOCAL: nextcase;
@@ -133,7 +151,7 @@ fn void? Vm.execute(Vm* vm) {
             case MOV:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;
-                *dst = *src;
+                dst.copy_value(*src);
 
             //---------------------------------------------
             case CALL_NATIVE:
@@ -154,8 +172,16 @@ fn void? Vm.execute(Vm* vm) {
                 }
                 
                 NativeFn* native = &vm.image.native_funcs[inst.src1];
+                VmValue* dst = null;
+                if (inst.dst >= 0) dst = vm.reg(inst.dst)!;
+
+                // a native result transfers ownership, argument values are borrowed.
                 VmValue result = native.func(vm, &args);
-                if (inst.dst >= 0) *vm.reg(inst.dst)! = result;
+                if (dst != null) {
+                    dst.replace_value(result);
+                } else {
+                    result.clear_value();
+                }
 
             //---------------------------------------------
             case STOP:

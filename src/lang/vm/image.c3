@@ -40,7 +40,7 @@ fn void? ProgramImage.dump(ProgramImage* image) {
         switch (i.op) {
             case LOAD_INT:   io::printfn("  %%%d = LOAD_INT %d", i.dst, image.statics[i.src1].data.ival);
             case LOAD_FLOAT: io::printfn("  %%%d = LOAD_FLOAT %f", i.dst, image.statics[i.src1].data.fval);
-            case LOAD_STRING: io::printfn("  %%%d = LOAD_STRING \"%s\"", i.dst, image.statics[i.src1].data.sval);
+            case LOAD_STRING: io::printfn("  %%%d = LOAD_STRING \"%s\"", i.dst, image.statics[i.src1].data.sval.text);
             //
             case CAST_INT_TO_FLOAT: io::printfn("  %%%d = CAST_INT_TO_FLOAT %%%d", i.dst, i.src1);
             //
@@ -53,6 +53,7 @@ fn void? ProgramImage.dump(ProgramImage* image) {
             case LOAD_FALSE: io::printfn("  %%%d = LOAD_FALSE", i.dst);
             case LOAD_TRUE: io::printfn("  %%%d = LOAD_TRUE", i.dst);
             //
+            case CONCAT_STRING: io::printfn("  %%%d = CONCAT_STRING %%%d, %%%d", i.dst, i.src1, i.src2);
             case ADD: io::printfn("  %%%d = ADD %%%d, %%%d", i.dst, i.src1, i.src2);
             case SUB: io::printfn("  %%%d = SUB %%%d, %%%d", i.dst, i.src1, i.src2);
             case MUL: io::printfn("  %%%d = MUL %%%d, %%%d", i.dst, i.src1, i.src2);

@@ -13,6 +13,7 @@ enum IrOp {
     LOAD_INT,
     LOAD_FLOAT,
     LOAD_STRING,
+    CONCAT_STRING,
 
     LOAD_GLOBAL,
     STORE_GLOBAL,
@@ -187,6 +188,7 @@ fn int IrBuilder.make_binary(IrBuilder* b, SourceSpan span, IrOp op, int lhs, in
     IrValueKind kind = INT;
     if (k0 == FLOAT || k1 == FLOAT) kind = FLOAT;
     if (op == DIV) kind = FLOAT;
+    if (op == CONCAT_STRING) kind = STRING;
     IrValue v = { .kind = kind };
     int addr = fp.next_addr();
     fp.values.push(v);
@@ -479,6 +481,7 @@ fn void? IrBuilder.dump_block(IrBuilder* b, int ftn, int bidx) {
             case LOAD_FALSE: io::printfn("  %%%d = LOAD_FALSE", i.dst);
             case LOAD_TRUE: io::printfn("  %%%d = LOAD_TRUE", i.dst);
             //
+            case CONCAT_STRING: io::printfn("  %%%d = CONCAT_STRING %%%d, %%%d", i.dst, i.src1, i.src2);
             case ADD: io::printfn("  %%%d = ADD %%%d, %%%d", i.dst, i.src1, i.src2);
             case SUB: io::printfn("  %%%d = SUB %%%d, %%%d", i.dst, i.src1, i.src2);
             case MUL: io::printfn("  %%%d = MUL %%%d, %%%d", i.dst, i.src1, i.src2);

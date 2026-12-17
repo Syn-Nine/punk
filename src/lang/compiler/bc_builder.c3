@@ -38,7 +38,7 @@ fn void? BcBuilder.codegen(BcBuilder* self) {
         } else if (src.kind == STRING) {
             self.image.statics.push({
                 .kind = STRING,
-                .data = { .sval = src.data.sval }
+                .data = { .sval = { .text = src.data.sval } }
             });
         }
     }
@@ -86,6 +86,7 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int ftn, int bidx) {
             case LOAD_INT: vm_inst.op = LOAD_INT;
             case LOAD_FLOAT: vm_inst.op = LOAD_FLOAT;
             case LOAD_STRING: vm_inst.op = LOAD_STRING;
+            case CONCAT_STRING: vm_inst.op = CONCAT_STRING;
             //
             case CAST_INT_TO_FLOAT: vm_inst.op = CAST_INT_TO_FLOAT;
             //

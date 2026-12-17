@@ -34,6 +34,17 @@ string game_title = "カラス⛩️"
 }
 
 
+string prefix = "カラス"
+
+@test "storage/runtime-concat" {
+    string title = prefix + " 🐦"
+    string copy = title
+
+    expect_eq(copy, "カラス 🐦")
+    expect_eq("" + title, title)
+    expect_eq(prefix, "カラス")
+}
+
 // //-----------------------------------------------------------------------------
 // @test "basics/two-checks" {
 //     string pilot = "Nova"

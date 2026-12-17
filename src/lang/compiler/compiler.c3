@@ -286,7 +286,10 @@ fn int? Compiler.expr_codegen_binary(Compiler* self, SourceSpan span, ExprBinary
     int lhs = self.expr_codegen(expr.lhs)!;
     int rhs = self.expr_codegen(expr.rhs)!;
     switch (expr.op.kind) {
-        case PLUS:    return self.ir_builder.make_binary(expr.op.span, ADD, lhs, rhs);
+        case PLUS:
+            TypeId lhs_type = self.ast.expressions[expr.lhs].type_id;
+            IrOp op = lhs_type == self.checker.basic_types.type_string ? CONCAT_STRING : ADD;
+            return self.ir_builder.make_binary(expr.op.span, op, lhs, rhs);
         case MINUS:   return self.ir_builder.make_binary(expr.op.span, SUB, lhs, rhs);
         case STAR:    return self.ir_builder.make_binary(expr.op.span, MUL, lhs, rhs);
         case SLASH:   return self.ir_builder.make_binary(expr.op.span, DIV, lhs, rhs);

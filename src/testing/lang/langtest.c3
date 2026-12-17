@@ -53,7 +53,8 @@ fn int run_lang_tests() {
 
     CaseSpec[*] cases = {
         // value_case("storage/global-read"),
-        value_case("storage/unicode-strings"),
+        // value_case("storage/unicode-strings"),
+        value_case("storage/runtime-concat"),
         // value_case("basics/checkpoint-tile"),
         // value_case("basics/newlines"),
         // value_case("basics/semicolon"),

@@ -74,3 +74,47 @@ fn void Diagnostics.report_vm_unrecognized_inst_in_executive(Diagnostics* self, 
     };
     self.push(d);
 }
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_vm_string_concat_expected_two_strings(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+        .component = VM,
+        .span = span,
+        .message = string::format(mem, "string concatenation expected two strings."),
+    });
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_vm_negation_requires_numeric_operand(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+        .component = VM,
+        .span = span,
+        .message = "negation requires a numeric operand.",
+    });
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_vm_runtime_string_too_large(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+        .component = VM,
+        .span = span,
+        .message = "runtime string too large.",
+    });
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_vm_failed_to_allocate_runtime_string(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+        .component = VM,
+        .span = span,
+        .message = "failed to allocate runtime string.",
+    });
+}
