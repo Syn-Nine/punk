@@ -26,6 +26,7 @@ float scale = 1
     print(bonus)
     print(zero)
     print(scale)
+    print(1.5 + 2.5)
 }
 
 

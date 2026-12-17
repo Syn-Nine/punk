@@ -320,6 +320,9 @@ fn TypeId? Checker.check_expr_binary(Checker* self, SourceSpan span, ExprBinary 
     if ((lhs.kind == INT && rhs.kind == FLOAT) || (lhs.kind == FLOAT && rhs.kind == INT)) {
         return self.basic_types.type_float;
     }
+    if (lhs.kind == FLOAT && rhs.kind == FLOAT) {
+        return self.basic_types.type_float;
+    }
     if (lhs.kind == STRING && rhs.kind == STRING) {
         if (expr.op.kind == PLUS) return self.basic_types.type_string;
     }
