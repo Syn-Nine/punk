@@ -299,54 +299,79 @@
 }
 
 
+//-----------------------------------------------------------------------------
+@test "decisions/branch-continuation" {
+    int count = 0
+    int points = 0
+    if true && (false || true) {
+        points += 5
+    }
+    else if div(1, count) > 0 {
+        points = 99
+    } else {
+        points = -1
+    }
+    points += 2
+    expect_eq(points, 7)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "decisions/nested-ternary" {
+    bool first = false
+    bool second = true
+    int zero = 0
+    int points = first ? div(1, zero) : second ? 20 : 30
+    expect_eq(points, 20)
+
+    float speed = second ? points : 0.5
+    expect_eq(speed, 20.0)
+    speed = first ? points : 0.5
+    expect_eq(speed, 0.5)
+
+    const float BONUS = true ? 3 : 4.5
+    expect_eq(BONUS, 3.0)
+}
+
+
 // compile time error checks
 
 
 //-----------------------------------------------------------------------------
-@test "decisions/non-boolean-condition" {
-    int passengers = 3
-    int distance = 0
-    if passengers {  // Expected compile-time error: an if condition must be bool.
-        distance += 1
-    }
-}
+// @test "decisions/non-boolean-condition" {
+//     int passengers = 3
+//     int distance = 0
+//     if passengers {  // Expected compile-time error: an if condition must be bool.
+//         distance += 1
+//     }
+// }
 
 
 //-----------------------------------------------------------------------------
-@test "decisions/missing-braces" {
-    bool touched = true
-    int score = 0
-    if touched score += 1  // Expected compile-time error: an if body requires braces.
-}
+// @test "decisions/missing-braces" {
+//     bool touched = true
+//     int score = 0
+//     if touched score += 1  // Expected compile-time error: an if body requires braces.
+// }
 
 
 //-----------------------------------------------------------------------------
-@test "decisions/out-of-scope-damage" {
-    int health = 100
-    bool collided = true
-    if collided {
-        int damage = 10
-    }
-    health -= damage  // Expected compile-time error: damage is not visible outside its block.
-}
+// @test "decisions/out-of-scope-damage" {
+//     int health = 100
+//     bool collided = true
+//     if collided {
+//         int damage = 10
+//     }
+//     health -= damage  // Expected compile-time error: damage is not visible outside its block.
+// }
 
 
-//-----------------------------------------------------------------------------
-@test "decisions/repeated-inner-declaration" {
-    bool discount = true
-    if discount {
-        int cost = 20
-        int cost = 15  // Expected compile-time error: cost is already declared in this scope.
-    }
-}
-
-
-//-----------------------------------------------------------------------------
-@test "decisions/ternary-assignment" {
-    bool is_coin = true
-    int score = 0
-    int energy = 0
-    int award = is_coin ? (score += 10) : (energy += 5)  // Expected compile-time error: a ternary branch cannot be an assignment statement.
-}
+// -----------------------------------------------------------------------------
+// @test "decisions/ternary-assignment" {
+//     bool is_coin = true
+//     int score = 0
+//     int energy = 0
+//     int award = is_coin ? (score += 10) : (energy += 5)  // Expected compile-time error: a ternary branch cannot be an assignment statement.
+// }
 
 

@@ -218,3 +218,24 @@ fn void Diagnostics.report_checker_const_eval_error(Diagnostics* self, SourceSpa
         .message = message,
     });
 }
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_condition_not_bool(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+    .component = CHECKER,
+    .span = span,
+        .message = "condition must have type bool.",
+    });
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_ternary_branch_types(Diagnostics* self, SourceSpan span, String then_type, String else_type) {
+    self.push({
+        .severity = ERROR,
+    .component = CHECKER,
+    .span = span,
+        .message = string::format(mem, "ternary branches have incompatible types `%s` and `%s`.", then_type, else_type),
+    });
+}

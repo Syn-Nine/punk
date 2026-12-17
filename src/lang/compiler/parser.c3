@@ -89,8 +89,14 @@ fn Token? Parser.consume(Parser* p, TokenKind kind, String message) {
 
 
 //-----------------------------------------------------------------------------
+fn bool Parser.at_statement_end(Parser* p) {
+    return p.check_any(TokenKind.EOL, TokenKind.R_BRACE, TokenKind.EOF);
+}
+
+
+//-----------------------------------------------------------------------------
 fn void? Parser.consume_eol(Parser* p) {
-    if (p.is_at_end()) return;
+    if (p.is_at_end() || p.check(R_BRACE)) return;
     p.consume(EOL, "expected end of line.")!;
 }
 
@@ -157,6 +163,7 @@ fn StmtId? Parser.statement(Parser* p) {
     if (p.is_at_end()) return STMT_INVALID; // nothing to do
 
     // io::printfn("statement: %s", p.peek().kind);
+    if (p.check(IF)) return p.if_stmt()!;
     if (p.check(L_BRACE)) return p.block_stmt()!;
     if (p.check(AT)) return p.handler_stmt()!;
     if (p.check(IDENTIFIER)) {
@@ -181,12 +188,13 @@ fn StmtId? Parser.statement(Parser* p) {
 
 
 //-----------------------------------------------------------------------------
-fn StmtId? Parser.block_stmt(Parser* p) {
+fn StmtId? Parser.block_stmt(Parser* p, bool consume_end = true) {
     // io::printn("block_stmt");
     SourceSpan span = p.peek().span;
-    p.advance()!; // consume '{'
+    p.consume(L_BRACE, "expected '{' to start block.")!;
 
     StmtIdList body;
+    defer (catch err) body.free();
     while (!p.is_at_end() && !p.check(R_BRACE)) {
         StmtId id = p.statement()!;
         if (STMT_INVALID < id) body.push(id);
@@ -194,7 +202,7 @@ fn StmtId? Parser.block_stmt(Parser* p) {
     
     span.end = p.peek().span.end;
     p.consume(R_BRACE, "expected '}' for block.")!;
-    p.consume_eol()!;
+    if (consume_end) p.consume_eol()!;
 
     Statement stmt = {
         .kind = BLOCK,
@@ -202,6 +210,32 @@ fn StmtId? Parser.block_stmt(Parser* p) {
         .span = span
     };
     return p.push_stmt(stmt);
+}
+
+
+//-----------------------------------------------------------------------------
+fn StmtId? Parser.if_stmt(Parser* p) {
+    SourceSpan span = p.advance()!.span;
+    ExprId condition = p.expression()!;
+    StmtId then_branch = p.block_stmt(false)!;
+
+    // an else may follow the closing brace directly or on a later line
+    bool ended = false;
+    while (p.match(EOL)!) ended = true;
+    StmtId else_branch = STMT_INVALID;
+    if (p.match(ELSE)!) {
+        else_branch = p.check(IF) ? p.if_stmt()! : p.block_stmt()!;
+    } else if (!ended) {
+        p.consume_eol()!;
+    }
+
+    StmtId last_branch = else_branch == STMT_INVALID ? then_branch : else_branch;
+    span.end = p.ast.statements[last_branch].span.end;
+    return p.push_stmt({
+        .kind = IF,
+        .span = span,
+        .data = { .if_stmt = { condition, then_branch, else_branch } },
+    });
 }
 
 
@@ -330,7 +364,7 @@ fn StmtId? Parser.var_declaration_stmt(Parser* p) {
         Token id = p.consume(IDENTIFIER, "expected identifier.")!;
         ids.push(id);
         symbols.push(SYMBOL_INVALID);
-        if (p.check(EOL) || p.check(EQUAL)) break;
+        if (p.at_statement_end() || p.check(EQUAL)) break;
         p.consume(COMMA, "Expected ',' after identifier.")!;
     }
 
@@ -344,7 +378,7 @@ fn StmtId? Parser.var_declaration_stmt(Parser* p) {
         while (true) {
             ExprId expr = p.expression()!;
             exprs.push(expr);
-            if (p.check(EOL)) break;
+            if (p.at_statement_end()) break;
             p.consume(COMMA, "Expected ',' or EOL after expression.")!;
         }    
     }
@@ -473,7 +507,25 @@ fn StmtId? Parser.expr_stmt(Parser* p) {
 //-----------------------------------------------------------------------------
 fn ExprId? Parser.expression(Parser* p) {
     // io::printn("expression");
-    return p.or()!;
+    return p.ternary()!;
+}
+
+
+//-----------------------------------------------------------------------------
+fn ExprId? Parser.ternary(Parser* p) {
+    SourceSpan span = p.peek().span;
+    ExprId condition = p.or()!;
+    if (!p.match(QUESTION)!) return condition;
+
+    ExprId then_expr = p.expression()!;
+    p.consume(COLON, "expected ':' after the true branch.")!;
+    ExprId else_expr = p.expression()!;
+    span.end = p.previous.span.end;
+    return p.push_expr({
+        .kind = TERNARY,
+        .span = span,
+        .data = { .ternary_expr = { condition, then_expr, else_expr } },
+    });
 }
 
 

@@ -14,7 +14,7 @@ alias ExprIdList = List{ExprId};
 
 enum ExprKind : int {
     BINARY, LOGICAL, LITERAL, UNARY, GROUP, VAR,
-    CALL, PI, TYPE,
+    CALL, PI, TERNARY, TYPE,
     NOOP,
 }
 
@@ -50,6 +50,12 @@ struct ExprLogical {
     ExprId rhs;
 }
 
+struct ExprTernary {
+    ExprId condition;
+    ExprId then_expr;
+    ExprId else_expr;
+}
+
 struct ExprType {
     Token family;
     String full_name;
@@ -73,6 +79,7 @@ union ExprData {
     ExprLiteral literal_expr;
     ExprLogical logical_expr;
     ExprUnary unary_expr;
+    ExprTernary ternary_expr;
     ExprType type_expr;
     ExprVar var_expr;
 }

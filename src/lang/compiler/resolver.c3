@@ -17,6 +17,7 @@ struct Resolver {
     SymbolTable table;
     StmtId storage_root;
     bool in_global;
+    bool in_nested_block;
 }
 
 
@@ -70,8 +71,8 @@ fn void? Resolver.resolve(Resolver* self, Ast* ast, ProgramImage* image, StmtId 
 fn void? Resolver.resolve_handler(Resolver* self, int idx) {
     StmtHandler* stmt = &self.ast.statements[idx].data.handler_stmt;
     self.table.enter_scope();
-    self.resolve_stmt(stmt.body)!;
-    self.table.leave_scope()!;
+    defer self.table.leave_scope()!!;
+    self.resolve_block(&self.ast.statements[stmt.body].data.block_stmt)!;
 }
 
 
@@ -80,7 +81,13 @@ fn void? Resolver.resolve_stmt(Resolver* self, StmtId idx) {
     Statement* stmt = &self.ast.statements[idx];
 
     switch (stmt.kind) {
-        case BLOCK: self.resolve_block(&stmt.data.block_stmt)!;
+        case BLOCK:
+            if (self.in_global) {
+                self.resolve_block(&stmt.data.block_stmt)!;
+            } else {
+                self.resolve_nested_block(&stmt.data.block_stmt)!;
+            }
+        case IF: self.resolve_stmt_if(&stmt.data.if_stmt)!;
         case CALL: self.resolve_call(stmt.data.call_stmt.id, stmt.data.call_stmt.args, &stmt.data.call_stmt.symbol_id)!;
         case EXPRESSION: self.resolve_expr(stmt.data.expr_stmt.expr)!;
         case ASSIGN: self.resolve_stmt_assign(&stmt.data.assign_stmt)!;
@@ -100,6 +107,19 @@ fn void? Resolver.resolve_block(Resolver* self, StmtBlock* stmt) {
     foreach (s : stmt.body) {
         self.resolve_stmt(s)!;
     }    
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Resolver.resolve_nested_block(Resolver* self, StmtBlock* stmt) {
+    bool prev_nested = self.in_nested_block;
+    self.in_nested_block = true;
+    self.table.enter_scope();
+    defer {
+        self.table.leave_scope()!!;
+        self.in_nested_block = prev_nested;
+    }
+    self.resolve_block(stmt)!;
 }
 
 
@@ -131,6 +151,14 @@ fn void? Resolver.resolve_call(Resolver* self, Token name, ExprIdList args, Symb
     foreach (a : args) {
         self.resolve_expr(a)!;
     }
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Resolver.resolve_stmt_if(Resolver* self, StmtIf* stmt) {
+    self.resolve_expr(stmt.condition)!;
+    self.resolve_stmt(stmt.then_branch)!;
+    if (stmt.else_branch != STMT_INVALID) self.resolve_stmt(stmt.else_branch)!;
 }
 
 
@@ -204,8 +232,9 @@ fn void? Resolver.resolve_expr(Resolver* self, ExprId idx) {
     Expression* expr = &self.ast.expressions[idx];
     
     switch (expr.kind) {
-        case BINARY: return self.resolve_expr_binary(expr.data.binary_expr)!;
-        case LOGICAL: return self.resolve_expr_logical(expr.data.logical_expr)!;
+        case BINARY: return self.resolve_expr_binary(&expr.data.binary_expr)!;
+        case TERNARY: return self.resolve_expr_ternary(&expr.data.ternary_expr)!;
+        case LOGICAL: return self.resolve_expr_logical(&expr.data.logical_expr)!;
         case CALL: return self.resolve_call(expr.data.call_expr.id, expr.data.call_expr.args, &expr.data.call_expr.symbol_id)!;
         case GROUP: return self.resolve_expr(expr.data.group_expr.expr)!;
         case LITERAL: return;
@@ -221,16 +250,24 @@ fn void? Resolver.resolve_expr(Resolver* self, ExprId idx) {
 
 
 //-----------------------------------------------------------------------------
-fn void? Resolver.resolve_expr_binary(Resolver* self, ExprBinary expr) {
+fn void? Resolver.resolve_expr_binary(Resolver* self, ExprBinary* expr) {
     self.resolve_expr(expr.lhs)!;
     self.resolve_expr(expr.rhs)!;
 }
 
 
 //-----------------------------------------------------------------------------
-fn void? Resolver.resolve_expr_logical(Resolver* self, ExprLogical expr) {
+fn void? Resolver.resolve_expr_logical(Resolver* self, ExprLogical* expr) {
     self.resolve_expr(expr.lhs)!;
     self.resolve_expr(expr.rhs)!;
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Resolver.resolve_expr_ternary(Resolver* self, ExprTernary* expr) {
+    self.resolve_expr(expr.condition)!;
+    self.resolve_expr(expr.then_expr)!;
+    return self.resolve_expr(expr.else_expr)!;
 }
 
 //-----------------------------------------------------------------------------

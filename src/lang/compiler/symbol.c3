@@ -232,13 +232,6 @@ fn SymbolDeclareResult SymbolTable.declare(
 }
 
 
-//-----------------------------------------------------------------------------
-// fn SymbolId SymbolTable.lookup_current(SymbolTable* self, String name) {
-//     SymbolScope* scope = &self.scopes[self.current];
-//     if (!scope.declarations.has_key(name)) return SYMBOL_INVALID;
-//     return scope.declarations.get(name)!!;
-// }
-
 
 //-----------------------------------------------------------------------------
 fn SymbolId SymbolTable.lookup(SymbolTable* self, String name) {

@@ -84,6 +84,12 @@ struct StmtCompoundAssign {
     TypeId result_type; // type after the binary operation.
 }
 
+struct StmtIf {
+    ExprId condition;
+    StmtId then_branch;
+    StmtId else_branch;
+}
+
 struct StmtWhile {
     ExprId condition;
     ExprId post;
@@ -98,6 +104,7 @@ union StmtData {
     StmtExpr expr_stmt;
     StmtHandler handler_stmt;
     StmtVarDeclGroup   var_decl_group_stmt;
+    StmtIf if_stmt;
     StmtWhile while_stmt;
 }
 

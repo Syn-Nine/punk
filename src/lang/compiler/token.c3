@@ -10,7 +10,7 @@ import std::collections;
 
 enum TokenKind {
     // syntax
-    AT, COMMA, MINUS, PLUS, STAR, SLASH, HAT, PERCENT,
+    AT, COMMA, QUESTION, COLON, MINUS, PLUS, STAR, SLASH, HAT, PERCENT,
     PLUS_EQUAL, MINUS_EQUAL, STAR_EQUAL, SLASH_EQUAL, PERCENT_EQUAL, HAT_EQUAL,
     L_PAREN, R_PAREN, L_BRACE, R_BRACE, L_BRACKET, R_BRACKET,
     BANG, EQUAL, GREATER, LESS, OR, AND,
@@ -20,6 +20,8 @@ enum TokenKind {
     // keywords
     AS,
     CONST,
+    ELSE,
+    IF,
     FALSE, 
     TRUE,
     PI,

@@ -170,6 +170,11 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
 
     switch (stmt.kind) {
         case BLOCK: self.check_block(&stmt.data.block_stmt)!;
+        case IF:
+            StmtIf branch = stmt.data.if_stmt;
+            self.check_condition(branch.condition)!;
+            self.check_stmt(branch.then_branch)!;
+            if (branch.else_branch != STMT_INVALID) self.check_stmt(branch.else_branch)!;
         case CALL: self.check_call(
             stmt.span,
             stmt.data.call_stmt.id,
@@ -370,6 +375,7 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx) {
     
     switch (expr.kind) {
         case BINARY: type_id = self.check_expr_binary(span, expr.data.binary_expr)!;
+        case TERNARY: type_id = self.check_expr_ternary(span, expr.data.ternary_expr)!;
         case LOGICAL: type_id = self.check_expr_logical(span, expr.data.logical_expr)!;
         case CALL: type_id = self.check_call(
             span,
@@ -391,6 +397,34 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx) {
     
     expr.type_id = type_id;
     return type_id;
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Checker.check_condition(Checker* self, ExprId id) {
+    TypeId type = self.check_expr(id)!;
+    if (type != self.basic_types.type_bool) {
+        self.diagnostics.report_checker_condition_not_bool(self.ast.expressions[id].span);
+        return SRC_ERROR~;
+    }
+}
+
+
+//-----------------------------------------------------------------------------
+fn TypeId? Checker.check_expr_ternary(Checker* self, SourceSpan span, ExprTernary branch) {
+    self.check_condition(branch.condition)!;
+    TypeId then_type = self.check_expr(branch.then_expr)!;
+    TypeId else_type = self.check_expr(branch.else_expr)!;
+    if (then_type == else_type) return then_type;
+    TypeId int_type = self.basic_types.type_int;
+    TypeId float_type = self.basic_types.type_float;
+    if ((then_type == int_type && else_type == float_type) ||
+        (then_type == float_type && else_type == int_type)) return float_type;
+
+    self.diagnostics.report_checker_ternary_branch_types(
+        span, self.table.types[then_type].full_name, self.table.types[else_type].full_name
+    );
+    return SRC_ERROR~;
 }
 
 

@@ -106,6 +106,16 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
             }
             return self.const_error(unary.op.span, "negation in a constant requires a numeric operand.");
 
+        case TERNARY:
+            ExprTernary branch = expr.data.ternary_expr;
+            ConstValue condition = self.eval_constant(branch.condition)!;
+            ExprId selected = condition.data.bval ? branch.then_expr : branch.else_expr;
+            ConstValue value = self.eval_constant(selected)!;
+            if (self.table.types[expr.type_id].kind == FLOAT && value.kind == INT) {
+                return { .kind = FLOAT, .data = { .fval = (float)value.data.ival } };
+            }
+            return value;
+
         case LOGICAL:
             ExprLogical logical = expr.data.logical_expr;
             ConstValue left = self.eval_constant(logical.lhs)!;

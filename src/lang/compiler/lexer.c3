@@ -31,6 +31,8 @@ fn void? Lexer.init(Lexer* lex, Diagnostics* diagnostics, ByteBuffer buffer) {
     lex.buffer = buffer;
     lex.keywords["as"] = AS;
     lex.keywords["const"] = CONST;
+    lex.keywords["if"] = IF;
+    lex.keywords["else"] = ELSE;
     lex.keywords["pi"] = PI;
     lex.keywords["true"] = TRUE;
     lex.keywords["false"] = FALSE;
@@ -326,7 +328,8 @@ fn Token? Lexer.scan_token(Lexer* lex) {
         case '!': return lex.match('=') ? lex.new_token(BANG_EQUAL)    : lex.new_token(BANG);
         case '<': return lex.match('=') ? lex.new_token(LESS_EQUAL)    : lex.new_token(LESS);
         case '>': return lex.match('=') ? lex.new_token(GREATER_EQUAL) : lex.new_token(GREATER);
-        case ':': return is_alpha(lex.peek()) ? lex.enumval() : SRC_ERROR~;
+        case '?': return lex.new_token(QUESTION);
+        case ':': return is_alpha(lex.peek()) ? lex.enumval() : lex.new_token(COLON);
         case '.': return is_digit(lex.peek()) ? lex.decimal() : SRC_ERROR~;
         case '&': return lex.match('&') ? lex.new_token(AND)  : SRC_ERROR~;
         case '|': return lex.match('|') ? lex.new_token(OR)   : SRC_ERROR~;

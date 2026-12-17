@@ -146,6 +146,7 @@ fn void? Compiler.stmt_codegen(Compiler* self, int idx) {
     SourceSpan span = stmt.span;
     switch (stmt.kind) {
         case BLOCK:           self.stmt_codegen_block(&stmt.data.block_stmt)!;
+        case IF:              self.stmt_codegen_if(span, stmt.data.if_stmt)!;
         case CALL:            self.codegen_call(span, stmt.data.call_stmt.id, stmt.data.call_stmt.symbol_id, stmt.data.call_stmt.args, false)!;
         case EXPRESSION:      self.expr_codegen(stmt.data.expr_stmt.expr)!;
         case ASSIGN:          self.stmt_codegen_assign(&stmt.data.assign_stmt)!;
@@ -156,6 +157,28 @@ fn void? Compiler.stmt_codegen(Compiler* self, int idx) {
             self.diagnostics.report_compiler_unexpected_statement_kind(*stmt);
             return IR_ERROR~;
     }
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Compiler.stmt_codegen_if(Compiler* self, SourceSpan span, StmtIf branch) {
+    IrBuilder* b = &self.ir_builder;
+    int condition = self.expr_codegen(branch.condition)!;
+    int then_block = b.make_basic_block(b.func_ptr);
+    int join_block = b.make_basic_block(b.func_ptr);
+    bool has_else = branch.else_branch != STMT_INVALID;
+    int else_block = has_else ? b.make_basic_block(b.func_ptr) : join_block;
+    b.end_branch(span, condition, then_block, else_block);
+
+    b.set_block(then_block);
+    self.stmt_codegen(branch.then_branch)!;
+    b.end_jump(span, join_block);
+    if (has_else) {
+        b.set_block(else_block);
+        self.stmt_codegen(branch.else_branch)!;
+        b.end_jump(span, join_block);
+    }
+    b.set_block(join_block);
 }
 
 
@@ -316,6 +339,7 @@ fn int? Compiler.expr_codegen(Compiler* self, int idx) {
         case CALL:    return self.codegen_call(span, expr.data.call_expr.id, expr.data.call_expr.symbol_id, expr.data.call_expr.args, true)!;
         case GROUP:   return self.expr_codegen(expr.data.group_expr.expr)!;
         case LITERAL: return self.expr_codegen_literal(span, expr.data.literal_expr)!;
+        case TERNARY: return self.expr_codegen_ternary(span, expr.data.ternary_expr, expr.type_id)!;
         case LOGICAL: return self.expr_codegen_logical(span, expr.data.logical_expr)!;
         case PI:      return self.ir_builder.make_float(span, PI);
         case UNARY:   return self.expr_codegen_unary(span, expr.data.unary_expr)!;
@@ -329,10 +353,36 @@ fn int? Compiler.expr_codegen(Compiler* self, int idx) {
 
 
 //-----------------------------------------------------------------------------
+fn int? Compiler.expr_codegen_ternary(Compiler* self, SourceSpan span, ExprTernary branch, TypeId type) {
+    IrBuilder* b = &self.ir_builder;
+    int condition = self.expr_codegen(branch.condition)!;
+    IrValueKind kind = self.ir_value_kind(span, self.checker.table.types[type].kind)!;
+    int result = b.reserve_value(kind);
+    int then_block = b.make_basic_block(b.func_ptr);
+    int else_block = b.make_basic_block(b.func_ptr);
+    int join_block = b.make_basic_block(b.func_ptr);
+    b.end_branch(span, condition, then_block, else_block);
+
+    ExprId[2] arms = { branch.then_expr, branch.else_expr };
+    int[2] blocks = { then_block, else_block };
+    foreach (i, arm : arms) {
+        b.set_block(blocks[i]);
+        int value = self.expr_codegen(arm)!;
+        Expression* expr = &self.ast.expressions[arm];
+        value = self.codegen_store_coercion(expr.span, value, expr.type_id, type)!;
+        b.emit_mov(expr.span, result, value);
+        b.end_jump(span, join_block);
+    }
+    b.set_block(join_block);
+    return result;
+}
+
+
+//-----------------------------------------------------------------------------
 fn int? Compiler.expr_codegen_logical(Compiler* self, SourceSpan span, ExprLogical expr) {
     IrBuilder* b = &self.ir_builder;
     int lhs = self.expr_codegen(expr.lhs)!;
-    int result = b.reserve_bool();
+    int result = b.reserve_value(BOOL);
     b.emit_mov(span, result, lhs);
 
     int rhs_block = b.make_basic_block(b.func_ptr);
@@ -451,16 +501,7 @@ fn int? Compiler.expr_codegen_var(Compiler* self, SourceSpan span, ExprVar expr)
     StorageLocation loc = self.resolver.table.storage.locations[symbol.location.storage_id];
     TypeKind type_kind = self.checker.table.types[symbol.type_id].kind;
 
-    IrValueKind kind;
-    switch (type_kind) {
-        case BOOL:   kind = BOOL;
-        case INT:    kind = INT;
-        case FLOAT:  kind = FLOAT;
-        case STRING: kind = STRING;
-        default:
-            self.diagnostics.report_compiler_unexpected_ir_type_kind(span, type_kind);
-            return IR_ERROR~;
-    }
+    IrValueKind kind = self.ir_value_kind(span, type_kind)!;
 
     IrOp op;
     switch (loc.kind) {
@@ -480,3 +521,16 @@ fn int? Compiler.expr_codegen_var(Compiler* self, SourceSpan span, ExprVar expr)
 }
 
 
+
+//-----------------------------------------------------------------------------
+fn IrValueKind? Compiler.ir_value_kind(Compiler* self, SourceSpan span, TypeKind type_kind) {
+    switch (type_kind) {
+        case BOOL: return BOOL;
+        case INT: return INT;
+        case FLOAT: return FLOAT;
+        case STRING: return STRING;
+        default:
+            self.diagnostics.report_compiler_unexpected_ir_type_kind(span, type_kind);
+            return IR_ERROR~;
+    }
+}

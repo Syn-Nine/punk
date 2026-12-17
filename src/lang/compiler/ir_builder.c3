@@ -381,10 +381,10 @@ fn int IrBuilder.make_not(IrBuilder* b, SourceSpan span, int expr) {
 
 
 //-----------------------------------------------------------------------------
-fn int IrBuilder.reserve_bool(IrBuilder* b) {
+fn int IrBuilder.reserve_value(IrBuilder* b, IrValueKind kind) {
     IrFunction* func = b.get_fp();
     int dst = func.next_addr();
-    func.values.push({ .kind = BOOL });
+    func.values.push({ .kind = kind });
     return dst;
 }
 

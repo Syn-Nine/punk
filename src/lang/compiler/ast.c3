@@ -28,6 +28,8 @@ fn void Ast.destroy(Ast* ast) {
     ast.expressions.free();
     foreach (&stmt : ast.statements) {
         switch (stmt.kind) {
+            case BLOCK:
+                stmt.data.block_stmt.body.free();
             case ASSIGN:
                 stmt.data.assign_stmt.targets.free();
                 stmt.data.assign_stmt.symbols.free();
