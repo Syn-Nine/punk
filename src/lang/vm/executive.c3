@@ -50,6 +50,16 @@ fn void? Vm.execute(Vm* vm) {
                 *dst = vm.image.statics[inst.src1];
                 
             //---------------------------------------------
+            case LOAD_FALSE:
+                VmValue* dst = vm.reg(inst.dst)!;
+                *dst = { .kind = BOOL, .data = { .bval = false } };
+            
+            //---------------------------------------------
+            case LOAD_TRUE:
+                VmValue* dst = vm.reg(inst.dst)!;
+                *dst = { .kind = BOOL, .data = { .bval = true } };
+            
+            //---------------------------------------------
             case ADD: nextcase;
             case SUB: nextcase;
             case MUL: nextcase;

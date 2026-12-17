@@ -19,6 +19,9 @@ enum IrOp {
     LOAD_LOCAL,
     STORE_LOCAL,
 
+    LOAD_FALSE,
+    LOAD_TRUE,
+
     CAST_INT_TO_FLOAT,
 
     ADD,
@@ -41,7 +44,7 @@ enum IrOp {
 }
 
 enum IrValueKind {
-    INT, FLOAT,
+    BOOL, INT, FLOAT,
     INVALID,
 }
 
@@ -189,6 +192,22 @@ fn int IrBuilder.make_binary(IrBuilder* b, SourceSpan span, IrOp op, int lhs, in
     int addr = fp.next_addr();
     fp.values.push(v);
     IrInst inst = { .op = op, .dst = addr, .src1 = lhs, .src2 = rhs, .span = span };
+    bp.inst.push(inst);
+    return addr;
+}
+
+
+//-----------------------------------------------------------------------------
+fn int IrBuilder.make_bool(IrBuilder* b, SourceSpan span, bool value, String name = "") {
+    IrFunction* fp = b.get_fp();
+    IrBlock* bp = b.get_bp();
+    
+    IrValue v = { .kind = BOOL, .name = name };
+    int addr = fp.next_addr();
+    fp.values.push(v);
+
+    IrOp op = value ? LOAD_TRUE : LOAD_FALSE;    
+    IrInst inst = { .op = op, .dst = addr, .span = span };
     bp.inst.push(inst);
     return addr;
 }
@@ -424,6 +443,9 @@ fn void? IrBuilder.dump_block(IrBuilder* b, int ftn, int bidx) {
             //
             case LOAD_LOCAL: io::printfn("  %s = LOAD_LOCAL %d", b.dump_value(ftn, i.dst), i.src1);
             case STORE_LOCAL: io::printfn("  STORE_LOCAL %d, %s", i.dst, b.dump_value(ftn, i.src1));
+            //
+            case LOAD_FALSE: io::printfn("  %s = LOAD_FALSE", b.dump_value(ftn, i.dst));
+            case LOAD_TRUE: io::printfn("  %s = LOAD_TRUE", b.dump_value(ftn, i.dst));
             //
             case ADD: io::printfn("  %s = ADD %s, %s", b.dump_value(ftn, i.dst), b.dump_value(ftn, i.src1), b.dump_value(ftn, i.src2));
             case SUB: io::printfn("  %s = SUB %s, %s", b.dump_value(ftn, i.dst), b.dump_value(ftn, i.src1), b.dump_value(ftn, i.src2));

@@ -1,65 +1,25 @@
-int score = 5 + 2
-int s = 5
-
-float foo = score
-
-int x, y = 1, 2
-
-
-// list<list<int>> l
-
-// obj o
-
-// list<float> lf
-
-int score = 40
-int bonus = 2
-float zero = 0.0
-float scale = 1
-
 //-----------------------------------------------------------------------------
-@test "storage/global-read" {
-    expect_eq(score, 40)
-    expect_eq(score + bonus + zero, 42)
-    expect_eq(scale, 1)
-    print(score)
-    print(bonus)
-    print(zero)
-    print(scale)
-    print(1.5 + 2.5)
+@test "basics/checkpoint-tile" {
+    int checkpoint_tile = 8
+    expect_eq(checkpoint_tile, 8)
 }
 
 
-// //-----------------------------------------------------------------------------
-// @test "basics/checkpoint-tile" {
-//     // int checkpoint_tile = 8
-//     // expect_eq(checkpoint_tile, 8)
-//     expect_eq(1, 1)
-// }
+//-----------------------------------------------------------------------------
+@test "basics/newlines" {
+    int bombs = 2
+    int shields = 1
+    expect_eq(bombs, 2)
+    expect_eq(shields, 1)
+}
 
 
-// //-----------------------------------------------------------------------------
-// @test "basics/long-course" {
-//     int checkpoint_tile = 12
-//     expect_eq(checkpoint_tile, 12)
-// }
-
-
-// //-----------------------------------------------------------------------------
-// @test "basics/newlines" {
-//     int bombs = 2
-//     int shields = 1
-//     expect_eq(bombs, 2)
-//     expect_eq(shields, 1)
-// }
-
-
-// //-----------------------------------------------------------------------------
-// @test "basics/semicolon" {
-//     int bombs = 2; int shields = 1
-//     expect_eq(bombs, 2)
-//     expect_eq(shields, 1)
-// }
+//-----------------------------------------------------------------------------
+@test "basics/semicolon" {
+    int bombs = 2; int shields = 1
+    expect_eq(bombs, 2)
+    expect_eq(shields, 1)
+}
 
 
 // //-----------------------------------------------------------------------------
@@ -70,7 +30,7 @@ float scale = 1
 // }
 
 
-// //-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
 // @test "basics/comma-error" {
 //     int coins = 8
 //     int gems = 2
@@ -78,19 +38,19 @@ float scale = 1
 // }
 
 
-// //-----------------------------------------------------------------------------
-// @test "basics/time-units" {
-//     float delay = 0.5  // Seconds between flashes
-//     expect_eq(delay, 0.5)
-// }
+//-----------------------------------------------------------------------------
+@test "basics/time-units" {
+    float delay = 0.5  // Seconds between flashes
+    expect_eq(delay, 0.5)
+}
 
 
-// //-----------------------------------------------------------------------------
-// @test "basics/stage-note" {
-//     // The tutorial starts after the player collects the key.
-//     bool has_key = true
-//     expect_eq(has_key, true)
-// }
+//-----------------------------------------------------------------------------
+@test "basics/stage-note" {
+    // The tutorial starts after the player collects the key.
+    bool has_key = true
+    expect_eq(has_key, true)
+}
 
 
 // //-----------------------------------------------------------------------------

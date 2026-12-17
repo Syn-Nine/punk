@@ -213,8 +213,9 @@ fn void? Compiler.stmt_var_decl_group(Compiler* self, StmtVarDeclGroup stmt) {
 //-----------------------------------------------------------------------------
 fn int? Compiler.codegen_default_value(Compiler* self, SourceSpan span, TypeId type) {
     switch (self.checker.table.types[type].kind) {
-        case INT: return self.ir_builder.make_int(span, 0);
+        case BOOL: return self.ir_builder.make_bool(span, false);
         case FLOAT: return self.ir_builder.make_float(span, 0.0);
+        case INT: return self.ir_builder.make_int(span, 0);
         default:
             self.diagnostics.report_compiler_cannot_make_default_value(span);
             break;
@@ -305,6 +306,8 @@ fn int? Compiler.expr_codegen_binary(Compiler* self, SourceSpan span, ExprBinary
 fn int? Compiler.expr_codegen_literal(Compiler* self, SourceSpan span, ExprLiteral expr) {
     // io::printn("expr_codegen_literal");
     switch (expr.value.kind) {
+        case FALSE: return self.ir_builder.make_bool(span, false);
+        case TRUE: return self.ir_builder.make_bool(span, true);
         case INTEGER: return self.ir_builder.make_int(span, expr.value.text.to_int()!);
         case FLOAT: return self.ir_builder.make_float(span, expr.value.text.to_float()!);
         default:
@@ -343,9 +346,12 @@ fn int? Compiler.expr_codegen_var(Compiler* self, SourceSpan span, ExprVar expr)
 
     IrValueKind kind;
     switch (type_kind) {
-        case INT:   kind = IrValueKind.INT;
-        case FLOAT: kind = IrValueKind.FLOAT;
-        default:    return IR_ERROR~;
+        case BOOL:     kind = BOOL;
+        case INT:   kind = INT;
+        case FLOAT: kind = FLOAT;
+        default:
+            self.diagnostics.report_compiler_unexpected_ir_type_kind(span, type_kind);
+            return IR_ERROR~;
     }
 
     IrOp op;
@@ -353,11 +359,13 @@ fn int? Compiler.expr_codegen_var(Compiler* self, SourceSpan span, ExprVar expr)
         case GLOBAL_SLOT: op = LOAD_GLOBAL;
         case FRAME_SLOT:
             if (loc.frame_root != self.active_frame_root) {
+                self.diagnostics.report_compiler_storage_root_doesnt_match_frame_root(span, loc.frame_root, self.active_frame_root);
                 return IR_ERROR~;
             }
             op = LOAD_LOCAL;
         default:
-        return IR_ERROR~;
+            self.diagnostics.report_compiler_unexpected_storage_location_kind(span, loc.kind);
+            return IR_ERROR~;
     }
 
     return self.ir_builder.make_load_var(op, kind, span, loc.slot);

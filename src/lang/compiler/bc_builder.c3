@@ -88,6 +88,9 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int ftn, int bidx) {
             case LOAD_LOCAL: vm_inst.op = LOAD_LOCAL;
             case STORE_LOCAL: vm_inst.op = STORE_LOCAL;
             //
+            case LOAD_FALSE: vm_inst.op = LOAD_FALSE;
+            case LOAD_TRUE: vm_inst.op = LOAD_TRUE;
+            //
             case ADD: vm_inst.op = ADD;
             case SUB: vm_inst.op = SUB;
             case MUL: vm_inst.op = MUL;

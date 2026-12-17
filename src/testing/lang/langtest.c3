@@ -52,15 +52,14 @@ fn int run_lang_tests() {
     // }
 
     CaseSpec[*] cases = {
-        value_case("storage/global-read"),
-        // value_case("basics/checkpoint-tile"),
-        // value_case("basics/long-course"),
-        // value_case("basics/newlines"),
-        // value_case("basics/semicolon"),
+        // value_case("storage/global-read"),
+        value_case("basics/checkpoint-tile"),
+        value_case("basics/newlines"),
+        value_case("basics/semicolon"),
         // value_case("basics/two-checks"),
         // value_case("basics/comma-error"),
-        // value_case("basics/time-units"),
-        // value_case("basics/stage-note"),
+        value_case("basics/time-units"),
+        value_case("basics/stage-note"),
         // value_case("basics/comment-end"),
         // value_case("basics/block-note"),
         // value_case("basics/old-setting"),
@@ -104,24 +103,24 @@ fn void? execute_cases(String path, CaseSpec[] cases) {
         loaded = false;
     }
     
-	bool success = true;
+    bool success = true;
     foreach (c : cases) {    
         if (loaded) {
             if (catch err = s.platform.vm.dispatch_global()) {
-				success = false;
+                success = false;
             }
 
             if (catch err = s.platform.vm.dispatch_if_defined("start")) {
-				success = false;
+                success = false;
             }
 
             s.diagnostics.info(string::format(mem, "Running Case: %s", c.name));
             if (catch err = s.platform.vm.dispatch_test(c.name)) {
-				success = false;
+                success = false;
             }
         }
 
-		if (s.diagnostics.has_errors) success = false;
+        if (s.diagnostics.has_errors) success = false;
 
         s.diagnostics.report();
         s.diagnostics.clear();
@@ -129,6 +128,6 @@ fn void? execute_cases(String path, CaseSpec[] cases) {
 
     s.diagnostics.destroy();
 
-	if (!loaded || !success) return punk::TEST_ERROR~;
+    if (!loaded || !success) return punk::TEST_ERROR~;
 
 }

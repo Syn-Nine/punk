@@ -110,3 +110,40 @@ fn void Diagnostics.report_compiler_unknown_function_definition(Diagnostics* sel
     };
     self.push(d);
 }
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_compiler_unexpected_ir_type_kind(Diagnostics* self, SourceSpan span, TypeKind kind) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = COMPILER,
+        .span = span,
+        .message = string::format(mem, "unexpected IR type kind `%s`.", kind),
+    };
+    self.push(d);
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_compiler_unexpected_storage_location_kind(Diagnostics* self, SourceSpan span, StorageKind kind) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = COMPILER,
+        .span = span,
+        .message = string::format(mem, "unexpected storage location kind `%s`.", kind),
+    };
+    self.push(d);
+}
+
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_compiler_storage_root_doesnt_match_frame_root(Diagnostics* self, SourceSpan span, int frame_root, int active_frame_root) {
+    Diagnostic d = {
+        .severity = ERROR,
+        .component = COMPILER,
+        .span = span,
+        .message = string::format(mem, "storage frame root %d doesn't match active frame root %d.", frame_root, active_frame_root),
+    };
+    self.push(d);
+}

@@ -1,0 +1,30 @@
+int score = 5 + 2
+int s = 5
+
+float foo = score
+
+int x, y = 1, 2
+
+
+// list<list<int>> l
+
+// obj o
+
+// list<float> lf
+
+int score = 40
+int bonus = 2
+float zero = 0.0
+float scale = 1
+
+//-----------------------------------------------------------------------------
+@test "storage/global-read" {
+    expect_eq(score, 40)
+    expect_eq(score + bonus + zero, 42)
+    expect_eq(scale, 1)
+    print(score)
+    print(bonus)
+    print(zero)
+    print(scale)
+    print(1.5 + 2.5)
+}

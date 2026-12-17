@@ -447,7 +447,7 @@ fn ExprId? Parser.unary(Parser* p) {
 fn ExprId? Parser.primary(Parser* p) {
     // io::printn("primary");
     
-    if (p.check(INTEGER) || p.check(FLOAT) || p.check(STRING) || p.check(ENUM)) {
+    if (p.check(INTEGER) || p.check(FLOAT) || p.check(STRING) || p.check(ENUM) || p.check(FALSE) || p.check(TRUE) ) {
         return p.new_literal_expr(p.advance()!);
     }
 

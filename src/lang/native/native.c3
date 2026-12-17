@@ -79,9 +79,41 @@ fn void Compiler.register_punk_natives(Compiler* self) {
 
 //-----------------------------------------------------------------------------
 fn VmValue native_expect_eq(Vm* vm, VmValue[]* args) {
+    bool bval0, bval1;
     int ival0, ival1;
     float fval0, fval1;
     VmValueKind kind = INT;
+
+    VmValueKind lhs_kind = (*args)[0].kind;
+    VmValueKind rhs_kind = (*args)[1].kind;
+    
+    if (lhs_kind == rhs_kind) {
+        if (lhs_kind == INT) {
+            ival0 = (*args)[0].data.ival;
+            ival1 = (*args)[1].data.ival;
+            if (ival0 != ival1) {
+                vm.diagnostics.report_langtest_expect_eq_failed(vm.cursor_span);
+            }
+            return {};
+        }
+        else if (lhs_kind == FLOAT) {
+            fval0 = (*args)[0].data.fval;
+            fval1 = (*args)[1].data.fval;
+            if (math::abs(fval0 - fval1) > 1e-6) {
+                vm.diagnostics.report_langtest_expect_eq_failed(vm.cursor_span);
+            }
+            return {};
+        }
+        else if (lhs_kind == BOOL) {
+            bval0 = (*args)[0].data.bval;
+            bval1 = (*args)[1].data.bval;
+            if (bval0 != bval1) {
+                vm.diagnostics.report_langtest_expect_eq_failed(vm.cursor_span);
+            }
+            return {};
+        }
+
+    }
     
     switch ((*args)[0].kind) {
         case INT:

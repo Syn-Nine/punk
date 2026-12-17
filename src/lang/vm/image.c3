@@ -19,6 +19,9 @@ enum VmOp {
     LOAD_LOCAL,
     STORE_LOCAL,
 
+    LOAD_FALSE,
+    LOAD_TRUE,
+
     CAST_INT_TO_FLOAT,
 
     ADD,
@@ -41,6 +44,7 @@ enum VmOp {
 }
 
 enum VmValueKind {
+    BOOL,
     INT,
     FLOAT,
     INVALID,
@@ -63,6 +67,7 @@ struct VmInst {
 union VmValueData {
     int ival;
     float fval;
+    bool bval;
 }
 
 struct VmValue (Printable) {
@@ -102,9 +107,12 @@ struct ProgramImage {
 fn sz? VmValue.to_format(&self, Formatter* formatter) @dynamic {
     DString out = dstring::new(mem); defer out.free();
     switch (self.kind) {
+        case BOOL: out.appendf(self.data.bval ? "true" : "false");
         case INT: out.appendf("%d", self.data.ival);
         case FLOAT: out.appendf("%.8f", self.data.fval);
-        default: break;
+        default:
+            out.appendf("VmValue cannot print type: %s", self.kind);
+            break;
     }
     return formatter.print(out.str_view());
 }
@@ -127,8 +135,11 @@ fn void? ProgramImage.dump(ProgramImage* image) {
             case LOAD_GLOBAL: io::printfn("  %%%d = LOAD_GLOBAL %d", i.dst, i.src1);
             case STORE_GLOBAL: io::printfn("  STORE_GLOBAL %d, %%%d", i.dst, i.src1);
             //
-            case LOAD_LOCAL: io::printfn("  %s = LOAD_LOCAL %s", i.dst, i.src1);
-            case STORE_LOCAL: io::printfn("  STORE_LOCAL %s, %s", i.dst, i.src1);
+            case LOAD_LOCAL: io::printfn("  %%%d = LOAD_LOCAL %d", i.dst, i.src1);
+            case STORE_LOCAL: io::printfn("  STORE_LOCAL %d, %%%d", i.dst, i.src1);
+            //
+            case LOAD_FALSE: io::printfn("  %%%d = LOAD_FALSE", i.dst);
+            case LOAD_TRUE: io::printfn("  %%%d = LOAD_TRUE", i.dst);
             //
             case ADD: io::printfn("  %%%d = ADD %%%d, %%%d", i.dst, i.src1, i.src2);
             case SUB: io::printfn("  %%%d = SUB %%%d, %%%d", i.dst, i.src1, i.src2);
