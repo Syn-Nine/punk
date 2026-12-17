@@ -41,6 +41,7 @@ fn int run_lang_tests() {
     String variables = "test/lang/variables.punk";
     String constants = "test/lang/constants.punk";
     String expressions = "test/lang/expressions.punk";
+	String decisions = "test/lang/decisions.punk";
     
     // CaseSpec[*] cases = {
     //     // value_case("math/basic"),
@@ -167,44 +168,77 @@ fn int run_lang_tests() {
     // }
 
     
-    CaseSpec[*] cases = {
-        value_case("expressions/treasure-reward"),
-        value_case("expressions/shield-damage"),
-        value_case("expressions/fractional-movement"),
-        value_case("expressions/reverse-direction"),
-        value_case("expressions/average-points"),
-        value_case("expressions/course-progress"),
-        value_case("expressions/full-crates"),
-        value_case("expressions/signed-quotient"),
-        value_case("expressions/loose-potions"),
-        value_case("expressions/cycling-frames"),
-        value_case("expressions/signed-remainder"),
-        value_case("expressions/square-area"),
-        value_case("expressions/chained-powers"),
-        value_case("expressions/objective-equality"),
-        value_case("expressions/affordable-dash"),
-        value_case("expressions/countdown-boundary"),
-        value_case("expressions/dash-requirements"),
-        value_case("expressions/door-access"),
-        value_case("expressions/negated-pause"),
-        value_case("expressions/short-circuit-and"),
-        value_case("expressions/short-circuit-or"),
-        value_case("expressions/reward-grouping"),
-        value_case("expressions/negative-power"),
-        value_case("expressions/combined-requirements"),
-        value_case("expressions/logical-branch-layout"),
+    // CaseSpec[*] cases = {
+    //     value_case("expressions/treasure-reward"),
+    //     value_case("expressions/shield-damage"),
+    //     value_case("expressions/fractional-movement"),
+    //     value_case("expressions/reverse-direction"),
+    //     value_case("expressions/average-points"),
+    //     value_case("expressions/course-progress"),
+    //     value_case("expressions/full-crates"),
+    //     value_case("expressions/signed-quotient"),
+    //     value_case("expressions/loose-potions"),
+    //     value_case("expressions/cycling-frames"),
+    //     value_case("expressions/signed-remainder"),
+    //     value_case("expressions/square-area"),
+    //     value_case("expressions/chained-powers"),
+    //     value_case("expressions/objective-equality"),
+    //     value_case("expressions/affordable-dash"),
+    //     value_case("expressions/countdown-boundary"),
+    //     value_case("expressions/dash-requirements"),
+    //     value_case("expressions/door-access"),
+    //     value_case("expressions/negated-pause"),
+    //     value_case("expressions/short-circuit-and"),
+    //     value_case("expressions/short-circuit-or"),
+    //     value_case("expressions/reward-grouping"),
+    //     value_case("expressions/negative-power"),
+    //     value_case("expressions/combined-requirements"),
+    //     value_case("expressions/logical-branch-layout"),
         
-        // compile time error cases
-        // value_case("expressions/division-narrowing"),
-        // value_case("expressions/non-boolean-operand"),
+    //     // compile time error cases
+    //     // value_case("expressions/division-narrowing"),
+    //     // value_case("expressions/non-boolean-operand"),
         
-        // runtime error cases
-        // value_case("expressions/zero-integer-divisor"),
-        // value_case("expressions/zero-remainder-divisor"),
+    //     // runtime error cases
+    //     // value_case("expressions/zero-integer-divisor"),
+    //     // value_case("expressions/zero-remainder-divisor"),
+    // };
+
+    
+    // if (catch err = execute_cases(expressions, &cases)) {
+    //     return 1;
+    // }
+
+
+	CaseSpec[*] cases = {
+        value_case("decisions/key-gate"),
+		value_case("decisions/dash-cost"),
+		value_case("decisions/finish-message"),
+		value_case("decisions/target-result"),
+		value_case("decisions/medal-thresholds"),
+		value_case("decisions/independent-versus-exclusive"),
+		value_case("decisions/optional-fallback"),
+		value_case("decisions/chest-distance"),
+		value_case("decisions/scanner-messages"),
+		value_case("decisions/block-local-reward"),
+		value_case("decisions/separate-blocks"),
+		value_case("decisions/shadow-speed"),
+		value_case("decisions/update-outer-speed"),
+		value_case("decisions/pause-label"),
+		value_case("decisions/shield-damage-value"),
+		value_case("decisions/selected-branch"),
+
+		// compile time error checks
+		value_case("decisions/non-boolean-condition"),
+		value_case("decisions/missing-braces"),
+		value_case("decisions/out-of-scope-damage"),
+		value_case("decisions/repeated-inner-declaration"),
+		value_case("decisions/ternary-assignment"),
+
     };
 
     
-    if (catch err = execute_cases(expressions, &cases)) {
+    if (catch err = execute_cases(decisions, &cases)) {
         return 1;
     }
 

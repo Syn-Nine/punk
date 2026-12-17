@@ -1,0 +1,352 @@
+//-----------------------------------------------------------------------------
+@test "decisions/key-gate" {
+    bool has_key = true
+    bool gate_open = false
+    if has_key {
+        gate_open = true
+    }
+    expect_eq(gate_open, true)
+    expect_eq(has_key, true)
+
+    gate_open = false
+    has_key = false
+    if has_key {
+        gate_open = true
+    }
+    expect_eq(gate_open, false)
+}
+
+
+
+//-----------------------------------------------------------------------------
+@test "decisions/dash-cost" {
+    int energy = 12
+    int x = 20
+    if energy >= 12 {
+        energy -= 12
+        x += 8
+    }
+    expect_eq(energy, 0)
+    expect_eq(x, 28)
+
+    if energy >= 12 {
+        energy -= 12
+        x += 8
+    }
+    expect_eq(energy, 0)
+    expect_eq(x, 28)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "decisions/finish-message" {
+    bool finished = true
+    string message = ""
+    if finished {
+        message = "Race complete"
+    } else {
+        message = "Keep racing"
+    }
+    expect_eq(message, "Race complete")
+
+    finished = false
+    if finished {
+        message = "Race complete"
+    } else {
+        message = "Keep racing"
+    }
+    expect_eq(message, "Keep racing")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "decisions/target-result" {
+    int score = 20
+    bool hit = true
+    if hit {
+        score += 10
+    } else {
+        score -= 2
+    }
+    expect_eq(score, 30)
+
+    hit = false
+    if hit {
+        score += 10
+    } else {
+        score -= 2
+    }
+    expect_eq(score, 28)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "decisions/medal-thresholds" {
+    int points = 100
+    string medal = ""
+    if points >= 100 {
+        medal = "Gold"
+    } else if points >= 60 {
+        medal = "Silver"
+    } else {
+        medal = "Bronze"
+    }
+    expect_eq(medal, "Gold")
+
+    points = 60
+    if points >= 100 {
+        medal = "Gold"
+    } else if points >= 60 {
+        medal = "Silver"
+    } else {
+        medal = "Bronze"
+    }
+    expect_eq(medal, "Silver")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "decisions/independent-versus-exclusive" {
+    int points = 120
+    int separate_award = 0
+    if points >= 100 {
+        separate_award += 100
+    }
+    if points >= 60 {
+        separate_award += 50
+    }
+    expect_eq(separate_award, 150)
+
+    int exclusive_award = 0
+    if points >= 100 {
+        exclusive_award += 100
+    } else if points >= 60 {
+        exclusive_award += 50
+    }
+    expect_eq(exclusive_award, 100)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "decisions/optional-fallback" {
+    int battery = 10
+    string status = "Normal"
+    if battery <= 0 {
+        status = "Critical"
+    } else if battery < 10 {
+        status = "Low"
+    }
+    expect_eq(status, "Normal")
+
+    battery = 9
+    if battery <= 0 {
+        status = "Critical"
+    } else if battery < 10 {
+        status = "Low"
+    }
+    expect_eq(status, "Low")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "decisions/chest-distance" {
+    bool nearby = false
+    bool unlocked = true
+    bool opened = false
+    if nearby {
+        if unlocked {
+            opened = true
+        }
+    }
+    expect_eq(opened, false)
+
+    nearby = true
+    if nearby {
+        if unlocked {
+            opened = true
+        }
+    }
+    expect_eq(opened, true)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "decisions/scanner-messages" {
+    bool powered = true
+    bool has_card = false
+    string status = ""
+    if powered {
+        if has_card {
+            status = "Access granted"
+        } else {
+            status = "Card required"
+        }
+    } else {
+        status = "No power"
+    }
+    expect_eq(status, "Card required")
+
+    powered = false
+    has_card = true
+    if powered {
+        if has_card {
+            status = "Access granted"
+        } else {
+            status = "Card required"
+        }
+    } else {
+        status = "No power"
+    }
+    expect_eq(status, "No power")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "decisions/block-local-reward" {
+    int score = 100
+    bool discovered = true
+    if discovered {
+        int award = 3 * 10
+        expect_eq(award, 30)
+        score += award
+    }
+    expect_eq(score, 130)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "decisions/separate-blocks" {
+    int score = 0
+    bool lap_complete = true
+    bool stunt_complete = true
+    if lap_complete {
+        int award = 20
+        score += award
+    }
+    if stunt_complete {
+        int award = 15
+        score += award
+    }
+    expect_eq(score, 35)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "decisions/shadow-speed" {
+    int speed = 6
+    bool preview = true
+    if preview {
+        int speed = 10
+        expect_eq(speed, 10)
+        speed += 2
+        expect_eq(speed, 12)
+    }
+    expect_eq(speed, 6)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "decisions/update-outer-speed" {
+    int speed = 6
+    bool boosted = true
+    if boosted {
+        speed = 10
+        expect_eq(speed, 10)
+    }
+    expect_eq(speed, 10)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "decisions/pause-label" {
+    bool paused = true
+    string label = paused ? "Resume" : "Pause"
+    expect_eq(label, "Resume")
+
+    paused = false
+    label = paused ? "Resume" : "Pause"
+    expect_eq(label, "Pause")
+    expect_eq(paused, false)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "decisions/shield-damage-value" {
+    bool shielded = true
+    int health = 100
+    int damage = shielded ? 5 : 20
+    health -= damage
+    expect_eq(health, 95)
+
+    shielded = false
+    damage = shielded ? 5 : 20
+    health -= damage
+    expect_eq(health, 75)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "decisions/selected-branch" {
+    int total = 0
+    int count = 0
+    int average = count > 0 ? div(total, count) : 0
+    expect_eq(average, 0)
+
+    total = 12
+    count = 3
+    average = count > 0 ? div(total, count) : 0
+    expect_eq(average, 4)
+}
+
+
+// compile time error checks
+
+
+//-----------------------------------------------------------------------------
+@test "decisions/non-boolean-condition" {
+    int passengers = 3
+    int distance = 0
+    if passengers {  // Expected compile-time error: an if condition must be bool.
+        distance += 1
+    }
+}
+
+
+//-----------------------------------------------------------------------------
+@test "decisions/missing-braces" {
+    bool touched = true
+    int score = 0
+    if touched score += 1  // Expected compile-time error: an if body requires braces.
+}
+
+
+//-----------------------------------------------------------------------------
+@test "decisions/out-of-scope-damage" {
+    int health = 100
+    bool collided = true
+    if collided {
+        int damage = 10
+    }
+    health -= damage  // Expected compile-time error: damage is not visible outside its block.
+}
+
+
+//-----------------------------------------------------------------------------
+@test "decisions/repeated-inner-declaration" {
+    bool discount = true
+    if discount {
+        int cost = 20
+        int cost = 15  // Expected compile-time error: cost is already declared in this scope.
+    }
+}
+
+
+//-----------------------------------------------------------------------------
+@test "decisions/ternary-assignment" {
+    bool is_coin = true
+    int score = 0
+    int energy = 0
+    int award = is_coin ? (score += 10) : (energy += 5)  // Expected compile-time error: a ternary branch cannot be an assignment statement.
+}
+
+
