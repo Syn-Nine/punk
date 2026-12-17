@@ -13,6 +13,7 @@ fn VmValue? Vm.concat_string_values(Vm* vm, SourceSpan span, String left, String
         return VM_ERROR~;
     }
 
+    // allocate the buffer for the ref counter and string
     usz length = left.len + right.len;
     RuntimeString*? owner = (RuntimeString*)alloc::malloc_try(
         mem, (sz)(RuntimeString::size + length)
@@ -23,7 +24,8 @@ fn VmValue? Vm.concat_string_values(Vm* vm, SourceSpan span, String left, String
     }
     owner.refs = 1;
 
-    char* data = (char*)(owner + 1);
+    // concatenate the strings
+    char* data = (char*)owner + RuntimeString::size; // string and .ref don't overlap
     foreach (i, ch : left) {
         data[i] = ch;
     }

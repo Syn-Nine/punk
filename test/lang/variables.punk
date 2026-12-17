@@ -1,0 +1,245 @@
+//-----------------------------------------------------------------------------
+@test "variables/checkpoint-room" {
+    int current_room = 7
+    int checkpoint_room = current_room
+    expect_eq(checkpoint_room, 7)
+    expect_eq(current_room, 7)
+}
+
+
+// //-----------------------------------------------------------------------------
+// @test "variables/quoted-count" {
+//     int ammunition = "12"  // Expected compile-time error: a string cannot initialize an int.
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "variables/unseen-room" {
+//     int checkpoint_room = current_room  // Expected compile-time error: current_room is unknown here.
+//     int current_room = 7
+// }
+
+
+//-----------------------------------------------------------------------------
+@test "variables/explicit-zero" {
+    int moves
+    int hints = 0
+    expect_eq(moves, 0)
+    expect_eq(hints, moves)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "variables/ticket-count" {
+    int tickets = 45
+    expect_eq(tickets, 45)
+    expect_eq(tickets, 45)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "variables/health-after-hit" {
+    int health = 100
+    expect_eq(health, 100)
+
+    health = 75
+    expect_eq(health, 75)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "variables/checkpoint-history" {
+    int current_room = 7
+    int checkpoint_room = current_room
+    expect_eq(checkpoint_room, 7)
+
+    current_room = 8
+    expect_eq(current_room, 8)
+    expect_eq(checkpoint_room, 7)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "variables/rescue-beacon" {
+    bool transmitting = false
+    expect_eq(transmitting, false)
+
+    transmitting = true
+    expect_eq(transmitting, true)
+
+    transmitting = false
+    expect_eq(transmitting, false)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "variables/boss-title" {
+    string banner = "Danger"
+    string boss_name = "Iron Warden"
+    expect_eq(banner, "Danger")
+
+    banner = boss_name
+    expect_eq(banner, "Iron Warden")
+    expect_eq(boss_name, "Iron Warden")
+}
+
+
+// //-----------------------------------------------------------------------------
+// @test "variables/invalid-flag" {
+//     bool paused = false
+//     paused = "Paused"  // Expected compile-time error: a bool cannot hold a string.
+// }
+
+
+//-----------------------------------------------------------------------------
+@test "variables/team-tickets" {
+    int allowance = 5
+    int red_tickets, blue_tickets = allowance, allowance
+    red_tickets = 4
+    expect_eq(red_tickets, 4)
+    expect_eq(blue_tickets, 5)
+}
+
+
+// //-----------------------------------------------------------------------------
+// @test "variables/missing-count" {
+//     int red_keys, blue_keys = 1  // Expected compile-time error: two names require two initializers.
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "variables/room-order" {
+//     int start_room, checkpoint_room = 7, start_room  // Expected compile-time error: start_room is unknown here.
+// }
+
+
+//-----------------------------------------------------------------------------
+@test "variables/swap-leaders" {
+    string first = "Nova"
+    string second = "Echo"
+    first, second = second, first
+    expect_eq(first, "Echo")
+    expect_eq(second, "Nova")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "variables/lost-leader" {
+    string first = "Nova"
+    string second = "Echo"
+    first = second
+    second = first
+    expect_eq(first, "Echo")
+    expect_eq(second, "Echo")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "variables/trail-step" {
+    int rider_tile = 8
+    int trail_tile = 7
+    rider_tile, trail_tile = 9, rider_tile
+    expect_eq(rider_tile, 9)
+    expect_eq(trail_tile, 8)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "variables/treasure" {
+    int coins = 40
+    coins += 10
+    expect_eq(coins, 50)
+    coins += 5
+    expect_eq(coins, 55)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "variables/dash-cost" {
+    int energy = 30
+    int dash_cost = 12
+    energy -= dash_cost
+    expect_eq(energy, 18)
+    expect_eq(dash_cost, 12)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "variables/combo-award" {
+    int pending_points = 20
+    pending_points *= 2
+    expect_eq(pending_points, 40)
+    pending_points *= 2
+    expect_eq(pending_points, 80)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "variables/round-limit" {
+    const int ROUND_LIMIT = 3
+    int round_number = 1
+
+    round_number = 2
+    expect_eq(round_number, 2)
+    expect_eq(ROUND_LIMIT, 3)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "variables/title-screen" {
+    const string TITLE = "Moon Rally"
+    string banner = TITLE
+
+    banner = "Race Complete"
+    expect_eq(banner, "Race Complete")
+    expect_eq(TITLE, "Moon Rally")
+
+    banner = TITLE
+    expect_eq(banner, "Moon Rally")
+}
+
+
+// //-----------------------------------------------------------------------------
+// @test "variables/constant-write" {
+//     const int STARTING_LIVES = 3
+//     STARTING_LIVES = 2  // Expected compile-time error: cannot assign to a constant.
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "variables/missing-constant-type" {
+//     const STAGE_BONUS = 500  // Expected compile-time error: a constant requires an explicit type.
+// }
+
+
+//-----------------------------------------------------------------------------
+@test "variables/respawn" {
+    const int STARTING_HEALTH = 100
+    int health = STARTING_HEALTH
+    expect_eq(health, 100)
+
+    health = 0
+    expect_eq(health, 0)
+
+    health = STARTING_HEALTH
+    expect_eq(health, STARTING_HEALTH)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "variables/timer-names" {
+    int duration_seconds = 30
+    int _remaining_seconds = duration_seconds
+    _remaining_seconds -= 1
+    expect_eq(duration_seconds, 30)
+    expect_eq(_remaining_seconds, 29)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "variables/gate-name" {
+    bool is_gate_open = false
+    expect_eq(is_gate_open, false)
+    is_gate_open = true
+    expect_eq(is_gate_open, true)
+}

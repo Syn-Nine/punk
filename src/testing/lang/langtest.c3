@@ -37,6 +37,7 @@ fn CaseSpec value_case(String name) {
 fn int run_lang_tests() {
     String math = "test/lang/math.punk";
     String basics = "test/lang/basics.punk";
+    String variables = "test/lang/variables.punk";
     
     // CaseSpec[*] cases = {
     //     // value_case("math/basic"),
@@ -51,28 +52,64 @@ fn int run_lang_tests() {
     //     return 1;
     // }
 
+    // CaseSpec[*] cases = {
+    //     // value_case("storage/global-read"),
+    //     // value_case("storage/unicode-strings"),
+    //     // value_case("storage/runtime-concat"),
+    //     // value_case("basics/checkpoint-tile"),
+    //     // value_case("basics/newlines"),
+    //     // value_case("basics/semicolon"),
+    //     value_case("basics/two-checks"),
+    //     // // value_case("basics/comma-error"),
+    //     // value_case("basics/time-units"),
+    //     // value_case("basics/stage-note"),
+    //     // value_case("basics/comment-end"),
+    //     // value_case("basics/block-note"),
+    //     // value_case("basics/old-setting"),
+    //     // // value_case("basics/unknown-score"),
+    //     // value_case("basics/equipment"),
+    //     value_case("basics/dialogue"),
+    //     // value_case("basics/bonus-threshold"),
+    //     // value_case("basics/jackpot"),
+    //     value_case("basics/duplicate-score"),
+    //     value_case("basics/spawn-position"),
+    // };
+
+    // if (catch err = execute_cases(basics, &cases)) {
+    //     return 1;
+    // }
+
+
     CaseSpec[*] cases = {
-        // value_case("storage/global-read"),
-        // value_case("storage/unicode-strings"),
-        value_case("storage/runtime-concat"),
-        // value_case("basics/checkpoint-tile"),
-        // value_case("basics/newlines"),
-        // value_case("basics/semicolon"),
-        // // value_case("basics/two-checks"),
-        // // value_case("basics/comma-error"),
-        // value_case("basics/time-units"),
-        // value_case("basics/stage-note"),
-        // value_case("basics/comment-end"),
-        // value_case("basics/block-note"),
-        // value_case("basics/old-setting"),
-        // // value_case("basics/unknown-score"),
-        // value_case("basics/equipment"),
-        // // value_case("basics/dialogue"),
-        // value_case("basics/bonus-threshold"),
-        // value_case("basics/jackpot"),
+        value_case("variables/checkpoint-room"),
+        // value_case("variables/quoted-count"),
+        // value_case("variables/unseen-room"),
+        value_case("variables/explicit-zero"),
+        value_case("variables/ticket-count"),
+        value_case("variables/health-after-hit"),
+        value_case("variables/checkpoint-history"),
+        value_case("variables/rescue-beacon"),
+        value_case("variables/boss-title"),
+        // value_case("variables/invalid-flag"),
+        value_case("variables/team-tickets"),
+        // value_case("variables/missing-count"),
+        // value_case("variables/room-order"),
+        value_case("variables/swap-leaders"),
+        value_case("variables/lost-leader"),
+        value_case("variables/trail-step"),
+        value_case("variables/treasure"),
+        value_case("variables/dash-cost"),
+        value_case("variables/combo-award"),
+        value_case("variables/round-limit"),
+        value_case("variables/title-screen"),
+        // value_case("variables/constant-write"),
+        // value_case("variables/missing-constant-type"),
+        value_case("variables/respawn"),
+        value_case("variables/timer-names"),
+        value_case("variables/gate-name"),
     };
 
-    if (catch err = execute_cases(basics, &cases)) {
+    if (catch err = execute_cases(variables, &cases)) {
         return 1;
     }
 

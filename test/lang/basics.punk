@@ -22,35 +22,13 @@
 }
 
 
-string game_title = "カラス⛩️"
 
-@test "storage/unicode-strings" {
-    string title = game_title
-    string copy = title
-    string empty
-
-    expect_eq(copy, "カラス⛩️")
-    expect_eq(empty, "")
+//-----------------------------------------------------------------------------
+@test "basics/two-checks" {
+    string pilot = "Nova"
+    string ship = "Comet"
+    expect_eq(pilot, "Nova"); expect_eq(ship, "Comet")
 }
-
-
-string prefix = "カラス"
-
-@test "storage/runtime-concat" {
-    string title = prefix + " 🐦"
-    string copy = title
-
-    expect_eq(copy, "カラス 🐦")
-    expect_eq("" + title, title)
-    expect_eq(prefix, "カラス")
-}
-
-// //-----------------------------------------------------------------------------
-// @test "basics/two-checks" {
-//     string pilot = "Nova"
-//     string ship = "Comet"
-//     expect_eq(pilot, "Nova"); expect_eq(ship, "Comet")
-// }
 
 
 //-----------------------------------------------------------------------------
@@ -118,11 +96,11 @@ string prefix = "カラス"
 }
 
 
-// //-----------------------------------------------------------------------------
-// @test "basics/dialogue" {
-//     string warning = "Don't open the gate!"
-//     expect_eq(warning, "Don't open the gate!")
-// }
+//-----------------------------------------------------------------------------
+@test "basics/dialogue" {
+    string warning = "Don't open the gate!"
+    expect_eq(warning, "Don't open the gate!")
+}
 
 
 //-----------------------------------------------------------------------------
@@ -139,3 +117,16 @@ string prefix = "カラス"
 }
 
 
+//-----------------------------------------------------------------------------
+@test "basics/duplicate-score" {
+    int score = 0
+    int score = 10
+}
+
+
+//-----------------------------------------------------------------------------
+@test "basics/spawn-position" {
+    int tile_x, tile_y = 12, 4
+    expect_eq(tile_x, 12)
+    expect_eq(tile_y, 4)
+}

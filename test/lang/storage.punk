@@ -28,3 +28,30 @@ float scale = 1
     print(scale)
     print(1.5 + 2.5)
 }
+
+
+
+string game_title = "カラス⛩️"
+
+//-----------------------------------------------------------------------------
+@test "storage/unicode-strings" {
+    string title = game_title
+    string copy = title
+    string empty
+
+    expect_eq(copy, "カラス⛩️")
+    expect_eq(empty, "")
+}
+
+
+string prefix = "カラス"
+
+//-----------------------------------------------------------------------------
+@test "storage/runtime-concat" {
+    string title = prefix + " 🐦"
+    string copy = title
+
+    expect_eq(copy, "カラス 🐦")
+    expect_eq("" + title, title)
+    expect_eq(prefix, "カラス")
+}
