@@ -46,8 +46,8 @@ struct ExprLiteral {
 
 struct ExprLogical {
     ExprId lhs;
-    ExprId rhs;
     Token op;
+    ExprId rhs;
 }
 
 struct ExprType {

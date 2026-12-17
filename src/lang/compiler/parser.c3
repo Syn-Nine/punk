@@ -473,7 +473,7 @@ fn StmtId? Parser.expr_stmt(Parser* p) {
 //-----------------------------------------------------------------------------
 fn ExprId? Parser.expression(Parser* p) {
     // io::printn("expression");
-    return p.addition()!;
+    return p.or()!;
 }
 
 
@@ -720,7 +720,7 @@ fn ExprId Parser.new_literal_expr(Parser* p, Token value) {
 fn ExprId Parser.new_logical_expr(Parser* p, SourceSpan span, ExprId lhs, Token op, ExprId rhs) {
     Expression expr = {
         .kind = LOGICAL,
-        .data = { .binary_expr = { lhs, op, rhs } },
+        .data = { .logical_expr = { lhs, op, rhs } },
         .span = span,
     };
     return p.push_expr(expr);
