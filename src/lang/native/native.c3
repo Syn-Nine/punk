@@ -133,7 +133,7 @@ fn VmValue native_expect_eq(Vm* vm, VmValue[]* args) {
             kind = FLOAT;
         default:
             vm.diagnostics.report_langtest_expect_eq_failed(vm.cursor_span);
-            break;
+            return {};
     }
 
     switch ((*args)[1].kind) {
@@ -146,7 +146,7 @@ fn VmValue native_expect_eq(Vm* vm, VmValue[]* args) {
             kind = FLOAT;
         default:
             vm.diagnostics.report_langtest_expect_eq_failed(vm.cursor_span);
-            break;
+            return {};
     }
     
     if (kind == INT) {

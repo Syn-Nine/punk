@@ -174,8 +174,8 @@ fn void? Vm.dispatch_global(Vm* self) {
     int ftn = self.image.func_lookup.get("__global")!;
     self.inst_ptr = self.image.functions[ftn].code_start;
     self.push_root_frame(ftn)!;
+    defer self.pop_root_frame();
     self.execute()!;
-    self.pop_root_frame();
 }
 
 
@@ -185,8 +185,8 @@ fn void? Vm.dispatch_if_defined(Vm* self, String name) {
     int ftn = self.image.func_lookup.get(name)!;
     self.inst_ptr = self.image.functions[ftn].code_start;
     self.push_root_frame(ftn)!;
+    defer self.pop_root_frame();
     self.execute()!;
-    self.pop_root_frame();
 }
 
 
@@ -197,8 +197,8 @@ fn void? Vm.dispatch_test(Vm* self, String name) {
     int ftn = self.image.func_lookup.get(name)!;
     self.inst_ptr = self.image.functions[ftn].code_start;
     self.push_root_frame(ftn)!;
+    defer self.pop_root_frame();
     self.execute()!;
-    self.pop_root_frame();
 }
 
 
