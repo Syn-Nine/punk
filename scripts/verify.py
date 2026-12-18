@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import math
 from pathlib import Path
 import re
 import shutil
@@ -789,6 +790,100 @@ def check_input_drawing_cli(executable, work, timeout):
 
 
 
+def check_math_cli(executable, work, timeout):
+    print("== math-cli ==", flush=True)
+
+    def run_game(path, ticks, options=(), draw=False, inspect=()):
+        command = [executable, "run", f"{path}.punk", "--headless", "--ticks", str(ticks), *options]
+        for name in inspect:
+            command.extend(("--inspect", name))
+        if draw:
+            command.append("--draw")
+        return subprocess.run(command, cwd=work, text=True, capture_output=True, timeout=timeout)
+
+    def require(condition, message):
+        if not condition:
+            raise ValueError(message)
+
+    def demo(name, ticks, *options, inspect):
+        result = run_game(f"examples/math/{name}", ticks, options, draw=True, inspect=inspect)
+        require(result.returncode == 0, f"{name}: {result.stderr}")
+        frame = json.loads(result.stdout)
+        require(frame["simulation_ticks"] == ticks, f"{name}: incorrect tick count")
+        require(any(command["op"] == "text" for command in frame["draw"]),
+                f"{name}: missing on-screen instructions")
+        return frame["state"], frame["draw"]
+
+    def close(actual, expected):
+        return math.isclose(actual, expected, rel_tol=0.0, abs_tol=0.0002)
+
+    try:
+        fields = ("heading", "tip_x", "tip_y")
+        down, commands = demo("orbit_dial", 18, "--input", "1:RIGHT:down", inspect=fields)
+        require(down["heading"] == 90 and close(down["tip_x"], 166) and close(down["tip_y"], 146)
+                and any(cmd["op"] == "line" and close(cmd["to"][1], 146) for cmd in commands),
+                f"90-degree orbit or rendered dial differed: {down}")
+        reverse, _ = demo("orbit_dial", 1, "--input", "1:LEFT:down", inspect=fields)
+        require(reverse["heading"] == 355 and reverse["tip_x"] > 166 and reverse["tip_y"] < 98,
+                f"counterclockwise wrap differed: {reverse}")
+        reset, _ = demo("orbit_dial", 8, "--input", "1:LEFT:down", "--input", "7:LEFT:up",
+                        "--input", "8:START:down", inspect=fields)
+        require(reset == {"heading": 0, "tip_x": 214, "tip_y": 98}, f"orbit reset differed: {reset}")
+
+        fields = ("elapsed_ticks", "linear_x", "cubic_x", "quintic_x")
+        for ticks, elapsed, positions in [
+            (15, 15, (109, 89.875, 79.1171875)),
+            (30, 30, (160, 160, 160)),
+            (90, 60, (262, 262, 262)),
+        ]:
+            easing, commands = demo("easing_race", ticks, "--input", "1:START:down", inspect=fields)
+            markers = [cmd["pos"][0] for cmd in commands if cmd["op"] == "circle"]
+            require(easing["elapsed_ticks"] == elapsed and len(markers) == 3 and all(
+                    close(easing[name], expected) and close(actual, expected)
+                    for name, actual, expected in zip(fields[1:], markers, positions)),
+                    f"easing at tick {ticks}: {easing}, render markers {markers}")
+
+        fields = ("x", "y", "target_x", "target_y", "distance")
+        diagonal, _ = demo("target_chase", 1, "--input", "1:RIGHT:down", "--input", "1:UP:down",
+                           inspect=fields)
+        require(diagonal["target_x"] == 99 and diagonal["target_y"] == 97
+                and close(diagonal["x"], 96 + math.sqrt(2)) and close(diagonal["y"], 100 - math.sqrt(2))
+                and close(diagonal["distance"], math.sqrt(18) - 2), f"diagonal pursuit differed: {diagonal}")
+        arrived, _ = demo("target_chase", 24, "--input", "1:RIGHT:down", "--input", "13:RIGHT:up",
+                          inspect=fields)
+        require(arrived == {"x": 132, "y": 100, "target_x": 132, "target_y": 100, "distance": 0},
+                f"arrival overshot or drifted at coincidence: {arrived}")
+        bounded, _ = demo("target_chase", 200, "--input", "1:RIGHT:down", "--input", "1:UP:down",
+                          inspect=fields)
+        require(bounded == {"x": 310, "y": 57, "target_x": 310, "target_y": 57, "distance": 0},
+                f"target or follower escaped the playfield: {bounded}")
+
+        for ticks, expected in ((60, 0.5), (120, 0.25)):
+            decay, commands = demo("signal_decay", ticks, inspect=("signal",))
+            bars = [cmd["size"][0] for cmd in commands if cmd["op"] == "rect"]
+            require(close(decay["signal"], expected) and len(bars) == 2 and close(bars[1], 240 * expected),
+                    f"half-life or meter width at tick {ticks}: {decay}, render widths {bars}")
+        recharged, _ = demo("signal_decay", 121, "--input", "121:START:down", inspect=("signal",))
+        require(close(recharged["signal"], 2 ** (-1 / 60)), f"signal did not recharge: {recharged}")
+
+        require(run_game("test/lang/math-games/update_domain_error", 2).returncode == 0,
+                "square-root fault occurred before the invalid update")
+        require(run_game("test/lang/math-games/draw_domain_error", 1).returncode == 0,
+                "logarithm ran without a draw request")
+        for name, ticks, draw, diagnostic in (
+            ("update_domain_error", 3, False, "sqrt requires a nonnegative value."),
+            ("draw_domain_error", 1, True, "log requires a positive value."),
+        ):
+            failure = run_game(f"test/lang/math-games/{name}", ticks, draw=draw)
+            require(failure.returncode == 1 and not failure.stdout and diagnostic in failure.stderr,
+                    f"{name}: expected {diagnostic!r}, got exit {failure.returncode}: {failure.stderr}")
+    except (ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
+        print(f"Math CLI verification failed: {error}", file=sys.stderr)
+        return 1
+    print("Math CLI tests passed.")
+    return 0
+
+
 def check_game_paths_and_examples(executable, work, timeout):
     print("== game paths and examples ==", flush=True)
 
@@ -875,8 +970,9 @@ def main():
             symbols = run("test-symbols", [executable, "test-symbols"], work, options)
             headless = check_headless_cli(executable, work, options.timeout)
             input_drawing = check_input_drawing_cli(executable, work, options.timeout)
+            math_cli = check_math_cli(executable, work, options.timeout)
             paths = check_game_paths_and_examples(executable, work, options.timeout)
-            return language or symbols or headless or input_drawing or paths
+            return language or symbols or headless or input_drawing or math_cli or paths
         except (OSError, ValueError) as error:
             print(f"Headless verification failed: {error}", file=sys.stderr)
             return 1

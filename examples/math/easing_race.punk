@@ -1,0 +1,35 @@
+// Compare linear, cubic, and quintic interpolation over one second.
+// Controls: Press Enter or pad Start to replay the race.
+
+game "Easing Race"
+int elapsed_ticks = 60
+float linear_x = 262.0
+float cubic_x = 262.0
+float quintic_x = 262.0
+
+on pressed(:START) {
+    elapsed_ticks = 0
+}
+
+update {
+    elapsed_ticks = math::clamp(elapsed_ticks + 1, 0, 60)
+    float progress = elapsed_ticks / 60
+    linear_x = math::mix(58, 262, progress)
+    cubic_x = math::mix(58, 262, math::smoothstep(0, 1, progress))
+    quintic_x = math::mix(58, 262, math::smootherstep(0, 1, progress))
+}
+
+draw {
+    clear(INK)
+    text("EASING RACE", 160, 8, WHITE, align = :CENTER)
+    text("ENTER / START TO REPLAY", 160, 28, MINT, align = :CENTER)
+    text("LINEAR", 4, 62, WHITE)
+    text("CUBIC", 4, 98, WHITE)
+    text("QUINTIC", 4, 134, WHITE)
+    line([58, 78], [262, 78], DENIM)
+    line([58, 114], [262, 114], DENIM)
+    line([58, 150], [262, 150], DENIM)
+    circle([linear_x, 78], 5, WHITE)
+    circle([cubic_x, 114], 5, MINT)
+    circle([quintic_x, 150], 5, GOLD)
+}

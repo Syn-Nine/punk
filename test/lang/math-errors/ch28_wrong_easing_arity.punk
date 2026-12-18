@@ -1,0 +1,3 @@
+@test "math/ch28_wrong_easing_arity" {
+    math::smootherstep(0.25)
+}

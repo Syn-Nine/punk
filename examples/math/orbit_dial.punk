@@ -1,0 +1,30 @@
+// Convert degrees to radians and project a point onto a circular path.
+// Controls: Hold Left or Right to rotate. Press Enter to reset the dial.
+
+game "Orbit Dial"
+int heading = 0
+float tip_x = 214.0
+float tip_y = 98.0
+
+on pressed(:START) {
+    heading = 0
+}
+
+update {
+    auto axes = direction()
+    heading = (heading + axes[0] * 5 + 360) % 360
+    float radians = heading * pi / 180.0
+    tip_x = 166.0 + 48.0 * math::cos(radians)
+    tip_y = 98.0 + 48.0 * math::sin(radians)
+}
+
+draw {
+    clear(INK)
+    text("ORBIT DIAL", 160, 8, WHITE, align = :CENTER)
+    text("LEFT / RIGHT ROTATE, ENTER RESETS", 160, 26, MINT, align = :CENTER)
+    circle([166, 98], 49, DENIM)
+    circle([166, 98], 47, INK)
+    line([166, 98], [tip_x, tip_y], MINT)
+    circle([tip_x, tip_y], 3, WHITE)
+    text("DEGREES: " + (heading as string), 160, 152, WHITE, align = :CENTER)
+}

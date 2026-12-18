@@ -1,0 +1,26 @@
+// Show exponential decay with an explicit one-second half-life.
+// Controls: Press Enter or pad Start to recharge the signal.
+
+game "Signal Decay"
+float seconds = 0.0
+float signal = 1.0
+
+on pressed(:START) {
+    seconds = 0.0
+}
+
+update {
+    seconds = math::min(seconds + dt, 6.0)
+    signal = math::exp(-math::log(2.0) * seconds)
+}
+
+draw {
+    clear(INK)
+    text("SIGNAL DECAY", 160, 16, WHITE, align = :CENTER)
+    text("ENTER / START TO RECHARGE", 160, 38, MINT, align = :CENTER)
+    text("SIGNAL HALVES EVERY SECOND", 160, 64, WHITE, align = :CENTER)
+    rect([40, 98], [240, 16], DENIM)
+    rect([40, 98], [240.0 * signal, 16], MINT)
+    line([160, 94], [160, 118], WHITE)
+    text((math::round(100.0 * signal) as int as string) + "% REMAINING", 160, 136, WHITE, align = :CENTER)
+}

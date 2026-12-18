@@ -1,0 +1,38 @@
+// Use distance and normalized direction to pursue a target without overshooting.
+// Controls: Move the target with the arrow keys or D-pad.
+
+game "Target Chase"
+float x = 96.0
+float y = 100.0
+float target_x = 96.0
+float target_y = 100.0
+float distance = 0.0
+
+update {
+    int horizontal = (held(:RIGHT) ? 1 : 0) - (held(:LEFT) ? 1 : 0)
+    int vertical = (held(:DOWN) ? 1 : 0) - (held(:UP) ? 1 : 0)
+    target_x = math::clamp(target_x + horizontal * 3.0, 10.0, 310.0)
+    target_y = math::clamp(target_y + vertical * 3.0, 57.0, 153.0)
+    float dx = target_x - x
+    float dy = target_y - y
+    float remaining = math::sqrt(dx * dx + dy * dy)
+    if remaining <= 2.0 {
+        x = target_x
+        y = target_y
+    } else {
+        float fraction = 2.0 / remaining
+        x += dx * fraction
+        y += dy * fraction
+    }
+    distance = math::max(remaining - 2.0, 0.0)
+}
+
+draw {
+    clear(INK)
+    text("TARGET CHASE", 160, 8, WHITE, align = :CENTER)
+    text("ARROWS / D-PAD MOVE THE TARGET", 160, 26, MINT, align = :CENTER)
+    line([x, y], [target_x, target_y], CADET_BLUE)
+    circle([target_x, target_y], 7, RED)
+    circle([x, y], 4, WHITE)
+    text("GAP: " + (math::round(distance) as int as string) + " PX", 160, 158, WHITE, align = :CENTER)
+}

@@ -310,3 +310,498 @@ fn default_math_distance(int distance = -9, int magnitude = math::abs(x = distan
     var divisor = true
     math::div(divisor = divisor, dividend = 5)
 }
+
+
+// Chapter 28: Mathematics for Games
+@test "math/ch28_pi_alias" {
+    float a = pi
+    float b = pi
+    expect_eq(math::abs(a - 3.14159265) < 0.00001, true)
+    expect_eq(math::abs(a - b) < 0.000001, true)
+}
+
+@test "math/ch28_pi_circumference" {
+    float radius = 5.0
+    float perimeter = 2.0 * pi * radius
+    float half = perimeter / 2.0
+    expect_eq(math::abs(perimeter - 31.4159265) < 0.0001, true)
+    expect_eq(math::abs(half - 15.707963) < 0.0001, true)
+}
+
+@test "math/ch28_pi_turns" {
+    float quarter = pi / 2.0
+    float half = pi
+    float full = 2.0 * pi
+    expect_eq(math::abs(quarter * 4.0 - full) < 0.00001, true)
+    expect_eq(math::abs(half * 2.0 - full) < 0.00001, true)
+}
+
+@test "math/ch28_abs_separation" {
+    int a = 20
+    int b = 13
+    expect_eq(math::abs(a - b) as int, 7)
+    expect_eq(math::abs(b - a) as int, 7)
+    expect_eq(math::abs(a - a) as int, 0)
+}
+
+@test "math/ch28_sign_direction" {
+    expect_eq(math::sgn(-12) as int, -1)
+    expect_eq(math::sgn(0) as int, 0)
+    expect_eq(math::sgn(9) as int, 1)
+}
+
+fn can_snap(float position, float target) -> bool {
+    return math::abs(position - target) < 0.25
+}
+
+@test "math/ch28_abs_snap" {
+    expect_eq(can_snap(9.875, 10.0), true)
+    expect_eq(can_snap(10.125, 10.0), true)
+    expect_eq(can_snap(10.25, 10.0), false)
+}
+
+@test "math/ch28_round_floor_ceil_cast" {
+    expect_eq(math::floor(-1.25) as int, -2)
+    expect_eq(math::ceil(-1.25) as int, -1)
+    expect_eq((-1.25) as int, -1)
+    expect_eq(math::floor(1.25) as int, 1)
+    expect_eq(math::ceil(1.25) as int, 2)
+    expect_eq(1.25 as int, 1)
+}
+
+@test "math/ch28_round_nearest" {
+    expect_eq(math::round(3.25) as int, 3)
+    expect_eq(math::round(3.75) as int, 4)
+    expect_eq(math::round(-3.75) as int, -4)
+}
+
+fn tile_at(float position) -> int {
+    return math::floor(position / 8.0) as int
+}
+
+@test "math/ch28_round_tile" {
+    expect_eq(tile_at(15.5), 1)
+    expect_eq(tile_at(16.0), 2)
+    expect_eq(tile_at(-0.5), -1)
+}
+
+@test "math/ch28_round_fraction" {
+    expect_eq(math::fract(2.75) as float, 0.75)
+    expect_eq(math::fract(3.0) as float, 0.0)
+    expect_eq(math::fract(-0.25) as float, 0.75)
+}
+
+@test "math/ch28_min_damage" {
+    expect_eq(math::min(12, 20) as int, 12)
+    expect_eq(math::min(30, 20) as int, 20)
+    expect_eq(math::min(8, 0) as int, 0)
+}
+
+fn remaining_time(float remaining, float step) -> float {
+    return math::max(0.0, remaining - step)
+}
+
+@test "math/ch28_max_countdown" {
+    expect_eq(remaining_time(1.0, 0.25), 0.75)
+    expect_eq(remaining_time(0.125, 0.25), 0.0)
+    expect_eq(remaining_time(0.0, 0.25), 0.0)
+}
+
+fn ordered_bounds(int a, int b) -> list<int> {
+    return [math::min(a, b) as int, math::max(a, b) as int]
+}
+
+@test "math/ch28_min_max_interval" {
+    expect_eq(ordered_bounds(20, 5), [5, 20])
+    expect_eq(ordered_bounds(5, 20), [5, 20])
+    expect_eq(ordered_bounds(7, 7), [7, 7])
+}
+
+@test "math/ch28_clamp_health" {
+    expect_eq(math::clamp(-15, 0, 100) as int, 0)
+    expect_eq(math::clamp(135, 0, 100) as int, 100)
+    expect_eq(math::clamp(45, 0, 100) as int, 45)
+    expect_eq(math::clamp(0, 0, 100) as int, 0)
+    expect_eq(math::clamp(100, 0, 100) as int, 100)
+}
+
+fn constrain_x(float proposed) -> float {
+    return math::clamp(proposed, 0.0, 312.0)
+}
+
+@test "math/ch28_clamp_screen_extent" {
+    expect_eq(constrain_x(-2.0), 0.0)
+    expect_eq(constrain_x(87.5), 87.5)
+    expect_eq(constrain_x(319.0), 312.0)
+}
+
+fn clamp_between(int value, int a, int b) -> int {
+    int low = math::min(a, b) as int
+    int high = math::max(a, b) as int
+    return math::clamp(value, low, high) as int
+}
+
+@test "math/ch28_clamp_ordered" {
+    expect_eq(clamp_between(9, 8, 2), 8)
+    expect_eq(clamp_between(9, 2, 8), 8)
+    expect_eq(clamp_between(9, 5, 5), 5)
+}
+
+@test "math/ch28_power_grouping" {
+    expect_eq((2 ^ 3 ^ 2) as int, 512)
+    expect_eq(((2 ^ 3) ^ 2) as int, 64)
+    expect_eq((-2 ^ 2) as int, -4)
+    expect_eq(((-2) ^ 2) as int, 4)
+}
+
+@test "math/ch28_power_upgrade" {
+    expect_eq(math::pow(2.0, 0.0) as float, 1.0)
+    expect_eq(math::pow(2.0, 1.0) as float, 2.0)
+    expect_eq(math::abs(math::pow(2.0, 3.0) - 8.0) < 0.00001, true)
+}
+
+@test "math/ch28_sqrt_length" {
+    expect_eq(math::sqrt(25.0) as float, 5.0)
+    expect_eq(math::sqrt(0.0) as float, 0.0)
+    float root = math::sqrt(2.0)
+    expect_eq(math::abs(root * root - 2.0) < 0.00001, true)
+}
+
+fn safe_magnitude(float squared) -> float {
+    if squared < 0.0 {
+        return 0.0
+    }
+    return math::sqrt(squared)
+}
+
+@test "math/ch28_sqrt_domain_guard" {
+    expect_eq(safe_magnitude(9.0), 3.0)
+    expect_eq(safe_magnitude(0.0), 0.0)
+    expect_eq(safe_magnitude(-1.0), 0.0)
+}
+
+@test "math/ch28_log10_scale" {
+    expect_eq(math::abs(math::log10(1.0) - 0.0) < 0.00001, true)
+    expect_eq(math::abs(math::log10(10.0) - 1.0) < 0.00001, true)
+    expect_eq(math::abs(math::log10(100.0) - 2.0) < 0.00001, true)
+    expect_eq(math::abs(math::log10(1000.0) - 3.0) < 0.00001, true)
+}
+
+@test "math/ch28_log_exp_inverse" {
+    expect_eq(math::abs(math::exp(0.0) - 1.0) < 0.00001, true)
+    expect_eq(math::abs(math::log(1.0)) < 0.00001, true)
+    float x = 0.75
+    expect_eq(math::abs(math::log(math::exp(x)) - x) < 0.00001, true)
+}
+
+fn decay(float initial, float seconds, float half_life) -> float {
+    return initial * math::exp(-math::log(2.0) * seconds / half_life)
+}
+
+@test "math/ch28_log_decay" {
+    expect_eq(math::abs(decay(1.0, 0.0, 1.0) - 1.0) < 0.00001, true)
+    expect_eq(math::abs(decay(1.0, 1.0, 1.0) - 0.5) < 0.00001, true)
+    expect_eq(math::abs(decay(1.0, 2.0, 1.0) - 0.25) < 0.00001, true)
+}
+
+fn log_input_valid(float value) -> bool {
+    return value > 0.0
+}
+
+@test "math/ch28_log_domain_policy" {
+    expect_eq(log_input_valid(-1.0), false)
+    expect_eq(log_input_valid(0.0), false)
+    expect_eq(log_input_valid(1.0), true)
+}
+
+@test "math/ch28_trig_cardinal" {
+    float quarter = pi / 2.0
+    expect_eq(math::abs(math::cos(0.0) - 1.0) < 0.00001, true)
+    expect_eq(math::abs(math::sin(0.0)) < 0.00001, true)
+    expect_eq(math::abs(math::cos(quarter)) < 0.00001, true)
+    expect_eq(math::abs(math::sin(quarter) - 1.0) < 0.00001, true)
+}
+
+fn orbit_at(float angle) -> list<float> {
+    return [100.0 + 10.0 * math::cos(angle), 60.0 + 10.0 * math::sin(angle)]
+}
+
+@test "math/ch28_trig_orbit" {
+    auto right = orbit_at(0.0)
+    auto down = orbit_at(pi / 2.0)
+    expect_eq(math::abs(right[0] - 110.0) < 0.0001, true)
+    expect_eq(math::abs(right[1] - 60.0) < 0.0001, true)
+    expect_eq(math::abs(down[0] - 100.0) < 0.0001, true)
+    expect_eq(math::abs(down[1] - 70.0) < 0.0001, true)
+}
+
+@test "math/ch28_trig_tangent" {
+    float angle = pi / 4.0
+    float slope = math::tan(angle)
+    expect_eq(math::abs(slope - 1.0) < 0.00001, true)
+    expect_eq(math::abs(slope - math::sin(angle) / math::cos(angle)) < 0.00001, true)
+}
+
+@test "math/ch28_trig_inverse" {
+    expect_eq(math::abs(math::asin(0.5) - pi / 6.0) < 0.00001, true)
+    expect_eq(math::abs(math::acos(0.0) - pi / 2.0) < 0.00001, true)
+    expect_eq(math::abs(math::atan(1.0) - pi / 4.0) < 0.00001, true)
+}
+
+@test "math/ch28_trig_atan2_order" {
+    expect_eq(math::abs(math::atan2(1.0, 0.0) - pi / 2.0) < 0.00001, true)
+    expect_eq(math::abs(math::atan2(1.0, -1.0) - 3.0 * pi / 4.0) < 0.00001, true)
+    expect_eq(math::abs(math::atan2(-1.0, 1.0) + pi / 4.0) < 0.00001, true)
+}
+
+@test "math/ch28_angles_conversion" {
+    expect_eq(math::abs(math::deg2rad(90.0) - pi / 2.0) < 0.00001, true)
+    expect_eq(math::abs(math::deg2rad(180.0) - pi) < 0.00001, true)
+    expect_eq(math::abs(math::deg2rad(-90.0) + pi / 2.0) < 0.00001, true)
+    expect_eq(math::abs(math::rad2deg(pi / 2.0) - 90.0) < 0.0001, true)
+}
+
+@test "math/ch28_angles_round_trip" {
+    float configured = 135.0
+    float radians = math::deg2rad(configured)
+    float displayed = math::rad2deg(radians)
+    expect_eq(math::abs(displayed - 135.0) < 0.0001, true)
+    expect_eq(configured, 135.0)
+}
+
+fn wrap_degrees(int heading) -> int {
+    int result = heading % 360
+    if result < 0 {
+        result += 360
+    }
+    return result
+}
+
+@test "math/ch28_angles_wrap" {
+    expect_eq(wrap_degrees(370), 10)
+    expect_eq(wrap_degrees(-10), 350)
+    expect_eq(wrap_degrees(360), 0)
+    expect_eq(wrap_degrees(-360), 0)
+}
+
+@test "math/ch28_mix_position" {
+    expect_eq(math::mix(20.0, 100.0, 0.0) as float, 20.0)
+    expect_eq(math::mix(20.0, 100.0, 0.25) as float, 40.0)
+    expect_eq(math::mix(20.0, 100.0, 0.5) as float, 60.0)
+    expect_eq(math::mix(20.0, 100.0, 1.0) as float, 100.0)
+}
+
+@test "math/ch28_mix_decreasing" {
+    expect_eq(math::mix(1.0, 0.0, 0.25) as float, 0.75)
+    expect_eq(math::mix(1.0, 0.0, 0.75) as float, 0.25)
+}
+
+fn transition_position(float elapsed) -> float {
+    float t = math::clamp(elapsed / 2.0, 0.0, 1.0)
+    return math::mix(0.0, 100.0, t)
+}
+
+@test "math/ch28_mix_time_progress" {
+    expect_eq(transition_position(0.0), 0.0)
+    expect_eq(transition_position(0.5), 25.0)
+    expect_eq(transition_position(2.0), 100.0)
+    expect_eq(transition_position(3.0), 100.0)
+}
+
+@test "math/ch28_mix_repeated" {
+    float position = 0.0
+    position = math::mix(position, 8.0, 0.5)
+    expect_eq(position, 4.0)
+    position = math::mix(position, 8.0, 0.5)
+    expect_eq(position, 6.0)
+    position = math::mix(position, 8.0, 0.5)
+    expect_eq(position, 7.0)
+}
+
+fn ease_cubic(float progress) -> float {
+    float t = math::clamp(progress, 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+}
+
+@test "math/ch28_smooth_cubic" {
+    expect_eq(ease_cubic(0.0), 0.0)
+    expect_eq(ease_cubic(0.25), 0.15625)
+    expect_eq(ease_cubic(0.5), 0.5)
+    expect_eq(ease_cubic(1.0), 1.0)
+    expect_eq(ease_cubic(-1.0), 0.0)
+}
+
+fn ease_quintic(float progress) -> float {
+    float t = math::clamp(progress, 0.0, 1.0)
+    return t * t * t * (t * (6.0 * t - 15.0) + 10.0)
+}
+
+@test "math/ch28_smooth_quintic" {
+    expect_eq(ease_quintic(0.0), 0.0)
+    expect_eq(math::abs(ease_quintic(0.25) - 0.103515625) < 0.00001, true)
+    expect_eq(ease_quintic(0.5), 0.5)
+    expect_eq(ease_quintic(1.0), 1.0)
+}
+
+@test "math/ch28_smooth_library" {
+    expect_eq(math::abs(math::smoothstep(0.0, 1.0, 0.25) - 0.15625) < 0.00001, true)
+    expect_eq(math::abs(math::smootherstep(0.0, 1.0, 0.25) - 0.103515625) < 0.00001, true)
+    expect_eq(math::abs(math::smoothstep(0.0, 1.0, 0.5) - 0.5) < 0.00001, true)
+}
+
+fn eased_panel(float progress) -> float {
+    float t = math::clamp(progress, 0.0, 1.0)
+    float eased = t * t * (3.0 - 2.0 * t)
+    return math::mix(0.0, 100.0, eased)
+}
+
+@test "math/ch28_smooth_animation" {
+    expect_eq(math::abs(eased_panel(0.25) - 15.625) < 0.0001, true)
+    expect_eq(eased_panel(0.5), 50.0)
+    expect_eq(eased_panel(1.0), 100.0)
+}
+
+fn distance2d(float ax, float ay, float bx, float by) -> float {
+    float dx = bx - ax
+    float dy = by - ay
+    return math::sqrt(dx * dx + dy * dy)
+}
+
+@test "math/ch28_distance_euclidean" {
+    expect_eq(distance2d(10.0, 20.0, 13.0, 24.0), 5.0)
+    expect_eq(distance2d(13.0, 24.0, 10.0, 20.0), 5.0)
+    expect_eq(distance2d(10.0, 20.0, 10.0, 20.0), 0.0)
+}
+
+fn within_radius(float dx, float dy, float radius) -> bool {
+    return radius >= 0.0 && dx * dx + dy * dy <= radius * radius
+}
+
+@test "math/ch28_distance_radius_squared" {
+    expect_eq(within_radius(3.0, 4.0, 5.0), true)
+    expect_eq(within_radius(4.0, 4.0, 5.0), false)
+    expect_eq(within_radius(0.0, 0.0, 5.0), true)
+}
+
+fn manhattan(int ax, int ay, int bx, int by) -> int {
+    return (math::abs(bx - ax) as int) + (math::abs(by - ay) as int)
+}
+
+@test "math/ch28_distance_manhattan" {
+    expect_eq(manhattan(0, 0, 3, 4), 7)
+    expect_eq(manhattan(3, 4, 0, 0), 7)
+    expect_eq(manhattan(2, 2, 2, 2), 0)
+}
+
+fn unit_direction(float dx, float dy) -> list<float> {
+    float length = math::sqrt(dx * dx + dy * dy)
+    if length == 0.0 {
+        return [0.0, 0.0]
+    }
+    return [dx / length, dy / length]
+}
+
+@test "math/ch28_distance_normalize" {
+    auto direction = unit_direction(3.0, 4.0)
+    expect_eq(math::abs(direction[0] - 0.6) < 0.00001, true)
+    expect_eq(math::abs(direction[1] - 0.8) < 0.00001, true)
+    expect_eq(math::abs(direction[0] * direction[0] + direction[1] * direction[1] - 1.0) < 0.00001, true)
+    expect_eq(unit_direction(0.0, 0.0), [0.0, 0.0])
+}
+
+fn toward(float x, float y, float tx, float ty, float budget) -> list<float> {
+    float dx = tx - x
+    float dy = ty - y
+    float distance = math::sqrt(dx * dx + dy * dy)
+    if distance <= budget || distance == 0.0 {
+        return [tx, ty]
+    }
+    float fraction = budget / distance
+    return [x + dx * fraction, y + dy * fraction]
+}
+
+@test "math/ch28_distance_move_toward" {
+    auto next = toward(0.0, 0.0, 3.0, 4.0, 2.0)
+    expect_eq(math::abs(next[0] - 1.2) < 0.00001, true)
+    expect_eq(math::abs(next[1] - 1.6) < 0.00001, true)
+    expect_eq(toward(0.0, 0.0, 3.0, 4.0, 6.0), [3.0, 4.0])
+    expect_eq(toward(3.0, 4.0, 3.0, 4.0, 2.0), [3.0, 4.0])
+}
+
+// Chapter 28 interactions and numerical boundaries
+const float ch28_full_turn = 2.0 * pi
+
+@test "math/ch28_qualified_pi_in_constants_and_ternary" {
+    float half_turn = false?1.0:pi
+    expect_eq(half_turn, pi)
+    expect_eq(typeof(pi) == float, true)
+    expect_eq(math::abs(math::rad2deg(ch28_full_turn) - 360.0) < 0.0001, true)
+}
+
+@test "math/ch28_mix_preserves_finite_endpoints" {
+    float large = 3.0 * (10.0 ^ 38)
+    expect_eq(math::mix(large, 1.0, 0.0) == large, true)
+    expect_eq(math::mix(large, 1.0, 1.0), 1.0)
+    expect_eq(math::mix(-large, large, 0.5), 0.0)
+    expect_eq(math::mix(large, -large, 0.25) / large, 0.5)
+}
+
+@test "math/ch28_easing_across_wide_finite_interval" {
+    float large = 3.0 * (10.0 ^ 38)
+    expect_eq(math::smoothstep(-large, large, 0.0), 0.5)
+    expect_eq(math::smootherstep(-large, large, 0.0), 0.5)
+    expect_eq(math::smootherstep(-large, large, large), 1.0)
+}
+
+@test "math/ch28_easing_symmetry_and_extrapolation" {
+    float entry = math::smootherstep(x = 12.0, high = 16.0, low = 10.0)
+    float exit = math::smootherstep(x = 14.0, high = 16.0, low = 10.0)
+    expect_eq(math::abs(entry + exit - 1.0) < 0.00001, true)
+    expect_eq(math::smoothstep(10, 16, 9), 0.0)
+    expect_eq(math::smoothstep(10, 16, 17), 1.0)
+    expect_eq(math::mix(10, 16, -0.5), 7.0)
+    expect_eq(math::mix(10, 16, 1.5), 19.0)
+}
+
+@test "math/ch28_wrap_project_and_recover_heading" {
+    float radians = math::fract(-0.375) * ch28_full_turn
+    float x = 30.0 * math::cos(radians)
+    float y = 30.0 * math::sin(radians)
+    expect_eq(x < 0.0 && y < 0.0, true)
+    expect_eq(math::abs(math::sqrt(x * x + y * y) - 30.0) < 0.0001, true)
+    float degrees = math::rad2deg(math::atan2(y = y, x = x))
+    expect_eq(math::abs(degrees + 135.0) < 0.0001, true)
+}
+
+@test "math/ch28_eased_normalized_motion_stops_at_target" {
+    list<float> position = [0.0, 0.0]
+    for tick in 1..=5 {
+        float budget = math::mix(1.0, 2.0, math::smoothstep(0, 4, tick))
+        list<float> next = toward(position[0], position[1], 3.0, 4.0, budget)
+        expect_eq(distance2d(next[0], next[1], 3.0, 4.0) <= distance2d(position[0], position[1], 3.0, 4.0), true)
+        position = next
+    }
+    expect_eq(position, [3.0, 4.0])
+}
+
+@test "math/ch28_rounding_signed_ties_and_wrap" {
+    expect_eq(math::round(-2.5), -3.0)
+    expect_eq(math::round(2.5), 3.0)
+    expect_eq(math::abs(math::fract(-2.125) - 0.875) < 0.00001, true)
+    expect_eq(math::div(-17, 8), -2)
+    expect_eq(math::floor(-17.0 / 8.0), -3.0)
+}
+
+@test "math/ch28_log_zero_in_decay_chain" {
+    float zero = 0.0
+    math::exp(math::log(zero))
+}
+
+@test "math/ch28_quintic_degenerate_interval" {
+    float edge = math::min(5, 5)
+    math::smootherstep(low = edge, high = edge, x = 5)
+}
+
+@test "math/ch28_exponential_result_cannot_narrow" {
+    int score = math::exp(100.0) as int
+}

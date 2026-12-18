@@ -101,9 +101,36 @@ static void verify_alpha_and_circle(SDL_Surface *surface) {
     if (!sprite) fail("sprite alpha probe requires a visible frame");
 }
 
+static void verify_math_demo(SDL_Surface *surface, const char *mode) {
+    const Uint32 white = 0xffffff, mint = 0x8ed8ad;
+    bool instructions = false;
+    for (int y = 24; y < 57; y++) {
+        for (int x = 16; x < 304; x++) {
+            if (pixel(surface, x, y) == mint) instructions = true;
+        }
+    }
+    if (!instructions) fail("math demo did not render its control instructions");
+
+    if (!strcmp(mode, "math-orbit")) {
+        expect_pixel(surface, 213, 97, white);
+    } else if (!strcmp(mode, "math-easing")) {
+        expect_pixel(surface, 261, 77, white);
+        expect_pixel(surface, 261, 113, mint);
+        expect_pixel(surface, 261, 149, 0xf5cf5a);
+    } else if (!strcmp(mode, "math-chase")) {
+        expect_pixel(surface, 95, 99, white);
+        expect_pixel(surface, 90, 99, 0xe85454);
+    } else if (!strcmp(mode, "math-decay")) {
+        expect_pixel(surface, 46, 104, mint);
+        expect_pixel(surface, 160, 104, white);
+    }
+}
+
 static void verify_frame(SDL_Surface *surface, const char *mode) {
     const Uint32 red = 0xe85454;
-    if (!strcmp(mode, "hazards")) {
+    if (!strncmp(mode, "math-", 5)) {
+        verify_math_demo(surface, mode);
+    } else if (!strcmp(mode, "hazards")) {
         for (int x = 16; x <= 64; x += 24) {
             expect_pixel(surface, x, 32, red);
             expect_pixel(surface, x + 5, 37, red);

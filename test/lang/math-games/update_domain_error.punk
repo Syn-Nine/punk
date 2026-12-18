@@ -1,0 +1,8 @@
+game "Math Update Error"
+int updates = 0
+float energy = 2.0
+
+update {
+    updates += 1
+    energy = math::sqrt(2.0 - updates)
+}

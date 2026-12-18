@@ -39,8 +39,6 @@ The final JSON snapshot includes each requested global once. Objects with intege
 Example demos can be run from the repository root after building the desktop binary with SDL3. For example:
 
 ```sh
-build/punk run examples/input/directional_movement.punk
-build/punk run examples/input/pointer_and_pad.punk
 build/punk run examples/drawing/primitive_gallery.punk
 build/punk run examples/drawing/layered_rectangles.punk
 build/punk run examples/drawing/sprite_walk.punk

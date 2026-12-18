@@ -24,6 +24,10 @@ def main():
         "alpha_and_circle_smoke": "alpha-and-circle",
         "sprite_atlas_rows_smoke": "atlas-rows",
         "mirrored_sprite_smoke": "mirror",
+        "orbit_dial": "math-orbit",
+        "easing_race": "math-easing",
+        "target_chase": "math-chase",
+        "signal_decay": "math-decay",
     }
     with tempfile.TemporaryDirectory(prefix="punk-desktop-test-") as temporary:
         probe = Path(temporary) / "probe.so"

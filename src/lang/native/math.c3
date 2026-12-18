@@ -212,7 +212,9 @@ fn VmValue native_mix(Vm* vm, VmValue[]* args) {
     float a = (*args)[0].data.fval;
     float b = (*args)[1].data.fval;
     float ratio = (*args)[2].data.fval;
-    return math_float(a + (b - a) * ratio);
+    if (ratio == 0.0f) return math_float(a);
+    if (ratio == 1.0f) return math_float(b);
+    return math_float((float)((double)a + ((double)b - a) * ratio));
 }
 
 fn VmValue native_smoothstep(Vm* vm, VmValue[]* args) {
@@ -220,9 +222,8 @@ fn VmValue native_smoothstep(Vm* vm, VmValue[]* args) {
     float hi = (*args)[1].data.fval;
     float x = (*args)[2].data.fval;
     if (lo >= hi) return math_error(vm, "smoothstep requires increasing bounds.");
-    float t = (x - lo) / (hi - lo);
-    t = min(max(t, 0.0f), 1.0f);
-    return math_float(t * t * (3.0f - 2.0f * t));
+    double t = min(max(((double)x - lo) / ((double)hi - lo), 0.0), 1.0);
+    return math_float((float)(t * t * (3.0 - 2.0 * t)));
 }
 
 fn VmValue native_smootherstep(Vm* vm, VmValue[]* args) {
@@ -230,9 +231,8 @@ fn VmValue native_smootherstep(Vm* vm, VmValue[]* args) {
     float hi = (*args)[1].data.fval;
     float x = (*args)[2].data.fval;
     if (lo >= hi) return math_error(vm, "smootherstep requires increasing bounds.");
-    float t = (x - lo) / (hi - lo);
-    t = min(max(t, 0.0f), 1.0f);
-    return math_float(t * t * t * (t * (6.0f * t - 15.0f) + 10.0f));
+    double t = min(max(((double)x - lo) / ((double)hi - lo), 0.0), 1.0);
+    return math_float((float)(t * t * t * (t * (6.0 * t - 15.0) + 10.0)));
 }
 
 fn VmValue native_clamp(Vm* vm, VmValue[]* args) {

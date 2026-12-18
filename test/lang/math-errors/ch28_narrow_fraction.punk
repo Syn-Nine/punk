@@ -1,0 +1,3 @@
+@test "math/ch28_narrow_fraction" {
+    int points = 7 / 2
+}
