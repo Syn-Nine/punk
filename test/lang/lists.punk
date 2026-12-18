@@ -426,3 +426,17 @@
     routes[0][0] = 9
     expect_eq(routes, [[9], [7]])
 }
+
+//-----------------------------------------------------------------------------
+@test "lists/predicate-before-push" {
+    list<bool> flags = []
+    flags.push(flags.is_empty())
+    flags.push(flags.contains(true))
+    flags.push(flags.is_empty())
+    expect_eq(flags, [true, true, false])
+
+    list<bool> snapshot = flags
+    flags.push(flags.contains(false))
+    expect_eq(snapshot, [true, true, false])
+    expect_eq(flags, [true, true, false, true])
+}

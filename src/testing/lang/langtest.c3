@@ -355,6 +355,7 @@ fn int run_lang_tests() {
         value_case("lists/mixed-numeric-comparison"),
         value_case("lists/read-before-push"),
         value_case("lists/index-read-before-push"),
+        value_case("lists/predicate-before-push"),
 
         runtime_error_case("lists/past-end", "list index is out of bounds."),
         runtime_error_case("lists/negative-index", "negative list index."),

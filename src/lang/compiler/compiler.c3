@@ -529,12 +529,20 @@ fn int? Compiler.codegen_list_literal(Compiler* self, SourceSpan span, TypeId ty
 
 //-----------------------------------------------------------------------------
 fn int? Compiler.codegen_list_method(Compiler* self, SourceSpan span, ExprListMethod expr) {
+    IrBuilder* b = &self.ir_builder;
+    int first_temp = b.get_fp().next_addr();
     int receiver = self.expr_codegen(expr.receiver)!;
+    IrInst inst = { .span = span, .src1 = receiver };
     if (expr.name.text == "is_empty") {
-        return self.ir_builder.emit_value(BOOL, { .op = LIST_IS_EMPTY, .span = span, .src1 = receiver });
+        inst.op = LIST_IS_EMPTY;
+    } else {
+        inst.op = LIST_CONTAINS;
+        inst.src2 = self.expr_codegen(expr.args[0])!;
     }
-    int needle = self.expr_codegen(expr.args[0])!;
-    return self.ir_builder.emit_value(BOOL, { .op = LIST_CONTAINS, .span = span, .src1 = receiver, .src2 = needle });
+
+    int result = b.emit_value(BOOL, inst);
+    b.release_temps(span, first_temp, result);
+    return result;
 }
 
 
