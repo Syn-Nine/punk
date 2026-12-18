@@ -240,20 +240,20 @@
 
 // compile time error tests
 
-// //-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
 // @test "strings/mixed-concatenation" {
 //     int score = 120
 //     string label = "Score " + score  // Expected compile-time error: concatenation requires two strings.
 // }
 
 
-// //-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
 // @test "strings/constant-character-write" {
 //     const string TITLE = "Moon Rally"
 //     TITLE[0] = "S"  // Expected compile-time error: cannot modify a constant string.
 // }
 
-// //-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
 // @test "strings/invalid-numeric-cast" {
 //     string entered = "120"
 //     int score = entered as int  // Expected compile-time error: numeric parsing is not supported by string casts.
@@ -261,9 +261,9 @@
 
 
 
-// // runtime error test
+// runtime error test
 
-// //-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
 // @test "strings/index-past-end" {
 //     string name = "NOVA"
 //     int index = 3

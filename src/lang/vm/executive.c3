@@ -43,6 +43,53 @@ fn void? Vm.execute(Vm* vm) {
                 dst.replace_value({ .kind = FLOAT, .data = { .fval = value } });
             
             //---------------------------------------------
+            case CAST_FLOAT_TO_INT:
+                VmValue* dst = vm.reg(inst.dst)!;
+                VmValue* src = vm.reg(inst.src1)!;
+                int? value = checked_float_to_int(src.data.fval);
+                if (catch err = value) {
+                    vm.diagnostics.report_vm_float_to_int_out_of_range(inst.span);
+                    return VM_ERROR~;
+                }
+                dst.replace_value({ .kind = INT, .data.ival = value });
+
+            //---------------------------------------------
+            case CAST_TO_STRING:
+                VmValue* dst = vm.reg(inst.dst)!;
+                VmValue* src = vm.reg(inst.src1)!;
+                String text;
+                bool owns_text = src.kind != BOOL;
+                switch (src.kind) {
+                    case INT: text = string::format(mem, "%d", src.data.ival);
+                    case FLOAT: text = string::format(mem, "%.9g", src.data.fval);
+                    case BOOL: text = src.data.bval ? "true" : "false";
+                    default:
+                        vm.diagnostics.report_vm_cannot_convert_value_to_string(inst.span);
+                        return VM_ERROR~;
+                }
+                defer if (owns_text) free(text.ptr);
+                VmValue value = vm.build_string(inst.span, { text })!;
+                dst.replace_value(value);
+
+            //---------------------------------------------
+            case STRING_INDEX:
+                VmValue* dst = vm.reg(inst.dst)!;
+                VmValue* src = vm.reg(inst.src1)!;
+                VmValue* index = vm.reg(inst.src2)!;
+                String selected = vm.string_scalar_at(inst.span, src.data.sval.text, index.data.ival)!;
+                VmValue value = vm.build_string(inst.span, { selected })!;
+                dst.replace_value(value);
+
+            //---------------------------------------------
+            case STRING_REPLACE:
+                VmValue* dst = vm.reg(inst.dst)!;
+                VmValue* src = vm.reg(inst.src1)!;
+                VmValue* index = vm.reg(inst.src2)!;
+                VmValue* replacement = vm.reg(inst.src3)!;
+                VmValue value = vm.replace_string_scalar(inst.span, src.data.sval.text, index.data.ival, replacement.data.sval.text)!;
+                dst.replace_value(value);
+
+            //---------------------------------------------
             case LOAD_GLOBAL:
                 VmValue* src = vm.global_at(inst.src1)!;
                 VmValue* dst = vm.reg(inst.dst)!;

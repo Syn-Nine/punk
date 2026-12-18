@@ -90,6 +90,7 @@ fn void? Resolver.resolve_stmt(Resolver* self, StmtId idx) {
         case IF: self.resolve_stmt_if(&stmt.data.if_stmt)!;
         case CALL: self.resolve_call(stmt.data.call_stmt.id, stmt.data.call_stmt.args, &stmt.data.call_stmt.symbol_id)!;
         case EXPRESSION: self.resolve_expr(stmt.data.expr_stmt.expr)!;
+        case INDEX_ASSIGN: self.resolve_stmt_index_assign(&stmt.data.index_assign_stmt)!;
         case ASSIGN: self.resolve_stmt_assign(&stmt.data.assign_stmt)!;
         case COMPOUND_ASSIGN: self.resolve_smt_compound_assign(&stmt.data.compound_assign_stmt)!;
         case CONST: nextcase;
@@ -160,6 +161,14 @@ fn void? Resolver.resolve_stmt_if(Resolver* self, StmtIf* stmt) {
     self.resolve_stmt(stmt.then_branch)!;
     if (stmt.else_branch != STMT_INVALID) self.resolve_stmt(stmt.else_branch)!;
 }
+
+
+//-----------------------------------------------------------------------------
+fn void? Resolver.resolve_stmt_index_assign(Resolver* self, StmtIndexAssign* stmt) {
+    self.resolve_expr(stmt.source)!;
+    self.resolve_expr(stmt.target)!;
+}
+
 
 
 //-----------------------------------------------------------------------------
@@ -236,6 +245,8 @@ fn void? Resolver.resolve_expr(Resolver* self, ExprId idx) {
         case TERNARY: return self.resolve_expr_ternary(&expr.data.ternary_expr)!;
         case LOGICAL: return self.resolve_expr_logical(&expr.data.logical_expr)!;
         case CALL: return self.resolve_call(expr.data.call_expr.id, expr.data.call_expr.args, &expr.data.call_expr.symbol_id)!;
+        case CAST: return self.resolve_expr(expr.data.cast_expr.value)!;
+        case INDEX: return self.resolve_expr_index(&expr.data.index_expr)!;
         case GROUP: return self.resolve_expr(expr.data.group_expr.expr)!;
         case LITERAL: return;
         case PI: return;
@@ -254,6 +265,14 @@ fn void? Resolver.resolve_expr_binary(Resolver* self, ExprBinary* expr) {
     self.resolve_expr(expr.lhs)!;
     self.resolve_expr(expr.rhs)!;
 }
+
+
+//-----------------------------------------------------------------------------
+fn void? Resolver.resolve_expr_index(Resolver* self, ExprIndex* expr) {
+    self.resolve_expr(expr.base)!;
+    self.resolve_expr(expr.index)!;
+}
+
 
 
 //-----------------------------------------------------------------------------

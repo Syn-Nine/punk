@@ -17,3 +17,10 @@ fn void byte_buffer_release(ByteBuffer* buffer) {
     }
     *buffer = {};
 }
+
+//-----------------------------------------------------------------------------
+// float is stored as binary32, whose first out-of-range positive value is 2^31.
+fn int? checked_float_to_int(float value) {
+    if (!(value >= -2147483648.0 && value < 2147483648.0)) return VM_ERROR~;
+    return (int)value;
+}

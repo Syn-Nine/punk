@@ -183,6 +183,7 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
             false
         )!;
         case EXPRESSION: self.check_expr(stmt.data.expr_stmt.expr)!;
+        case INDEX_ASSIGN: self.check_index_assign(stmt.data.index_assign_stmt)!;
         case ASSIGN: self.check_stmt_assign(&stmt.data.assign_stmt)!;
         case COMPOUND_ASSIGN: self.check_stmt_compound_assign(&stmt.data.compound_assign_stmt)!;
         case CONST: nextcase;
@@ -248,6 +249,7 @@ fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, Symb
             self.diagnostics.report_checker_expected_argument_type(
                 self.ast.expressions[arg].span,
                 self.table.types[expected].name);
+            return SRC_ERROR~;
         }
     }
     
@@ -384,6 +386,8 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx) {
             expr.data.call_expr.args,
             true
         )!;
+        case CAST: type_id = self.check_cast(span, expr.data.cast_expr)!;
+        case INDEX: type_id = self.check_index(expr.data.index_expr)!;
         case GROUP: type_id = self.check_expr(expr.data.group_expr.expr)!;
         case LITERAL: type_id = self.check_expr_literal(expr.data.literal_expr)!;
         case PI: type_id = self.basic_types.type_float;
@@ -435,6 +439,58 @@ fn void? Checker.check_bool_operand(Checker* self, ExprId id) {
         self.diagnostics.report_checker_boolean_operand_required(self.ast.expressions[id].span);
         return SRC_ERROR~;
     }
+}
+
+
+//-----------------------------------------------------------------------------
+fn TypeId? Checker.check_index(Checker* self, ExprIndex expr) {
+    TypeId base = self.check_expr(expr.base)!;
+    TypeId index = self.check_expr(expr.index)!;
+    if (base != self.basic_types.type_string) {
+        self.diagnostics.report_checker_cannot_index_type(self.ast.expressions[expr.base].span);
+        return SRC_ERROR~;
+    }
+    if (index != self.basic_types.type_int) {
+        self.diagnostics.report_checker_string_index_must_be_type_int(self.ast.expressions[expr.index].span);
+        return SRC_ERROR~;
+    }
+    return base;
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Checker.check_index_assign(Checker* self, StmtIndexAssign stmt) {
+    TypeId source = self.check_expr(stmt.source)!;
+    Expression* target = &self.ast.expressions[stmt.target];
+    Expression* base = &self.ast.expressions[target.data.index_expr.base];
+    if (base.kind != VAR) {
+        self.diagnostics.report_checker_expression_not_writeable(base.span);
+        return SRC_ERROR~;
+    }
+    ExprVar variable = base.data.var_expr;
+    self.writable_target_type(variable.id, variable.symbol_id)!;
+    TypeId expected = self.check_expr(stmt.target)!;
+    self.check_assignment_store(stmt.source, source, expected)!;
+}
+
+
+//-----------------------------------------------------------------------------
+fn TypeId? Checker.check_cast(Checker* self, SourceSpan span, ExprCast expr) {
+    TypeId input = self.check_expr(expr.value)!;
+    TypeKind kind = self.table.types[input].kind;
+    switch (expr.target.kind) {
+        case VAR_INT:
+            if (kind == INT || kind == FLOAT) return self.basic_types.type_int;
+        case VAR_FLOAT:
+            if (kind == INT || kind == FLOAT) return self.basic_types.type_float;
+        case VAR_STRING:
+            if (kind == BOOL || kind == INT || kind == FLOAT || kind == STRING) return self.basic_types.type_string;
+        case VAR_BOOL:
+            if (kind == BOOL) return self.basic_types.type_bool;
+        default: break;
+    }
+    self.diagnostics.report_checker_invalid_cast(span, self.table.types[input].full_name, expr.target.text);
+    return SRC_ERROR~;
 }
 
 

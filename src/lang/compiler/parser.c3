@@ -493,8 +493,19 @@ fn StmtId? Parser.compound_assignment_stmt(Parser* p, TokenKind binary_op) {
 
 //-----------------------------------------------------------------------------
 fn StmtId? Parser.expr_stmt(Parser* p) {
-    // io::printn("expr_stmt");
     ExprId expr = p.expression()!;
+    Expression lhs = p.ast.expressions[expr];
+    if (lhs.kind == INDEX && p.match(EQUAL)!) {
+        ExprId source = p.expression()!;
+        lhs.span.end = p.ast.expressions[source].span.end;
+        p.consume_eol()!;
+        return p.push_stmt({
+            .kind = INDEX_ASSIGN,
+            .span = lhs.span,
+            .data.index_assign_stmt = { expr, source },
+        });
+    }
+    
     Statement stmt = {
         .kind = EXPRESSION,
         .data = { .expr_stmt = { expr } },
@@ -617,12 +628,29 @@ fn ExprId? Parser.multiplication(Parser* p) {
 //-----------------------------------------------------------------------------
 fn ExprId? Parser.modulus(Parser* p) {
     SourceSpan span = p.next.span;
-    ExprId expr = p.unary()!;
+    ExprId expr = p.cast()!;
     while (p.check(PERCENT)) {
         Token op = p.advance()!;
-        ExprId rhs = p.unary()!;
+        ExprId rhs = p.cast()!;
         span.end = p.previous.span.end;
         expr = p.new_binary_expr(span, expr, op, rhs);
+    }
+    return expr;
+}
+
+
+//-----------------------------------------------------------------------------
+fn ExprId? Parser.cast(Parser* p) {
+    SourceSpan span = p.peek().span;
+    ExprId expr = p.unary()!;
+    while (p.match(AS)!) {
+        if (!p.check_any_basic_type()) {
+            p.diagnostics.report_parser_consume_error(p.peek().span, "expected a type after 'as'.");
+            return SRC_ERROR~;
+        }
+        Token target = p.advance()!;
+        span.end = target.span.end;
+    expr = p.new_cast_expr(span, expr, target);
     }
     return expr;
 }
@@ -643,12 +671,26 @@ fn ExprId? Parser.unary(Parser* p) {
 //-----------------------------------------------------------------------------
 fn ExprId? Parser.power(Parser* p) {
     SourceSpan span = p.next.span;
-    ExprId expr = p.primary()!;
+    ExprId expr = p.indexed()!;
     if (p.check(HAT)) {
         Token op = p.advance()!;
         ExprId rhs = p.unary()!;
         span.end = p.previous.span.end;
         expr = p.new_binary_expr(span, expr, op, rhs);
+    }
+    return expr;
+}
+
+
+//-----------------------------------------------------------------------------
+fn ExprId? Parser.indexed(Parser* p) {
+    SourceSpan span = p.peek().span;
+    ExprId expr = p.primary()!;
+    while (p.match(L_BRACKET)!) {
+        ExprId index = p.expression()!;
+        Token end = p.consume(R_BRACKET, "expected ']' after index.")!;
+        span.end = end.span.end;
+        expr = p.new_index_expr(span, expr, index);
     }
     return expr;
 }
@@ -749,6 +791,17 @@ fn ExprId Parser.new_binary_expr(Parser* p, SourceSpan span, ExprId lhs, Token o
 
 
 //-----------------------------------------------------------------------------
+fn ExprId Parser.new_cast_expr(Parser* p, SourceSpan span, ExprId expr, Token target) {
+    return p.push_expr({
+        .kind = CAST,
+    .span = span,
+        .data = { .cast_expr = { expr, target } },
+    });
+}
+
+
+
+//-----------------------------------------------------------------------------
 fn ExprId Parser.new_group_expr(Parser* p, SourceSpan span, ExprId value) {
     Expression expr = {
         .kind = GROUP,
@@ -756,6 +809,17 @@ fn ExprId Parser.new_group_expr(Parser* p, SourceSpan span, ExprId value) {
     };
     return p.push_expr(expr);
 }
+
+
+//-----------------------------------------------------------------------------
+fn ExprId Parser.new_index_expr(Parser* p, SourceSpan span, ExprId expr, ExprId index) {
+    return p.push_expr({
+        .kind = INDEX,
+        .span = span,
+        .data = { .index_expr = { expr, index } },
+    });
+}
+
 
 
 //-----------------------------------------------------------------------------

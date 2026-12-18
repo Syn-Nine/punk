@@ -2,19 +2,27 @@
 // vm string reference management and utilities
 //-----------------------------------------------------------------------------
 module punk;
+import std::core::string::conv;
 
 //-----------------------------------------------------------------------------
 fn VmValue? Vm.concat_string_values(Vm* vm, SourceSpan span, String lhs, String rhs) {
+    return vm.build_string(span, { lhs, rhs });
+}
 
-    // runtime strings use one allocation for the owner followed by the UTF-8 bytes
+
+//-----------------------------------------------------------------------------
+fn VmValue? Vm.build_string(Vm* vm, SourceSpan span, String[] parts) {
+    // the owner and its immutable UTF-8 bytes share one allocation.
     usz max_bytes = (usz)int::max - RuntimeString::size;
-    if (lhs.len > max_bytes || rhs.len > max_bytes - lhs.len) {
-        vm.diagnostics.report_vm_runtime_string_too_large(span);
-        return VM_ERROR~;
+    usz length = 0;
+    foreach (part : parts) {
+        if (part.len > max_bytes - length) {
+            vm.diagnostics.report_vm_runtime_string_too_large(span);
+            return VM_ERROR~;
+        }
+        length += part.len;
     }
 
-    // allocate the buffer for the ref counter and string
-    usz length = lhs.len + rhs.len;
     RuntimeString*? owner = (RuntimeString*)alloc::malloc_try(
         mem, (sz)(RuntimeString::size + length)
     );
@@ -24,15 +32,66 @@ fn VmValue? Vm.concat_string_values(Vm* vm, SourceSpan span, String lhs, String 
     }
     owner.refs = 1;
 
-    // concatenate the strings
-    char* data = (char*)owner + RuntimeString::size; // string and .ref don't overlap
-    foreach (i, ch : lhs) data[i] = ch;
-    foreach (i, ch : rhs) data[lhs.len + i] = ch;
-
+    char* data = (char*)owner + RuntimeString::size;
+    usz offset = 0;
+    foreach (part : parts) {
+        foreach (i, byte : part) data[offset + (usz)i] = byte;
+        offset += part.len;
+    }
     return {
         .kind = STRING,
-        .data = { .sval = { .text = (String)data[:length], .owner = owner } },
+        .data.sval = { .text = (String)data[:length], .owner = owner },
     };
+}
+
+
+//-----------------------------------------------------------------------------
+fn usz? Vm.string_scalar_width(Vm* vm, SourceSpan span, String text, usz offset) {
+    sz width = (sz)(text.len - offset);
+    if (catch err = conv::utf8_to_char32(text.ptr + offset, &width)) {
+        vm.diagnostics.report_vm_string_contians_invalid_utf8(span);
+        return VM_ERROR~;
+    }
+    return (usz)width;
+}
+
+
+//-----------------------------------------------------------------------------
+fn int? Vm.string_length(Vm* vm, SourceSpan span, String text) {
+    int count = 0;
+    for (usz offset = 0; offset < text.len; count++) {
+        offset += vm.string_scalar_width(span, text, offset)!;
+    }
+    return count;
+}
+
+
+//-----------------------------------------------------------------------------
+fn String? Vm.string_scalar_at(Vm* vm, SourceSpan span, String text, int index) {
+    if (index < 0) {
+        vm.diagnostics.report_vm_string_negative_string_index(span);
+        return VM_ERROR~;
+    }
+    for (usz offset = 0; offset < text.len; index--) {
+        usz width = vm.string_scalar_width(span, text, offset)!;
+        if (index == 0) return (String)text[offset:width];
+        offset += width;
+    }
+    vm.diagnostics.report_vm_string_index_out_of_bounds(span);
+    return VM_ERROR~;
+}
+
+
+//-----------------------------------------------------------------------------
+fn VmValue? Vm.replace_string_scalar(Vm* vm, SourceSpan span, String text, int index, String replacement) {
+    String selected = vm.string_scalar_at(span, text, index)!;
+    if (!replacement.len || vm.string_scalar_width(span, replacement, 0)! != replacement.len) {
+        vm.diagnostics.report_vm_string_invalid_replacement_scalar(span);
+        return VM_ERROR~;
+    }
+    usz start = (usz)(selected.ptr - text.ptr);
+    usz end = start + selected.len;
+    return vm.build_string(span, { (String)text[:start], replacement, (String)text[end:text.len - end] });
 }
 
 

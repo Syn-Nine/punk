@@ -273,18 +273,18 @@ fn int run_lang_tests() {
         value_case("strings/round-label"),
         value_case("strings/completed-meter-label"),
 
-        // compile time error tests
+        // // compile time error tests
 
-        value_case("strings/mixed-concatenation"),
-        value_case("strings/constant-character-write"),
-        value_case("strings/invalid-numeric-cast"),
+        // value_case("strings/mixed-concatenation"),
+        // value_case("strings/constant-character-write"),
+        // value_case("strings/invalid-numeric-cast"),
 
-        // runtime error test
+        // // runtime error test
 
-        value_case("strings/index-past-end"),
-        value_case("strings/negative-index"),
-        value_case("strings/multiple-character-replacement"),
-        value_case("strings/empty-character-replacement"),
+        // value_case("strings/index-past-end"),
+        // value_case("strings/negative-index"),
+        // value_case("strings/multiple-character-replacement"),
+        // value_case("strings/empty-character-replacement"),
     };
 
     

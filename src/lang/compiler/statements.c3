@@ -21,6 +21,7 @@ enum StmtKind : int {
     FUNCTION,
     HANDLER,
     IF,
+    INDEX_ASSIGN,
     RETURN,
     VAR_DECL_GROUP,
     WHILE,
@@ -76,6 +77,11 @@ struct StmtAssign {
     ExprIdList sources;
 }
 
+struct StmtIndexAssign {
+    ExprId target;
+    ExprId source;
+}
+
 struct StmtCompoundAssign {
     Token target;
     SymbolId symbol_id;
@@ -98,6 +104,7 @@ struct StmtWhile {
 
 union StmtData {
     StmtAssign assign_stmt;
+    StmtIndexAssign index_assign_stmt;
     StmtCompoundAssign compound_assign_stmt;
     StmtBlock block_stmt;
     StmtCall call_stmt;

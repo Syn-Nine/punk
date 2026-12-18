@@ -149,6 +149,7 @@ fn void? Compiler.stmt_codegen(Compiler* self, int idx) {
         case IF:              self.stmt_codegen_if(span, stmt.data.if_stmt)!;
         case CALL:            self.codegen_call(span, stmt.data.call_stmt.id, stmt.data.call_stmt.symbol_id, stmt.data.call_stmt.args, false)!;
         case EXPRESSION:      self.expr_codegen(stmt.data.expr_stmt.expr)!;
+        case INDEX_ASSIGN:    self.stmt_codegen_index_assign(span, stmt.data.index_assign_stmt)!;
         case ASSIGN:          self.stmt_codegen_assign(&stmt.data.assign_stmt)!;
         case COMPOUND_ASSIGN: self.stmt_codegen_compound_assign(&stmt.data.compound_assign_stmt)!;
         case CONST: return;
@@ -239,6 +240,20 @@ fn void? Compiler.stmt_codegen_assign(Compiler* self, StmtAssign* stmt) {
 
 
 //-----------------------------------------------------------------------------
+fn void? Compiler.stmt_codegen_index_assign(Compiler* self, SourceSpan span, StmtIndexAssign stmt) {
+    ExprIndex target = self.ast.expressions[stmt.target].data.index_expr;
+    int replacement = self.expr_codegen(stmt.source)!;
+    int index = self.expr_codegen(target.index)!;
+    int original = self.expr_codegen(target.base)!;
+    int value = self.ir_builder.emit_value(STRING, {
+        .op = STRING_REPLACE, .span = span, .src1 = original, .src2 = index, .src3 = replacement,
+    });
+    ExprVar variable = self.ast.expressions[target.base].data.var_expr;
+    self.store_variable(variable.id, variable.symbol_id, value)!;
+}
+
+
+//-----------------------------------------------------------------------------
 fn void? Compiler.stmt_codegen_compound_assign(Compiler* self, StmtCompoundAssign* stmt) {
     // generate rhs
     int rhs = self.expr_codegen(stmt.source)!;
@@ -304,7 +319,7 @@ fn int? Compiler.codegen_store_coercion(Compiler* self, SourceSpan span, int val
     Type* dst_type = &self.checker.table.types[dst];
     
     if (src_type.kind == INT && dst_type.kind == FLOAT) {
-        return self.ir_builder.make_cast_int_to_float(span, value);
+        return self.ir_builder.emit_value(FLOAT, { .op = CAST_INT_TO_FLOAT, .span = span, .src1 = value });
     }
 
     self.diagnostics.report_compiler_cannot_coerce_types(span, src_type.full_name, dst_type.full_name);
@@ -321,10 +336,16 @@ fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, Symbo
     }
     
     List{int} values;
+    defer values.free();
     foreach (arg : args) {
         values.push(self.expr_codegen(arg)!);
     }
-    return self.ir_builder.make_call_native(span, callee.func_id, values, has_return);
+    IrValueKind kind = INVALID;
+    if (has_return) {
+        TypeId type = self.checker.signatures.sigs[callee.sig_id].result_type;
+        kind = self.ir_value_kind(span, self.checker.table.types[type].kind)!;
+    }
+    return self.ir_builder.make_call_native(span, callee.func_id, values, kind);
 }
 
 
@@ -337,6 +358,8 @@ fn int? Compiler.expr_codegen(Compiler* self, int idx) {
     switch (expr.kind) {
         case BINARY:  return self.expr_codegen_binary(span, expr.data.binary_expr)!;
         case CALL:    return self.codegen_call(span, expr.data.call_expr.id, expr.data.call_expr.symbol_id, expr.data.call_expr.args, true)!;
+        case CAST:    return self.expr_codegen_cast(span, expr.data.cast_expr, expr.type_id)!;
+        case INDEX:   return self.expr_codegen_index(span, &expr.data.index_expr)!;
         case GROUP:   return self.expr_codegen(expr.data.group_expr.expr)!;
         case LITERAL: return self.expr_codegen_literal(span, expr.data.literal_expr)!;
         case TERNARY: return self.expr_codegen_ternary(span, expr.data.ternary_expr, expr.type_id)!;
@@ -349,6 +372,33 @@ fn int? Compiler.expr_codegen(Compiler* self, int idx) {
             break;
     }
     return IR_ERROR~;
+}
+
+
+//-----------------------------------------------------------------------------
+fn int? Compiler.expr_codegen_cast(Compiler* self, SourceSpan span, ExprCast expr, TypeId type) {
+    int value = self.expr_codegen(expr.value)!;
+    TypeId source = self.ast.expressions[expr.value].type_id;
+    if (source == type) return value;
+    switch (self.checker.table.types[type].kind) {
+        case INT:
+            return self.ir_builder.emit_value(INT, { .op = CAST_FLOAT_TO_INT, .span = span, .src1 = value });
+        case FLOAT:
+            return self.codegen_store_coercion(span, value, source, type);
+        case STRING:
+            return self.ir_builder.emit_value(STRING, { .op = CAST_TO_STRING, .span = span, .src1 = value });
+        default: return IR_ERROR~;
+    }
+}
+
+
+//-----------------------------------------------------------------------------
+fn int? Compiler.expr_codegen_index(Compiler* self, SourceSpan span, ExprIndex* expr) {
+    int base = self.expr_codegen(expr.base)!;
+    int index = self.expr_codegen(expr.index)!;
+    return self.ir_builder.emit_value(STRING, {
+        .op = STRING_INDEX, .span = span, .src1 = base, .src2 = index,
+    });
 }
 
 

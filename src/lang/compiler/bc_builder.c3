@@ -119,6 +119,10 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int ftn, int bidx) {
             case CONCAT_STRING: vm_inst.op = CONCAT_STRING;
             //
             case CAST_INT_TO_FLOAT: vm_inst.op = CAST_INT_TO_FLOAT;
+            case STRING_INDEX: vm_inst.op = STRING_INDEX;
+            case STRING_REPLACE: vm_inst.op = STRING_REPLACE;
+            case CAST_FLOAT_TO_INT: vm_inst.op = CAST_FLOAT_TO_INT;
+            case CAST_TO_STRING: vm_inst.op = CAST_TO_STRING;
             //
             case LOAD_GLOBAL: vm_inst.op = LOAD_GLOBAL;
             case STORE_GLOBAL: vm_inst.op = STORE_GLOBAL;

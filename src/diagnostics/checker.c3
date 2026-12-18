@@ -223,8 +223,8 @@ fn void Diagnostics.report_checker_const_eval_error(Diagnostics* self, SourceSpa
 fn void Diagnostics.report_checker_condition_not_bool(Diagnostics* self, SourceSpan span) {
     self.push({
         .severity = ERROR,
-    .component = CHECKER,
-    .span = span,
+        .component = CHECKER,
+        .span = span,
         .message = "condition must have type bool.",
     });
 }
@@ -234,8 +234,52 @@ fn void Diagnostics.report_checker_condition_not_bool(Diagnostics* self, SourceS
 fn void Diagnostics.report_checker_ternary_branch_types(Diagnostics* self, SourceSpan span, String then_type, String else_type) {
     self.push({
         .severity = ERROR,
-    .component = CHECKER,
-    .span = span,
+        .component = CHECKER,
+        .span = span,
         .message = string::format(mem, "ternary branches have incompatible types `%s` and `%s`.", then_type, else_type),
+    });
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_invalid_cast(Diagnostics* self, SourceSpan span, String from, String to) {
+    self.push({
+        .severity = ERROR,
+        .component = CHECKER,
+        .span = span,
+        .message = string::format(mem, "cannot cast `%s` to `%s`.", from, to),
+    });
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_cannot_index_type(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+        .component = CHECKER,
+        .span = span,
+        .message = "cannot index type.",
+    });
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_string_index_must_be_type_int(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+        .component = CHECKER,
+        .span = span,
+        .message = "string index must be an integer type.",
+    });
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_expression_not_writeable(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+        .component = CHECKER,
+        .span = span,
+        .message = "expression is not writeable.",
     });
 }

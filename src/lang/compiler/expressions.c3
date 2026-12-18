@@ -14,7 +14,7 @@ alias ExprIdList = List{ExprId};
 
 enum ExprKind : int {
     BINARY, LOGICAL, LITERAL, UNARY, GROUP, VAR,
-    CALL, PI, TERNARY, TYPE,
+    CALL, CAST, INDEX, PI, TERNARY, TYPE,
     NOOP,
 }
 
@@ -34,6 +34,16 @@ struct ExprCall {
     Token id;
     ExprIdList args;
     SymbolId symbol_id;
+}
+
+struct ExprCast {
+    ExprId value;
+    Token target;
+}
+
+struct ExprIndex {
+    ExprId base;
+    ExprId index;
 }
 
 struct ExprGroup {
@@ -75,6 +85,8 @@ struct ExprVar {
 union ExprData {
     ExprBinary binary_expr;
     ExprCall call_expr;
+    ExprCast cast_expr;
+    ExprIndex index_expr;
     ExprGroup group_expr;
     ExprLiteral literal_expr;
     ExprLogical logical_expr;

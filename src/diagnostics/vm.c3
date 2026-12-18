@@ -173,3 +173,71 @@ fn void Diagnostics.report_vm_runtime_modulus_by_zero(Diagnostics* self, SourceS
         .message = "runtime error modulus by zero.",
     });
 }
+
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_vm_float_to_int_out_of_range(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+        .component = VM,
+        .span = span,
+        .message = "float to int conversion out of range.",
+    });
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_vm_string_contians_invalid_utf8(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+        .component = VM,
+        .span = span,
+        .message = "string contains invalid UTF-8.",
+    });
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_vm_string_negative_string_index(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+        .component = VM,
+        .span = span,
+        .message = "string has negative index value.",
+    });
+}
+
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_vm_string_index_out_of_bounds(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+        .component = VM,
+        .span = span,
+        .message = "string index is out of bounds.",
+    });
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_vm_string_invalid_replacement_scalar(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+        .component = VM,
+        .span = span,
+        .message = "invalid string replacement scalar.",
+    });
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_vm_cannot_convert_value_to_string(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+        .component = VM,
+        .span = span,
+        .message = "cannot convert value to string.",
+    });
+}

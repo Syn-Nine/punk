@@ -106,6 +106,27 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
             }
             return self.const_error(unary.op.span, "negation in a constant requires a numeric operand.");
 
+        case CAST:
+            ExprCast cast = expr.data.cast_expr;
+            ConstValue value = self.eval_constant(cast.value)!;
+            TypeKind result = self.table.types[expr.type_id].kind;
+            if (value.kind == result) return value;
+            if (result == INT) {
+                int? integral = checked_float_to_int(value.data.fval);
+                if (catch err = integral) return self.const_error(expr.span, "float is outside the range of int.");
+                return { .kind = INT, .data.ival = integral };
+            }
+            if (result == FLOAT) return { .kind = FLOAT, .data.fval = (float)value.data.ival };
+            String text;
+            switch (value.kind) {
+                case BOOL: return { .kind = STRING, .data.sval = value.data.bval ? "true" : "false" };
+                case INT: text = string::format(mem, "%d", value.data.ival);
+                case FLOAT: text = string::format(mem, "%.9g", value.data.fval);
+                default: return self.const_error(expr.span, "value cannot be converted to string.");
+            }
+            self.image.folded_const_strings.push(text);
+            return { .kind = STRING, .data.sval = text };
+
         case TERNARY:
             ExprTernary branch = expr.data.ternary_expr;
             ConstValue condition = self.eval_constant(branch.condition)!;

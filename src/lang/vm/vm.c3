@@ -22,6 +22,8 @@ enum VmOp {
     LOAD_FLOAT,
     LOAD_STRING,
     CONCAT_STRING,
+    STRING_INDEX,
+    STRING_REPLACE,
 
     LOAD_GLOBAL,
     STORE_GLOBAL,
@@ -33,6 +35,8 @@ enum VmOp {
     LOAD_TRUE,
 
     CAST_INT_TO_FLOAT,
+    CAST_FLOAT_TO_INT,
+    CAST_TO_STRING,
 
     ADD,
     SUB,
