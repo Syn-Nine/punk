@@ -1,0 +1,4 @@
+@test "objects/replace_during_iteration" {
+    obj state = { .hp = 1 }
+    for key, value in state { state = {} }
+}

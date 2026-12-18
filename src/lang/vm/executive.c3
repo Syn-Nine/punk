@@ -113,13 +113,13 @@ fn void? Vm.execute(Vm* vm) {
             case CHECK_FOR_WRITE:
                 VmValue[] indices = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
                 defer foreach (&index : indices) index.clear_value();
-                vm.guard_for_write(inst.span, indices)!;
+                vm.guard_for_write(inst.span, indices, inst.src1 != 0)!;
 
             //---------------------------------------------
             case ENTER_GLOBAL_FOR:
                 VmValue[] path = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
                 defer foreach (&index : path) index.clear_value();
-                vm.enter_global_for(inst.dst, path);
+                vm.enter_global_for(inst.dst, path, inst.src1 != 0);
 
             //---------------------------------------------
             case LEAVE_GLOBAL_FOR:
@@ -131,6 +131,38 @@ fn void? Vm.execute(Vm* vm) {
                 defer foreach (&index : path) index.clear_value();
                 vm.check_global_for_write(inst.span, inst.dst, path, inst.src1 != 0)!;
 
+            //---------------------------------------------
+            case OBJECT_NEW:
+                VmValue[] operands = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
+                defer foreach (&operand : operands) operand.clear_value();
+                VmValue object = new_object();
+                defer (catch err) object.clear_value();
+                for (sz i = 0; i < operands.len; i += 3) {
+                    vm.insert_member(inst.span, &object, operands[i], operands[i + 1], operands[i + 2].data.ival)!;
+                }
+                vm.reg(inst.dst)!.replace_value(object);
+
+            //---------------------------------------------
+            case OBJECT_LENGTH:
+                VmObject* object = vm.require_object(inst.span, *vm.reg(inst.src1)!)!;
+                vm.reg(inst.dst)!.replace_value({ .kind = INT, .data.ival = (int)object.members.len() });
+
+            //---------------------------------------------
+            case OBJECT_KEY:
+                VmObject* object = vm.require_object(inst.span, *vm.reg(inst.src1)!)!;
+                int index = vm.reg(inst.src2)!.data.ival;
+                vm.reg(inst.dst)!.copy_value(object.members[index].key);
+
+            //---------------------------------------------
+            case OBJECT_INSERT:
+                VmValue[] operands = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
+                defer foreach (&operand : operands) operand.clear_value();
+                VmValue* slot = inst.dst < 0 ? vm.global_at(~inst.dst)! : vm.reg(inst.dst)!;
+                VmValue* value = vm.reg(inst.src1)!;
+                vm.update_list_path(inst.span, slot, operands[:operands.len - 1], *value, false,
+                    operands[operands.len - 1].data.ival)!;
+
+            //---------------------------------------------
             case LIST_NEW:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue[] items = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
@@ -158,6 +190,12 @@ fn void? Vm.execute(Vm* vm) {
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* base = vm.reg(inst.src1)!;
                 VmValue* needle = vm.reg(inst.src2)!;
+                if (base.kind == OBJ) {
+                    VmValue key = vm.object_key(inst.span, *needle)!;
+                    bool found = base.data.object.find(key) >= 0;
+                    dst.replace_value({ .kind = BOOL, .data.bval = found });
+                    break;
+                }
                 VmList* list = vm.require_list(inst.span, *base)!;
                 bool found = false;
                 foreach (item : list.items) {
@@ -172,8 +210,9 @@ fn void? Vm.execute(Vm* vm) {
             case LIST_IS_EMPTY:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* base = vm.reg(inst.src1)!;
-                VmList* list = vm.require_list(inst.span, *base)!;
-                dst.replace_value({ .kind = BOOL, .data.bval = list.items.is_empty() });
+                bool empty = base.kind == OBJ ? base.data.object.members.is_empty() :
+                    vm.require_list(inst.span, *base)!.items.is_empty();
+                dst.replace_value({ .kind = BOOL, .data.bval = empty });
 
             //---------------------------------------------
             case RELEASE_TEMPS:
@@ -248,6 +287,14 @@ fn void? Vm.execute(Vm* vm) {
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* lhs = vm.reg(inst.src1)!;
                 VmValue* rhs = vm.reg(inst.src2)!;
+                if (inst.op == ADD && lhs.kind == STRING && rhs.kind == STRING) {
+                    dst.replace_value(vm.concat_string_values(inst.span, lhs.data.sval.text, rhs.data.sval.text)!);
+                    break;
+                }
+                if ((lhs.kind != INT && lhs.kind != FLOAT) || (rhs.kind != INT && rhs.kind != FLOAT)) {
+                    vm.diagnostics.error(VM, inst.span, "arithmetic requires numeric operands.");
+                    return VM_ERROR~;
+                }
                 bool lhs_int = lhs.kind == INT;
                 bool rhs_int = rhs.kind == INT;
 

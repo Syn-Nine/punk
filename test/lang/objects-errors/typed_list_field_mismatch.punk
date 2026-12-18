@@ -1,0 +1,4 @@
+@test "objects/typed_list_field_mismatch" {
+    obj map_data = { list<int> .tiles = [1, 2] }
+    map_data.tiles.push("wall")  // Expected compile-time error: string element is incompatible with list<int>.
+}

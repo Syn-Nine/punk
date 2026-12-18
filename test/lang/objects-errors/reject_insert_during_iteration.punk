@@ -1,0 +1,6 @@
+@test "objects/reject_insert_during_iteration" {
+    obj scores = { .race = 20 }
+    for key, value in scores {
+        scores.insert("total", 20)  // Expected error (compile-time or runtime): structural insertion during object traversal.
+    }
+}

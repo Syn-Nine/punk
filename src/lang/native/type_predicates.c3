@@ -9,8 +9,7 @@ fn void Compiler.register_type_predicates(Compiler* self) {
     self.register_builtin("is_string", &param, result, &native_is_string);
     self.register_builtin("is_enum", &param, result, &native_is_enum);
     self.register_builtin("is_list", &param, result, &native_is_list);
-    // Objects and matrices have no constructible runtime values yet.
-    self.register_builtin("is_obj", &param, result, &native_unavailable_kind);
+    self.register_builtin("is_obj", &param, result, &native_is_obj);
     self.register_builtin("is_mat", &param, result, &native_unavailable_kind);
 }
 
@@ -20,4 +19,5 @@ fn VmValue native_is_bool(Vm* vm, VmValue[]* args) => { .kind = BOOL, .data.bval
 fn VmValue native_is_string(Vm* vm, VmValue[]* args) => { .kind = BOOL, .data.bval = (*args)[0].kind == STRING };
 fn VmValue native_is_enum(Vm* vm, VmValue[]* args) => { .kind = BOOL, .data.bval = (*args)[0].kind == ENUM };
 fn VmValue native_is_list(Vm* vm, VmValue[]* args) => { .kind = BOOL, .data.bval = (*args)[0].kind == LIST };
+fn VmValue native_is_obj(Vm* vm, VmValue[]* args) => { .kind = BOOL, .data.bval = (*args)[0].kind == OBJ };
 fn VmValue native_unavailable_kind(Vm* vm, VmValue[]* args) => { .kind = BOOL, .data.bval = false };

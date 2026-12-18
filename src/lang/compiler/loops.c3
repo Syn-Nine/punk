@@ -10,6 +10,7 @@ struct ForPath {
     SymbolId root;
     int start;
     int count;
+    bool object;
 }
 
 fn void Compiler.jump_if_open(Compiler* self, SourceSpan span, int target) {
@@ -77,6 +78,7 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
     defer indices.free();
     bool protect_path = false;
     int global_slot = -1;
+    ExprId source_root = EXPR_INVALID;
     if (is_range) {
         // Direct range iteration captures both bounds without allocating a list.
         cursor = self.codegen_range_bound(source.data.range_expr.lo)!;
@@ -86,24 +88,26 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
         while (self.ast.expressions[root].kind == INDEX) {
             root = self.ast.ungroup(self.ast.expressions[root].data.index_expr.base);
         }
+        source_root = root;
         Expression* base = &self.ast.expressions[root];
-        protect_path = source_id != root && base.kind == VAR;
+        protect_path = base.kind == VAR && (source_id != root || stmt.pair);
         if (base.kind == VAR) global_slot = self.global_for_slot(base.data.var_expr.symbol_id);
         if (protect_path) {
             list_register = self.codegen_for_path(source_id, &indices)!;
         } else {
             list_register = self.expr_codegen(source_id)!;
         }
-        end = b.emit_value(INT, { .op = LIST_LENGTH, .span = span, .src1 = list_register });
+        IrOp length_op = stmt.pair ? OBJECT_LENGTH : LIST_LENGTH;
+        end = b.emit_value(INT, { .op = length_op, .span = span, .src1 = list_register });
         cursor = b.make_int(span, 0);
         if (global_slot >= 0) {
             b.get_bp().inst.push({
-                .op = ENTER_GLOBAL_FOR, .span = span, .dst = global_slot,
+                .op = ENTER_GLOBAL_FOR, .span = span, .dst = global_slot, .src1 = (int)stmt.pair,
                 .src2 = b.pack_operands(indices.array_view()), .src3 = (int)indices.len(),
             });
         } else if (protect_path) {
             int start = b.pack_operands(indices.array_view());
-            self.for_paths.push({ base.data.var_expr.symbol_id, start, (int)indices.len() });
+            self.for_paths.push({ base.data.var_expr.symbol_id, start, (int)indices.len(), stmt.pair });
         }
     }
     defer if (protect_path && global_slot < 0) self.for_paths.pop()!!;
@@ -121,7 +125,22 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
 
     b.set_block(body);
     int element = cursor;
-    if (!is_range) {
+    if (stmt.pair) {
+        element = b.emit_value(DYNAMIC, { .op = OBJECT_KEY, .span = span, .src1 = list_register, .src2 = cursor });
+        // Keep the original keys, but read current member values after compatible replacements.
+        int first_read = b.get_fp().next_addr();
+        int live = list_register;
+        if (protect_path) {
+            live = self.expr_codegen(source_root)!;
+            foreach (index : indices) {
+                live = b.emit_value(DYNAMIC, { .op = INDEX_VALUE, .span = span, .src1 = live, .src2 = index });
+            }
+        }
+        int value = b.emit_value(DYNAMIC, { .op = INDEX_VALUE, .span = span, .src1 = live, .src2 = element });
+        b.release_temps(span, first_read, value);
+        self.store_variable(stmt.value_binding, stmt.value_symbol, value)!;
+        b.release_temps(span, value, value + 1);
+    } else if (!is_range) {
         Symbol*? binding = self.resolver.table.get_symbol_by_ref(stmt.symbol_id);
         if (catch err = binding) {
             self.diagnostics.report_symbol_failed_to_get_symbol_ref(stmt.binding);
@@ -150,6 +169,10 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
     if (global_slot >= 0) b.get_bp().inst.push({ .op = LEAVE_GLOBAL_FOR, .span = span });
     StorageLocation binding = self.variable_storage(stmt.binding, stmt.symbol_id)!;
     b.get_bp().inst.push({ .op = RELEASE_TEMPS, .span = span, .src1 = binding.slot, .src2 = 1 });
+    if (stmt.pair) {
+        StorageLocation value_slot = self.variable_storage(stmt.value_binding, stmt.value_symbol)!;
+        b.get_bp().inst.push({ .op = RELEASE_TEMPS, .span = span, .src1 = value_slot.slot, .src2 = 1 });
+    }
     b.release_temps(span, first, end + 1);
 }
 
@@ -193,7 +216,7 @@ fn void Compiler.check_for_write(Compiler* self, SourceSpan span, SymbolId root,
             b.operands.push(index);
         }
         b.get_bp().inst.push({
-            .op = CHECK_FOR_WRITE, .span = span, .src2 = start, .src3 = 2 * (int)indices.len,
+            .op = CHECK_FOR_WRITE, .span = span, .src1 = (int)path.object, .src2 = start, .src3 = 2 * (int)indices.len,
         });
     }
 }

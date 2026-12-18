@@ -15,7 +15,7 @@ alias ExprIdList = List{ExprId};
 enum ExprKind : int {
     BINARY, LOGICAL, LITERAL, UNARY, GROUP, VAR,
     CALL, CAST, INDEX, LIST_LITERAL, LIST_METHOD, PI, RANGE, TERNARY, TYPE, TYPEOF, TYPE_VALUE,
-    NOOP,
+    NOOP, OBJECT_LITERAL,
 }
 
 
@@ -48,6 +48,17 @@ struct ExprIndex {
 
 struct ExprGroup {
     ExprId expr;
+}
+
+struct ObjectField {
+    Token name;
+    ExprId annotation;
+    ExprId value;
+    TypeId type_id;
+}
+
+struct ExprObject {
+    List{ObjectField} fields;
 }
 
 struct ExprList {
@@ -103,6 +114,7 @@ struct ExprTypeInspection {
 }
 
 union ExprData {
+    ExprObject object_expr;
     ExprTypeInspection type_inspection;
     ExprBinary binary_expr;
     ExprCall call_expr;
@@ -121,6 +133,7 @@ union ExprData {
 }
 
 struct Expression {
+    int shape;
     ExprKind kind;
     ExprData data;
     SourceSpan span;

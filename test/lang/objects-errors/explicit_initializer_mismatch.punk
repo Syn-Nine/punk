@@ -1,0 +1,3 @@
+@test "objects/explicit_initializer_mismatch" {
+    obj race = { int .laps = 1.75 }  // Expected compile-time error: float initializer requires explicit narrowing to int.
+}

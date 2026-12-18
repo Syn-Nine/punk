@@ -206,7 +206,7 @@ fn void? Resolver.resolve_stmt_assign(Resolver* self, StmtAssign* stmt) {
 //-----------------------------------------------------------------------------
 fn void? Resolver.resolve_smt_compound_assign(Resolver* self, StmtCompoundAssign* stmt) {
     self.resolve_expr(stmt.source)!;
-    self.resolve_expr_var(stmt.target, &stmt.symbol_id)!;
+    self.resolve_expr(stmt.target)!;
 }
 
 
@@ -273,6 +273,20 @@ fn void? Resolver.resolve_for(Resolver* self, StmtFor* stmt) {
         return SRC_ERROR~;
     }
     stmt.symbol_id = result.id;
+    if (stmt.pair) {
+        Token name = stmt.value_binding;
+        if (name.text == stmt.binding.text) {
+            self.diagnostics.error(RESOLVER, name.span, "object loop bindings must have distinct names.");
+            return SRC_ERROR~;
+        }
+        StorageId value_slot = self.table.make_storage(FRAME_SLOT, self.storage_root);
+        SymbolDeclareResult declared = self.table.declare(name.text, LOCAL_VAR, name.span, value_slot);
+        if (!declared.success) {
+            self.diagnostics.report_resolver_failed_to_declare_var(name);
+            return SRC_ERROR~;
+        }
+        stmt.value_symbol = declared.id;
+    }
     self.resolve_block(&self.ast.statements[stmt.body].data.block_stmt)!;
 }
 
@@ -294,6 +308,9 @@ fn void? Resolver.resolve_expr(Resolver* self, ExprId idx) {
         case CAST: return self.resolve_expr(expr.data.cast_expr.value)!;
         case TYPEOF: return self.resolve_expr(expr.data.type_inspection.subject);
         case TYPE_VALUE: return;
+        case OBJECT_LITERAL:
+            foreach (field : expr.data.object_expr.fields) self.resolve_expr(field.value)!;
+            return;
         case LIST_LITERAL:
             foreach (item : expr.data.list_expr.items) self.resolve_expr(item)!;
             return;

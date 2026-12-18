@@ -188,9 +188,7 @@ fn StmtId? Parser.statement(Parser* p) {
             return p.call_stmt()!;
         }
 
-        // compound assignment statement
-        TokenKind op = compound_binary_operator(p.next_next.kind);
-        if (op != INVALID) return p.compound_assignment_stmt(op)!;
+
     }
     if (p.check(TYPE_KIND)) {
         p.diagnostics.error(PARSER, p.next.span, "TypeKind is not a user-declarable type.");
@@ -269,13 +267,17 @@ fn StmtId? Parser.while_stmt(Parser* p) {
 fn StmtId? Parser.for_stmt(Parser* p) {
     SourceSpan span = p.advance()!.span;
     Token binding = p.consume(IDENTIFIER, "expected a loop variable after 'for'.")!;
+    bool pair = p.match(COMMA)!;
+    Token value_binding;
+    if (pair) value_binding = p.consume(IDENTIFIER, "expected a value variable after ','.")!;
     p.consume(IN, "expected 'in' after the loop variable.")!;
     ExprId source = p.expression()!;
     StmtId body = p.block_stmt()!;
     span.end = p.ast.statements[body].span.end;
     return p.push_stmt({
         .kind = FOR, .span = span,
-        .data.for_stmt = { binding, SYMBOL_INVALID, source, body },
+        .data.for_stmt = { .binding = binding, .symbol_id = SYMBOL_INVALID, .source = source,
+            .body = body, .pair = pair, .value_binding = value_binding, .value_symbol = SYMBOL_INVALID },
     });
 }
 
@@ -514,9 +516,8 @@ fn StmtId? Parser.assign_stmt(Parser* p, ExprId first_target) {
 
 
 //-----------------------------------------------------------------------------
-fn StmtId? Parser.compound_assignment_stmt(Parser* p, TokenKind binary_op) {
-    Token target = p.advance()!;     // consume target identifier
-    SourceSpan span = target.span;
+fn StmtId? Parser.compound_assignment_stmt(Parser* p, ExprId target, TokenKind binary_op) {
+    SourceSpan span = p.ast.expressions[target].span;
     
     Token op = p.advance()!;         // consume compound operator
     op.kind = binary_op;         // replace kind with non-compound kind
@@ -530,7 +531,6 @@ fn StmtId? Parser.compound_assignment_stmt(Parser* p, TokenKind binary_op) {
         .span = span,
         .data = { .compound_assign_stmt = {
             .target = target,
-            .symbol_id = SYMBOL_INVALID,
             .op = op,
             .source = source,
             .result_type = TYPE_INVALID,
@@ -543,6 +543,8 @@ fn StmtId? Parser.compound_assignment_stmt(Parser* p, TokenKind binary_op) {
 fn StmtId? Parser.expr_stmt(Parser* p) {
     ExprId expr = p.expression()!;
     if (p.check_any(TokenKind.EQUAL, TokenKind.COMMA)) return p.assign_stmt(expr);
+    TokenKind op = compound_binary_operator(p.next.kind);
+    if (op != INVALID) return p.compound_assignment_stmt(expr, op);
 
     Statement stmt = {
         .kind = EXPRESSION,
@@ -555,8 +557,12 @@ fn StmtId? Parser.expr_stmt(Parser* p) {
 
 //-----------------------------------------------------------------------------
 fn ExprId? Parser.expression(Parser* p) {
-    // io::printn("expression");
-    return p.ternary()!;
+    ExprId expr = p.ternary()!;
+    if (p.check(IN)) {
+        p.diagnostics.error(PARSER, p.next.span, "use contains() to test membership.");
+        return SRC_ERROR~;
+    }
+    return expr;
 }
 
 
@@ -743,7 +749,14 @@ fn ExprId? Parser.indexed(Parser* p) {
             span.end = end.span.end;
             expr = p.new_index_expr(span, expr, index);
         } else if (p.match(DOT)!) {
-            expr = p.list_method(span, expr)!;
+            if (p.check_next(L_PAREN)) {
+                expr = p.list_method(span, expr)!;
+            } else {
+                Token name = p.consume(IDENTIFIER, "expected a member name after '.'.")!;
+                span.end = name.span.end;
+                name.kind = STRING;
+                expr = p.new_index_expr(span, expr, p.new_literal_expr(name));
+            }
         } else {
             break;
         }
@@ -761,6 +774,7 @@ fn ExprId? Parser.primary(Parser* p) {
         case FALSE:
         case TRUE: return p.new_literal_expr(p.advance()!);
         case L_BRACKET: return p.list_literal();
+        case L_BRACE: return p.object_literal();
         case COLON: return p.enum_literal();
         case PI: return p.new_pi_expr(p.advance()!);
         case TYPEOF:

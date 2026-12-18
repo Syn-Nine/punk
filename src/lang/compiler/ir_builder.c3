@@ -16,6 +16,7 @@ enum IrOp {
     LOAD_ENUM,
     CONCAT_STRING,
     LIST_NEW,
+    OBJECT_NEW, OBJECT_INSERT, OBJECT_LENGTH, OBJECT_KEY,
     LIST_LENGTH,
     RANGE_LIST,
     CHECK_FOR_WRITE,
@@ -53,7 +54,7 @@ enum IrOp {
 }
 
 enum IrValueKind {
-    BOOL, INT, FLOAT, STRING, ENUM, LIST, DYNAMIC, TYPE_VALUE,
+    BOOL, INT, FLOAT, STRING, ENUM, LIST, OBJ, DYNAMIC, TYPE_VALUE,
     INVALID,
 }
 
@@ -288,7 +289,7 @@ fn void IrBuilder.release_temps(IrBuilder* b, SourceSpan span, int first, int en
     IrFunction* func = b.get_fp();
     for (int reg = first; reg < end; reg++) {
         IrValueKind kind = func.values[reg].kind;
-        if (kind == LIST || kind == STRING || kind == DYNAMIC) {
+        if (kind == LIST || kind == OBJ || kind == STRING || kind == DYNAMIC) {
             b.get_bp().inst.push({ .op = RELEASE_TEMPS, .span = span, .src1 = reg, .src2 = end - reg });
             return;
         }
@@ -623,6 +624,10 @@ fn void? IrBuilder.dump_block(IrBuilder* b, int ftn, int bidx) {
             case LEAVE_GLOBAL_FOR: io::printn("  LEAVE_GLOBAL_FOR");
             case CHECK_GLOBAL_FOR_WRITE: io::printfn("  CHECK_GLOBAL_FOR_WRITE global %d, push %d, path %d, count %d", i.dst, i.src1, i.src2, i.src3);
             case LIST_NEW: io::printfn("  %%%d = LIST_NEW type %d, operands %d, count %d", i.dst, i.src1, i.src2, i.src3);
+            case OBJECT_NEW: io::printfn("  OBJECT_NEW operands %d, count %d", i.src2, i.src3);
+            case OBJECT_INSERT: io::printfn("  OBJECT_INSERT slot %d, path %d, count %d", i.dst, i.src2, i.src3);
+            case OBJECT_LENGTH: io::printfn("  OBJECT_LENGTH %%%d", i.src1);
+            case OBJECT_KEY: io::printfn("  OBJECT_KEY %%%d, %%%d", i.src1, i.src2);
             case INDEX_VALUE: io::printfn("  %%%d = INDEX_VALUE %%%d, %%%d", i.dst, i.src1, i.src2);
             case INDEX_STORE: io::printfn("  INDEX_STORE slot %d, %%%d, path %d, count %d", i.dst, i.src1, i.src2, i.src3);
             case LIST_PUSH: io::printfn("  LIST_PUSH slot %d, %%%d, path %d, count %d", i.dst, i.src1, i.src2, i.src3);

@@ -1,0 +1,4 @@
+@test "objects/insert_no_return_value" {
+    obj chest = {}
+    int reward = chest.insert("gold", 10)  // Expected compile-time error: insert returns no value.
+}

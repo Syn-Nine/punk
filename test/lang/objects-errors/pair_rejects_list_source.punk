@@ -1,0 +1,3 @@
+@test "objects/pair_rejects_list_source" {
+    for key, value in [1] {}
+}

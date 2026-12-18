@@ -1,0 +1,4 @@
+@test "objects/known_duplicate_insert" {
+    obj equipment = { .armor = 4 }
+    equipment.insert("armor", 8)  // Expected compile-time error: duplicate object key armor.
+}

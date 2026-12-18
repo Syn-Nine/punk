@@ -61,6 +61,12 @@ fn VmValue*? Vm.list_element(Vm* vm, SourceSpan span, VmList* list, int index) {
 
 //-----------------------------------------------------------------------------
 fn VmValue? Vm.read_index(Vm* vm, SourceSpan span, VmValue base, VmValue index_value) {
+    if (base.kind == OBJ) {
+        int index = vm.object_member(span, base.data.object, index_value)!;
+        VmValue retained;
+        retained.copy_value(base.data.object.members[index].value);
+        return retained;
+    }
     int index = vm.index_int(span, index_value)!;
     if (base.kind == STRING) {
         String scalar = vm.string_scalar_at(span, base.data.sval.text, index)!;
@@ -75,7 +81,13 @@ fn VmValue? Vm.read_index(Vm* vm, SourceSpan span, VmValue base, VmValue index_v
 
 
 //-----------------------------------------------------------------------------
-fn void? Vm.update_list_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[] path, VmValue value, bool push) {
+fn void? Vm.update_list_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[] path, VmValue value, bool push, TypeId insert_type = TYPE_INVALID) {
+    if (insert_type != TYPE_INVALID && path.len == 1) {
+        return vm.insert_member(span, slot, path[0], value, insert_type);
+    }
+    if (slot.kind == OBJ && path.len) {
+        return vm.update_object_path(span, slot, path, value, push, insert_type);
+    }
     if (!path.len) {
         VmList* list = vm.require_list(span, *slot)!;
         if (list.items.len() >= int::max) {
@@ -110,7 +122,7 @@ fn void? Vm.update_list_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[] p
         child.replace_value(vm.coerce_value(span, value, type)!);
         return;
     }
-    vm.update_list_path(span, child, path[1:path.len - 1], value, push)!;
+    vm.update_list_path(span, child, path[1:path.len - 1], value, push, insert_type)!;
 }
 
 
@@ -134,7 +146,8 @@ fn VmValue? Vm.coerce_value(Vm* vm, SourceSpan span, VmValue value, TypeId targe
         (type.kind == BOOL && value.kind == BOOL) ||
         (type.kind == ENUM && value.kind == ENUM) ||
         (type.kind == STRING && value.kind == STRING) ||
-        (type.kind == LIST && value.kind == LIST);
+        (type.kind == LIST && value.kind == LIST) ||
+        (type.kind == OBJ && value.kind == OBJ);
     if (!compatible) {
         vm.diagnostics.report_vm_list_error(span, "value is incompatible with the destination type.");
         return VM_ERROR~;
@@ -159,6 +172,7 @@ fn bool VmValue.content_equals(VmValue left, VmValue right) {
         case ENUM: return left.data.eval.id == right.data.eval.id;
         case STRING:
         case TYPE_VALUE: return left.data.sval.text == right.data.sval.text;
+        case OBJ: return left.data.object.content_equals(right.data.object);
         case LIST:
             VmList* a = left.data.list;
             VmList* b = right.data.list;

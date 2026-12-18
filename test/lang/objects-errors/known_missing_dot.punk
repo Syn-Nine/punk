@@ -1,0 +1,4 @@
+@test "objects/known_missing_dot" {
+    obj player = { .health = 80 }
+    int hp = player.heath  // Expected compile-time error: known object has no member heath.
+}

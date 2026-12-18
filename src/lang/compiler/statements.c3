@@ -77,8 +77,7 @@ struct StmtAssign {
 }
 
 struct StmtCompoundAssign {
-    Token target;
-    SymbolId symbol_id;
+    ExprId target;
     Token op;
     ExprId source;
     TypeId result_type; // type after the binary operation.
@@ -96,6 +95,9 @@ struct StmtWhile {
 }
 
 struct StmtFor {
+    Token value_binding;
+    SymbolId value_symbol;
+    bool pair;
     Token binding;
     SymbolId symbol_id;
     ExprId source;

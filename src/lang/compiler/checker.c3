@@ -21,6 +21,7 @@ struct BasicTypeIds {
     TypeId type_numeric;
     TypeId type_list;
     TypeId type_sized;
+    TypeId type_obj;
     TypeId type_inspection;
 }
 
@@ -34,6 +35,10 @@ struct Checker {
     BasicTypeIds basic_types;
     SignatureTable signatures;
     List{ConstValue} constants;
+    List{ObjectShape} object_shapes;
+    List{SymbolId} direct_object_loops;
+    int return_shape;
+    bool saw_return;
     int loop_depth;
     bool inspecting_type;
     StmtId active_function;
@@ -50,6 +55,9 @@ struct Checker {
 //-----------------------------------------------------------------------------
 fn void Checker.destroy(Checker* self) {
     self.constants.free();
+    foreach (&shape : self.object_shapes) shape.fields.free();
+    self.object_shapes.free();
+    self.direct_object_loops.free();
     self.direct_for_sources.free();
     self.table.destroy();
 }
@@ -70,6 +78,7 @@ fn void Checker.init(Checker* self, Diagnostics* diagnostics, SymbolTable* symbo
     self.basic_types.type_var = self.table.insert_leaf(VAR, "var");
     self.basic_types.type_numeric = self.table.insert_leaf(NUMERIC, "numeric");
     self.basic_types.type_list = self.table.list_of(self.basic_types.type_var);
+    self.basic_types.type_obj = self.table.insert_leaf(OBJ, "obj");
     self.basic_types.type_sized = self.table.insert_leaf(SIZED, "string or list");
     self.basic_types.type_inspection = self.table.insert_leaf(TYPE_VALUE, "TypeKind");
 }
@@ -90,15 +99,22 @@ fn void? Checker.check(Checker* self, Ast* ast, ProgramImage* image, StmtId glob
     // check global block
     self.check_stmt(global_block)!;
 
-    // check handler blocks
+    // Check function bodies before handlers so a handler can use return-shape facts
+    // even when the callee appears later in the source.
     for (int s = 0; s < ast.statements.len(); s++) {
-        if (ast.statements[s].kind == HANDLER) {
-            self.check_handler(s)!;
-        } else if (ast.statements[s].kind == FUNCTION) {
+        if (ast.statements[s].kind == FUNCTION) {
             self.active_function = s;
-            self.check_stmt(ast.statements[s].data.function_stmt.body)!;
+            self.return_shape = 0;
+            self.saw_return = false;
+            StmtFunction* function = &ast.statements[s].data.function_stmt;
+            self.check_stmt(function.body)!;
+            self.symbols.symbols[function.symbol].return_shape = self.return_shape;
             self.active_function = STMT_INVALID;
         }
+    }
+
+    foreach (s, stmt : ast.statements) {
+        if (stmt.kind == HANDLER) self.check_handler((int)s)!;
     }
 
     bool dump = false;
@@ -131,13 +147,29 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
     Statement* stmt = &self.ast.statements[idx];
 
     switch (stmt.kind) {
-        case RETURN: self.check_return(stmt.span, stmt.data.return_expr)!;
+        case RETURN:
+            self.check_return(stmt.span, stmt.data.return_expr)!;
+            ExprId value = stmt.data.return_expr;
+            if (value != EXPR_INVALID && !self.loop_depth) {
+                int shape = self.ast.expressions[value].shape;
+                self.return_shape = self.saw_return ? self.merge_object_shapes(self.return_shape, shape) : shape;
+                self.saw_return = true;
+            } else if (value != EXPR_INVALID) {
+                self.return_shape = 0;
+                self.saw_return = true;
+            }
         case BLOCK: self.check_block(&stmt.data.block_stmt)!;
         case IF:
             StmtIf branch = stmt.data.if_stmt;
             self.check_condition(branch.condition)!;
+            List{int} before = self.snapshot_object_shapes();
+            defer before.free();
             self.check_stmt(branch.then_branch)!;
+            List{int} then_shapes = self.snapshot_object_shapes();
+            defer then_shapes.free();
+            self.restore_object_shapes(&before);
             if (branch.else_branch != STMT_INVALID) self.check_stmt(branch.else_branch)!;
+            self.join_object_shapes(&then_shapes);
         case WHILE:
             StmtWhile loop_stmt = stmt.data.while_stmt;
             if (loop_stmt.condition != EXPR_INVALID) self.check_condition(loop_stmt.condition)!;
@@ -181,7 +213,12 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
 fn void? Checker.check_loop_body(Checker* self, StmtId body) {
     self.loop_depth++;
     defer self.loop_depth--;
+    List{int} before = self.snapshot_object_shapes();
+    defer before.free();
+    // A loop body may run repeatedly. Shape-sensitive writes can change the next entry.
+    self.forget_loop_writes(body);
     self.check_stmt(body)!;
+    self.join_object_shapes(&before);
 }
 
 
@@ -189,7 +226,12 @@ fn void? Checker.check_loop_body(Checker* self, StmtId body) {
 fn void? Checker.check_for(Checker* self, StmtFor stmt) {
     TypeId source_id = self.check_expr(stmt.source)!;
     Type source = self.table.types[source_id];
-    if (source.kind != LIST && source.kind != VAR) {
+    if (stmt.pair && source.kind != OBJ && source.kind != VAR) {
+        self.diagnostics.error(CHECKER, self.ast.expressions[stmt.source].span,
+            "a two-variable for loop requires an object.");
+        return SRC_ERROR~;
+    }
+    if (!stmt.pair && source.kind != LIST && source.kind != VAR) {
         self.diagnostics.report_checker_loop_error(self.ast.expressions[stmt.source].span,
             "for source must be a list or an integer range.");
         return SRC_ERROR~;
@@ -200,10 +242,23 @@ fn void? Checker.check_for(Checker* self, StmtFor stmt) {
         return SRC_ERROR~;
     }
     binding.type_id = source.kind == LIST ? source.child_id : self.basic_types.type_var;
+    if (stmt.pair) self.symbols.symbols[stmt.value_symbol].type_id = self.basic_types.type_var;
 
     Expression* iterable = &self.ast.expressions[self.ast.ungroup(stmt.source)];
-    if (iterable.kind == VAR) self.direct_for_sources.push(iterable.data.var_expr.symbol_id);
-    defer if (iterable.kind == VAR) self.direct_for_sources.pop()!!;
+    if (iterable.kind == VAR) {
+        if (stmt.pair) {
+            self.direct_object_loops.push(iterable.data.var_expr.symbol_id);
+        } else {
+            self.direct_for_sources.push(iterable.data.var_expr.symbol_id);
+        }
+    }
+    defer if (iterable.kind == VAR) {
+        if (stmt.pair) {
+            self.direct_object_loops.pop()!!;
+        } else {
+            self.direct_for_sources.pop()!!;
+        }
+    }
     self.check_loop_body(stmt.body)!;
 }
 
@@ -212,6 +267,11 @@ fn void? Checker.check_for(Checker* self, StmtFor stmt) {
 fn void? Checker.check_structural_write(Checker* self, ExprId target) {
     Expression* expr = &self.ast.expressions[self.ast.ungroup(target)];
     if (expr.kind != VAR) return;
+    foreach (source : self.direct_object_loops) {
+        if (source != expr.data.var_expr.symbol_id) continue;
+        self.diagnostics.error(CHECKER, expr.span, "cannot structurally modify an object during its for loop.");
+        return SRC_ERROR~;
+    }
     foreach (source : self.direct_for_sources) {
         if (source != expr.data.var_expr.symbol_id) continue;
         self.diagnostics.report_checker_loop_error(expr.span, "cannot structurally modify a list during its for loop.");
@@ -339,6 +399,9 @@ fn void? Checker.check_stmt_assign(Checker* self, StmtAssign* stmt) {
         TypeId actual = self.check_expr(source, expected)!;
         self.check_assignment_store(source, actual, expected)!;
     }
+    foreach (i, target : stmt.targets) {
+        self.set_object_shape(target, self.ast.expressions[stmt.sources[i]].shape);
+    }
 }
 
 
@@ -348,8 +411,14 @@ fn void? Checker.check_stmt_compound_assign(Checker* self, StmtCompoundAssign* s
     TypeId rhs_type = self.check_expr(stmt.source)!;
 
     // check binary op
-    TypeId target_type = self.writable_target_type(stmt.target, stmt.symbol_id)!;
-    TypeId result = self.check_binary_types(stmt.op.span, stmt.op.kind, target_type, rhs_type)!;
+    TypeId target_type = self.check_writable_target(stmt.target)!;
+    TypeId result;
+    if (self.ast.expressions[stmt.target].kind == INDEX &&
+        (target_type == self.basic_types.type_var || rhs_type == self.basic_types.type_var)) {
+        result = self.basic_types.type_var;
+    } else {
+        result = self.check_binary_types(stmt.op.span, stmt.op.kind, target_type, rhs_type)!;
+    }
 
     // check binary result store
     self.check_assignment_store(stmt.source, result, target_type)!;
@@ -372,6 +441,7 @@ fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
             }
             Symbol* symbol = self.symbols.get_symbol_by_ref(vdg.symbols[i])!!;
             symbol.type_id = type;
+            symbol.object_shape = self.ast.expressions[id].shape;
         }
         return;
     }
@@ -408,6 +478,10 @@ fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
             return SRC_ERROR~;
         }
         sym.type_id = tgt;
+        if (kind == OBJ && stmt.kind != STATIC_DECL_GROUP) {
+            sym.object_shape = vdg.exprs.is_empty() ? self.save_object_shape({ .complete = true }) :
+                self.ast.expressions[vdg.exprs[i]].shape;
+        }
         if (stmt.kind == CONST) {
             ConstValue value = self.eval_constant(vdg.exprs[i])!;
             if (kind == FLOAT && value.kind == INT) {
@@ -429,24 +503,42 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx, TypeId expected = TYPE_
     switch (expr.kind) {
         case BINARY: type_id = self.check_expr_binary(span, expr.data.binary_expr)!;
         case RANGE: type_id = self.check_range(expr.data.range_expr)!;
-        case TERNARY: type_id = self.check_expr_ternary(span, expr.data.ternary_expr, expected)!;
+        case TERNARY:
+            ExprTernary branch = expr.data.ternary_expr;
+            type_id = self.check_expr_ternary(span, branch, expected)!;
+            if (type_id == self.basic_types.type_obj) expr.shape = self.merge_object_shapes(
+                self.ast.expressions[branch.then_expr].shape, self.ast.expressions[branch.else_expr].shape);
         case LOGICAL: type_id = self.check_expr_logical(span, expr.data.logical_expr)!;
-        case CALL: type_id = self.check_call(
+        case CALL:
+            type_id = self.check_call(
             span,
             expr.data.call_expr.id,
             expr.data.call_expr.symbol_id,
             expr.data.call_expr.args,
             true
         )!;
-        case CAST: type_id = self.check_cast(span, expr.data.cast_expr)!;
+            if (type_id == self.basic_types.type_obj) {
+                expr.shape = self.symbols.symbols[expr.data.call_expr.symbol_id].return_shape;
+            }
+        case OBJECT_LITERAL: type_id = self.check_object_literal(expr)!;
+        case CAST:
+            type_id = self.check_cast(span, expr.data.cast_expr)!;
+            if (type_id == self.basic_types.type_obj) {
+                expr.shape = self.ast.expressions[expr.data.cast_expr.value].shape;
+            }
         case LIST_LITERAL: type_id = self.check_list_literal(expr.data.list_expr, expected)!;
         case LIST_METHOD: type_id = self.check_list_method(expr.data.list_method_expr, true)!;
-        case INDEX: type_id = self.check_index(expr.data.index_expr)!;
-        case GROUP: type_id = self.check_expr(expr.data.group_expr.expr, expected)!;
+        case INDEX: type_id = self.check_index(expr)!;
+        case GROUP:
+            type_id = self.check_expr(expr.data.group_expr.expr, expected)!;
+            expr.shape = self.ast.expressions[expr.data.group_expr.expr].shape;
         case LITERAL: type_id = self.check_expr_literal(expr.data.literal_expr)!;
         case PI: type_id = self.basic_types.type_float;
         case UNARY: type_id = self.check_expr_unary(expr.data.unary_expr)!;
-        case VAR: type_id = self.check_expr_var(expr.data.var_expr)!;
+        case VAR:
+            type_id = self.check_expr_var(expr.data.var_expr)!;
+            Symbol* symbol = &self.symbols.symbols[expr.data.var_expr.symbol_id];
+            if (symbol.kind == LOCAL_VAR || symbol.kind == FUNCTION_PARAM) expr.shape = symbol.object_shape;
         case TYPEOF:
             expr.data.type_inspection.inspected = self.inspect_expression(expr.data.type_inspection.subject)!;
             type_id = self.basic_types.type_inspection;
@@ -539,6 +631,9 @@ fn TypeId? Checker.check_list_literal(Checker* self, ExprList expr, TypeId expec
 fn TypeId? Checker.check_list_method(Checker* self, ExprListMethod expr, bool value_required) {
     TypeId type = self.check_expr(expr.receiver)!;
     Type owner = self.table.types[type];
+    if (owner.kind == OBJ || (owner.kind == VAR && expr.name.text == "insert")) {
+        return self.check_object_method(expr, value_required);
+    }
     if (owner.kind != LIST && owner.kind != VAR) {
         self.diagnostics.report_checker_list_error(expr.name.span, "list method requires a list receiver.");
         return SRC_ERROR~;
@@ -574,11 +669,14 @@ fn TypeId? Checker.check_list_method(Checker* self, ExprListMethod expr, bool va
 
 
 //-----------------------------------------------------------------------------
-fn TypeId? Checker.check_index(Checker* self, ExprIndex expr) {
+fn TypeId? Checker.check_index(Checker* self, Expression* expression) {
+    ExprIndex expr = expression.data.index_expr;
     TypeId base = self.check_expr(expr.base)!;
     TypeId index = self.check_expr(expr.index)!;
     Type container = self.table.types[base];
-    if (container.kind != STRING && container.kind != LIST && container.kind != VAR) {
+    if (container.kind == OBJ) return self.check_object_index(expression, index);
+    if (container.kind == VAR) return base;
+    if (container.kind != STRING && container.kind != LIST) {
         self.diagnostics.report_checker_cannot_index_type(self.ast.expressions[expr.base].span);
         return SRC_ERROR~;
     }
@@ -621,6 +719,7 @@ fn TypeId? Checker.check_cast(Checker* self, SourceSpan span, ExprCast expr) {
         case BOOL:
         case ENUM:
         case LIST:
+        case OBJ:
             if (from == VAR) return target;
         default: break;
     }
@@ -657,7 +756,7 @@ fn TypeId? Checker.check_binary_types(Checker* self, SourceSpan span, TokenKind 
         case EQUAL_EQUAL:
         case BANG_EQUAL:
             if (lhs.kind == rhs.kind &&
-                (lhs.kind == BOOL || lhs.kind == STRING || lhs.kind == ENUM || lhs.kind == LIST || lhs.kind == TYPE_VALUE)) {
+                (lhs.kind == BOOL || lhs.kind == STRING || lhs.kind == ENUM || lhs.kind == LIST || lhs.kind == OBJ || lhs.kind == TYPE_VALUE)) {
                 return self.basic_types.type_bool;
             }
             nextcase;
@@ -799,7 +898,7 @@ fn bool Checker.can_coerce(Checker* self, TypeId src_id, TypeId dst_id) {
     if (dst.kind == SIZED) return src.kind == STRING || src.kind == LIST || src.kind == VAR;
     if (src.kind == VAR) {
         return dst.kind == BOOL || dst.kind == ENUM || dst.kind == FLOAT ||
-            dst.kind == INT || dst.kind == STRING || dst.kind == LIST;
+            dst.kind == INT || dst.kind == STRING || dst.kind == LIST || dst.kind == OBJ;
     }
     if (src.kind == LIST && dst.kind == LIST) return self.can_coerce(src.child_id, dst.child_id);
 

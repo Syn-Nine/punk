@@ -30,6 +30,7 @@ fn void Ast.destroy(Ast* ast) {
     foreach (&expr : ast.expressions) {
         switch (expr.kind) {
             case CALL: expr.data.call_expr.args.free();
+            case OBJECT_LITERAL: expr.data.object_expr.fields.free();
             case LIST_LITERAL: expr.data.list_expr.items.free();
             case LIST_METHOD: expr.data.list_method_expr.args.free();
             default: break;
@@ -84,8 +85,9 @@ fn bool Ast.is_int_min_magnitude(Ast* self, ExprId id) {
 
 //-----------------------------------------------------------------------------
 fn ExprId Ast.index_root(Ast* self, ExprId id) {
+    id = self.ungroup(id);
     while (self.expressions[id].kind == INDEX) {
-        id = self.expressions[id].data.index_expr.base;
+        id = self.ungroup(self.expressions[id].data.index_expr.base);
     }
     return id;
 }

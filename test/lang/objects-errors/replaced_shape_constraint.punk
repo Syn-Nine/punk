@@ -1,0 +1,5 @@
+@test "objects/replaced_shape_constraint" {
+    obj panel = { .score = 10 }
+    panel = { .score = "10" }
+    panel.score = 20  // Expected compile-time error: current score field has type string.
+}

@@ -1,0 +1,4 @@
+@test "objects/reject_in_expression" {
+    obj prices = { .radio = 20 }
+    bool stocked = "radio" in prices  // Expected compile-time error: use contains() for membership.
+}

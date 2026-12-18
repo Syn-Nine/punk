@@ -1,0 +1,4 @@
+@test "objects/reject_field_shorthand" {
+    int hp = 30
+    obj enemy = { hp }  // Expected compile-time error: explicit object field name and initializer required.
+}

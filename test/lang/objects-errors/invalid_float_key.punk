@@ -1,0 +1,4 @@
+@test "objects/invalid_float_key" {
+    obj positions = {}
+    positions.insert(1.5, "Beacon")  // Expected compile-time error: float is not a supported object key.
+}

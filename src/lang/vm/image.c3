@@ -56,6 +56,10 @@ fn void? ProgramImage.dump(ProgramImage* image) {
             case CAST_TO_STRING: io::printfn("  %%%d = CAST_TO_STRING %%%d", i.dst, i.src1);
             case CAST_TO_INT: io::printfn("  %%%d = CAST_TO_INT %%%d", i.dst, i.src1);
             case LIST_NEW: io::printfn("  %%%d = LIST_NEW type %d, operands %d, count %d", i.dst, i.src1, i.src2, i.src3);
+            case OBJECT_NEW: io::printfn("  OBJECT_NEW operands %d, count %d", i.src2, i.src3);
+            case OBJECT_INSERT: io::printfn("  OBJECT_INSERT slot %d, path %d, count %d", i.dst, i.src2, i.src3);
+            case OBJECT_LENGTH: io::printfn("  OBJECT_LENGTH %%%d", i.src1);
+            case OBJECT_KEY: io::printfn("  OBJECT_KEY %%%d, %%%d", i.src1, i.src2);
             case INDEX_VALUE: io::printfn("  %%%d = INDEX_VALUE %%%d, %%%d", i.dst, i.src1, i.src2);
             case INDEX_STORE: io::printfn("  INDEX_STORE slot %d, %%%d, path %d, count %d", i.dst, i.src1, i.src2, i.src3);
             case LIST_PUSH: io::printfn("  LIST_PUSH slot %d, %%%d, path %d, count %d", i.dst, i.src1, i.src2, i.src3);

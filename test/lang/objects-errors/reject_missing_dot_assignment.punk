@@ -1,0 +1,4 @@
+@test "objects/reject_missing_dot_assignment" {
+    obj enemy = { .hp = 30 }
+    enemy.armor = 4  // Expected compile-time error: assignment cannot create a missing member.
+}

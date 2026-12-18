@@ -1,0 +1,4 @@
+@test "objects/nested_type_mismatch" {
+    obj player = { .position = { .x = 2, .y = 3 } }
+    player.position.x = 2.5  // Expected compile-time error: float requires explicit narrowing to int.
+}

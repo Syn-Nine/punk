@@ -24,6 +24,7 @@ enum VmOp {
     LOAD_ENUM,
     CONCAT_STRING,
     LIST_NEW,
+    OBJECT_NEW, OBJECT_INSERT, OBJECT_LENGTH, OBJECT_KEY,
     LIST_LENGTH,
     RANGE_LIST,
     CHECK_FOR_WRITE,
@@ -81,7 +82,7 @@ enum VmOp {
 }
 
 enum VmValueKind {
-    BOOL, INT, FLOAT, STRING, ENUM, LIST, TYPE_VALUE,
+    BOOL, INT, FLOAT, STRING, ENUM, LIST, OBJ, TYPE_VALUE,
     INVALID,
 }
 
@@ -138,6 +139,7 @@ union VmValueData {
     VmString sval;
     VmEnum eval;
     VmList* list;
+    VmObject* object;
 }
 
 
@@ -400,6 +402,13 @@ fn sz? VmValue.to_format(&self, Formatter* formatter) @dynamic {
         case STRING:
         case TYPE_VALUE: out.append(self.data.sval.text);
         case ENUM: out.append(self.data.eval.spelling);
+        case OBJ:
+            out.append("{");
+            foreach (i, member : self.data.object.members) {
+                if (i > 0) out.append(", ");
+                out.appendf("%s: %s", member.key, member.value);
+            }
+            out.append("}");
         case LIST:
             out.append("[");
             foreach (i, item : self.data.list.items) {

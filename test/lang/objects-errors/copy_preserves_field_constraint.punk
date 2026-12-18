@@ -1,0 +1,5 @@
+@test "objects/copy_preserves_field_constraint" {
+    obj prototype = { .hp = 30 }
+    obj scout = prototype
+    scout.hp = "full"  // Expected compile-time error: copied hp field is still int.
+}

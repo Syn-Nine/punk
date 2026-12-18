@@ -1,0 +1,3 @@
+@test "objects/duplicate_literal" {
+    obj ship = { .fuel = 10, .fuel = 20 }  // Expected compile-time error: duplicate object key fuel.
+}

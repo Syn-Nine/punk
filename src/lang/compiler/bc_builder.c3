@@ -193,6 +193,12 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
             case CHECK_FOR_WRITE:
                 vm_inst.op = CHECK_FOR_WRITE;
                 vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
+            case OBJECT_LENGTH: vm_inst.op = OBJECT_LENGTH;
+            case OBJECT_KEY: vm_inst.op = OBJECT_KEY;
+            case OBJECT_NEW:
+            case OBJECT_INSERT:
+                vm_inst.op = ir_inst.op == OBJECT_NEW ? OBJECT_NEW : OBJECT_INSERT;
+                vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
             case LIST_NEW:
                 vm_inst.op = LIST_NEW;
                 vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);

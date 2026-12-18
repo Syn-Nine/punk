@@ -1,0 +1,750 @@
+@test "objects/character_literal" {
+    obj player = { .name = "Nova", .hp = 100, .active = true }
+    expect_eq(typeof(player) == obj, true)
+    expect_eq(player.name, "Nova")
+    expect_eq(player.hp, 100)
+    expect_eq(player.active, true)
+}
+
+@test "objects/different_shapes" {
+    obj chest = { .gold = 25 }
+    obj gate = { .locked = true }
+    expect_eq(typeof(chest) == obj, true)
+    expect_eq(typeof(gate) == obj, true)
+    expect_eq(chest.contains("gold"), true)
+    expect_eq(chest.contains("locked"), false)
+    expect_eq(gate.contains("locked"), true)
+    expect_eq(gate.contains("gold"), false)
+}
+
+@test "objects/computed_initializer" {
+    int base = 8
+    int bonus = 4
+    obj weapon = { .name = "Spear", .damage = base + bonus }
+    base = 20
+    expect_eq(weapon.damage, 12)
+    expect_eq(weapon.name, "Spear")
+}
+
+fn initial_fuel(int laps) -> int {
+    return laps * 5
+}
+
+@test "objects/function_initializer" {
+    obj car = { .fuel = initial_fuel(3), .laps = 3 }
+    expect_eq(car.fuel, 15)
+    car.fuel -= 2
+    expect_eq(car.fuel, 13)
+    expect_eq(car.laps, 3)
+}
+
+@test "objects/infer_scalar_fields" {
+    obj result = { .points = 50, .elapsed = 1.5 }
+    result.points += 5
+    result.elapsed += 0.25
+    expect_eq(typeof(result.points) == int, true)
+    expect_eq(typeof(result.elapsed) == float, true)
+    expect_eq(result.points, 55)
+    expect_eq(result.elapsed, 1.75)
+}
+
+@test "objects/infer_typed_list" {
+    list<int> counts = [3, 5]
+    obj player = { .ammo = counts }
+    player.ammo.push(7)
+    expect_eq(typeof(player.ammo) == list<int>, true)
+    expect_eq(player.ammo, [3, 5, 7])
+    expect_eq(counts, [3, 5])
+}
+
+@test "objects/explicit_float_field" {
+    obj car = { float .speed = 6 }
+    expect_eq(typeof(car.speed) == float, true)
+    car.speed += 0.5
+    expect_eq(car.speed, 6.5)
+}
+
+@test "objects/explicit_list_field" {
+    obj weapon = { list<int> .reserve = [] }
+    expect_eq(weapon.reserve.is_empty(), true)
+    weapon.reserve.push(8)
+    weapon.reserve.push(12)
+    expect_eq(typeof(weapon.reserve) == list<int>, true)
+    expect_eq(weapon.reserve, [8, 12])
+}
+
+@test "objects/explicit_dynamic_field" {
+    obj event = { .id = 7, var .reward = 10 }
+    expect_eq(is_int(event.reward), true)
+    event.reward = "Shield"
+    expect_eq(is_string(event.reward), true)
+    expect_eq(typeof(event.reward) == var, true)
+    expect_eq(event.id, 7)
+}
+
+@test "objects/inferred_dynamic_field" {
+    var payload = 25
+    obj mission = { .reward = payload }
+    mission.reward = :KEY
+    expect_eq(typeof(mission.reward) == var, true)
+    expect_eq(is_enum(mission.reward), true)
+    expect_eq(payload, 25)
+}
+
+fn event_label(obj event) -> string {
+    if is_int(event.payload) {
+        return "Points " + (event.payload as string)
+    }
+    if is_string(event.payload) {
+        return event.payload as string
+    }
+    return "Unknown"
+}
+
+@test "objects/inspect_dynamic_payload" {
+    obj event = { var .payload = 15 }
+    expect_eq(event_label(event), "Points 15")
+    event.payload = "Key found"
+    expect_eq(event_label(event), "Key found")
+    event.payload = true
+    expect_eq(event_label(event), "Unknown")
+}
+
+fn apply_reward(var reward) -> obj {
+    obj result = { .score = 0 }
+    result.score = reward  // Expected runtime error: string payload is incompatible with int field.
+    return result
+}
+
+@test "objects/dynamic_fixed_field_mismatch" {
+    obj result = apply_reward("Key")
+}
+
+@test "objects/dot_update" {
+    obj player = { .hp = 60, .energy = 20 }
+    player.hp -= 10
+    expect_eq(player.hp, 50)
+    expect_eq(player.energy, 20)
+}
+
+@test "objects/dot_read_copy" {
+    obj player = { .hp = 50 }
+    int preview = player.hp
+    preview -= 20
+    expect_eq(preview, 30)
+    expect_eq(player.hp, 50)
+}
+
+@test "objects/computed_string_lookup" {
+    obj prices = { .radio = 20, .battery = 5 }
+    string product = "radio"
+    expect_eq(prices[product], 20)
+    product = "battery"
+    expect_eq(prices[product], 5)
+}
+
+@test "objects/dot_and_bracket_equivalent" {
+    obj prices = { .radio = 20, .battery = 5 }
+    string product = "radio"
+    prices[product] = 18
+    expect_eq(prices.radio, 18)
+    expect_eq(prices["radio"], 18)
+    expect_eq(prices.battery, 5)
+}
+
+fn price_of(obj prices, string product) -> int {
+    return prices[product] as int
+}
+
+@test "objects/lookup_unknown_shape" {
+    obj harbor = { .radio = 20 }
+    obj station = { .radio = 28, .battery = 5 }
+    expect_eq(price_of(harbor, "radio"), 20)
+    expect_eq(price_of(station, "radio"), 28)
+}
+
+fn required_price(obj prices, string product) -> int {
+    return prices[product] as int  // Expected runtime error: requested object key does not exist.
+}
+
+@test "objects/missing_computed_key" {
+    obj prices = { .radio = 20 }
+    int price = required_price(prices, "battery")
+}
+
+@test "objects/sparse_integer_keys" {
+    obj names = {}
+    names.insert(1, "Grass")
+    names.insert(100, "Water")
+    expect_eq(names[1], "Grass")
+    expect_eq(names[100], "Water")
+    expect_eq(names.contains(2), false)
+}
+
+@test "objects/integer_and_string_key_distinct" {
+    obj entities = {}
+    entities.insert(1, "Guard")
+    entities.insert("1", "Scout")
+    entities["1"] = "Merchant"
+    expect_eq(entities[1], "Guard")
+    expect_eq(entities["1"], "Merchant")
+}
+
+@test "objects/signed_integer_keys" {
+    obj regions = {}
+    regions.insert(-1, "West")
+    regions.insert(1, "East")
+    expect_eq(regions[-1], "West")
+    expect_eq(regions[1], "East")
+    expect_eq(regions.contains(0), false)
+}
+
+@test "objects/string_key_spelling" {
+    obj quests = {}
+    quests.insert("Lost Key", :ACTIVE)
+    expect_eq(quests["Lost Key"], :ACTIVE)
+    expect_eq(quests.contains("lost key"), false)
+    expect_eq(quests.contains("Lost Key"), true)
+}
+
+@test "objects/enum_key_lookup" {
+    obj inventory = {}
+    inventory.insert(:KEY, 2)
+    inventory.insert(:MAP, 1)
+    inventory[:KEY] += 1
+    expect_eq(inventory["KEY"], 3)
+    expect_eq(inventory[:MAP], 1)
+    expect_eq(inventory.contains("key"), false)
+}
+
+@test "objects/enum_dot_string_equivalent" {
+    obj player = { .hp = 40 }
+    player[:hp] = 30
+    expect_eq(player.hp, 30)
+    expect_eq(player["hp"], 30)
+    expect_eq(player.contains(:hp), true)
+    expect_eq(player.contains(:HP), false)
+}
+
+@test "objects/enum_keys_and_values" {
+    obj transitions = {}
+    transitions.insert(:PLAYING, :PAUSED)
+    expect_eq(transitions["PLAYING"], :PAUSED)
+    expect_eq(is_enum(transitions["PLAYING"]), true)
+    expect_eq(is_string(transitions["PLAYING"]), false)
+}
+
+fn insert_transition(enum key) {
+    obj transitions = { .PLAYING = :PAUSED }
+    transitions.insert(key, :READY)  // Expected runtime error: converted key already exists.
+}
+
+@test "objects/duplicate_enum_key" {
+    insert_transition(:PLAYING)
+}
+
+@test "objects/add_known_member" {
+    obj enemy = { .hp = 30 }
+    expect_eq(enemy.contains("armor"), false)
+    enemy.insert("armor", 4)
+    expect_eq(enemy.armor, 4)
+    expect_eq(typeof(enemy.armor) == int, true)
+    enemy.armor = 8
+    expect_eq(enemy.armor, 8)
+    expect_eq(enemy.hp, 30)
+}
+
+fn add_product(obj table_data, string product, int price) -> obj {
+    table_data.insert(product, price)
+    return table_data
+}
+
+@test "objects/insert_computed_key" {
+    obj market = { .radio = 20 }
+    obj expanded = add_product(market, "battery", 5)
+    expect_eq(expanded["battery"], 5)
+    expect_eq(expanded.radio, 20)
+    expect_eq(market.contains("battery"), false)
+}
+
+@test "objects/insert_dynamic_source" {
+    obj quest = {}
+    var reward = 5
+    quest.insert("reward", reward)
+    expect_eq(typeof(quest.reward) == var, true)
+    quest.reward = :KEY
+    expect_eq(is_enum(quest.reward), true)
+    expect_eq(reward, 5)
+}
+
+@test "objects/insert_container_copy" {
+    obj player = {}
+    list<string> sample = ["Map"]
+    player.insert("tools", sample)
+    player.tools.push("Lantern")
+    expect_eq(sample, ["Map"])
+    expect_eq(player.tools, ["Map", "Lantern"])
+    expect_eq(typeof(player.tools) == list<string>, true)
+}
+
+fn add_listing(string product) {
+    obj prices = { .radio = 20 }
+    prices.insert(product, 25)  // Expected runtime error: object key already exists.
+}
+
+@test "objects/runtime_duplicate_insert" {
+    add_listing("radio")
+}
+
+@test "objects/replace_existing_member" {
+    obj player = { .hp = 40, .name = "Nova" }
+    player.hp = 70
+    expect_eq(player.hp, 70)
+    expect_eq(typeof(player.hp) == int, true)
+    expect_eq(player.name, "Nova")
+}
+
+@test "objects/narrow_to_fixed_field" {
+    obj result = { .meters = 0 }
+    float distance = 12.75
+    result.meters = distance as int
+    expect_eq(result.meters, 12)
+    expect_eq(typeof(result.meters) == int, true)
+}
+
+fn edit_listing(obj prices, string product) {
+    prices[product] = 5  // Expected runtime error: assignment cannot create the absent key.
+}
+
+@test "objects/reject_missing_bracket_assignment" {
+    obj prices = { .radio = 20 }
+    edit_listing(prices, "battery")
+}
+
+fn edit_field(obj panel, string key, var value) {
+    panel[key] = value  // Expected runtime error: incompatible value for existing field type.
+}
+
+@test "objects/runtime_field_type_mismatch" {
+    obj panel = { .hp = 30 }
+    edit_field(panel, "hp", "full")
+}
+
+@test "objects/whole_object_replacement" {
+    obj panel = { .locked = true }
+    obj saved_gate = panel
+    panel = { .gold = 25 }
+    expect_eq(panel.contains("locked"), false)
+    expect_eq(panel.gold, 25)
+    expect_eq(saved_gate.locked, true)
+    expect_eq(saved_gate.contains("gold"), false)
+}
+
+fn effective_health(bool armored) -> int {
+    obj unit = { .hp = 20 }
+    if armored {
+        unit.insert("armor", 5)
+    } else {
+        unit.insert("spell", "Spark")
+    }
+    int effective = unit.hp
+    if unit.contains("armor") {
+        effective += unit["armor"] as int
+    }
+    return effective
+}
+
+@test "objects/shape_after_branch" {
+    expect_eq(effective_health(true), 25)
+    expect_eq(effective_health(false), 20)
+}
+
+@test "objects/membership_tests_keys" {
+    obj inventory = { .keys = 0, .maps = 3 }
+    expect_eq(inventory.contains("keys"), true)
+    expect_eq(inventory.contains("maps"), true)
+    expect_eq(inventory.contains(3), false)
+    expect_eq(inventory.contains("shields"), false)
+}
+
+fn optional_price(obj prices, string product) -> int {
+    if prices.contains(product) {
+        return prices[product] as int
+    }
+    return -1
+}
+
+@test "objects/guard_optional_lookup" {
+    obj prices = { .radio = 20 }
+    expect_eq(optional_price(prices, "radio"), 20)
+    expect_eq(optional_price(prices, "battery"), -1)
+}
+
+fn set_count(obj inventory, string key, int count) -> obj {
+    if inventory.contains(key) {
+        inventory[key] = count
+    } else {
+        inventory.insert(key, count)
+    }
+    return inventory
+}
+
+@test "objects/conditional_insert_or_replace" {
+    obj inventory = { .keys = 1 }
+    inventory = set_count(inventory, "keys", 2)
+    inventory = set_count(inventory, "maps", 3)
+    expect_eq(inventory.keys, 2)
+    expect_eq(inventory.maps, 3)
+}
+
+@test "objects/empty_then_insert" {
+    obj rewards = {}
+    expect_eq(rewards.is_empty(), true)
+    rewards.insert("gold", 0)
+    expect_eq(rewards.is_empty(), false)
+    expect_eq(rewards.gold, 0)
+}
+
+@test "objects/empty_nested_collection" {
+    obj inventory = { .tools = [] }
+    expect_eq(inventory.is_empty(), false)
+    expect_eq(inventory.tools.is_empty(), true)
+    inventory.tools.push(:KEY)
+    expect_eq(inventory.tools.is_empty(), false)
+    expect_eq(inventory.is_empty(), false)
+}
+
+@test "objects/replace_with_empty" {
+    obj active = { .gold = 10 }
+    obj history = active
+    active = {}
+    expect_eq(active.is_empty(), true)
+    expect_eq(history.is_empty(), false)
+    expect_eq(history.gold, 10)
+}
+
+@test "objects/iterate_total" {
+    obj inventory = { .keys = 2, .maps = 3, .shields = 1 }
+    int total = 0
+    for key, value in inventory {
+        total += value as int
+    }
+    expect_eq(total, 6)
+}
+
+@test "objects/iterate_key_kinds" {
+    obj catalog = {}
+    catalog.insert(1, "Guard")
+    catalog.insert("1", "Scout")
+    int numeric_keys = 0
+    int textual_keys = 0
+    for key, value in catalog {
+        if is_int(key) {
+            numeric_keys += 1
+        }
+        if is_string(key) {
+            textual_keys += 1
+        }
+    }
+    expect_eq(numeric_keys, 1)
+    expect_eq(textual_keys, 1)
+}
+
+@test "objects/iterate_mixed_values" {
+    obj summary = { .score = 50, .title = "Harbor", .won = true }
+    int total = 0
+    int numeric_fields = 0
+    for key, value in summary {
+        if is_int(value) {
+            total += value as int
+            numeric_fields += 1
+        }
+    }
+    expect_eq(total, 50)
+    expect_eq(numeric_fields, 1)
+}
+
+@test "objects/iterate_replace_values" {
+    obj prices = { .radio = 20, .battery = 5 }
+    for key, value in prices {
+        prices[key] = (value as int) + 2
+    }
+    expect_eq(prices.radio, 22)
+    expect_eq(prices.battery, 7)
+}
+
+@test "objects/iterate_build_filtered_object" {
+    obj inventory = { .keys = 2, .maps = 1, .shields = 0 }
+    obj available = {}
+    for key, value in inventory {
+        int count = value as int
+        if count > 0 {
+            available.insert(key, count)
+        }
+    }
+    expect_eq(available["keys"], 2)
+    expect_eq(available["maps"], 1)
+    expect_eq(available.contains("shields"), false)
+    expect_eq(inventory.contains("shields"), true)
+}
+
+@test "objects/insert_after_iteration" {
+    obj scores = { .race = 20, .bonus = 5 }
+    int total = 0
+    for key, value in scores {
+        total += value as int
+    }
+    scores.insert("total", total)
+    expect_eq(scores.total, 25)
+    expect_eq(scores.race, 20)
+    expect_eq(scores.bonus, 5)
+}
+
+@test "objects/iterate_empty" {
+    obj bonuses = {}
+    int visits = 0
+    for key, value in bonuses {
+        visits += 1
+    }
+    expect_eq(visits, 0)
+    bonuses.insert("finish", 10)
+    for key, value in bonuses {
+        visits += 1
+    }
+    expect_eq(visits, 1)
+}
+
+@test "objects/nested_position" {
+    obj unit = { .hp = 30, .position = { .x = 5, .y = 4 } }
+    unit.position.x += 2
+    expect_eq(unit.position.x, 7)
+    expect_eq(unit.position.y, 4)
+    expect_eq(unit.hp, 30)
+}
+
+@test "objects/insert_nested_member" {
+    obj player = { .name = "Nova", .inventory = { .keys = 1 } }
+    player.inventory.insert("maps", 2)
+    expect_eq(player.inventory.maps, 2)
+    expect_eq(player.inventory.keys, 1)
+    expect_eq(player.contains("maps"), false)
+    expect_eq(player.name, "Nova")
+}
+
+@test "objects/list_of_objects" {
+    list<obj> enemies = [{ .hp = 30, .name = "Scout" }, { .hp = 50, .name = "Guard" }]
+    enemies[0].hp -= 5
+    expect_eq(enemies[0].hp, 25)
+    expect_eq(enemies[1].hp, 50)
+    expect_eq(enemies[1].name, "Guard")
+}
+
+@test "objects/nested_checkpoint_copy" {
+    obj player = { .hp = 100, .position = { .x = 2, .y = 5 }, .loot = [:MAP] }
+    obj checkpoint = player
+    player.hp -= 20
+    player.position.x += 4
+    player.loot.push(:KEY)
+    expect_eq(player.hp, 80)
+    expect_eq(player.position.x, 6)
+    expect_eq(player.loot, [:MAP, :KEY])
+    expect_eq(checkpoint.hp, 100)
+    expect_eq(checkpoint.position.x, 2)
+    expect_eq(checkpoint.loot, [:MAP])
+}
+
+@test "objects/structural_equality" {
+    obj original = { .hp = 30, .position = { .x = 2, .y = 3 } }
+    obj replay = original
+    expect_eq(original == replay, true)
+    replay.position.y = 4
+    expect_eq(original == replay, false)
+    expect_eq(original.position.y, 3)
+}
+
+fn heal_preview(obj player) -> obj {
+    player.hp += 10
+    player.inventory.potions -= 1
+    return player
+}
+
+@test "objects/nested_value_parameter_return" {
+    obj player = { .hp = 40, .inventory = { .potions = 2 } }
+    obj preview = heal_preview(player)
+    expect_eq(preview.hp, 50)
+    expect_eq(preview.inventory.potions, 1)
+    expect_eq(player.hp, 40)
+    expect_eq(player.inventory.potions, 2)
+}
+
+fn sell(obj market, string product, int quantity) -> obj {
+    if quantity <= 0 {
+        return market
+    }
+    if !market.prices.contains(product) {
+        return market
+    }
+    if !market.stock.contains(product) {
+        return market
+    }
+    int available = market.stock[product] as int
+    if quantity > available {
+        return market
+    }
+    int unit_price = market.prices[product] as int
+    market.stock[product] = available - quantity
+    market.receipt.revenue += unit_price * quantity
+    market.receipt.units += quantity
+    return market
+}
+
+@test "objects/market_transaction" {
+    obj market = { .prices = { .radio = 20, .battery = 5 }, .stock = { .radio = 3, .battery = 2 }, .receipt = { .revenue = 0, .units = 0 } }
+    obj initial = market
+    market = sell(market, "radio", 2)
+    expect_eq(market.stock.radio, 1)
+    expect_eq(market.stock.battery, 2)
+    expect_eq(market.receipt.revenue, 40)
+    expect_eq(market.receipt.units, 2)
+
+    market = sell(market, "radio", 2)
+    market = sell(market, "map", 1)
+    market = sell(market, "battery", 0)
+    expect_eq(market.stock.radio, 1)
+    expect_eq(market.stock.battery, 2)
+    expect_eq(market.receipt.revenue, 40)
+    expect_eq(market.receipt.units, 2)
+
+    market = sell(market, "battery", 2)
+    expect_eq(market.stock.battery, 0)
+    expect_eq(market.stock.contains("battery"), true)
+    expect_eq(market.receipt.revenue, 50)
+    expect_eq(market.receipt.units, 4)
+
+    expect_eq(initial.stock.radio, 3)
+    expect_eq(initial.stock.battery, 2)
+    expect_eq(initial.receipt.revenue, 0)
+}
+
+int object_evaluation_trace = 0
+
+fn object_trace(int digit) -> int {
+    object_evaluation_trace = object_evaluation_trace * 10 + digit
+    return digit
+}
+
+@test "objects/literal_and_compound_key_evaluation_order" {
+    obj result = {
+        .first = object_trace(1),
+        .second = object_trace(2),
+    }
+    result.insert(4, 10)
+    result[object_trace(4)] += object_trace(3)
+    expect_eq(object_evaluation_trace, 1234)
+    expect_eq(result[4], 13)
+}
+
+@test "objects/equality_is_independent_of_insertion_order" {
+    obj first = { .a = 1, .b = { .x = [2] } }
+    obj second = { .b = { .x = [2] }, .a = 1 }
+    expect_eq(first == second, true)
+    expect_eq(is_obj(first), true)
+    second.b.x.push(3)
+    expect_eq(first == second, false)
+    expect_eq(first.b.x, [2])
+}
+
+fn object_factory() -> obj {
+    return { .fuel = 8 }
+}
+
+@test "objects/factory_shape_typeof" {
+    auto result = object_factory()
+    expect_eq(typeof(result.fuel) == int, true)
+}
+
+obj object_loop_global = { .nested = { .a = 2 } }
+
+fn object_insert_global() {
+    object_loop_global.nested.insert("extra", 1)
+}
+
+@test "objects/callee_mutates_traversed_object" {
+    for key, value in object_loop_global.nested {
+        object_insert_global()
+    }
+}
+
+@test "objects/object_guard_released_by_break" {
+    for key, value in object_loop_global.nested {
+        break
+    }
+    object_insert_global()
+    expect_eq(object_loop_global.nested.extra, 1)
+}
+
+@test "objects/dynamic_key_kind_checked" {
+    var key = true
+    obj state = {}
+    state.insert(key, 2)
+}
+
+@test "objects/parallel_member_swap" {
+    obj record = { .a = 7, .b = 9 }
+    record.a, record.b = record.b, record.a
+    expect_eq(record.a, 9)
+    expect_eq(record.b, 7)
+}
+
+@test "objects/traversal_reads_current_member_values" {
+    obj state = { .a = 1, .b = 1 }
+    int visits = 0
+    for key, value in state {
+        visits += 1
+        if visits == 1 {
+            state.a = 9
+            state.b = 9
+        } else {
+            expect_eq(value, 9)
+        }
+    }
+    expect_eq(visits, 2)
+}
+
+@test "objects/insert_self_captures_previous_value" {
+    obj record = { .hp = 3 }
+    record.insert("prior", record)
+    expect_eq(record.prior.contains("prior"), false)
+    expect_eq(record.prior.hp, 3)
+    record.hp = 9
+    expect_eq(record.prior.hp, 3)
+}
+
+@test "objects/identity_cast_preserves_shape_and_copies_value" {
+    obj source = { .hp = 3 }
+    auto copy = source as obj
+    expect_eq(typeof(copy.hp) == int, true)
+    copy.hp = 5
+    expect_eq(source.hp, 3)
+}
+
+@test "objects/forward_factory_and_grouped_member_targets" {
+    obj state = later_object_factory()
+    (state).hp += 2
+    (state).hp = 10
+    expect_eq(typeof(state.hp) == int, true)
+    expect_eq(state.hp, 10)
+}
+
+fn later_object_factory() -> obj {
+    return { .hp = 5 }
+}
+
+@test "objects/computed_replacement_keeps_known_field_types" {
+    obj state = { .hp = 5, .energy = 3 }
+    string key = "hp"
+    state[key] = 8
+    expect_eq(typeof(state.hp) == int, true)
+    expect_eq(typeof(state.energy) == int, true)
+    expect_eq(state.hp, 8)
+}

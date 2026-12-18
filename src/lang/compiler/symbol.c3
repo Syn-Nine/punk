@@ -57,6 +57,8 @@ union SymbolLocation {
 }
 
 struct Symbol {
+    int object_shape;
+    int return_shape;
     String name;
     SymbolKind kind;
     SourceSpan declare_span;

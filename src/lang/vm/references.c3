@@ -1,5 +1,5 @@
 //-----------------------------------------------------------------------------
-// vm string reference management and utilities
+// vm reference management and utilities
 //-----------------------------------------------------------------------------
 module punk;
 import std::core::string::conv;
@@ -111,6 +111,7 @@ fn VmValue? Vm.replace_string_scalar(Vm* vm, SourceSpan span, String text, int i
 
 //-----------------------------------------------------------------------------
 fn void VmValue.clear_value(VmValue* self) {
+    if (self.kind == OBJ) self.data.object.release();
     if (self.kind == LIST && self.data.list != null) {
         VmList* list = self.data.list;
         if (--list.refs == 0) {
@@ -143,5 +144,6 @@ fn void VmValue.copy_value(VmValue* self, VmValue value) {
         value.data.sval.owner.refs++;
     }
     if (value.kind == LIST) value.data.list.refs++;
+    if (value.kind == OBJ) value.data.object.refs++;
     self.replace_value(value);
 }

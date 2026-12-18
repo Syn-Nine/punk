@@ -1,0 +1,5 @@
+fn factory() -> obj { return { .hp = 1 } }
+@test "objects/factory_shape_enforces_type" {
+    obj unit = factory()
+    unit.hp = "full"
+}

@@ -1,0 +1,4 @@
+@test "objects/inferred_field_mismatch" {
+    obj scoreboard = { .score = 50 }
+    scoreboard.score = "50"  // Expected compile-time error: string is incompatible with inferred int field.
+}
