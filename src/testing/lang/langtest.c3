@@ -52,7 +52,6 @@ fn bool has_error(Diagnostics* diagnostics, DiagnosticComponent component, Strin
 
 //-----------------------------------------------------------------------------
 fn int run_lang_tests() {
-    String math = "test/lang/math.punk";
     String basics = "test/lang/basics.punk";
     String variables = "test/lang/variables.punk";
     String constants = "test/lang/constants.punk";
@@ -62,19 +61,6 @@ fn int run_lang_tests() {
     String enums = "test/lang/enums.punk";
     String lists = "test/lang/lists.punk";
     
-    // CaseSpec[*] cases = {
-    //     // value_case("math/basic"),
-    //     value_case("math/numeric-separators"),
-    //     // value_case("math/modulus"),
-    //     // value_case("math/abs"),
-    //     // value_case("math/trig"),
-    //     // value_case("math/utils"),
-    // };
-
-    // if (catch err = execute_cases(math, &cases)) {
-    //     return 1;
-    // }
-
     // CaseSpec[*] cases = {
     //     // value_case("storage/global-read"),
     //     // value_case("storage/unicode-strings"),
