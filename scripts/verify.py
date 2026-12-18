@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Build and verify Punk in a disposable Linux workspace."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def stage(root, work, bindings):
+    shutil.copy2(root / "project.json", work)
+    for name in ("src", "test"):
+        shutil.copytree(root / name, work / name)
+    library = work / "lib" / "sdl3.c3l"
+    shutil.copytree(bindings, library)
+    manifest = library / "manifest.json"
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    for name, target in data["targets"].items():
+        if name.startswith("linux-"):
+            target["linked-libraries"] = [
+                lib for lib in target.get("linked-libraries", []) if lib.lower() != "sdl3"
+            ]
+    manifest.write_text(json.dumps(data), encoding="utf-8")
+
+    # Keep the repository's real CLI dispatch and remove only its SDL fallback.
+    entry = work / "src/app/app.c3"
+    source = entry.read_text(encoding="utf-8")
+    source, changes = re.subn(
+        r"(?m)^    return sdl3::enterAppMainCallbacks\([^\n]+\);$",
+        "    return 2;",
+        source,
+    )
+    if changes != 1:
+        raise ValueError("SDL entry point changed. Update the headless staging rule.")
+    entry.write_text(source, encoding="utf-8")
+
+
+def stage_smoke(work):
+    fixture = work / "test/lang/smoke.punk"
+    cases = []
+    names = []
+    pairs = [
+        (-5, 3), (-1, 0), (0, 0), (1, 2), (4, -2), (2147483646, 2147483647),
+        (-2147483648, -2147483646), (-2147483648, -2147483648), (2147483647, 2147483647),
+    ]
+    for lo, hi in pairs:
+        for inclusive in (False, True):
+            name = f"range-{len(names) + 1:02d}"
+            names.append(f'        "{name}",')
+            op = "..=" if inclusive else ".."
+            expected = list(range(lo, hi + int(inclusive)))
+            cases.append(f'''@test "smoke/{name}" {{
+    list<int> direct = []
+    for n in {lo}{op}{hi} {{
+        direct.push(n)
+    }}
+    list<int> materialized = {lo}{op}{hi}
+    expect_eq(direct, {expected})
+    expect_eq(materialized, direct)
+}}''')
+    fixture.write_text("\n\n".join(cases) + "\n", encoding="utf-8")
+    suite_dir = work / "src/testing/lang"
+    (suite_dir / "smoke.c3").write_text(
+        'module punk::testing::lang;\n\nfn SuiteResult run_smoke_suite() {\n'
+        '    String[*] cases = {\n' + "\n".join(names) + '\n    };\n'
+        '    return run_suite("smoke", &cases);\n}\n',
+        encoding="utf-8",
+    )
+    runner = suite_dir / "langtest.c3"
+    source = runner.read_text(encoding="utf-8")
+    anchor = "    LanguageSuite[*] suites = {\n"
+    if source.count(anchor) != 1:
+        raise ValueError("Language suite registry changed. Update the smoke staging rule.")
+    runner.write_text(
+        source.replace(anchor, anchor + "        &run_smoke_suite,\n"), encoding="utf-8"
+    )
+
+
+def compact_language_output(output):
+    details, summary, in_diagnostic, in_summary = [], [], False, False
+    for line in output.splitlines():
+        if line == "Language test summary":
+            in_summary = True
+        if in_summary:
+            summary.append(line)
+        elif line == "[DIAGNOSTICS]":
+            in_diagnostic = True
+            details.append(line)
+        elif line.startswith("[INFO]"):
+            in_diagnostic = False
+        elif in_diagnostic or line.startswith(("Failed Case:", "Expected ", "ERROR")):
+            details.append(line)
+    return "\n".join(details + summary)
+
+
+def run(name, command, work, options):
+    print(f"== {name} ==", flush=True)
+    try:
+        result = subprocess.run(
+            command, cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            encoding="utf-8", errors="replace", timeout=options.timeout, check=False,
+        )
+    except subprocess.TimeoutExpired as error:
+        output = (error.stdout or b"").decode("utf-8", errors="replace")
+        if options.log_dir:
+            (options.log_dir / f"{name}.log").write_text(output, encoding="utf-8")
+        print("\n".join(output.splitlines()[-30:]))
+        print(f"{name} timed out after {options.timeout} seconds.", file=sys.stderr)
+        return 124
+
+    if options.log_dir:
+        (options.log_dir / f"{name}.log").write_text(result.stdout, encoding="utf-8")
+    if options.verbose:
+        print(result.stdout.rstrip())
+    elif name == "test-lang":
+        compact = compact_language_output(result.stdout)
+        if result.returncode and ("Language test summary" not in compact or
+                                  not compact.startswith(("[DIAGNOSTICS]", "Failed Case:", "Expected ", "ERROR"))):
+            print("\n".join(result.stdout.splitlines()[-35:]))
+        elif compact:
+            print(compact)
+        else:
+            print("Missing language test summary.", file=sys.stderr)
+            return 1
+    elif result.returncode or name == "test-symbols":
+        print(result.stdout.rstrip())
+    return result.returncode
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--c3c", default="c3c", help="C3 compiler command or path")
+    parser.add_argument("--sdl-bindings", type=Path, default=ROOT / "lib/sdl3.c3l",
+                        help="path to the unpacked SDL3 C3 binding directory")
+    parser.add_argument("--smoke", action="store_true", help="include deterministic range smoke cases")
+    parser.add_argument("--verbose", action="store_true", help="print full command output")
+    parser.add_argument("--log-dir", type=Path, help="also save full build and test logs")
+    parser.add_argument("--timeout", type=int, default=120, help="seconds allowed per command")
+    options = parser.parse_args()
+    if not sys.platform.startswith("linux"):
+        parser.error("the headless verification script supports Linux")
+    compiler = shutil.which(options.c3c)
+    if compiler is None:
+        parser.error(f"C3 compiler not found at {options.c3c}")
+    compiler = str(Path(compiler).resolve())
+    if options.timeout <= 0:
+        parser.error("--timeout must be positive")
+    if not (options.sdl_bindings / "manifest.json").is_file():
+        parser.error(
+            "unpacked SDL3 bindings required. Run c3c vendor-fetch sdl3 or pass --sdl-bindings."
+        )
+    if options.log_dir:
+        options.log_dir = options.log_dir.resolve()
+        options.log_dir.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.TemporaryDirectory(prefix="punk-verify-") as directory:
+        work = Path(directory)
+        try:
+            stage(ROOT, work, options.sdl_bindings)
+            if options.smoke:
+                stage_smoke(work)
+            status = run("build", [compiler, "build"], work, options)
+            if status:
+                return status
+            executable = str(work / "build/punk")
+            language = run("test-lang", [executable, "test-lang"], work, options)
+            symbols = run("test-symbols", [executable, "test-symbols"], work, options)
+            return language or symbols
+        except (OSError, ValueError) as error:
+            print(f"Headless verification failed: {error}", file=sys.stderr)
+            return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
