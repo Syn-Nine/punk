@@ -1,0 +1,4 @@
+@test "factories/non-object-in-formation" {
+    list<obj> enemies = []
+    enemies.push(10)
+}

@@ -1,0 +1,1 @@
+fn make_enemy() -> obj { return [1, 2] }

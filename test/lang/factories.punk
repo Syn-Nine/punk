@@ -1,0 +1,495 @@
+// Chapter 18 examples
+
+@test "factories/define-an-enemy-template" {
+    obj enemy = { .hp = 30, .speed = 2.5, .state = :READY }
+    expect_eq(enemy.hp, 30)
+    expect_eq(enemy.speed, 2.5)
+    expect_eq(enemy.state, :READY)
+}
+
+@test "factories/revise-a-template-for-future-spawns" {
+    obj prototype = { .hp = 20 }
+    obj first = prototype
+    prototype.hp = 30
+    obj second = prototype
+    expect_eq(first.hp, 20)
+    expect_eq(second.hp, 30)
+}
+
+@test "factories/keep-optional-fields-out-of-a-baseline" {
+    obj prototype = { .points = 10 }
+    obj ordinary = prototype
+    obj special = prototype
+    special.insert("bonus", 50)
+    expect_eq(ordinary.contains("bonus"), false)
+    expect_eq(prototype.contains("bonus"), false)
+    expect_eq(special.bonus, 50)
+}
+
+@test "factories/damage-one-of-two-enemies" {
+    obj prototype = { .hp = 20, .reward = 100 }
+    obj first = prototype
+    obj second = prototype
+    first.hp -= 7
+    expect_eq(first.hp, 13)
+    expect_eq(second.hp, 20)
+    expect_eq(prototype.hp, 20)
+}
+
+@test "factories/separate-nested-inventories" {
+    obj prototype = { .items = [:KEY] }
+    obj first = prototype
+    obj second = prototype
+    first.items.push(:POTION)
+    expect_eq(first.items, [:KEY, :POTION])
+    expect_eq(second.items, [:KEY])
+    expect_eq(prototype.items, [:KEY])
+}
+
+@test "factories/reset-an-entity-from-its-template" {
+    obj prototype = { .hp = 40, .hits = [] }
+    obj target = prototype
+    target.hp -= 10
+    target.hits.push(10)
+    target.insert("stunned", true)
+    target = prototype
+    expect_eq(target.hp, 40)
+    expect_eq(target.hits.is_empty(), true)
+    expect_eq(target.contains("stunned"), false)
+}
+
+@test "factories/create-a-heavy-enemy" {
+    obj standard = { .hp = 30, .speed = 3.0 }
+    obj heavy = standard
+    heavy.hp = 80
+    heavy.speed = 1.0
+    expect_eq(heavy.hp, 80)
+    expect_eq(heavy.speed, 1.0)
+    expect_eq(standard.hp, 30)
+    expect_eq(standard.speed, 3.0)
+}
+
+@test "factories/add-a-shield-to-a-variant" {
+    obj standard = { .hp = 30 }
+    obj shielded = standard
+    shielded.insert("shield", 20)
+    shielded.shield -= 5
+    expect_eq(shielded.shield, 15)
+    expect_eq(standard.contains("shield"), false)
+}
+
+fn make_shot(int x) -> obj {
+    return { .x = x, .speed = 4, .damage = 2 }
+}
+
+@test "factories/construct-a-projectile" {
+    obj first = make_shot(10)
+    obj second = make_shot(30)
+    first.x += first.speed
+    expect_eq(first.x, 14)
+    expect_eq(second.x, 30)
+    expect_eq(second.damage, 2)
+}
+
+fn make_chest(bool rare) -> obj {
+    obj chest = { .points = 10 }
+    if rare {
+        chest.points += 40
+    }
+    return chest
+}
+
+@test "factories/build-an-object-before-returning" {
+    obj rare = make_chest(true)
+    obj ordinary = make_chest(false)
+    expect_eq(rare.points, 50)
+    expect_eq(ordinary.points, 10)
+}
+
+fn spawn(obj prototype, int x) -> obj {
+    prototype.x = x
+    return prototype
+}
+
+@test "factories/copy-a-supplied-template-in-a-factory" {
+    obj prototype = { .x = 0, .hp = 25 }
+    obj enemy = spawn(prototype, 60)
+    expect_eq(enemy.x, 60)
+    expect_eq(enemy.hp, 25)
+    expect_eq(prototype.x, 0)
+}
+
+fn make_racer(int x, float acceleration) -> obj {
+    return { .x = x, .acceleration = acceleration, .laps = 0 }
+}
+
+@test "factories/configure-a-racing-opponent" {
+    obj first = make_racer(20, 1.5)
+    obj second = make_racer(40, 2.0)
+    expect_eq(first.acceleration, 1.5)
+    expect_eq(second.acceleration, 2.0)
+    expect_eq(first.laps, 0)
+}
+
+fn make_enemy(int x, int hp = 30) -> obj {
+    return { .x = x, .hp = hp }
+}
+
+@test "factories/supply-default-enemy-health" {
+    obj scout = make_enemy(12)
+    obj boss = make_enemy(80, hp = 90)
+    expect_eq(scout.hp, 30)
+    expect_eq(boss.hp, 90)
+    expect_eq(boss.x, 80)
+}
+
+fn make_wave_enemy(int wave) -> obj {
+    return { .hp = 20 + wave * 5, .reward = wave * 20 }
+}
+
+@test "factories/derive-initial-properties" {
+    obj early = make_wave_enemy(1)
+    obj late = make_wave_enemy(3)
+    expect_eq(early.hp, 25)
+    expect_eq(late.hp, 35)
+    expect_eq(late.reward, 60)
+}
+
+@test "factories/compose-a-player-from-position-and-weapon" {
+    obj position = { .x = 10, .y = 20 }
+    obj weapon = { .ammo = 6, .damage = 4 }
+    obj player = { .pos = position, .weapon = weapon }
+    player.weapon.ammo -= 1
+    player.pos.x += 3
+    expect_eq(player.weapon.ammo, 5)
+    expect_eq(weapon.ammo, 6)
+    expect_eq(position.x, 10)
+    expect_eq(player.pos.x, 13)
+}
+
+fn make_weapon(int ammo) -> obj {
+    return { .ammo = ammo, .damage = 5 }
+}
+
+fn make_turret(int x) -> obj {
+    return { .x = x, .weapon = make_weapon(8) }
+}
+
+@test "factories/compose-factories" {
+    obj first = make_turret(20)
+    obj second = make_turret(40)
+    first.weapon.ammo -= 1
+    expect_eq(first.weapon.ammo, 7)
+    expect_eq(second.weapon.ammo, 8)
+}
+
+@test "factories/replace-a-component" {
+    obj car = { .engine = { .power = 50 } }
+    obj spare = { .power = 80, .boost = 10 }
+    car.engine = spare
+    car.engine.power += 5
+    expect_eq(car.engine.power, 85)
+    expect_eq(car.engine.boost, 10)
+    expect_eq(spare.power, 80)
+}
+
+fn make_formation_enemy(int x) -> obj {
+    return { .x = x, .hp = 20 }
+}
+
+@test "factories/spawn-a-formation" {
+    list<obj> enemies = []
+    for i in 0..3 {
+        enemies.push(make_formation_enemy(i * 16))
+    }
+    enemies[1].hp -= 5
+    expect_eq(enemies[0].x, 0)
+    expect_eq(enemies[2].x, 32)
+    expect_eq(enemies[1].hp, 15)
+    expect_eq(enemies[0].hp, 20)
+}
+
+@test "factories/update-entities-by-index" {
+    list<obj> enemies = [{ .x = 10 }, { .x = 20 }]
+    for i in 0..2 {
+        enemies[i].x += 1
+    }
+    expect_eq(enemies[0].x, 11)
+    expect_eq(enemies[1].x, 21)
+}
+
+@test "factories/handle-optional-capabilities" {
+    list<obj> enemies = [{ .hp = 20 }, { .hp = 30, .shield = 15 }]
+    int shields = 0
+    for enemy in enemies {
+        if enemy.contains("shield") {
+            shields += enemy.shield
+        }
+    }
+    expect_eq(shields, 15)
+}
+
+@test "factories/keep-inserted-entities-independent" {
+    obj prototype = { .hp = 20, .hits = [] }
+    list<obj> enemies = []
+    enemies.push(prototype)
+    enemies.push(prototype)
+    enemies[0].hits.push(5)
+    expect_eq(enemies[0].hits, [5])
+    expect_eq(enemies[1].hits.is_empty(), true)
+    expect_eq(prototype.hits.is_empty(), true)
+}
+
+fn damaged(obj enemy, int amount) -> obj {
+    enemy.hp -= amount
+    return enemy
+}
+
+@test "factories/transform-an-entity-by-value" {
+    obj enemy = { .hp = 30 }
+    obj preview = damaged(enemy, 8)
+    expect_eq(enemy.hp, 30)
+    expect_eq(preview.hp, 22)
+    enemy = preview
+    expect_eq(enemy.hp, 22)
+}
+
+fn make_guard(int x, int hp) -> obj {
+    return { .x = x, .hp = hp, .state = :READY, .loot = [:GOLD] }
+}
+
+fn hit_guard(obj guard, int damage) -> obj {
+    guard.hp -= damage
+    if guard.hp <= 0 {
+        guard.hp = 0
+        guard.state = :DEFEATED
+    }
+    return guard
+}
+
+@test "factories/build-a-reusable-encounter" {
+    list<obj> guards = []
+    guards.push(make_guard(20, 10))
+    guards.push(make_guard(60, 25))
+    guards[0] = hit_guard(guards[0], 12)
+    list rewards = guards[0].loot
+    guards[0].loot = []
+    expect_eq(guards[0].hp, 0)
+    expect_eq(guards[0].state, :DEFEATED)
+    expect_eq(guards[1].hp, 25)
+    expect_eq(guards[1].state, :READY)
+    expect_eq(guards[1].loot, [:GOLD])
+    expect_eq(rewards, [:GOLD])
+}
+
+// Factories composed with named calls, storage, and collection traversal.
+
+int evaluation_trace = 0
+
+fn mark_factory_argument(int digit) -> int {
+    evaluation_trace = evaluation_trace * 10 + digit
+    return digit
+}
+
+fn configured_guard(int x, int hp = mark_factory_argument(3), int armor = mark_factory_argument(4)) -> obj {
+    return { .x = x, .hp = hp, .armor = armor }
+}
+
+@test "factories/named-order-then-defaults" {
+    obj guard = configured_guard(armor = mark_factory_argument(1), x = mark_factory_argument(2))
+    expect_eq(guard, { .x = 2, .hp = 3, .armor = 1 })
+    expect_eq(evaluation_trace, 123)
+}
+
+@test "factories/defaults-evaluate-once-in-order" {
+    obj first = configured_guard(mark_factory_argument(1))
+    obj second = configured_guard(2, 5, 6)
+    expect_eq(first, { .x = 1, .hp = 3, .armor = 4 })
+    expect_eq(second, { .x = 2, .hp = 5, .armor = 6 })
+    expect_eq(evaluation_trace, 134)
+}
+
+fn restock(int amount = mark_factory_argument(7)) {
+    expect_eq(amount, 7)
+}
+
+@test "factories/defaulted-and-named-procedure-statements" {
+    restock()
+    restock(amount = mark_factory_argument(7))
+    expect_eq(evaluation_trace, 77)
+}
+
+fn patrol(int x, int y = x + 4, obj route = { .waypoints = [x, y] }) -> obj {
+    route.waypoints.push(y + 1)
+    return route
+}
+
+@test "factories/fresh-dependent-component-defaults" {
+    obj first = patrol(8)
+    obj second = patrol(12, y = 20)
+    first.waypoints.push(99)
+    expect_eq(first.waypoints, [8, 12, 13, 99])
+    expect_eq(second.waypoints, [12, 20, 21])
+}
+
+@test "factories/explicit-component-overrides-default" {
+    obj route = { .waypoints = [0] }
+    obj result = patrol(5, route = route)
+    expect_eq(result.waypoints, [0, 10])
+    expect_eq(route.waypoints, [0])
+}
+
+obj initial_beacon = make_beacon(power = 8)
+int beacon_base_power = 6
+
+fn make_beacon(int x = 3, int power = beacon_base_power) -> obj {
+    return { .x = x, .power = power }
+}
+
+@test "factories/forward-global-factory-and-live-default" {
+    beacon_base_power = 12
+    obj beacon = make_beacon()
+    expect_eq(initial_beacon, { .x = 3, .power = 8 })
+    expect_eq(beacon, { .x = 3, .power = 12 })
+}
+
+fn recursive_spawn(int depth, int x = 2) -> obj {
+    if depth == 0 {
+        return { .x = x }
+    }
+    obj child = recursive_spawn(depth = depth - 1)
+    return { .x = x, .child = child }
+}
+
+@test "factories/recursive-omissions-are-frame-local" {
+    obj root = recursive_spawn(2, x = 99)
+    expect_eq(root.x, 99)
+    expect_eq(root.child.x, 2)
+    expect_eq(root.child.child.x, 2)
+}
+
+fn spawn_cached(int hp) -> obj {
+    static obj prototype = { .hp = hp, .items = { .loot = [1] } }
+    return prototype
+}
+
+@test "factories/static-prototype-and-nested-return-copies" {
+    obj first = spawn_cached(30)
+    first.hp -= 3
+    first.items.loot.push(2)
+    obj second = spawn_cached(99)
+    expect_eq(first.hp, 27)
+    expect_eq(first.items.loot, [1, 2])
+    expect_eq(second.hp, 30)
+    expect_eq(second.items.loot, [1])
+}
+
+fn maybe_shielded(bool shielded, int capacity = 10) -> obj {
+    if shielded {
+        return { .hp = 25, .shield = capacity }
+    }
+    return { .hp = 20, .loot = [:GOLD] }
+}
+
+@test "factories/heterogeneous-factory-returns-in-formation" {
+    list<obj> units = [maybe_shielded(false), maybe_shielded(true, capacity = 12), maybe_shielded(true)]
+    int shield_total = 0
+    for unit in units {
+        if unit.contains("shield") {
+            shield_total += unit.shield
+        }
+    }
+    obj checkpoint = units[1]
+    units[1] = maybe_shielded(false)
+    expect_eq(shield_total, 22)
+    expect_eq(checkpoint.shield, 12)
+    expect_eq(units[1].contains("shield"), false)
+    expect_eq(units[1].loot, [:GOLD])
+    expect_eq(units[2].shield, 10)
+}
+
+@test "factories/changing-replacement-removes-old-capability" {
+    obj car = { .engine = { .power = 50, .boost = [9] } }
+    obj spare = { .power = 80, .gears = [1, 2] }
+    obj baseline = car
+    car.engine = spare
+    car.engine.gears.push(3)
+    expect_eq(car.engine.contains("boost"), false)
+    expect_eq(car.engine.gears, [1, 2, 3])
+    expect_eq(baseline.engine.boost, [9])
+    expect_eq(spare.gears, [1, 2])
+}
+
+fn is_faster(obj left, obj right) -> bool {
+    return left.speed > right.speed
+}
+
+@test "factories/dynamic-numeric-mixed-precision" {
+    obj runner = { .speed = 5 }
+    obj drone = { .speed = 4.5 }
+    expect_eq(is_faster(runner, drone), true)
+    expect_eq(is_faster(drone, runner), false)
+    float distance = 0.25
+    distance += patrol(2).waypoints[0]
+    expect_eq(distance, 2.25)
+}
+
+@test "factories/inspect-default-call-without-evaluation" {
+    expect_eq(typeof(configured_guard(x = mark_factory_argument(9))) == obj, true)
+    expect_eq(evaluation_trace, 0)
+}
+
+// Runtime errors through dynamically shaped values and evaluated defaults.
+
+fn add_armor(obj unit) -> obj {
+    unit.insert("armor", 3)
+    return unit
+}
+
+@test "factories/runtime-duplicate-armor" {
+    add_armor({ .armor = 2 })
+}
+
+@test "factories/runtime-absent-template-field" {
+    spawn({ .hp = 10 }, 20)
+}
+
+@test "factories/runtime-incompatible-template-field" {
+    spawn({ .x = "here" }, 20)
+}
+
+@test "factories/runtime-incompatible-speed-comparison" {
+    is_faster({ .speed = "fast" }, { .speed = 1 })
+}
+
+fn add_shield_total(obj unit) -> int {
+    int total = 0
+    if unit.contains("shield") {
+        total += unit.shield
+    }
+    return total
+}
+
+@test "factories/runtime-incompatible-shield-arithmetic" {
+    add_shield_total({ .shield = "heavy" })
+}
+
+fn spawn_on_path(list<int> path, int x = path[0]) -> obj {
+    return { .x = x }
+}
+
+@test "factories/runtime-default-index-out-of-bounds" {
+    spawn_on_path([])
+}
+
+@test "factories/explicit-argument-bypasses-faulting-default" {
+    expect_eq(spawn_on_path([], x = 7).x, 7)
+}
+
+fn from_dynamic_default(var input, obj value = input) -> obj {
+    return value
+}
+
+@test "factories/runtime-default-type-mismatch" {
+    from_dynamic_default(3)
+}

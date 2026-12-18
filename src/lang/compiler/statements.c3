@@ -45,12 +45,6 @@ struct StmtBlock {
     StmtIdList body;
 }
 
-struct StmtCall {
-    Token id;
-    ExprIdList args;
-    SymbolId symbol_id;
-}
-
 struct StmtExpr {
     ExprId expr;
 }
@@ -107,6 +101,7 @@ struct StmtFor {
 struct FunctionParameter {
     Token name;
     ExprId type;
+    ExprId default_value;
     SymbolId symbol;
 }
 
@@ -125,7 +120,7 @@ union StmtData {
     StmtAssign assign_stmt;
     StmtCompoundAssign compound_assign_stmt;
     StmtBlock block_stmt;
-    StmtCall call_stmt;
+    ExprCall call_stmt;
     StmtExpr expr_stmt;
     StmtHandler handler_stmt;
     StmtVarDeclGroup   var_decl_group_stmt;

@@ -1,0 +1,1 @@
+fn make_enemy(int hp = armor, int armor = 2) -> obj { return { .hp = hp } }

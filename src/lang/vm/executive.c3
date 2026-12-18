@@ -402,6 +402,10 @@ fn void? Vm.execute(Vm* vm) {
                 dst.replace_value(value);
 
             //---------------------------------------------
+            case LOCAL_IS_UNSET:
+                VmValue* local = vm.reg(inst.src1)!;
+                vm.reg(inst.dst)!.replace_value({ .kind = BOOL, .data.bval = local.kind == INVALID });
+
             case LOAD_LOCAL:
             case STORE_LOCAL:
             case MOV:

@@ -83,6 +83,7 @@ fn bool dump_shared_instruction(VmInst i) {
         case RELEASE_TEMPS: io::printfn("  RELEASE_TEMPS first %d, count %d", i.src1, i.src2);
         case COERCE_VALUE: io::printfn("  %%%d = COERCE_VALUE %%%d, type %d", i.dst, i.src1, i.src2);
         case LOAD_GLOBAL:
+        case LOCAL_IS_UNSET:
         case LOAD_LOCAL:
             io::printfn("  %%%d = %s %d", i.dst, i.op, i.src1);
         case STORE_GLOBAL:

@@ -107,6 +107,12 @@ fn void? Checker.check(Checker* self, Ast* ast, ProgramImage* image, StmtId glob
             self.return_shape = 0;
             self.saw_return = false;
             StmtFunction* function = &ast.statements[s].data.function_stmt;
+            foreach (param : function.params) {
+                if (param.default_value == EXPR_INVALID) continue;
+                TypeId expected = ast.expressions[param.type].type_id;
+                TypeId actual = self.check_expr(param.default_value, expected)!;
+                self.check_assignment_store(param.default_value, actual, expected)!;
+            }
             self.check_stmt(function.body)!;
             self.symbols.symbols[function.symbol].return_shape = self.return_shape;
             self.active_function = STMT_INVALID;
@@ -285,7 +291,7 @@ fn void? Checker.check_block(Checker* self, StmtBlock* stmt) {
 
 
 //---------------------------------------------------------
-fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, SymbolId callee_id, ExprIdList args, bool has_return) {
+fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, SymbolId callee_id, List{CallArgument} args, bool has_return) {
     
     // is it a function?
     Symbol* sym = self.symbols.require_symbol(callee_id, callee, self.diagnostics)!;
@@ -304,8 +310,10 @@ fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, Symb
     Signature sig = self.signatures.sigs[sym.sig_id];
     int count = (int)args.len();
 
-    // check param count
-    if (count < sig.param_count || (count > sig.param_count && !sig.has_varargs)) {
+    if (sym.kind == FUNCTION) {
+        StmtFunction* function = &self.ast.statements[sym.location.function_stmt].data.function_stmt;
+        self.bind_arguments(span, callee, function.params.array_view(), args.array_view())!;
+    } else if (count < sig.param_count || (count > sig.param_count && !sig.has_varargs)) {
         self.diagnostics.report_checker_parameter_count_mismatch(span, callee);
         return SRC_ERROR~;
     }
@@ -322,12 +330,17 @@ fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, Symb
 
     // check symbols in arguments
     foreach (i, arg : args) {
-        TypeId expected = i < sig.param_count ? self.signatures.params[sig.param_start + i] : TYPE_INVALID;
-        TypeId found = self.check_expr(arg, expected)!;
+        if (sym.kind == FUNCTION_NATIVE && arg.name.text.len) {
+            self.diagnostics.error(CHECKER, arg.name.span, "native functions do not accept named arguments.");
+            return SRC_ERROR~;
+        }
+        int parameter = sym.kind == FUNCTION ? arg.parameter : (int)i;
+        TypeId expected = parameter < sig.param_count ? self.signatures.params[sig.param_start + (sz)parameter] : TYPE_INVALID;
+        TypeId found = self.check_expr(arg.value, expected)!;
         if (expected == TYPE_INVALID) continue;
         if (!self.can_coerce(found, expected)) {
             self.diagnostics.report_checker_expected_argument_type(
-                self.ast.expressions[arg].span,
+                self.ast.expressions[arg.value].span,
                 self.table.types[expected].name);
             return SRC_ERROR~;
         }
@@ -401,8 +414,12 @@ fn void? Checker.check_stmt_compound_assign(Checker* self, StmtCompoundAssign* s
     // check binary op
     TypeId target_type = self.check_writable_target(stmt.target)!;
     TypeId result;
-    if (self.ast.expressions[stmt.target].kind == INDEX &&
-        (target_type == self.basic_types.type_var || rhs_type == self.basic_types.type_var)) {
+    bool indexed = self.ast.expressions[self.ast.ungroup(stmt.target)].kind == INDEX;
+    bool dynamic_index_update = indexed &&
+        (target_type == self.basic_types.type_var || rhs_type == self.basic_types.type_var);
+    bool dynamic_numeric_update = rhs_type == self.basic_types.type_var &&
+        (target_type == self.basic_types.type_int || target_type == self.basic_types.type_float);
+    if (dynamic_index_update || dynamic_numeric_update) {
         result = self.basic_types.type_var;
     } else {
         result = self.check_binary_types(stmt.op.span, stmt.op.kind, target_type, rhs_type)!;
@@ -733,8 +750,9 @@ fn TypeId? Checker.check_expr_logical(Checker* self, SourceSpan span, ExprLogica
 fn TypeId? Checker.check_binary_types(Checker* self, SourceSpan span, TokenKind op, TypeId lhs_id, TypeId rhs_id) {
     Type* lhs = &self.table.types[lhs_id];
     Type* rhs = &self.table.types[rhs_id];
-    bool numeric = (lhs.kind == INT || lhs.kind == FLOAT) &&
-        (rhs.kind == INT || rhs.kind == FLOAT);
+    bool lhs_numeric = lhs.kind == INT || lhs.kind == FLOAT;
+    bool rhs_numeric = rhs.kind == INT || rhs.kind == FLOAT;
+    bool numeric = lhs_numeric && rhs_numeric;
 
     switch (op) {
         case EQUAL_EQUAL:
@@ -748,7 +766,11 @@ fn TypeId? Checker.check_binary_types(Checker* self, SourceSpan span, TokenKind 
         case LESS_EQUAL:
         case GREATER:
         case GREATER_EQUAL:
-            if (numeric) return self.basic_types.type_bool;
+            // Object fields without a known shape are var. The VM checks their
+            // actual numeric kinds before comparing them.
+            if ((lhs_numeric || lhs.kind == VAR) && (rhs_numeric || rhs.kind == VAR)) {
+                return self.basic_types.type_bool;
+            }
         default:
             if (numeric) {
                 return op == SLASH || lhs.kind == FLOAT || rhs.kind == FLOAT

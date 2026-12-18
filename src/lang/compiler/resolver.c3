@@ -2,6 +2,7 @@
 // resolves expression names to symbol table and types to type table
 //---------------------------------------------------------
 module punk;
+import std::collections;
 import std::io;
 
 
@@ -48,8 +49,8 @@ fn void? Resolver.resolve(Resolver* self, Ast* ast, ProgramImage* image, StmtId 
 
     self.diagnostics.info("Resolving Symbols");
 
-    foreach (&stmt : ast.statements) {
-        if (stmt.kind == FUNCTION) self.declare_function(&stmt.data.function_stmt)!;
+    foreach (id, &stmt : ast.statements) {
+        if (stmt.kind == FUNCTION) self.declare_function((StmtId)id, &stmt.data.function_stmt)!;
     }
 
     self.in_global = true;
@@ -151,7 +152,7 @@ fn void? Resolver.resolve_nested_block(Resolver* self, StmtBlock* stmt) {
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_call(Resolver* self, Token name, ExprIdList args, SymbolId* sym_id) {
+fn void? Resolver.resolve_call(Resolver* self, Token name, List{CallArgument} args, SymbolId* sym_id) {
     // resolve symbol of function
     
     // does symbol exist
@@ -171,9 +172,7 @@ fn void? Resolver.resolve_call(Resolver* self, Token name, ExprIdList args, Symb
     *sym_id = id;
     
     // resolve symbols in arguments
-    foreach (a : args) {
-        self.resolve_expr(a)!;
-    }
+    foreach (arg : args) self.resolve_expr(arg.value)!;
 }
 
 

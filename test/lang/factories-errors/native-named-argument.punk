@@ -1,0 +1,3 @@
+@test "factories/native-named-argument" {
+    abs(x = 4)
+}

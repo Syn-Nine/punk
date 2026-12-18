@@ -1,0 +1,5 @@
+fn make_pickup(bool rare) -> obj { // Expected compile-time error: reachable exit without a return.
+    if rare {
+        return { .points = 50 }
+    }
+}

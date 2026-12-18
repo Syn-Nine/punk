@@ -1,0 +1,5 @@
+fn make_enemy(int x, int hp = 5) -> obj { return { .x = x, .hp = hp } }
+
+@test "factories/missing-required-factory-argument" {
+    make_enemy(hp = 9)
+}

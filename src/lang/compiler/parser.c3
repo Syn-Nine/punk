@@ -327,13 +327,18 @@ fn StmtId? Parser.handler_stmt(Parser* p) {
 
 
 //---------------------------------------------------------
-fn ExprIdList? Parser.call_arguments(Parser* p) {
+fn List{CallArgument}? Parser.call_arguments(Parser* p) {
     p.advance()!; // consume '('
-    ExprIdList args;
+    List{CallArgument} args;
     defer (catch err) args.free();
     if (!p.check(R_PAREN)) {
         do {
-            args.push(p.expression()!);
+            Token name;
+            if (p.check(IDENTIFIER) && p.check_next(EQUAL)) {
+                name = p.advance()!;
+                p.advance()!;
+            }
+            args.push({ .name = name, .value = p.expression()! });
             if (p.check(R_PAREN)) break;
             p.consume(COMMA, "expected ',' after parameter.")!;
         } while (true);
@@ -346,7 +351,7 @@ fn ExprIdList? Parser.call_arguments(Parser* p) {
 //---------------------------------------------------------
 fn StmtId? Parser.call_stmt(Parser* p) {
     Token id = p.advance()!;
-    ExprIdList args = p.call_arguments()!;
+    List{CallArgument} args = p.call_arguments()!;
     defer (catch err) args.free();
     p.consume_eol()!;
     Statement stmt = {
@@ -819,7 +824,7 @@ fn ExprId? Parser.enum_literal(Parser* p) {
 //---------------------------------------------------------
 fn ExprId? Parser.call_expr(Parser* p) {
     Token id = p.advance()!;
-    ExprIdList args = p.call_arguments()!;
+    List{CallArgument} args = p.call_arguments()!;
     Expression expr = {
         .kind = CALL,
         .data = { .call_expr = { .id = id, .args = args } },

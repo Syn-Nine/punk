@@ -1,0 +1,1 @@
+fn make_enemy(int hp = "healthy") -> obj { return { .hp = hp } }

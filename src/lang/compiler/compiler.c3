@@ -492,28 +492,39 @@ fn int? Compiler.codegen_store_coercion(Compiler* self, SourceSpan span, int val
 
 
 //---------------------------------------------------------
-fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, SymbolId sym_id, ExprIdList args, TypeId result_type) {
+fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, SymbolId sym_id, List{CallArgument} args, TypeId result_type) {
     Symbol* callee = self.ir_builder.symbols.require_symbol(sym_id, name, self.diagnostics)!;
     
     int first_temp = self.ir_builder.get_fp().next_addr();
     List{int} values;
     defer values.free();
     Signature signature = self.checker.signatures.sigs[callee.sig_id];
+    bool user_call = callee.kind == FUNCTION;
+    if (user_call) {
+        // An unwritten frame register carries an omitted argument to the callee.
+        int unset = args.len() < signature.param_count ? self.ir_builder.reserve_value(INVALID) : -1;
+        for (int i = 0; i < signature.param_count; i++) values.push(unset);
+    }
     foreach (i, arg : args) {
-        int value = self.expr_codegen(arg)!;
-        if (i < signature.param_count) {
-            Expression* expr = &self.ast.expressions[arg];
-            TypeId expected = self.checker.signatures.params[signature.param_start + i];
+        int value = self.expr_codegen(arg.value)!;
+        int parameter = user_call ? arg.parameter : (int)i;
+        if (parameter < signature.param_count) {
+            Expression* expr = &self.ast.expressions[arg.value];
+            TypeId expected = self.checker.signatures.params[signature.param_start + (sz)parameter];
             value = self.codegen_store_coercion(expr.span, value, expr.type_id, expected)!;
         }
-        values.push(value);
+        if (user_call) {
+            values[parameter] = value;
+        } else {
+            values.push(value);
+        }
     }
     IrValueKind kind = INVALID;
     if (result_type != TYPE_INVALID) {
         kind = self.ir_value_kind(span, self.checker.table.types[result_type].kind)!;
     }
     int end_temp = self.ir_builder.get_fp().next_addr();
-    IrOp call_op = callee.kind == FUNCTION ? CALL_USER : CALL_NATIVE;
+    IrOp call_op = user_call ? CALL_USER : CALL_NATIVE;
     int result = self.ir_builder.make_call(span, call_op, callee.func_id, values, kind);
     self.ir_builder.release_temps(span, first_temp, end_temp);
     return result;

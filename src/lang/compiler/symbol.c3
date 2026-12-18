@@ -50,10 +50,11 @@ enum StorageKind {
 //---------------------------------------------------------
 
 
-// read based on Symbol.kind, callable symbols have no value location
+// interpret the location according to Symbol.kind.
 union SymbolLocation {
     StorageId storage_id;
     ConstId const_id;
+    StmtId function_stmt;
 }
 
 struct Symbol {

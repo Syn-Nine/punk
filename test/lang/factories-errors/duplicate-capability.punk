@@ -1,0 +1,5 @@
+@test "factories/duplicate-capability" {
+    obj prototype = { .armor = 2 }
+    obj heavy = prototype
+    heavy.insert("armor", 5) // Expected compile-time error: duplicate known member.
+}

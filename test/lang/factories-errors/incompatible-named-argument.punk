@@ -1,0 +1,5 @@
+fn make_enemy(int hp = 5) -> obj { return { .hp = hp } }
+
+@test "factories/incompatible-named-argument" {
+    make_enemy(hp = "healthy")
+}

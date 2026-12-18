@@ -30,9 +30,15 @@ struct ExprBinary {
     ExprId rhs;
 }
 
+struct CallArgument {
+    Token name;
+    ExprId value;
+    int parameter;
+}
+
 struct ExprCall {
     Token id;
-    ExprIdList args;
+    List{CallArgument} args;
     SymbolId symbol_id;
 }
 

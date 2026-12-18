@@ -1,0 +1,5 @@
+@test "factories/incompatible-specialization" {
+    obj prototype = { .reward = 100 }
+    obj boss = prototype
+    boss.reward = "large" // Expected compile-time error: incompatible field type.
+}

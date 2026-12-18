@@ -22,7 +22,8 @@ fn StmtId? Parser.function_stmt(Parser* p) {
         do {
             ExprId type = p.function_type()!;
             Token param = p.consume(IDENTIFIER, "expected a parameter name after its type.")!;
-            params.push({ param, type, SYMBOL_INVALID });
+            ExprId default_value = p.match(EQUAL)! ? p.expression()! : EXPR_INVALID;
+            params.push({ param, type, default_value, SYMBOL_INVALID });
         } while (p.match(COMMA)!);
     }
     p.consume(R_PAREN, "expected ')' after the function parameters.")!;
@@ -48,13 +49,14 @@ fn StmtId? Parser.return_stmt(Parser* p) {
 
 
 //---------------------------------------------------------
-fn void? Resolver.declare_function(Resolver* self, StmtFunction* function) {
+fn void? Resolver.declare_function(Resolver* self, StmtId id, StmtFunction* function) {
     Token name = function.name;
     if (self.table.lookup(name.text) != SYMBOL_INVALID) {
         self.diagnostics.error(RESOLVER, name.span, "function name is already declared.");
         return SRC_ERROR~;
     }
     function.symbol = self.table.declare(name.text, FUNCTION, name.span).id;
+    self.table.symbols[function.symbol].location.function_stmt = id;
 }
 
 
@@ -67,6 +69,7 @@ fn void? Resolver.resolve_function(Resolver* self, StmtId id) {
     defer self.leave_scope(function.name.span);
 
     foreach (&param : function.params) {
+        if (param.default_value != EXPR_INVALID) self.resolve_expr(param.default_value)!;
         Token name = param.name;
         StorageId storage = self.table.make_storage(FRAME_SLOT, id);
         SymbolDeclareResult declared = self.table.declare(name.text, FUNCTION_PARAM, name.span, storage);
@@ -93,6 +96,63 @@ fn void? Checker.check_function_signature(Checker* self, StmtFunction* function)
     TypeId result = function.result == EXPR_INVALID ? TYPE_INVALID : self.check_expr(function.result)!;
     Symbol* symbol = self.symbols.get_symbol_by_ref(function.symbol)!!;
     symbol.sig_id = self.signatures.insert(types.array_view(), result, false);
+}
+
+
+//---------------------------------------------------------
+fn void? Checker.bind_arguments(Checker* self, SourceSpan span, Token callee,
+    FunctionParameter[] params, CallArgument[] args) {
+    int positional = 0;
+    while (positional < args.len && !args[positional].name.text.len) {
+        args[positional].parameter = positional;
+        positional++;
+    }
+    if (positional > params.len) {
+        self.diagnostics.report_checker_parameter_count_mismatch(span, callee);
+        return SRC_ERROR~;
+    }
+
+    List{bool} named;
+    defer named.free();
+    if (positional < args.len) {
+        foreach (param : params) named.push(false);
+        foreach (&arg : args[positional..]) {
+            if (!arg.name.text.len) {
+                self.diagnostics.error(CHECKER, self.ast.expressions[arg.value].span,
+                    "positional arguments must precede named arguments.");
+                return SRC_ERROR~;
+            }
+            int index = -1;
+            foreach (i, param : params) {
+                if (param.name.text == arg.name.text) {
+                    index = (int)i;
+                    break;
+                }
+            }
+            if (index < 0) {
+                self.diagnostics.error(CHECKER, arg.name.span, string::format(mem,
+                    "function `%s` has no parameter named `%s`.", callee.text, arg.name.text));
+                return SRC_ERROR~;
+            }
+            if (index < positional || named[index]) {
+                self.diagnostics.error(CHECKER, arg.name.span, string::format(mem,
+                    "parameter `%s` of function `%s` already has an argument.", arg.name.text, callee.text));
+                return SRC_ERROR~;
+            }
+            named[index] = true;
+            arg.parameter = index;
+        }
+    }
+    foreach (i, param : params[positional..]) {
+        if (param.default_value != EXPR_INVALID || (named.len() && named[positional + i])) continue;
+        if (named.len()) {
+            self.diagnostics.error(CHECKER, span, string::format(mem,
+                "missing argument for parameter `%s` of function `%s`.", param.name.text, callee.text));
+        } else {
+            self.diagnostics.report_checker_parameter_count_mismatch(span, callee);
+        }
+        return SRC_ERROR~;
+    }
 }
 
 
@@ -153,6 +213,9 @@ fn void? Compiler.function_codegen(Compiler* self, StmtId id) {
     builder.set_block(entry);
 
     self.active_frame_root = id;
+    foreach (param : function.params) {
+        if (param.default_value != EXPR_INVALID) self.codegen_parameter_default(param)!;
+    }
     self.stmt_codegen(function.body)!;
     if (builder.get_bp().term.kind == OPEN) {
         SourceSpan span = self.ast.statements[function.body].span;
@@ -167,6 +230,28 @@ fn void? Compiler.function_codegen(Compiler* self, StmtId id) {
         builder.make_ret_void(span);
     }
     return builder.verify_func(symbol.func_id);
+}
+
+
+//---------------------------------------------------------
+fn void? Compiler.codegen_parameter_default(Compiler* self, FunctionParameter param) {
+    IrBuilder* builder = &self.ir_builder;
+    Expression* expr = &self.ast.expressions[param.default_value];
+    SourceSpan span = expr.span;
+    int slot = self.variable_storage(param.name, param.symbol)!.slot;
+    int missing = builder.emit_value(BOOL, { .op = LOCAL_IS_UNSET, .span = span, .src1 = slot });
+    int initialize = builder.make_basic_block(builder.func_ptr);
+    int done = builder.make_basic_block(builder.func_ptr);
+    builder.end_branch(span, missing, initialize, done);
+
+    builder.set_block(initialize);
+    int first_temp = builder.get_fp().next_addr();
+    int value = self.expr_codegen(param.default_value)!;
+    value = self.codegen_store_coercion(span, value, expr.type_id, self.ast.expressions[param.type].type_id)!;
+    builder.make_store_var(STORE_LOCAL, span, slot, value);
+    builder.release_temps(span, first_temp, builder.get_fp().next_addr());
+    builder.end_jump(span, done);
+    builder.set_block(done);
 }
 
 
