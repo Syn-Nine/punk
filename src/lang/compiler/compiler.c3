@@ -168,9 +168,10 @@ fn void? Compiler.stmt_codegen(Compiler* self, int idx) {
     // io::printn("stmt_codegen");
     Statement* stmt = &self.ast.statements[idx];
     SourceSpan span = stmt.span;
+    int first_temp = self.ir_builder.get_fp().next_addr();
     switch (stmt.kind) {
-        case BLOCK:           self.stmt_codegen_block(&stmt.data.block_stmt)!;
-        case IF:              self.stmt_codegen_if(span, stmt.data.if_stmt)!;
+        case BLOCK:           return self.stmt_codegen_block(&stmt.data.block_stmt);
+        case IF:              return self.stmt_codegen_if(span, stmt.data.if_stmt);
         case CALL:            self.codegen_call(span, stmt.data.call_stmt.id, stmt.data.call_stmt.symbol_id, stmt.data.call_stmt.args, false)!;
         case EXPRESSION:      self.stmt_codegen_expr(span, stmt)!;
         case ASSIGN:          self.stmt_codegen_assign(&stmt.data.assign_stmt)!;
@@ -181,6 +182,7 @@ fn void? Compiler.stmt_codegen(Compiler* self, int idx) {
             self.diagnostics.report_compiler_unexpected_statement_kind(*stmt);
             return IR_ERROR~;
     }
+    self.ir_builder.release_temps(span, first_temp, self.ir_builder.get_fp().next_addr());
 }
 
 
@@ -203,7 +205,12 @@ fn void? Compiler.stmt_codegen_expr(Compiler* self, SourceSpan span, Statement* 
 //-----------------------------------------------------------------------------
 fn void? Compiler.stmt_codegen_if(Compiler* self, SourceSpan span, StmtIf branch) {
     IrBuilder* b = &self.ir_builder;
+    int first_temp = b.get_fp().next_addr();
     int condition = self.expr_codegen(branch.condition)!;
+
+    // the branch consumes the bool, all other condition temporaries are dead here.
+    b.release_temps(span, first_temp, condition);
+    b.release_temps(span, condition + 1, b.get_fp().next_addr());
     int then_block = b.make_basic_block(b.func_ptr);
     int join_block = b.make_basic_block(b.func_ptr);
     bool has_else = branch.else_branch != STMT_INVALID;
@@ -418,6 +425,7 @@ fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, Symbo
         return SRC_ERROR~;
     }
     
+    int first_temp = self.ir_builder.get_fp().next_addr();
     List{int} values;
     defer values.free();
     Signature signature = self.checker.signatures.sigs[callee.sig_id];
@@ -435,7 +443,10 @@ fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, Symbo
         TypeId type = self.checker.signatures.sigs[callee.sig_id].result_type;
         kind = self.ir_value_kind(span, self.checker.table.types[type].kind)!;
     }
-    return self.ir_builder.make_call_native(span, callee.func_id, values, kind);
+    int end_temp = self.ir_builder.get_fp().next_addr();
+    int result = self.ir_builder.make_call_native(span, callee.func_id, values, kind);
+    self.ir_builder.release_temps(span, first_temp, end_temp);
+    return result;
 }
 
 
@@ -473,12 +484,11 @@ fn int? Compiler.expr_codegen_cast(Compiler* self, SourceSpan span, ExprCast exp
     TypeId source = self.ast.expressions[expr.value].type_id;
     if (source == type) return value;
     switch (self.checker.table.types[type].kind) {
-        case INT:
-            return self.ir_builder.emit_value(INT, { .op = CAST_FLOAT_TO_INT, .span = span, .src1 = value });
-        case FLOAT:
-            return self.codegen_store_coercion(span, value, source, type);
-        case STRING:
-            return self.ir_builder.emit_value(STRING, { .op = CAST_TO_STRING, .span = span, .src1 = value });
+        case INT:    return self.ir_builder.emit_value(INT, { .op = CAST_TO_INT, .span = span, .src1 = value });
+        case BOOL:   nextcase;
+        case ENUM:   nextcase;
+        case FLOAT:  return self.codegen_store_coercion(span, value, source, type);
+        case STRING: return self.ir_builder.emit_value(STRING, { .op = CAST_TO_STRING, .span = span, .src1 = value });
         default: return IR_ERROR~;
     }
 }

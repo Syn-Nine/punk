@@ -148,8 +148,8 @@ fn VmValue? Vm.coerce_value(Vm* vm, SourceSpan span, VmValue value, TypeId targe
 //-----------------------------------------------------------------------------
 fn bool VmValue.content_equals(VmValue left, VmValue right) {
     if (left.kind != right.kind) {
-        if (left.kind == FLOAT && right.kind == INT) return (double)left.data.fval == (double)right.data.ival;
-        if (left.kind == INT && right.kind == FLOAT) return (double)left.data.ival == (double)right.data.fval;
+        if (left.kind == FLOAT && right.kind == INT) return left.data.fval == (float)right.data.ival;
+        if (left.kind == INT && right.kind == FLOAT) return (float)left.data.ival == right.data.fval;
         return false;
     }
     switch (left.kind) {

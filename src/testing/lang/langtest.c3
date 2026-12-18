@@ -323,47 +323,52 @@ fn int run_lang_tests() {
     // if (!expect_checker_error("enums", "numeric-negation", "negation requires a numeric operand.")) return 1;
 
 
-    // CaseSpec[*] cases = {
-    //     value_case("lists/checkpoint-times"),
-    //     value_case("lists/menu-options"),
-    //     value_case("lists/empty-inventory"),
-    //     value_case("lists/clear-wave"),
-    //     value_case("lists/typed-health"),
-    //     value_case("lists/typed-keys"),
-    //     value_case("lists/numeric-promotion"),
-    //     value_case("lists/mixed-reward"),
-    //     value_case("lists/mixed-choice"),
-    //     value_case("lists/read-spawn"),
-    //     value_case("lists/select-menu-label"),
-    //     value_case("lists/damage-enemy"),
-    //     value_case("lists/change-loadout"),
-    //     value_case("lists/collect-item"),
-    //     value_case("lists/append-score"),
-    //     value_case("lists/capacity-check"),
-    //     value_case("lists/replacement-length"),
-    //     value_case("lists/gate-key"),
-    //     value_case("lists/duplicate-reward"),
-    //     value_case("lists/wave-complete"),
-    //     value_case("lists/zero-is-not-empty"),
-    //     value_case("lists/practice-loadout"),
-    //     value_case("lists/snapshot-scores"),
-    //     value_case("lists/independent-map"),
-    //     value_case("lists/typed-copy-and-dynamic-read"),
-    //     value_case("lists/nested-push-and-self-copy"),
-    //     value_case("lists/parallel-index-replacement"),
+    CaseSpec[*] list_cases = {
+        value_case("lists/checkpoint-times"),
+        value_case("lists/menu-options"),
+        value_case("lists/empty-inventory"),
+        value_case("lists/clear-wave"),
+        value_case("lists/typed-health"),
+        value_case("lists/typed-keys"),
+        value_case("lists/numeric-promotion"),
+        value_case("lists/mixed-reward"),
+        value_case("lists/mixed-choice"),
+        value_case("lists/read-spawn"),
+        value_case("lists/select-menu-label"),
+        value_case("lists/damage-enemy"),
+        value_case("lists/change-loadout"),
+        value_case("lists/collect-item"),
+        value_case("lists/append-score"),
+        value_case("lists/capacity-check"),
+        value_case("lists/replacement-length"),
+        value_case("lists/gate-key"),
+        value_case("lists/duplicate-reward"),
+        value_case("lists/wave-complete"),
+        value_case("lists/zero-is-not-empty"),
+        value_case("lists/practice-loadout"),
+        value_case("lists/snapshot-scores"),
+        value_case("lists/independent-map"),
+        value_case("lists/typed-copy-and-dynamic-read"),
+        value_case("lists/nested-push-and-self-copy"),
+        value_case("lists/parallel-index-replacement"),
+        value_case("lists/dynamic-element-casts"),
+        value_case("lists/mixed-numeric-comparison"),
+        value_case("lists/read-before-push"),
 
-    //     runtime_error_case("lists/past-end", "list index is out of bounds."),
-    //     runtime_error_case("lists/negative-index", "negative list index."),
-    //     runtime_error_case("lists/append-by-index", "list index is out of bounds."),
-    //     runtime_error_case("lists/dynamic-elements-keep-type", "value is incompatible with the destination type."),
-    //     runtime_error_case("lists/dynamic-copy-checks-type", "value is incompatible with the destination type."),
-    // };
-    // if (catch err = execute_cases(lists, &cases)) return 1;
+        runtime_error_case("lists/past-end", "list index is out of bounds."),
+        runtime_error_case("lists/negative-index", "negative list index."),
+        runtime_error_case("lists/append-by-index", "list index is out of bounds."),
+        runtime_error_case("lists/dynamic-elements-keep-type", "value is incompatible with the destination type."),
+        runtime_error_case("lists/dynamic-copy-checks-type", "value is incompatible with the destination type."),
+        runtime_error_case("lists/invalid-dynamic-cast", "cannot convert value to int."),
+        runtime_error_case("lists/dynamic-cast-out-of-range", "float to int conversion out of range."),
+    };
+    if (catch err = execute_cases(lists, &list_cases)) return 1;
 
-    // if (!expect_checker_error("lists", "wrong-element-type", "assignment type is incompatible with target type `int`.")) return 1;
-    // if (!expect_checker_error("lists", "incompatible-replacement", "assignment type is incompatible with target type `int`.")) return 1;
-    // if (!expect_checker_error("lists", "wrong-push-type", "assignment type is incompatible with target type `int`.")) return 1;
-    // if (!expect_checker_error("lists", "noninteger-index", "index must have type int.")) return 1;
+    if (!expect_checker_error("lists", "wrong-element-type", "assignment type is incompatible with target type `int`.")) return 1;
+    if (!expect_checker_error("lists", "incompatible-replacement", "assignment type is incompatible with target type `int`.")) return 1;
+    if (!expect_checker_error("lists", "wrong-push-type", "assignment type is incompatible with target type `int`.")) return 1;
+    if (!expect_checker_error("lists", "noninteger-index", "index must have type int.")) return 1;
 
     return 0;
 }

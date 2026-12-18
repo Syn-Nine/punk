@@ -30,6 +30,7 @@ enum VmOp {
     LIST_CONTAINS,
     LIST_IS_EMPTY,
     COERCE_VALUE,
+    RELEASE_TEMPS,
 
     LOAD_GLOBAL,
     STORE_GLOBAL,
@@ -41,7 +42,7 @@ enum VmOp {
     LOAD_TRUE,
 
     CAST_INT_TO_FLOAT,
-    CAST_FLOAT_TO_INT,
+    CAST_TO_INT,
     CAST_TO_STRING,
 
     ADD,

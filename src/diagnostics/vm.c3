@@ -235,5 +235,20 @@ fn void Diagnostics.report_vm_cannot_convert_value_to_string(Diagnostics* self, 
 // todo - break these into individual error reports
 //-----------------------------------------------------------------------------
 fn void Diagnostics.report_vm_list_error(Diagnostics* self, SourceSpan span, String message) {
-    self.push({ .severity = ERROR, .component = VM, .span = span, .message = message });
+    self.push({
+        .severity = ERROR,
+    .component = VM,
+    .span = span,
+    .message = message
+    });
+}
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_vm_cannot_convert_value_to_int(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+    .component = VM,
+    .span = span,
+    .message = "cannot convert value to int."
+    });
 }

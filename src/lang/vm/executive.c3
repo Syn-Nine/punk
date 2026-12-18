@@ -57,9 +57,17 @@ fn void? Vm.execute(Vm* vm) {
                 dst.replace_value({ .kind = FLOAT, .data = { .fval = value } });
             
             //---------------------------------------------
-            case CAST_FLOAT_TO_INT:
+            case CAST_TO_INT:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;
+                if (src.kind == INT) {
+                    dst.copy_value(*src);
+                    break;
+                }
+                if (src.kind != FLOAT) {
+                    vm.diagnostics.report_vm_cannot_convert_value_to_int(inst.span);
+                    return VM_ERROR~;
+                }
                 int? value = checked_float_to_int(src.data.fval);
                 if (catch err = value) {
                     vm.diagnostics.report_vm_float_to_int_out_of_range(inst.span);
@@ -71,6 +79,10 @@ fn void? Vm.execute(Vm* vm) {
             case CAST_TO_STRING:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;
+                if (src.kind == STRING) {
+                    dst.copy_value(*src);
+                    break;
+                }
                 if (src.kind == ENUM) {
                     dst.replace_value({ .kind = STRING, .data.sval = { .text = src.data.eval.spelling } });
                     break;
@@ -80,6 +92,7 @@ fn void? Vm.execute(Vm* vm) {
                 switch (src.kind) {
                     case INT: text = string::format(mem, "%d", src.data.ival);
                     case FLOAT: text = string::format(mem, "%.9g", src.data.fval);
+                    case LIST: text = string::format(mem, "%s", *src);
                     case BOOL: text = src.data.bval ? "true" : "false";
                     default:
                         vm.diagnostics.report_vm_cannot_convert_value_to_string(inst.span);
@@ -93,6 +106,7 @@ fn void? Vm.execute(Vm* vm) {
             case LIST_NEW:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue[] items = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
+                defer foreach (&operand : items) operand.clear_value();
                 dst.replace_value(new_list_value(inst.src1, items));
 
             //---------------------------------------------
@@ -108,6 +122,7 @@ fn void? Vm.execute(Vm* vm) {
                 VmValue* slot = inst.dst < 0 ? vm.global_at(~inst.dst)! : vm.reg(inst.dst)!;
                 VmValue* source = vm.reg(inst.src1)!;
                 VmValue[] path = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
+                defer foreach (&operand : path) operand.clear_value();
                 vm.update_list_path(inst.span, slot, path, *source, inst.op == LIST_PUSH)!;
 
             //---------------------------------------------
@@ -131,6 +146,11 @@ fn void? Vm.execute(Vm* vm) {
                 VmValue* base = vm.reg(inst.src1)!;
                 VmList* list = vm.require_list(inst.span, *base)!;
                 dst.replace_value({ .kind = BOOL, .data.bval = list.items.is_empty() });
+
+            //---------------------------------------------
+            case RELEASE_TEMPS:
+                VmValue[] temps = vm.instruction_operands(inst.span, inst.src1, inst.src2)!;
+                foreach (&temp : temps) temp.clear_value();
 
             //---------------------------------------------
             case COERCE_VALUE:
@@ -295,6 +315,7 @@ fn void? Vm.execute(Vm* vm) {
             //---------------------------------------------
             case CALL_NATIVE:
                 VmValue[] args = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
+                defer foreach (&operand : args) operand.clear_value();
                 NativeFn* native = &vm.image.native_funcs[inst.src1];
                 VmValue* dst = null;
                 if (inst.dst >= 0) dst = vm.reg(inst.dst)!;

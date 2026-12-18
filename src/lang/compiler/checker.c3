@@ -551,15 +551,18 @@ fn TypeId? Checker.check_cast(Checker* self, SourceSpan span, ExprCast expr) {
     TypeKind kind = self.table.types[input].kind;
     switch (expr.target.kind) {
         case VAR_INT:
-            if (kind == INT || kind == FLOAT) return self.basic_types.type_int;
+            if (kind == INT || kind == FLOAT || kind == VAR) return self.basic_types.type_int;
         case VAR_FLOAT:
-            if (kind == INT || kind == FLOAT) return self.basic_types.type_float;
+            if (kind == INT || kind == FLOAT || kind == VAR) return self.basic_types.type_float;
         case VAR_STRING:
-            if (kind == BOOL || kind == INT || kind == FLOAT || kind == STRING || kind == ENUM) return self.basic_types.type_string;
+            if (kind == BOOL || kind == INT || kind == FLOAT || kind == STRING ||
+        kind == ENUM || kind == LIST || kind == VAR) {
+            return self.basic_types.type_string;
+        }
         case VAR_BOOL:
-            if (kind == BOOL) return self.basic_types.type_bool;
+            if (kind == BOOL || kind == VAR) return self.basic_types.type_bool;
         case VAR_ENUM:
-            if (kind == ENUM) return self.basic_types.type_enum;
+            if (kind == ENUM || kind == VAR) return self.basic_types.type_enum;
         default: break;
     }
     self.diagnostics.report_checker_invalid_cast(span, self.table.types[input].full_name, expr.target.text);

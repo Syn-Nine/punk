@@ -136,7 +136,8 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int ftn, int bidx) {
             case LIST_CONTAINS: vm_inst.op = LIST_CONTAINS;
             case LIST_IS_EMPTY: vm_inst.op = LIST_IS_EMPTY;
             case COERCE_VALUE: vm_inst.op = COERCE_VALUE;
-            case CAST_FLOAT_TO_INT: vm_inst.op = CAST_FLOAT_TO_INT;
+            case RELEASE_TEMPS: vm_inst.op = RELEASE_TEMPS;
+            case CAST_TO_INT: vm_inst.op = CAST_TO_INT;
             case CAST_TO_STRING: vm_inst.op = CAST_TO_STRING;
             //
             case LOAD_GLOBAL: vm_inst.op = LOAD_GLOBAL;

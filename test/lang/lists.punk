@@ -351,3 +351,60 @@
 }
 
 
+
+//-----------------------------------------------------------------------------
+@test "lists/dynamic-element-casts" {
+    list results = [3.9, 7, "ready", :PLAYING, true]
+    expect_eq(results[0] as int, 3)
+    expect_eq(results[1] as int, 7)
+    expect_eq(results[1] as float, 7.0)
+    expect_eq(results[2] as string, "ready")
+    expect_eq(results[3] as enum, :PLAYING)
+    expect_eq(results[4] as bool, true)
+    list labels = [:PLAYING, 7, true]
+    expect_eq(labels as string, "[:PLAYING, 7, true]")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/mixed-numeric-comparison" {
+    int score = 16_777_217
+    float rounded = 16_777_216.0
+    list scores = [score]
+    expect_eq(score == rounded, true)
+    expect_eq(scores == [rounded], true)
+    expect_eq(scores != [rounded], false)
+    expect_eq(scores.contains(rounded), true)
+    expect_eq([scores] == [[rounded]], true)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/read-before-push" {
+    list<int> inventory = [1]
+    expect_eq(len(inventory), 1)
+    inventory.push(2)
+    if len(inventory) == 2 {
+        inventory.push(len(inventory) + 1)
+    }
+    expect_eq(inventory, [1, 2, 3])
+
+    list<int> snapshot = inventory
+    inventory.push(len(inventory) + 1)
+    expect_eq(snapshot, [1, 2, 3])
+    expect_eq(inventory, [1, 2, 3, 4])
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/invalid-dynamic-cast" {
+    list results = ["3"]
+    int score = results[0] as int
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/dynamic-cast-out-of-range" {
+    list results = [2147483648.0]
+    int score = results[0] as int
+}
