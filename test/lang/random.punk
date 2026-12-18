@@ -793,3 +793,154 @@ fn build_seeded_encounter(int seed) -> obj {
     random::shuffle(&items)
     expect_eq(first, 10)
 }
+
+@test "random/review_dynamic_sample_matches_inferred_list_contract" {
+    list<int> typed = [41]
+    var pool = typed
+    auto sampled = random::sample(xs = pool, count = 1)
+    expect_eq(typeof(sampled) == list, true)
+    sampled.push("bonus")
+    expect_eq(sampled, [41, "bonus"])
+    expect_eq(typed, [41])
+}
+
+@test "random/review_empty_dynamic_sample_accepts_new_element_kind" {
+    list<int> typed = []
+    var pool = typed
+    auto sampled = random::sample(pool, 0)
+    sampled.push(false)
+    expect_eq(sampled, [false])
+    expect_eq(typed, [])
+}
+
+@test "random/review_float_subnormal_bounds_exclude_upper_even_at_zero" {
+    float smallest = 0.0
+    expect_eq(str::try_as_float("1.401298464324817e-45", &smallest), true)
+    expect_eq(smallest > 0.0, true)
+    random::srand(707)
+    for i in 0..32 {
+        expect_eq(rand(0.0, smallest), 0.0)
+        expect_eq(rand(-smallest, 0.0), -smallest)
+    }
+}
+
+@test "random/review_large_samples_vary_by_seed_and_replay" {
+    random::srand(17)
+    list<int> stream = []
+    for i in 0..24 {
+        stream.push(rand(16))
+    }
+    expect_eq(len(stream.unique()) > 1, true)
+    random::srand(18)
+    list<int> different = []
+    for i in 0..24 {
+        different.push(rand(16))
+    }
+    expect_eq(stream != different, true)
+    random::srand(17)
+    for i in 0..24 {
+        expect_eq(rand(16), stream[i])
+    }
+}
+
+@test "random/review_chance_consumes_one_draw_for_interior_probability" {
+    random::srand(49)
+    bool expected = rand() < 0.5
+    float following = rand()
+    random::srand(49)
+    expect_eq(random::chance(0.5), expected)
+    expect_eq(rand(), following)
+}
+
+list<int> review_sample_pool = [21, 22]
+int review_sample_trace = 0
+
+fn review_mutate_sample_pool() -> int {
+    review_sample_trace = review_sample_trace * 10 + 2
+    review_sample_pool[0] = 91
+    return 2
+}
+
+fn review_read_sample_pool() -> list<int> {
+    review_sample_trace = review_sample_trace * 10 + 1
+    return review_sample_pool
+}
+
+@test "random/review_named_sampling_captures_source_in_evaluation_order" {
+    review_sample_pool = [21, 22]
+    review_sample_trace = 0
+    auto first = random::sample(xs = review_read_sample_pool(), count = review_mutate_sample_pool())
+    expect_eq(review_sample_trace, 12)
+    expect_eq(first.count(21), 1)
+    expect_eq(first.count(91), 0)
+    review_sample_pool = [21, 22]
+    review_sample_trace = 0
+    auto second = random::sample(count = review_mutate_sample_pool(), xs = review_read_sample_pool())
+    expect_eq(review_sample_trace, 21)
+    expect_eq(second.count(91), 1)
+    expect_eq(second.count(21), 0)
+}
+
+@test "random/review_type_inspection_and_short_circuit_do_not_draw" {
+    random::srand(57)
+    float expected = rand()
+    random::srand(57)
+    expect_eq(typeof(rand(grid(2, 2))) == list<int>, true)
+    expect_eq(typeof(random::sample(grid(3, 2), 1)) == list<list<int>>, true)
+    expect_eq(false && random::chance(0.5), false)
+    expect_eq(true || random::chance(0.5), true)
+    expect_eq(rand(), expected)
+}
+
+@test "random/review_typed_sample_keeps_original_element_kind" {
+    list<obj> loot = [{ .quantity = 7 }]
+    auto result = random::sample(loot, 1)
+    expect_eq(typeof(result) == list<obj>, true)
+    result[0].quantity = 9
+    expect_eq(result[0].quantity, 9)
+    expect_eq(loot[0].quantity, 7)
+}
+
+@test "random/review_weighted_mixed_numbers_handle_sparse_large_table" {
+    list<var> weights = [0, 2147483647, 0.0, 2147483647.0, 0]
+    random::srand(505)
+    for i in 0..64 {
+        int slot = random::weighted_index(weights)
+        expect_eq(slot == 1 || slot == 3, true)
+    }
+}
+
+@test "random/review_shuffle_clone_while_traversing_original" {
+    list<int> route = [1, 2, 3, 4]
+    list<int> copy = route
+    list<int> visited = []
+    random::srand(32)
+    for tile in route {
+        random::shuffle(&copy)
+        visited.push(tile)
+    }
+    expect_eq(route, [1, 2, 3, 4])
+    expect_eq(visited, route)
+    for tile in route {
+        expect_eq(copy.count(tile), 1)
+    }
+}
+
+@test "random/review_runtime_nan_bound_is_rejected" {
+    float zero = 0.0
+    rand(zero / zero, 3.0)
+}
+
+@test "random/review_runtime_negative_probability_is_rejected" {
+    random::chance(-0.125)
+}
+
+@test "random/review_runtime_dynamic_sample_replacement_type" {
+    var replacement = 1
+    random::sample([1, 2], 1, replacement = replacement)
+}
+
+@test "random/review_runtime_weighted_nan_is_rejected" {
+    float zero = 0.0
+    random::weighted_index([2.0, zero / zero, 1.0])
+}

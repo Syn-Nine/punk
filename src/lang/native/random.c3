@@ -25,7 +25,7 @@ fn void Compiler.register_random_natives(Compiler* self) {
         { .type = types.type_bool, .name = "replacement", .optional = true },
     }, types.type_list, &native_sample, &check_sample_result);
     self.register_named_builtin("random::weighted_index", {
-        { .type = types.type_list_input, .name = "weights" },
+        { .type = types.type_list_input, .name = "weights", .check = NUMERIC_WEIGHTS },
     }, types.type_int, &native_weighted_index);
     TypeId row = self.checker.table.list_of(types.type_int);
     self.register_named_builtin("grid", {
@@ -69,6 +69,16 @@ fn TypeId? check_sample_result(Checker* checker, CallArgument[] args) {
         break;
     }
     return checker.basic_types.type_list;
+}
+
+
+//---------------------------------------------------------
+fn void? Checker.check_weight_types(Checker* self, SourceSpan span, Type list) {
+    if (list.kind != LIST) return;
+    TypeKind element = self.table.types[list.child_id].kind;
+    if (element == INT || element == FLOAT || element == VAR) return;
+    self.diagnostics.error(CHECKER, span, "weighted_index requires numeric weights.");
+    return SRC_ERROR~;
 }
 
 

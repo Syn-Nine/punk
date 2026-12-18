@@ -1,0 +1,4 @@
+@test "random/review_weighted_bool_list" {
+    list<bool> weights = [true, false]
+    random::weighted_index(weights)
+}

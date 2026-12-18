@@ -33,3 +33,14 @@ fn shuffle_guarded_deck(list<int>& deck) {
 @test "random/failed_weight_validation_preserves_sequence" {
     expect_eq(rand(), expected_next_draw)
 }
+
+@test "random/review_invalid_sample_does_not_draw" {
+    random::srand(109)
+    expected_next_draw = rand()
+    random::srand(109)
+    random::sample([1, 2], 3)
+}
+
+@test "random/review_rng_continues_after_sample_error" {
+    expect_eq(rand(), expected_next_draw)
+}

@@ -540,6 +540,10 @@ fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, Symbo
     IrOp call_op = user_call ? CALL_USER : CALL_NATIVE;
     int result = self.ir_builder.make_call(span, call_op, callee.func_id, values, kind);
     self.ir_builder.release_temps(span, first_temp, end_temp);
+    if (signature.infer_result != null && kind == LIST) {
+        // A native may retain a dynamic input's concrete list type. Enforce the checked result type.
+        self.ir_builder.get_bp().inst.push({ .op = COERCE_VALUE, .span = span, .dst = result, .src1 = result, .src2 = result_type });
+    }
     return result;
 }
 

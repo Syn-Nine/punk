@@ -9,6 +9,7 @@ enum CallParameterCheck {
     NONE,
     OBJECT_KEY,
     ORDERABLE_LIST,
+    NUMERIC_WEIGHTS,
     STRUCTURAL_WRITE,
 }
 

@@ -1,0 +1,4 @@
+@test "random/review_weighted_nested_list" {
+    list<list<int>> weights = [[1], [2]]
+    random::weighted_index(weights)
+}

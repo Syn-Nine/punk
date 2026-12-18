@@ -58,6 +58,16 @@ fn SuiteResult run_random_suite() {
         "weighted_integer_roll_matches_explicit_ticket_intervals",
         "grid_zero_dimension_and_named_row_major",
         "replay_composes_grid_sampling_and_weighted_encounters",
+        "review_dynamic_sample_matches_inferred_list_contract",
+        "review_empty_dynamic_sample_accepts_new_element_kind",
+        "review_float_subnormal_bounds_exclude_upper_even_at_zero",
+        "review_large_samples_vary_by_seed_and_replay",
+        "review_chance_consumes_one_draw_for_interior_probability",
+        "review_named_sampling_captures_source_in_evaluation_order",
+        "review_type_inspection_and_short_circuit_do_not_draw",
+        "review_typed_sample_keeps_original_element_kind",
+        "review_weighted_mixed_numbers_handle_sparse_large_table",
+        "review_shuffle_clone_while_traversing_original",
     };
     RuntimeErrorSpec[*] runtime_errors = {
         { "empty_range_selection", "cannot select a random value from an empty list." },
@@ -80,6 +90,10 @@ fn SuiteResult run_random_suite() {
         { "runtime_grid_too_large", "grid exceeds the maximum supported allocation size." },
         { "runtime_shuffle_dynamic_nonlist", "expected a list." },
         { "runtime_shuffle_invalidates_element_reference", "reference target was invalidated by replacement or structural mutation." },
+        { "review_runtime_nan_bound_is_rejected", "rand requires finite floating-point bounds." },
+        { "review_runtime_negative_probability_is_rejected", "chance requires a probability between 0 and 1, inclusive." },
+        { "review_runtime_dynamic_sample_replacement_type", "value is incompatible with the destination type." },
+        { "review_runtime_weighted_nan_is_rejected", "weighted_index requires finite weights." },
     };
     CompilerErrorSpec[*] compiler_errors = {
         { "random_constant_initializer", CHECKER, "expression is not supported in a constant initializer." },
@@ -93,6 +107,9 @@ fn SuiteResult run_random_suite() {
         { "sample_replacement_requires_bool", CHECKER, "expected argument type `bool`." },
         { "grid_static_bad_dimension_type", CHECKER, "expected argument type `int`." },
         { "rand_named_duplicate", CHECKER, "parameter `lower` of function `random::rand` already has an argument." },
+        { "review_weighted_bool_list", CHECKER, "weighted_index requires numeric weights." },
+        { "review_weighted_nested_list", CHECKER, "weighted_index requires numeric weights." },
+        { "review_shuffle_temporary", CHECKER, "reference target must be writable storage." },
     };
     SuiteResult result = run_suite("random", &cases, &runtime_errors, &compiler_errors);
     RuntimeErrorSpec[*] lifecycle = {
@@ -100,6 +117,8 @@ fn SuiteResult run_random_suite() {
         { "failed_shuffle_preserves_sequence_and_can_retry", "" },
         { "failed_weight_validation_precedes_draw", "weighted_index requires nonnegative weights." },
         { "failed_weight_validation_preserves_sequence", "" },
+        { "review_invalid_sample_does_not_draw", "sample count exceeds the population without replacement." },
+        { "review_rng_continues_after_sample_error", "" },
     };
     run_lifecycle_cases(&result, "test/lang/random-lifecycle.punk", &lifecycle);
     return result;

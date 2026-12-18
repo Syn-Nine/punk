@@ -373,6 +373,43 @@ fn abs(int x) -> int {
     expect_eq(unique, [[1, 5]])
     expect_eq(source, [[1, 2], [1, 2]])
 }''')
+    names.extend((
+        '        "random-seeded-replay",',
+        '        "random-dynamic-sample-contract",',
+        '        "random-grid-and-weighted-selection",',
+        '        "random-shuffle-value-copy",',
+    ))
+    cases.append('''@test "smoke/random-seeded-replay" {
+    random::srand(91)
+    list first = [rand(), rand(-3, 4), random::chance(0.5)]
+    random::srand(91)
+    expect_eq([random::rand(), random::rand(-3, 4), random::chance(0.5)], first)
+}
+
+@test "smoke/random-dynamic-sample-contract" {
+    list<int> typed = [9]
+    var pool = typed
+    auto picked = random::sample(pool, 2, replacement = true)
+    picked.push(false)
+    expect_eq(picked, [9, 9, false])
+    expect_eq(typed, [9])
+}
+
+@test "smoke/random-grid-and-weighted-selection" {
+    auto cells = grid(height = 2, width = 2)
+    int chosen = random::weighted_index([0, 0, 1, 0])
+    expect_eq(typeof(cells) == list<list<int>>, true)
+    expect_eq(cells[chosen], [0, 1])
+}
+
+@test "smoke/random-shuffle-value-copy" {
+    list<int> original = [1, 2, 2, 3]
+    list<int> deck = original
+    random::shuffle(xs = &deck)
+    expect_eq(deck.count(2), 2)
+    expect_eq(len(deck), 4)
+    expect_eq(original, [1, 2, 2, 3])
+}''')
     fixture.write_text("\n\n".join(cases) + "\n", encoding="utf-8")
     suite_dir = work / "src/testing/lang"
     (suite_dir / "smoke.c3").write_text(

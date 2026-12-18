@@ -449,6 +449,7 @@ fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, Symb
             switch (params[parameter].check) {
                 case OBJECT_KEY: self.check_object_key(arg.value, found)!;
                 case ORDERABLE_LIST: self.check_list_order(self.ast.expressions[arg.value].span, self.table.types[found])!;
+                case NUMERIC_WEIGHTS: self.check_weight_types(self.ast.expressions[arg.value].span, self.table.types[found])!;
                 default: break;
             }
         }
