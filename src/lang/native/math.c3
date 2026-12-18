@@ -6,34 +6,58 @@ fn void Compiler.register_math_natives(Compiler* self) {
     TypeId real = self.checker.basic_types.type_float;
     TypeId numeric = self.checker.basic_types.type_numeric;
 
-    self.register_builtin("div", { integer, integer }, integer, &native_div);
-    self.register_builtin("abs", { numeric }, numeric, &native_abs);
-    self.register_named_builtin("math::abs", { { .type = numeric, .name = "x" } }, numeric, &native_abs);
-    self.register_builtin("deg2rad", { real }, real, &native_deg2rad);
-    self.register_builtin("rad2deg", { real }, real, &native_rad2deg);
-    self.register_builtin("cos", { real }, real, &native_cos);
-    self.register_builtin("sin", { real }, real, &native_sin);
-    self.register_builtin("tan", { real }, real, &native_tan);
-    self.register_builtin("acos", { real }, real, &native_acos);
-    self.register_builtin("asin", { real }, real, &native_asin);
-    self.register_builtin("atan", { real }, real, &native_atan);
-    self.register_builtin("atan2", { real, real }, real, &native_atan2);
-    self.register_builtin("pow", { real, real }, real, &native_pow);
-    self.register_builtin("min", { real, real }, real, &native_min);
-    self.register_builtin("max", { real, real }, real, &native_max);
-    self.register_builtin("sgn", { real }, real, &native_sgn);
-    self.register_builtin("floor", { real }, real, &native_floor);
-    self.register_builtin("ceil", { real }, real, &native_ceil);
-    self.register_builtin("round", { real }, real, &native_round);
-    self.register_builtin("fract", { real }, real, &native_fract);
-    self.register_builtin("sqrt", { real }, real, &native_sqrt);
-    self.register_builtin("exp", { real }, real, &native_exp);
-    self.register_builtin("log", { real }, real, &native_log);
-    self.register_builtin("log10", { real }, real, &native_log10);
-    self.register_builtin("mix", { real, real, real }, real, &native_mix);
-    self.register_builtin("smoothstep", { real, real, real }, real, &native_smoothstep);
-    self.register_builtin("smootherstep", { real, real, real }, real, &native_smootherstep);
-    self.register_builtin("clamp", { numeric, numeric, numeric }, numeric, &native_clamp);
+    CallParameter[] scalar = { { .type = real, .name = "x" } };
+    CallParameter[] pair = { { .type = real, .name = "a" }, { .type = real, .name = "b" } };
+    CallParameter[] edges = {
+        { .type = real, .name = "low" }, { .type = real, .name = "high" }, { .type = real, .name = "x" },
+    };
+
+    self.register_named_builtin("math::div", {
+        { .type = integer, .name = "dividend" },
+        { .type = integer, .name = "divisor" },
+    }, integer, &native_div);
+    self.register_named_builtin("math::abs", {
+        { .type = numeric, .name = "x" },
+    }, numeric, &native_abs);
+    self.register_named_builtin("math::deg2rad", scalar, real, &native_deg2rad);
+    self.register_named_builtin("math::rad2deg", scalar, real, &native_rad2deg);
+    self.register_named_builtin("math::cos", scalar, real, &native_cos);
+    self.register_named_builtin("math::sin", scalar, real, &native_sin);
+    self.register_named_builtin("math::tan", scalar, real, &native_tan);
+    self.register_named_builtin("math::acos", scalar, real, &native_acos);
+    self.register_named_builtin("math::asin", scalar, real, &native_asin);
+    self.register_named_builtin("math::atan", scalar, real, &native_atan);
+    self.register_named_builtin("math::atan2", {
+        { .type = real, .name = "y" },
+        { .type = real, .name = "x" },
+    }, real, &native_atan2);
+    self.register_named_builtin("math::pow", {
+        { .type = real, .name = "base" },
+        { .type = real, .name = "exponent" },
+    }, real, &native_pow);
+    self.register_named_builtin("math::min", pair, real, &native_min);
+    self.register_named_builtin("math::max", pair, real, &native_max);
+    self.register_named_builtin("math::sgn", scalar, real, &native_sgn);
+    self.register_named_builtin("math::floor", scalar, real, &native_floor);
+    self.register_named_builtin("math::ceil", scalar, real, &native_ceil);
+    self.register_named_builtin("math::round", scalar, real, &native_round);
+    self.register_named_builtin("math::fract", scalar, real, &native_fract);
+    self.register_named_builtin("math::sqrt", scalar, real, &native_sqrt);
+    self.register_named_builtin("math::exp", scalar, real, &native_exp);
+    self.register_named_builtin("math::log", scalar, real, &native_log);
+    self.register_named_builtin("math::log10", scalar, real, &native_log10);
+    self.register_named_builtin("math::mix", {
+        { .type = real, .name = "a" },
+        { .type = real, .name = "b" },
+        { .type = real, .name = "ratio" },
+    }, real, &native_mix);
+    self.register_named_builtin("math::smoothstep", edges, real, &native_smoothstep);
+    self.register_named_builtin("math::smootherstep", edges, real, &native_smootherstep);
+    self.register_named_builtin("math::clamp", {
+        { .type = numeric, .name = "x" },
+        { .type = numeric, .name = "low" },
+        { .type = numeric, .name = "high" },
+    }, numeric, &native_clamp);
 }
 
 fn VmValue math_float(float value) => { .kind = FLOAT, .data.fval = value };

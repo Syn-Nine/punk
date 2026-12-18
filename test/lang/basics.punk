@@ -132,7 +132,7 @@
 //-----------------------------------------------------------------------------
 @test "basics/semicolon-divide-by-zero" {
     int divisor = 1; divisor = 0  // this assignment must execute
-    int quotient = div(10, divisor)
+    int quotient = math::div(10, divisor)
 }
 
 

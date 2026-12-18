@@ -339,7 +339,7 @@ fn cleanup(list<int>& health) {
     int initial_count = len(wave)
     int i = 0
     while i < initial_count {
-        wave.push(div(wave[i], 2))
+        wave.push(math::div(wave[i], 2))
         i += 1
     }
     expect_eq(wave, [20, 40, 10, 20])

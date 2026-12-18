@@ -1,0 +1,3 @@
+@test "math/bare_sin_is_unresolved" {
+    float value = sin(0)
+}

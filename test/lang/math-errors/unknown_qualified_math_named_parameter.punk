@@ -1,0 +1,3 @@
+@test "math/unknown_qualified_math_named_parameter" {
+    float value = math::pow(base = 3, power = 2)
+}

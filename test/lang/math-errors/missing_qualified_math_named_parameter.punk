@@ -1,0 +1,3 @@
+@test "math/missing_qualified_math_named_parameter" {
+    int value = math::div(divisor = 3)
+}

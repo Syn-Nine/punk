@@ -43,11 +43,11 @@
 // abs value
 //------------------------------------------------------------------------------
 @test "math/abs" {
-    expect_eq(abs(-5.89), 5.89)
-    expect_eq(abs(2.12), 2.12)
-    expect_eq(abs(-0.006 - 0.1), 0.106)
-    expect_eq(abs(5 - 33), 28)
-    expect_eq(abs(33 - 5), 28)
+    expect_eq(math::abs(-5.89), 5.89)
+    expect_eq(math::abs(2.12), 2.12)
+    expect_eq(math::abs(-0.006 - 0.1), 0.106)
+    expect_eq(math::abs(5 - 33), 28)
+    expect_eq(math::abs(33 - 5), 28)
 }
 
 
@@ -55,169 +55,169 @@
 //------------------------------------------------------------------------------
 @test "math/trig" {
     expect_eq(pi, 3.1415926535897932384626433832795028841971693993751058)
-    expect_eq(deg2rad(90), 1.57079637)
-    expect_eq(rad2deg(1.57079637), 90)
-    expect_eq(rad2deg(pi), 180)
-    expect_eq(cos(1.1), 0.45359609)
-    expect_eq(sin(1.1), 0.89120740)
-    expect_eq(tan(1.1), 1.96475983)
-    expect_eq(acos(0.45359609), 1.1)
-    expect_eq(asin(0.89120740), 1.1)
-    expect_eq(atan(1.96475983), 1.1)
-    expect_eq(atan2(30, 10), 1.24904573)
+    expect_eq(math::deg2rad(90), 1.57079637)
+    expect_eq(math::rad2deg(1.57079637), 90)
+    expect_eq(math::rad2deg(pi), 180)
+    expect_eq(math::cos(1.1), 0.45359609)
+    expect_eq(math::sin(1.1), 0.89120740)
+    expect_eq(math::tan(1.1), 1.96475983)
+    expect_eq(math::acos(0.45359609), 1.1)
+    expect_eq(math::asin(0.89120740), 1.1)
+    expect_eq(math::atan(1.96475983), 1.1)
+    expect_eq(math::atan2(30, 10), 1.24904573)
 }
 
 
 // math utilities
 //------------------------------------------------------------------------------
 @test "math/utils" {
-    expect_eq(sgn(-5), -1)
-    expect_eq(sgn(6.7), 1)
-    expect_eq(floor(3.7), 3)
-    expect_eq(floor(-3.7), -4)
-    expect_eq(ceil(2.1), 3)
-    expect_eq(ceil(-2.1), -2)
-    expect_eq(round(7.49), 7)
-    expect_eq(round(7.50), 8)
-    expect_eq(fract(7.854931), 0.854931)
-    expect_eq(sqrt(2), 1.414214)
-    expect_eq(pow(3, 2), 9)
-    expect_eq(pow(3.3, 2), 10.89)
-    expect_eq(pow(3, 2.2), 11.211579)
-    expect_eq(exp(1.0), 2.718282)
-    expect_eq(exp(2), 7.389056)
-    expect_eq(log(exp(1.1)), 1.1)
-    expect_eq(log(7.7), 2.041220)
-    expect_eq(log10(100), 2)
-    expect_eq(log10(0.1), -1)
-    expect_eq(log(78.6) / log(2), 6.296457)
-    expect_eq(min(5.7, 5.8), 5.7)
-    expect_eq(min(-5.7, -5.8), -5.8)
-    expect_eq(max(5.7, 5.8), 5.8)
-    expect_eq(max(-5.7, -5.8), -5.7)
-    expect_eq(mix(1, 3, 0.5), 2.0)                  // mix(a, b, ratio)
-    expect_eq(mix(0, 1, 0.25), 0.25)
-    expect_eq(mix(-7, 3, 0.95), 2.5)
-    expect_eq(smoothstep(1, 2, 1.7), 0.784)         // smoothstep(a, b, x)
-    expect_eq(smootherstep(1, 2, 1.7), 0.83692)     // smootherstep(a, b, x)
-    expect_eq(clamp(3, 2, 4), 3)                    // clamp(x, low, high)
-    expect_eq(clamp(1, 2, 4), 2)
-    expect_eq(clamp(5, 2, 4), 4)
-    expect_eq(clamp(-3, -4, -2), -3)
-    expect_eq(clamp(-1, -4, -2), -2)
-    expect_eq(clamp(-5, -4, -2), -4)
+    expect_eq(math::sgn(-5), -1)
+    expect_eq(math::sgn(6.7), 1)
+    expect_eq(math::floor(3.7), 3)
+    expect_eq(math::floor(-3.7), -4)
+    expect_eq(math::ceil(2.1), 3)
+    expect_eq(math::ceil(-2.1), -2)
+    expect_eq(math::round(7.49), 7)
+    expect_eq(math::round(7.50), 8)
+    expect_eq(math::fract(7.854931), 0.854931)
+    expect_eq(math::sqrt(2), 1.414214)
+    expect_eq(math::pow(3, 2), 9)
+    expect_eq(math::pow(3.3, 2), 10.89)
+    expect_eq(math::pow(3, 2.2), 11.211579)
+    expect_eq(math::exp(1.0), 2.718282)
+    expect_eq(math::exp(2), 7.389056)
+    expect_eq(math::log(math::exp(1.1)), 1.1)
+    expect_eq(math::log(7.7), 2.041220)
+    expect_eq(math::log10(100), 2)
+    expect_eq(math::log10(0.1), -1)
+    expect_eq(math::log(78.6) / math::log(2), 6.296457)
+    expect_eq(math::min(5.7, 5.8), 5.7)
+    expect_eq(math::min(-5.7, -5.8), -5.8)
+    expect_eq(math::max(5.7, 5.8), 5.8)
+    expect_eq(math::max(-5.7, -5.8), -5.7)
+    expect_eq(math::mix(1, 3, 0.5), 2.0)                  // math::mix(a, b, ratio)
+    expect_eq(math::mix(0, 1, 0.25), 0.25)
+    expect_eq(math::mix(-7, 3, 0.95), 2.5)
+    expect_eq(math::smoothstep(1, 2, 1.7), 0.784)         // math::smoothstep(a, b, x)
+    expect_eq(math::smootherstep(1, 2, 1.7), 0.83692)     // math::smootherstep(a, b, x)
+    expect_eq(math::clamp(3, 2, 4), 3)                    // math::clamp(x, low, high)
+    expect_eq(math::clamp(1, 2, 4), 2)
+    expect_eq(math::clamp(5, 2, 4), 4)
+    expect_eq(math::clamp(-3, -4, -2), -3)
+    expect_eq(math::clamp(-1, -4, -2), -2)
+    expect_eq(math::clamp(-5, -4, -2), -4)
 }
 
 @test "math/integer-division-and-rounding" {
-    expect_eq(div(-7, 3), -2)
-    expect_eq(div(7, -3), -2)
-    expect_eq(div(-7, -3), 2)
-    expect_eq(div(16_777_217, 1), 16_777_217)
-    expect_eq(round(-2.5), -3)
-    expect_eq(fract(-2.25), 0.75)
-    expect_eq(sgn(0), 0)
+    expect_eq(math::div(-7, 3), -2)
+    expect_eq(math::div(7, -3), -2)
+    expect_eq(math::div(-7, -3), 2)
+    expect_eq(math::div(16_777_217, 1), 16_777_217)
+    expect_eq(math::round(-2.5), -3)
+    expect_eq(math::fract(-2.25), 0.75)
+    expect_eq(math::sgn(0), 0)
 }
 
 @test "math/numeric-native-types" {
-    int distance = abs(-16_777_217)
-    int bounded = clamp(distance, 16_777_216, 16_777_218)
+    int distance = math::abs(-16_777_217)
+    int bounded = math::clamp(distance, 16_777_216, 16_777_218)
     expect_eq(bounded, 16_777_217)
-    float mixed = clamp(9, -1, 2.5)
+    float mixed = math::clamp(9, -1, 2.5)
     expect_eq(mixed, 2.5)
     var delta = -7
-    int magnitude = abs(delta)
+    int magnitude = math::abs(delta)
     expect_eq(magnitude, 7)
     delta = -1.5
-    float fractional = abs(delta)
+    float fractional = math::abs(delta)
     expect_eq(fractional, 1.5)
     var limit = 3
-    int dynamic_clamp = clamp(8, 0, limit)
+    int dynamic_clamp = math::clamp(8, 0, limit)
     expect_eq(dynamic_clamp, 3)
     limit = 3.5
-    expect_eq(clamp(8, 0, limit), 3.5)
+    expect_eq(math::clamp(8, 0, limit), 3.5)
 }
 
 @test "math/native-composition" {
     const int TILE = 16
     list<int> positions = [-32, 48]
-    list<float> screen = [div(abs(positions[0]), TILE), sqrt(positions[1] + TILE)]
+    list<float> screen = [math::div(math::abs(positions[0]), TILE), math::sqrt(positions[1] + TILE)]
     expect_eq(screen, [2.0, 8.0])
-    expect_eq(atan2(1, -1), 3.0 * pi / 4.0)
-    clamp(32, 0, 20)
-    expect_eq(clamp(positions[1], 0, 32), 32)
+    expect_eq(math::atan2(1, -1), 3.0 * pi / 4.0)
+    math::clamp(32, 0, 20)
+    expect_eq(math::clamp(positions[1], 0, 32), 32)
 }
 
 @test "math/interpolation-boundaries" {
-    expect_eq(mix(10, 20, -0.5), 5.0)
-    expect_eq(mix(10, 20, 1.5), 25.0)
-    expect_eq(smoothstep(10, 20, 5), 0.0)
-    expect_eq(smoothstep(10, 20, 25), 1.0)
-    expect_eq(smootherstep(10, 20, 5), 0.0)
-    expect_eq(smootherstep(10, 20, 25), 1.0)
-    expect_eq(clamp(8, 4, 4), 4)
+    expect_eq(math::mix(10, 20, -0.5), 5.0)
+    expect_eq(math::mix(10, 20, 1.5), 25.0)
+    expect_eq(math::smoothstep(10, 20, 5), 0.0)
+    expect_eq(math::smoothstep(10, 20, 25), 1.0)
+    expect_eq(math::smootherstep(10, 20, 5), 0.0)
+    expect_eq(math::smootherstep(10, 20, 25), 1.0)
+    expect_eq(math::clamp(8, 4, 4), 4)
 }
 
 @test "math/divide-by-zero" {
-    div(5, 0)
+    math::div(5, 0)
 }
 
 @test "math/divide-overflow" {
-    div(-2_147_483_647 - 1, -1)
+    math::div(-2_147_483_647 - 1, -1)
 }
 
 @test "math/abs-overflow" {
-    abs(-2_147_483_647 - 1)
+    math::abs(-2_147_483_647 - 1)
 }
 
 @test "math/sqrt-domain" {
-    expect_eq(abs(sqrt(-1)), 0)
+    expect_eq(math::abs(math::sqrt(-1)), 0)
 }
 
 @test "math/asin-domain" {
-    asin(2)
+    math::asin(2)
 }
 
 @test "math/acos-domain" {
-    acos(-2)
+    math::acos(-2)
 }
 
 @test "math/log-domain" {
-    log(0)
+    math::log(0)
 }
 
 @test "math/log10-domain" {
-    log10(-1)
+    math::log10(-1)
 }
 
 @test "math/clamp-integer-bounds" {
-    clamp(2, 4, 1)
+    math::clamp(2, 4, 1)
 }
 
 @test "math/clamp-float-bounds" {
-    clamp(2.0, 4, 1)
+    math::clamp(2.0, 4, 1)
 }
 
 @test "math/smoothstep-equal-bounds" {
-    smoothstep(4, 4, 1)
+    math::smoothstep(4, 4, 1)
 }
 
 @test "math/smootherstep-reversed-bounds" {
-    smootherstep(4, 2, 1)
+    math::smootherstep(4, 2, 1)
 }
 
 @test "math/dynamic-float-argument" {
     var input = "sprite"
-    cos(input)
+    math::cos(input)
 }
 
 @test "math/dynamic-abs-argument" {
     var input = true
-    abs(input)
+    math::abs(input)
 }
 
 @test "math/dynamic-clamp-argument" {
     var input = "wall"
-    clamp(3, 0, input)
+    math::clamp(3, 0, input)
 }
 
 @test "math/infinity-equals-itself" {
@@ -226,4 +226,87 @@
     expect_eq(positive, positive)
     expect_eq(negative, negative)
     expect_eq(positive == negative, false)
+}
+
+fn abs(int x) -> int {
+    return x + 10
+}
+
+@test "math/global_user_function_can_use_former_builtin_name" {
+    expect_eq(abs(-7), 3)
+    expect_eq(math::abs(-7), 7)
+}
+
+@test "math/namespace_lookup_is_independent_of_local_name" {
+    int math = -3
+    expect_eq(math::abs(x = math), 3)
+    expect_eq(math, -3)
+}
+
+int math_trace = 0
+
+fn record_math_arg(int digit, int value) -> int {
+    math_trace = math_trace * 10 + digit
+    return value
+}
+
+@test "math/reordered_named_arguments_keep_source_evaluation_order" {
+    int result = math::div(divisor = record_math_arg(1, 3), dividend = record_math_arg(2, 19))
+    expect_eq(math_trace, 12)
+    expect_eq(result, 6)
+}
+
+@test "math/defaults_can_call_qualified_math" {
+    expect_eq(default_math_distance(), 9)
+    expect_eq(default_math_distance(distance = -7), 7)
+    expect_eq(default_math_distance(magnitude = 4), 4)
+}
+
+fn default_math_distance(int distance = -9, int magnitude = math::abs(x = distance)) -> int {
+    return magnitude
+}
+
+@test "math/interpolation_named_parameters_preserve_meaning" {
+    expect_eq(math::mix(ratio = 0.25, b = 30, a = 10), 15.0)
+    expect_eq(math::smoothstep(x = 1.5, high = 2, low = 1), 0.5)
+    expect_eq(math::smootherstep(x = 1.5, high = 2, low = 1), 0.5)
+}
+
+@test "math/qualified_named_numeric_calls_keep_declared_and_runtime_types" {
+    expect_eq(typeof(math::abs(x = -7)) == int, true)
+    expect_eq(typeof(math::clamp(high = 4, low = 1, x = 8.5)) == float, true)
+    var dynamic_limit = 16_777_217
+    expect_eq(typeof(math::clamp(x = 16_777_219, low = 0, high = dynamic_limit)) == var, true)
+    int clamped = math::clamp(x = 16_777_219, low = 0, high = dynamic_limit)
+    expect_eq(clamped, 16_777_217)
+}
+
+@test "math/qualified_nested_calls_in_range_and_slice" {
+    list<int> steps = 0..=math::abs(-4) by math::div(6, 3)
+    expect_eq(steps, [0, 2, 4])
+    expect_eq(steps[.. by -math::div(4, 2)], [4, 0])
+}
+
+@test "math/compact_ternary_with_qualified_math_and_enum" {
+    enum previous = :READY
+    expect_eq(true?previous::WAITING, :READY)
+    expect_eq(false?math::abs(-3):math::div(16, 2), 8)
+}
+
+@test "math/qualified_discarded_calls_still_run" {
+    math::max(record_math_arg(1, 2), record_math_arg(2, 3))
+    expect_eq(math_trace, 12)
+}
+
+@test "math/qualified_domain_fault_with_named_argument" {
+    math::sqrt(x = -3)
+}
+
+@test "math/qualified_integer_overflow_with_named_arguments" {
+    math::div(divisor = -1, dividend = -2_147_483_648)
+}
+
+@test "math/qualified_dynamic_argument_type_fault" {
+    var divisor = true
+    math::div(divisor = divisor, dividend = 5)
 }

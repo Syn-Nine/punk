@@ -14,6 +14,15 @@ fn SuiteResult run_math_suite() {
         "native-composition",
         "interpolation-boundaries",
         "infinity-equals-itself",
+        "global_user_function_can_use_former_builtin_name",
+        "namespace_lookup_is_independent_of_local_name",
+        "reordered_named_arguments_keep_source_evaluation_order",
+        "defaults_can_call_qualified_math",
+        "interpolation_named_parameters_preserve_meaning",
+        "qualified_named_numeric_calls_keep_declared_and_runtime_types",
+        "qualified_nested_calls_in_range_and_slice",
+        "compact_ternary_with_qualified_math_and_enum",
+        "qualified_discarded_calls_still_run",
     };
     RuntimeErrorSpec[*] runtime_errors = {
         { "divide-by-zero", "runtime error divide by zero." },
@@ -31,14 +40,26 @@ fn SuiteResult run_math_suite() {
         { "dynamic-float-argument", "value is incompatible with the destination type." },
         { "dynamic-abs-argument", "abs requires a number." },
         { "dynamic-clamp-argument", "clamp requires numeric arguments." },
+        { "qualified_domain_fault_with_named_argument", "sqrt requires a nonnegative value." },
+        { "qualified_integer_overflow_with_named_arguments", "div result is out of range for int." },
+        { "qualified_dynamic_argument_type_fault", "value is incompatible with the destination type." },
     };
     CompilerErrorSpec[*] compiler_errors = {
-        { "too-few-arguments", CHECKER, "parameter count mismatch for function `pow`." },
-        { "too-many-arguments", CHECKER, "parameter count mismatch for function `sin`." },
+        { "too-few-arguments", CHECKER, "parameter count mismatch for function `math::pow`." },
+        { "too-many-arguments", CHECKER, "parameter count mismatch for function `math::sin`." },
         { "wrong-float-argument", CHECKER, "expected argument type `float`." },
         { "wrong-numeric-argument", CHECKER, "expected argument type `numeric`." },
         { "wrong-div-argument", CHECKER, "expected argument type `int`." },
         { "wrong-return-target", CHECKER, "assignment type is incompatible with target type `int`." },
+        { "bare_abs_is_unresolved", RESOLVER, "failed to resolve identifier `abs`." },
+        { "bare_div_is_unresolved", RESOLVER, "failed to resolve identifier `div`." },
+        { "bare_sin_is_unresolved", RESOLVER, "failed to resolve identifier `sin`." },
+        { "unknown_qualified_math_member", RESOLVER, "failed to resolve identifier `math::expect_eq`." },
+        { "unknown_qualified_math_named_parameter", CHECKER, "function `math::pow` has no parameter named `power`." },
+        { "duplicate_qualified_math_argument", CHECKER, "parameter `base` of function `math::pow` already has an argument." },
+        { "missing_qualified_math_named_parameter", CHECKER, "missing argument for parameter `dividend` of function `math::div`." },
+        { "positional_after_qualified_math_named_parameter", CHECKER, "positional arguments must precede named arguments." },
+        { "qualified_math_value_argument_cannot_be_reference", CHECKER, "a reference may only initialize a reference binding or supply a reference argument." },
     };
     return run_suite("math", &cases, &runtime_errors, &compiler_errors);
 }

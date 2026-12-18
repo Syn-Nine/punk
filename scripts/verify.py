@@ -273,6 +273,38 @@ fn smoke_select_old_route() -> int {
     expect_eq("ABCDE"[..by[0]], "AB")
     expect_eq("ABCDE"[.. by by[0]], "ACE")
 }''')
+    names.extend((
+        '        "qualified-math-composition",',
+        '        "qualified-math-named-order",',
+        '        "qualified-math-user-name",',
+    ))
+    cases.append('''@test "smoke/qualified-math-composition" {
+    list<int> tiles = 0..=math::abs(-4) by math::div(6, 3)
+    expect_eq(tiles, [0, 2, 4])
+    expect_eq(math::sqrt(math::pow(tiles[2], 2)), 4.0)
+}
+
+int smoke_math_trace = 0
+
+fn record_smoke_math(int digit, int value) -> int {
+    smoke_math_trace = smoke_math_trace * 10 + digit
+    return value
+}
+
+@test "smoke/qualified-math-named-order" {
+    int value = math::clamp(high = record_smoke_math(1, 7), x = record_smoke_math(2, 9), low = record_smoke_math(3, 2))
+    expect_eq(value, 7)
+    expect_eq(smoke_math_trace, 123)
+}
+
+fn abs(int x) -> int {
+    return x + 1
+}
+
+@test "smoke/qualified-math-user-name" {
+    expect_eq(abs(-4), -3)
+    expect_eq(math::abs(x = -4), 4)
+}''')
     fixture.write_text("\n\n".join(cases) + "\n", encoding="utf-8")
     suite_dir = work / "src/testing/lang"
     (suite_dir / "smoke.c3").write_text(

@@ -288,12 +288,12 @@
 @test "decisions/selected-branch" {
     int total = 0
     int count = 0
-    int average = count > 0 ? div(total, count) : 0
+    int average = count > 0 ? math::div(total, count) : 0
     expect_eq(average, 0)
 
     total = 12
     count = 3
-    average = count > 0 ? div(total, count) : 0
+    average = count > 0 ? math::div(total, count) : 0
     expect_eq(average, 4)
 }
 
@@ -305,7 +305,7 @@
     if true && (false || true) {
         points += 5
     }
-    else if div(1, count) > 0 {
+    else if math::div(1, count) > 0 {
         points = 99
     } else {
         points = -1
@@ -320,7 +320,7 @@
     bool first = false
     bool second = true
     int zero = 0
-    int points = first ? div(1, zero) : second ? 20 : 30
+    int points = first ? math::div(1, zero) : second ? 20 : 30
     expect_eq(points, 20)
 
     float speed = second ? points : 0.5

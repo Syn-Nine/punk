@@ -237,10 +237,10 @@ fn phase_pair(int opening = next_phase_id(), int closing = next_phase_id()) -> i
     expect_eq(list::fill(5, 0), [])
 }
 
-@test "namespaces/namespace_math_alias" {
+@test "namespaces/namespace_math_named" {
     int displacement = -7
     expect_eq(math::abs(displacement), 7)
-    expect_eq(abs(displacement), 7)
+    expect_eq(math::abs(x = displacement), 7)
     expect_eq(math::abs(0), 0)
 }
 

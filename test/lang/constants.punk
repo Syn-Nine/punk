@@ -221,7 +221,7 @@ int viewport_width = SCREEN_WIDTH
 @test "constants/folded-divisor-runtime" {
     const int EXHAUSTED = 12 - 4 * 3
     int total = 7
-    int average = div(total, EXHAUSTED)
+    int average = math::div(total, EXHAUSTED)
 }
 
 //-----------------------------------------------------------------------------

@@ -1,0 +1,3 @@
+@test "math/bare_div_is_unresolved" {
+    int value = div(12, 3)
+}

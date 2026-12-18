@@ -67,7 +67,7 @@
 @test "expressions/full-crates" {
     int potions = 23
     int capacity = 5
-    int crates = div(potions, capacity)
+    int crates = math::div(potions, capacity)
     expect_eq(crates, 4)
     expect_eq(crates * capacity, 20)
 }
@@ -76,9 +76,9 @@
 //-----------------------------------------------------------------------------
 @test "expressions/signed-quotient" {
     int distance = 7
-    expect_eq(div(distance, 3), 2)
+    expect_eq(math::div(distance, 3), 2)
     distance = -7
-    expect_eq(div(distance, 3), -2)
+    expect_eq(math::div(distance, 3), -2)
 }
 
 
@@ -86,7 +86,7 @@
 @test "expressions/loose-potions" {
     int potions = 23
     int capacity = 5
-    int crates = div(potions, capacity)
+    int crates = math::div(potions, capacity)
     int loose = potions % capacity
     expect_eq(crates, 4)
     expect_eq(loose, 3)
@@ -111,7 +111,7 @@
     int width = 3
     int remainder = offset % width
     expect_eq(remainder, -1)
-    expect_eq(div(offset, width) * width + remainder, -7)
+    expect_eq(math::div(offset, width) * width + remainder, -7)
 }
 
 
@@ -215,10 +215,10 @@
 @test "expressions/short-circuit-and" {
     int supplies = 12
     int pack_size = 0
-    bool can_pack = (pack_size > 0) && (div(supplies, pack_size) >= 2)
+    bool can_pack = (pack_size > 0) && (math::div(supplies, pack_size) >= 2)
     expect_eq(can_pack, false)
     pack_size = 5
-    can_pack = (pack_size > 0) && (div(supplies, pack_size) >= 2)
+    can_pack = (pack_size > 0) && (math::div(supplies, pack_size) >= 2)
     expect_eq(can_pack, true)
 }
 
@@ -227,10 +227,10 @@
 @test "expressions/short-circuit-or" {
     int supplies = 12
     int pack_size = 0
-    bool alert = (pack_size == 0) || (div(supplies, pack_size) < 2)
+    bool alert = (pack_size == 0) || (math::div(supplies, pack_size) < 2)
     expect_eq(alert, true)
     pack_size = 3
-    alert = (pack_size == 0) || (div(supplies, pack_size) < 2)
+    alert = (pack_size == 0) || (math::div(supplies, pack_size) < 2)
     expect_eq(alert, false)
 }
 
@@ -273,9 +273,9 @@
 
     expect_eq(true || false && false, true)
     expect_eq((true || false) && false, false)
-    expect_eq((left || div(count, zero) > 0) && (div(count, 3) == 4), true)
-    expect_eq((false && div(count, zero) > 0) || (div(count, 2) == 6), true)
-    expect_eq(left && (false || (div(count, 4) == 3)), true)
+    expect_eq((left || math::div(count, zero) > 0) && (math::div(count, 3) == 4), true)
+    expect_eq((false && math::div(count, zero) > 0) || (math::div(count, 2) == 6), true)
+    expect_eq(left && (false || (math::div(count, 4) == 3)), true)
 }
 
 
@@ -307,7 +307,7 @@
 @test "expressions/zero-integer-divisor" {
     int group_size = 1
     group_size = 0
-    int waves = div(12, group_size)  // Expected runtime error: integer division by zero.
+    int waves = math::div(12, group_size)  // Expected runtime error: integer division by zero.
 }
 
 

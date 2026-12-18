@@ -1,0 +1,3 @@
+@test "math/positional_after_qualified_math_named_parameter" {
+    float value = math::pow(exponent = 2, 3)
+}

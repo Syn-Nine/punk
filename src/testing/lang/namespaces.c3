@@ -24,7 +24,7 @@ fn SuiteResult run_namespaces_suite() {
         "mutate_aliased_receiver",
         "namespace_find",
         "namespace_fill",
-        "namespace_math_alias",
+        "namespace_math_named",
         "namespace_permutation",
         "resolution_composition",
         "qualified_named_order_and_stable_ties",

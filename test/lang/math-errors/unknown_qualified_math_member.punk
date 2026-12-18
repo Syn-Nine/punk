@@ -1,0 +1,3 @@
+@test "math/unknown_qualified_math_member" {
+    math::expect_eq(1, 1)
+}

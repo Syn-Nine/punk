@@ -1,0 +1,4 @@
+@test "math/qualified_math_value_argument_cannot_be_reference" {
+    int x = -7
+    int value = math::abs(x = &x)
+}
