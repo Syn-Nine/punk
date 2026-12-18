@@ -1,0 +1,32 @@
+game "Timed Challenge"
+float remaining = 3.0
+enum state = :PLAYING
+int active_steps = 0
+
+start {
+    remaining = 3.0
+    state = :PLAYING
+    active_steps = 0
+}
+
+update if state == :PLAYING {
+    remaining -= dt
+    active_steps += 1
+    if remaining <= 0.0 {
+        remaining = 0.0
+        state = :FINISHED
+    }
+}
+
+@test "chrono/timed_challenge_active" {
+    expect_eq(state, :PLAYING)
+    expect_eq(active_steps, 60)
+    expect_eq(math::abs(remaining - 2.0) < 0.0001, true)
+}
+
+@test "chrono/timed_challenge_finished" {
+    expect_eq(state, :FINISHED)
+    expect_eq(remaining, 0.0)
+    expect_eq(active_steps >= 179 && active_steps <= 181, true)
+    expect_eq(chrono::ticks(), 210)
+}

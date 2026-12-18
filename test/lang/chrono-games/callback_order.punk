@@ -1,0 +1,45 @@
+game "Callback Order"
+list<string> trace = []
+list<int> update_ticks = []
+list<int> timer_ticks = []
+int faster_than_dt = 0
+
+on pressed(:START) {
+    trace.push("press")
+}
+
+on held(:START) {
+    trace.push("hold")
+}
+
+on released(:START) {
+    trace.push("release")
+}
+
+update {
+    updates()
+}
+
+fn updates() {
+    update_ticks.push(chrono::ticks())
+    trace.push("update")
+}
+
+const float PERIOD = dt + 0.0
+every PERIOD {
+    timer_ticks.push(chrono::ticks())
+    trace.push("timer")
+}
+
+every 0.001 {
+    faster_than_dt += 1
+    trace.push("fast")
+}
+
+@test "chrono/callback_order" {
+    expect_eq(trace, ["press", "hold", "update", "timer", "fast", "hold", "update", "timer", "fast", "release", "update", "timer", "fast"])
+    expect_eq(update_ticks, [0, 1, 2])
+    expect_eq(timer_ticks, [0, 1, 2])
+    expect_eq(faster_than_dt, 3)
+    expect_eq(chrono::ticks(), 3)
+}

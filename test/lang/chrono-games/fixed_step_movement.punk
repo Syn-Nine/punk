@@ -1,0 +1,27 @@
+game "Fixed Step Movement"
+float x = 0.0
+float elapsed = 0.0
+int steps = 0
+
+fn move(float& position, float speed, float step) {
+    position += speed * step
+}
+
+start {
+    x = 0.0
+    elapsed = 0.0
+    steps = 0
+}
+
+update {
+    move(&x, 60.0, dt)
+    elapsed += dt
+    steps += 1
+}
+
+@test "chrono/fixed_step_movement" {
+    expect_eq(steps, 60)
+    expect_eq(math::abs(x - 60.0) < 0.0001, true)
+    expect_eq(math::abs(elapsed - 1.0) < 0.0001, true)
+    expect_eq(math::abs(chrono::elapsed() - 1.0) < 0.0001, true)
+}

@@ -10,6 +10,10 @@ fn VmValue native_print(Vm* vm, VmValue[]* args) {
     foreach (a : *args) {
         out.appendf("%s", a);
     }
-    io::printn(out);
+    if (vm.diagnostics.quiet) {
+        io::fprintfn(io::stderr(), "%s", out);
+    } else {
+        io::printn(out);
+    }
     return {};
 }

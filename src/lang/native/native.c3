@@ -30,6 +30,7 @@ fn void Compiler.register_punk_natives(Compiler* self) {
     self.register_collection_natives();
     self.register_string_natives();
     self.register_random_natives();
+    self.register_chrono_natives();
     self.register_type_predicates();
     self.register_assertion_natives();
     self.register_io_natives();

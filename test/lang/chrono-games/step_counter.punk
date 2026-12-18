@@ -1,0 +1,35 @@
+game "Step Counter"
+int steps = 0
+int draws = 0
+int starts = 0
+
+fn advance() {
+    steps += 1
+}
+
+start {
+    steps = 0
+    starts += 1
+}
+
+update {
+    advance()
+}
+
+draw {
+    draws += 1  // Instrument presentation without changing the simulation counter.
+}
+
+@test "chrono/step_counter_zero" {
+    expect_eq(starts, 1)
+    expect_eq(steps, 0)
+    expect_eq(draws, 0)
+    expect_eq(chrono::ticks(), 0)
+}
+
+@test "chrono/step_counter_sixty" {
+    expect_eq(starts, 1)
+    expect_eq(steps, 60)
+    expect_eq(draws, 0)
+    expect_eq(chrono::ticks(), 60)
+}

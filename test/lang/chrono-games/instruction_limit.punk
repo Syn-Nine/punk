@@ -1,0 +1,4 @@
+game "Instruction Limit"
+update {
+    loop {}
+}

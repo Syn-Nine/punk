@@ -28,6 +28,10 @@ fn void? Vm.execute(Vm* vm) {
     while (vm.frame_ptr >= 0 && !vm.diagnostics.has_errors && !vm.restart_requested) {
         VmInst* inst = &vm.image.code[vm.inst_ptr++];
         vm.cursor_span = &inst.span;
+        if (vm.limit_instructions && vm.instructions_remaining-- <= 0) {
+            vm.diagnostics.error(VM, inst.span, "headless instruction limit exceeded.");
+            return VM_ERROR~;
+        }
         // io::printn(*vm.cursor_span);
         if (vm.cursor_span.line == 0) io::printn(inst.op);
         if (debug) io::printn(inst.op);

@@ -8,6 +8,7 @@ module punk;
 //---------------------------------------------------------
 
 const long CLOCK_STEP_NS = 16_666_667;
+const double CLOCK_STEP_SECONDS = (double)CLOCK_STEP_NS / 1_000_000_000.0;
 const long MAX_DELTA_NS = 250_000_000;
 const int MAX_CATCH_UP = 5; // ticks per frame
 
@@ -15,6 +16,11 @@ const int MAX_CATCH_UP = 5; // ticks per frame
 //---------------------------------------------------------
 // STRUCTURES
 //---------------------------------------------------------
+
+struct TimerHandler {
+    int function;
+    long period_ns;
+}
 
 struct GameClock {
     long step_ns;

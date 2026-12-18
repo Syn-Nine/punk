@@ -4,6 +4,7 @@
 module punk;
 import std::collections;
 import std::io;
+import std::time::clock;
 
 //---------------------------------------------------------
 // CONSTANTS
@@ -189,6 +190,10 @@ struct Vm {
     List{int} static_initializers;
     bool restart_requested;
     ulong random_state;
+    int simulation_ticks;
+    Clock monotonic_start;
+    bool limit_instructions;
+    long instructions_remaining;
     char* string_scratch;
     int frame_ptr;
     int inst_ptr;
@@ -206,6 +211,7 @@ fn void? Vm.init(Vm* self, Diagnostics* diagnostics, ProgramImage* image) {
     self.image = image;
     self.frame_ptr = -1;
     self.random_state = 0;
+    self.monotonic_start = clock::now();
     char[]? scratch = alloc::alloc_array_try(mem, char, MAX_STRING_SCRATCH_BYTES);
     if (catch err = scratch) {
         self.diagnostics.error(VM, {}, "could not allocate the string scratch buffer.");
@@ -219,7 +225,7 @@ fn void? Vm.init(Vm* self, Diagnostics* diagnostics, ProgramImage* image) {
         return VM_ERROR~;
     }
     self.reserve_globals();
-    io::printn("Output:");
+    if (!diagnostics.quiet) io::printn("Output:");
 }
 
 
@@ -240,7 +246,7 @@ fn void Vm.destroy(Vm* self) {
 //---------------------------------------------------------
 fn void? Vm.initialize_game(Vm* self) {
     self.dispatch_global()!;
-    if (!self.restart_requested) self.dispatch_if_defined("start")!;
+    if (!self.restart_requested) self.dispatch_game_handler(START)!;
 }
 
 
@@ -258,10 +264,9 @@ fn void? Vm.dispatch_global(Vm* self) {
 
 
 //---------------------------------------------------------
-fn void? Vm.dispatch_if_defined(Vm* self, String name) {
-    int? ftn = self.image.func_lookup.get(name);
-    if (catch err = ftn) return; // An optional handler may be absent.
-    return self.run_root(ftn);
+fn void? Vm.dispatch_game_handler(Vm* self, HandlerKind kind) {
+    int stored = self.image.game_handlers[kind];
+    if (stored) self.run_root(stored - 1)!;
 }
 
 

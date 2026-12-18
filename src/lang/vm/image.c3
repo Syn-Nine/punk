@@ -23,6 +23,10 @@ struct ProgramImage {
     Diagnostics* diagnostics;
     SymbolTable* symbols;
     int global_count;
+    HashMap{String,int} global_names;
+    List{TimerHandler} timers;
+    List{InputHandler} bindings;
+    int[HandlerKind::len] game_handlers;
 }
 
 
@@ -160,6 +164,10 @@ fn void ProgramImage.destroy(ProgramImage* self) {
     self.functions.free();
     self.native_funcs.free();
     self.native_lookup.free();
+    self.func_lookup.free();
+    self.global_names.free();
+    self.timers.free();
+    self.bindings.free();
 }
 
 

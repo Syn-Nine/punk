@@ -1,0 +1,8 @@
+game "Runtime Failure"
+int completed = 0
+update {
+    if chrono::ticks() == 2 {
+        chrono::date(1900, 2, 29)
+    }
+    completed += 1
+}

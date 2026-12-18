@@ -34,6 +34,7 @@ enum HandlerKind : int {
     START,
     TEST,
     UPDATE,
+    DRAW,
 }
 
 
@@ -52,10 +53,12 @@ struct StmtExpr {
 struct StmtHandler {
     HandlerKind kind;
     StmtId body;
-    ExprId guard;
+    ExprId period;
+    long period_ns;
     String name;
     String test_name;
-    bool has_guard;
+    InputAction action;
+    InputEdge input_edge;
 }
 
 struct StmtVarDeclGroup {

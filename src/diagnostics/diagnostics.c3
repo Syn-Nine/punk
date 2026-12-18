@@ -55,6 +55,7 @@ struct Diagnostics (Printable) {
     ByteBuffer* file_bytes;
     String file_path;
     bool has_errors;
+    bool quiet;
 }
 
 
@@ -70,7 +71,7 @@ fn void Diagnostics.error(Diagnostics* self, DiagnosticComponent component, Sour
 }
 
 fn void Diagnostics.info(Diagnostics* self, String message) {
-    io::printfn("[%s] %s", DiagnosticSeverity.INFO, message);
+    if (!self.quiet) io::printfn("[%s] %s", DiagnosticSeverity.INFO, message);
 }
 
 
@@ -94,7 +95,7 @@ fn void Diagnostics.push(Diagnostics* self, Diagnostic d) {
     if (d.severity == ERROR) self.has_errors = true;
 
     // check message formatting
-    if (d.message.len > 0) {
+    if (!self.quiet && d.message.len > 0) {
         if (d.message[0] >= 'A' && d.message[0] <= 'Z') {
             io::printfn("Diagnostic message starts with a capital letter: %s", d.message);
         }

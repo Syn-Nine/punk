@@ -87,6 +87,7 @@ fn void Resolver.leave_scope(Resolver* self, SourceSpan span) {
 //---------------------------------------------------------
 fn void? Resolver.resolve_handler(Resolver* self, int idx) {
     StmtHandler* stmt = &self.ast.statements[idx].data.handler_stmt;
+    if (stmt.kind == EVERY) self.resolve_expr(stmt.period)!;
     self.table.enter_scope();
     defer self.leave_scope(self.ast.statements[idx].span);
     self.resolve_block(&self.ast.statements[stmt.body].data.block_stmt)!;

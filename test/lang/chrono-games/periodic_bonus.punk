@@ -1,0 +1,26 @@
+game "Periodic Bonus"
+int bonuses = 0
+int updates = 0
+
+start {
+    bonuses = 0
+    updates = 0
+}
+
+update {
+    updates += 1
+}
+
+every 0.25 {
+    bonuses += 1
+}
+
+@test "chrono/periodic_bonus_before_first_due" {
+    expect_eq(updates, 14)
+    expect_eq(bonuses, 0)
+}
+
+@test "chrono/periodic_bonus_sustained" {
+    expect_eq(updates, 61)
+    expect_eq(bonuses, 4)
+}

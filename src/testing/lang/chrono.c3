@@ -1,0 +1,108 @@
+module punk::testing::lang;
+import std::io;
+
+fn SuiteResult run_chrono_suite() {
+    String[*] cases = {
+        "one_step_damage",
+        "controlled_steps",
+        "nominal_step_duration",
+        "render_grouping",
+        "fixed_step_accumulator",
+        "rate_times_dt",
+        "local_time_scale",
+        "movement_xy",
+        "movement_fractional_position",
+        "movement_acceleration",
+        "movement_stop_at_target",
+        "movement_crossing",
+        "timer_countdown",
+        "timer_expire_once",
+        "timer_cooldown",
+        "timer_pause_policy",
+        "periodic_remainder",
+        "periodic_bounded_catchup",
+        "periodic_pause_policy",
+        "tick_vs_frame",
+        "tick_interval",
+        "tick_to_seconds",
+        "elapsed_active_only",
+        "elapsed_nominal_tolerance",
+        "elapsed_monotonic_difference",
+        "elapsed_display",
+        "date_metadata_copy",
+        "date_challenge_key",
+        "date_compare",
+        "replay_motion_inputs",
+        "replay_random_events",
+        "replay_checkpoints",
+        "replay_state_snapshot",
+        "calendar_leap_boundaries_and_copy",
+        "utc_fields_and_monotonic_invariants",
+    };
+    CompilerErrorSpec[*] errors = {
+        { "readonly_dt", CHECKER, "cannot assign to constant `dt`." },
+        { "nonconstant_period", CHECKER, "constant initializer requires an earlier constant." },
+        { "zero_period", CHECKER, "every period must be positive, finite, and representable in nanoseconds." },
+        { "nonboolean_update_guard", CHECKER, "condition must have type bool." },
+        { "unsupported_input_action", PARSER, "unknown input action." },
+        { "duplicate_update", PARSER, "game handler is already declared." },
+        { "reference_to_dt", CHECKER, "cannot assign to constant `dt`." },
+        { "wrong_date_argument", CHECKER, "expected argument type `int`." },
+    };
+    String date_error = "chrono::date requires a valid Gregorian date in years 1 through 9999.";
+    RuntimeErrorSpec[*] runtime_errors = {
+        { "invalid_calendar_century", date_error },
+        { "invalid_calendar_month", date_error },
+        { "invalid_calendar_day", date_error },
+        { "out_of_range_calendar_year", date_error },
+    };
+    SuiteResult result = run_suite("chrono", &cases, &runtime_errors, &errors);
+    TimedInput[*] pause = { { .tick = 8, .action = START, .down = true }, { .tick = 9, .action = START } };
+    TimedInput[*] resume = {
+        { .tick = 8, .action = START, .down = true }, { .tick = 9, .action = START },
+        { .tick = 19, .action = START, .down = true }, { .tick = 20, .action = START },
+    };
+    TimedInput[*] restart = { { .tick = 5, .action = START, .down = true } };
+    TimedInput[*] edges = { { .tick = 1, .action = START, .down = true }, { .tick = 3, .action = START } };
+    run_chrono_game(&result, "step_counter", "step_counter_zero", 0);
+    run_chrono_game(&result, "step_counter", "step_counter_sixty", 60);
+    run_chrono_game(&result, "fixed_step_movement", "fixed_step_movement", 60);
+    run_chrono_game(&result, "timed_challenge", "timed_challenge_active", 60);
+    run_chrono_game(&result, "timed_challenge", "timed_challenge_finished", 210);
+    run_chrono_game(&result, "periodic_bonus", "periodic_bonus_before_first_due", 14);
+    run_chrono_game(&result, "periodic_bonus", "periodic_bonus_sustained", 61);
+    run_chrono_game(&result, "guarded_patrol", "guarded_patrol_paused", 17, &pause);
+    run_chrono_game(&result, "guarded_patrol", "guarded_patrol_resumed", 24, &resume);
+    run_chrono_game(&result, "repeatable_run", "repeatable_run_pending", 5, &restart);
+    run_chrono_game(&result, "repeatable_run", "repeatable_run_restarted", 6, &restart);
+    run_chrono_game(&result, "callback_order", "callback_order", 3, &edges);
+    run_chrono_game(&result, "named_functions", "only_declared_handlers_dispatch", 3);
+    run_chrono_game(&result, "runtime_failure", "", 6, expected_error: date_error, completed: 2);
+    run_chrono_game(&result, "instruction_limit", "", 1, expected_error: "headless instruction limit exceeded.", limit: 500);
+    return result;
+}
+
+
+// Run the same scheduler as the desktop and CLI before inspecting live state.
+fn void run_chrono_game(SuiteResult* result, String fixture, String test, int ticks,
+    TimedInput[] events = {}, String expected_error = "", int completed = 0,
+    long limit = punk::DEFAULT_HEADLESS_INSTRUCTIONS) {
+    Session session = { .diagnostics.quiet = true };
+    defer session.close_headless();
+    result.cases_run++;
+	String path = string::tformat("test/lang/chrono-games/%s.punk", fixture);
+    fault observed = @catch(session.launch_headless(path, limit: limit));
+    if (!observed) {
+        observed = @catch(session.game.run_headless(ticks, events));
+        if (expected_error.len) {
+            if (observed && session.platform.vm.simulation_ticks == completed &&
+                has_expected_error(&session.diagnostics, VM, expected_error)) return;
+        } else if (!observed && !session.diagnostics.has_errors) {
+            String name = string::tformat("chrono/%s", test);
+            if (!@catch(session.platform.vm.dispatch_test(name)) && !session.diagnostics.has_errors) return;
+        }
+    }
+    result.failures++;
+    io::printfn("Failed Case: chrono/%s", test.len ? test : fixture);
+    session.diagnostics.report();
+}

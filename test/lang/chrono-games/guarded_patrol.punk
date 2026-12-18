@@ -1,0 +1,26 @@
+game "Guarded Patrol"
+int moves = 0
+enum state = :PLAYING
+
+start {
+    moves = 0
+    state = :PLAYING
+}
+
+on pressed(:START) {
+    state = state == :PLAYING ? :PAUSED : :PLAYING
+}
+
+every 0.10 if state == :PLAYING {
+    moves += 1
+}
+
+@test "chrono/guarded_patrol_paused" {
+    expect_eq(state, :PAUSED)
+    expect_eq(moves, 1)
+}
+
+@test "chrono/guarded_patrol_resumed" {
+    expect_eq(state, :PLAYING)
+    expect_eq(moves, 2)
+}

@@ -479,6 +479,73 @@ def run(name, command, work, options):
     return result.returncode
 
 
+
+def check_headless_cli(executable, work, timeout):
+    print("== headless-cli ==", flush=True)
+
+    def run_game(fixture, ticks, *args):
+        return subprocess.run(
+            [executable, "run", f"test/lang/chrono-games/{fixture}.punk",
+             "--headless", "--ticks", str(ticks), *args],
+            cwd=work, capture_output=True, text=True, timeout=timeout,
+        )
+
+    def snapshot(result):
+        if result.returncode:
+            raise ValueError(result.stderr or "headless run failed without a diagnostic")
+        return json.loads(result.stdout)
+
+    def require(condition, message):
+        if not condition:
+            raise ValueError(message)
+
+    try:
+        zero = snapshot(run_game("step_counter", 0, "--inspect", "steps", "--inspect", "draws"))
+        require(zero["simulation_ticks"] == 0 and zero["state"] == {"steps": 0, "draws": 0},
+                f"zero-tick snapshot was {zero}")
+        moving = snapshot(run_game("step_counter", 18, "--inspect", "steps", "--inspect", "draws"))
+        require(moving["ticks"] == moving["simulation_ticks"] == 18
+                and moving["state"] == {"steps": 18, "draws": 0}, f"fixed-tick snapshot was {moving}")
+
+        replay = snapshot(run_game("guarded_patrol", 24, "--input", "8:START:down",
+                                   "--input", "9:START:up", "--input", "19:START:down",
+                                   "--inspect", "moves", "--inspect", "state"))
+        require(replay["state"] == {"moves": 2, "state": ":PLAYING"}, f"input replay was {replay}")
+        require(replay["format_version"] == 1 and replay["inputs"] == [
+            {"tick": 8, "action": "START", "down": True},
+            {"tick": 9, "action": "START", "down": False},
+            {"tick": 19, "action": "START", "down": True},
+        ], f"recorded inputs were {replay.get('inputs')}")
+
+        flags = ("--seed", "42", "--inspect", "seeded", "--inspect", "state", "--inspect", "updates")
+        result = run_game("inspect_state", 3, *flags)
+        seeded = snapshot(result)
+        require(seeded == snapshot(run_game("inspect_state", 3, *flags)), "seeded snapshots differed")
+        changed = snapshot(run_game("inspect_state", 3, "--seed", "43", "--inspect", "seeded"))
+        require(seeded["state"]["seeded"] != changed["state"]["seeded"], "CLI seed did not change global draws")
+        require("start log" in result.stderr and seeded["state"]["updates"] == 3,
+                "game logging did not stay separate from the snapshot")
+        entries = seeded["state"]["state"]["$entries"]
+        require(entries == [{"key": 1, "value": "integer"}, {"key": "1", "value": [True, 'é\n"quoted"']}],
+                f"mixed-key snapshot was {entries}")
+
+        failures = (
+            (run_game("instruction_limit", 1, "--max-instructions", "500"), "headless instruction limit exceeded."),
+            (run_game("runtime_failure", 6), "chrono::date requires a valid Gregorian date"),
+            (run_game("step_counter", 1, "--inspect", "missing"), "unknown inspectable global"),
+            (run_game("step_counter", 3, "--input", "3:START:down", "--input", "2:START:up"),
+             "headless inputs must use valid actions and ordered ticks"),
+        )
+        for failed, diagnostic in failures:
+            require(failed.returncode == 1 and not failed.stdout and diagnostic in failed.stderr,
+                    f"expected {diagnostic!r}, got exit {failed.returncode}: {failed.stderr}")
+    except (ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
+        print(f"Headless CLI verification failed: {error}", file=sys.stderr)
+        return 1
+    print("Headless CLI tests passed.")
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--c3c", default="c3c", help="C3 compiler command or path")
@@ -517,7 +584,8 @@ def main():
             executable = str(work / "build/punk")
             language = run("test-lang", [executable, "test-lang"], work, options)
             symbols = run("test-symbols", [executable, "test-symbols"], work, options)
-            return language or symbols
+            headless = check_headless_cli(executable, work, options.timeout)
+            return language or symbols or headless
         except (OSError, ValueError) as error:
             print(f"Headless verification failed: {error}", file=sys.stderr)
             return 1

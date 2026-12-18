@@ -1,0 +1,12 @@
+game "Inspect State"
+obj state = {}
+list<int> seeded = [rand(1000000), rand(1000000), rand(1000000)]
+int updates = 0
+start {
+    state.insert(1, "integer")
+    state.insert("1", [true, "é\n\"quoted\""])
+    print("start log")
+}
+update {
+    updates += 1
+}

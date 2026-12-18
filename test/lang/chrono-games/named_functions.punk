@@ -1,0 +1,19 @@
+game "Functions and Handlers"
+int calls = 0
+
+fn update() {
+    calls += 1
+}
+
+fn draw() {
+    calls += 10
+}
+
+start {
+    update()
+}
+
+@test "chrono/only_declared_handlers_dispatch" {
+    expect_eq(calls, 1)
+    expect_eq(chrono::ticks(), 3)
+}

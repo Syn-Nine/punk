@@ -1,0 +1,74 @@
+module punk;
+import std::io;
+
+const long DEFAULT_HEADLESS_INSTRUCTIONS = 50_000_000;
+
+struct TimedInput {
+    int tick;
+    InputAction action;
+    bool down;
+}
+
+fn void? Session.launch_headless(Session* self, String path, int seed = 0, long limit = DEFAULT_HEADLESS_INSTRUCTIONS) {
+	self.platform.init_headless(&self.diagnostics);
+    self.diagnostics.file_path = path;
+    self.platform.load_cart(&self.cart, path)!;
+    self.initialized = true;
+    Vm* vm = &self.platform.vm;
+    vm.random_state = (ulong)(long)seed;
+    vm.limit_instructions = true;
+    vm.instructions_remaining = limit;
+    self.game.launch(&self.cart, &self.platform)!;
+    self.game.begin_simulation()!;
+}
+
+fn void Session.close_headless(Session* self) {
+    if (self.initialized) {
+        self.game.shutdown();
+        self.platform.vm.destroy();
+    }
+    self.cart.destroy();
+    self.diagnostics.destroy();
+}
+
+fn void? Game.run_headless(Game* self, int ticks, TimedInput[] events = {}) {
+    int previous_tick = 0;
+    int events_at_tick = 0;
+    if (ticks < 0) {
+        self.diagnostics.error(PLATFORM, {}, "headless tick count cannot be negative.");
+        return VM_ERROR~;
+    }
+    foreach (event : events) {
+        if (event.tick < 1 || event.tick < previous_tick || event.tick > ticks || event.action == INVALID) {
+            self.diagnostics.error(PLATFORM, {}, "headless inputs must use valid actions and ordered ticks within the run.");
+            return VM_ERROR~;
+        }
+        events_at_tick = event.tick == previous_tick ? events_at_tick + 1 : 1;
+        if (events_at_tick > MAX_INPUT_QUEUE_COUNT) {
+            self.diagnostics.error(PLATFORM, {}, "too many headless inputs for one tick.");
+            return VM_ERROR~;
+        }
+        previous_tick = event.tick;
+    }
+
+    usz next_event = 0;
+    for (long tick = 1; tick <= ticks; tick++) {
+        if (self.platform.vm.restart_requested) self.begin_simulation()!;
+        while (next_event < events.len && events[next_event].tick == tick) {
+            TimedInput event = events[next_event++];
+            self.input.push({ .kind = ACTION, .action = event.action, .down = event.down });
+        }
+        self.step_simulation()!;
+    }
+}
+
+fn VmValue*? Vm.inspect_global(Vm* self, String name) {
+    int? index = self.image.global_names.get(name);
+    if (catch err = index) {
+        self.diagnostics.error(PLATFORM, {}, string::tformat("unknown inspectable global `%s`.", name));
+        return VM_ERROR~;
+    }
+    VmValue* value = self.global_at(index)!;
+    if (value.kind == REFERENCE) return self.resolve_reference({}, value.data.reference);
+    return value;
+}

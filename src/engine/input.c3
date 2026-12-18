@@ -16,8 +16,26 @@ enum InputAction : int {
     LEFT,
     RIGHT,
     FIRE,
+    START,
     //
     INVALID
+}
+
+enum InputEdge {
+    PRESS, RELEASE, HOLD,
+}
+
+struct InputHandler {
+    int function;
+    InputAction action;
+    InputEdge edge;
+}
+
+fn InputAction input_action(String name) {
+    foreach (action : InputAction::values) {
+        if (name == InputAction::names[action]) return action;
+    }
+    return INVALID;
 }
 
 enum InputEventKind {

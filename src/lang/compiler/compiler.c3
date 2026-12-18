@@ -69,6 +69,7 @@ fn void? Compiler.compile(Compiler* self, ByteBuffer bytes) {
 
     self.image.symbols = &self.resolver.table;
     self.register_palette_constants();
+    self.register_timestep();
     self.register_punk_natives();
 
     self.resolver.resolve(&self.ast, self.image, global_block)!;
@@ -108,6 +109,11 @@ fn void? Compiler.compile(Compiler* self, ByteBuffer bytes) {
 
     self.bc_builder.codegen()!;
     self.image.reserve_globals(self.resolver.table.storage.alloca_count.get(global_block)!!);
+    foreach (symbol : self.resolver.table.symbols) {
+        if (symbol.kind != GLOBAL_VAR) continue;
+        StorageLocation location = self.resolver.table.storage.locations[symbol.location.storage_id];
+        self.image.global_names.set(symbol.name, location.slot);
+    }
     if (debug) self.image.dump()!;
 }
 
@@ -122,6 +128,17 @@ fn void Compiler.register_palette_constants(Compiler* self) {
         symbol.location.const_id = (ConstId)self.checker.constants.len();
         self.checker.constants.push({ .kind = INT, .data.ival = (int)index });
     }
+}
+
+
+//---------------------------------------------------------
+fn void Compiler.register_timestep(Compiler* self) {
+    SymbolDeclareResult result = self.resolver.table.declare("dt", CONSTANT, {});
+    assert(result.success);
+    Symbol* symbol = &self.resolver.table.symbols[result.id];
+    symbol.type_id = self.checker.basic_types.type_float;
+    symbol.location.const_id = (ConstId)self.checker.constants.len();
+    self.checker.constants.push({ .kind = FLOAT, .data.fval = CLOCK_STEP_SECONDS });
 }
 
 
@@ -158,9 +175,17 @@ fn void? Compiler.handler_codegen(Compiler* self, int idx) {
     SourceSpan span = self.ast.statements[idx].span;
     
     String name = stmt.name;
-    if (stmt.kind == TEST) name = string::format(mem, "__test_%s", stmt.test_name);
+    if (stmt.kind == TEST || stmt.kind == EVERY || stmt.kind == ON) {
+        name = stmt.kind == TEST ? string::format(mem, "__test_%s", stmt.test_name) : string::format(mem, "__handler_%d", idx);
+        self.image.folded_const_strings.push(name);
+    }
 
     int ftn = self.ir_builder.make_function(span, name);
+    if (stmt.kind == START || stmt.kind == UPDATE || stmt.kind == DRAW) {
+        self.image.game_handlers[stmt.kind] = ftn + 1;
+    }
+    if (stmt.kind == EVERY) self.image.timers.push({ .function = ftn, .period_ns = stmt.period_ns });
+    if (stmt.kind == ON) self.image.bindings.push({ .function = ftn, .action = stmt.action, .edge = stmt.input_edge });
     self.ir_builder.set_function(ftn);
 
     self.ir_builder.reserve_slots(self.resolver.table.storage.alloca_count.get(idx)!!);

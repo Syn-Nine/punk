@@ -1,0 +1,29 @@
+game "Repeatable Run"
+float x = 0.0
+int completed_ticks = 0
+
+start {
+    x = 0.0
+    completed_ticks = 0
+}
+
+update {
+    x += 30.0 * dt
+    completed_ticks += 1
+}
+
+on pressed(:START) {
+    restart()
+}
+
+@test "chrono/repeatable_run_pending" {
+    expect_eq(completed_ticks, 4)
+    expect_eq(chrono::ticks(), 4)
+    expect_eq(math::abs(x - 2.0) < 0.0001, true)
+}
+
+@test "chrono/repeatable_run_restarted" {
+    expect_eq(completed_ticks, 1)
+    expect_eq(chrono::ticks(), 1)
+    expect_eq(math::abs(x - 0.5) < 0.0001, true)
+}

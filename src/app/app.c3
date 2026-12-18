@@ -26,6 +26,7 @@ struct Session {
 // desktop SDL entry
 //---------------------------------------------------------
 fn int main(String[] argv) {
+    if (argv.len > 1 && argv[1] == "run") return run_headless_cli(argv[2..]);
 
     if (2 == argv.len) {
         if (argv[1] == "test-lang") {
@@ -98,6 +99,7 @@ fn SdlAppResult sdl_app_evt(void* appstate, SdlEvent* event) {
                 case LEFT:     action = LEFT;
                 case RIGHT: action = RIGHT;
                 case SPACE: action = FIRE;
+                case RETURN: action = START;
             }
             if (action == INVALID) break;
 

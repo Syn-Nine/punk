@@ -1,0 +1,550 @@
+// Chapter 26 deterministic rule tests.
+
+fn simulate_hit(int& hp, int damage) {
+    hp -= damage
+    if hp < 0 {
+        hp = 0
+    }
+}
+
+@test "chrono/one_step_damage" {
+    int hp = 30
+    simulate_hit(&hp, 4)
+    expect_eq(hp, 26)
+    simulate_hit(&hp, 6)
+    expect_eq(hp, 20)
+}
+
+@test "chrono/controlled_steps" {
+    int x = 10
+    int ticks = 0
+    for i in 0..4 {
+        x += 2
+        ticks += 1
+    }
+    expect_eq(x, 18)
+    expect_eq(ticks, 4)
+}
+
+@test "chrono/nominal_step_duration" {
+    float step = 1.0 / 60.0
+    float elapsed = 60 * step
+    expect_eq(step > 0.016 && step < 0.017, true)
+    expect_eq(math::abs(elapsed - 1.0) < 0.00001, true)
+}
+
+fn run_updates(list<int> updates_per_frame) -> float {
+    float x = 0.0
+    float step = 0.25
+    float speed = 8.0
+    for count in updates_per_frame {
+        for i in 0..(count as int) {
+            x += speed * step
+        }
+    }
+    return x
+}
+
+@test "chrono/render_grouping" {
+    expect_eq(run_updates([1, 1, 1, 1]), 8.0)
+    expect_eq(run_updates([3, 1]), 8.0)
+    expect_eq(run_updates([0, 2, 0, 2]), 8.0)
+    expect_eq(run_updates([]), 0.0)
+}
+
+@test "chrono/fixed_step_accumulator" {
+    float pending = 0.625
+    float step = 0.25
+    int performed = 0
+    while pending >= step {
+        pending -= step
+        performed += 1
+    }
+    expect_eq(performed, 2)
+    expect_eq(pending, 0.125)
+}
+
+fn step_distance(float speed, float step) -> float {
+    return speed * step
+}
+
+@test "chrono/rate_times_dt" {
+    float x = 0.0
+    x += step_distance(16.0, 0.125)
+    expect_eq(x, 2.0)
+    x += step_distance(16.0, 0.125)
+    expect_eq(x, 4.0)
+}
+
+fn scaled_distance(float speed, float step, float scale) -> float {
+    return speed * step * scale
+}
+
+@test "chrono/local_time_scale" {
+    float step = 0.25
+    expect_eq(scaled_distance(16.0, step, 1.0), 4.0)
+    expect_eq(scaled_distance(16.0, step, 0.5), 2.0)
+    expect_eq(scaled_distance(16.0, step, 0.0), 0.0)
+    expect_eq(step, 0.25)
+}
+
+@test "chrono/movement_xy" {
+    float x = 10.0
+    float y = 20.0
+    float vx = 12.0
+    float vy = -8.0
+    float step = 0.25
+    x += vx * step
+    y += vy * step
+    expect_eq(x, 13.0)
+    expect_eq(y, 18.0)
+    expect_eq(vx, 12.0)
+    expect_eq(vy, -8.0)
+}
+
+@test "chrono/movement_fractional_position" {
+    float x = 0.0
+    float step = 0.25
+    for i in 0..3 {
+        x += 1.0 * step
+    }
+    expect_eq(x, 0.75)
+    expect_eq(x as int, 0)
+    x += 1.0 * step
+    expect_eq(x, 1.0)
+    expect_eq(x as int, 1)
+}
+
+@test "chrono/movement_acceleration" {
+    float y = 0.0
+    float vy = 0.0
+    float gravity = 8.0
+    float step = 0.25
+    for i in 0..2 {
+        vy += gravity * step
+        y += vy * step
+    }
+    expect_eq(vy, 4.0)
+    expect_eq(y, 1.5)
+}
+
+fn move_right(float position, float target, float speed, float step) -> float {
+    float next = position + speed * step
+    if next > target {
+        return target
+    }
+    return next
+}
+
+@test "chrono/movement_stop_at_target" {
+    float x = 8.0
+    x = move_right(x, 9.5, 4.0, 0.25)
+    expect_eq(x, 9.0)
+    x = move_right(x, 9.5, 4.0, 0.25)
+    expect_eq(x, 9.5)
+    x = move_right(x, 9.5, 4.0, 0.25)
+    expect_eq(x, 9.5)
+}
+
+fn crossed_right(float before, float after, float boundary) -> bool {
+    return before < boundary && after >= boundary
+}
+
+@test "chrono/movement_crossing" {
+    float before = 2.0
+    float after = before + 16.0 * 0.25
+    expect_eq(after, 6.0)
+    expect_eq(crossed_right(before, after, 5.0), true)
+    expect_eq(crossed_right(before, after, 7.0), false)
+}
+
+fn countdown(float remaining, float step) -> float {
+    float next = remaining - step
+    if next < 0.0 {
+        return 0.0
+    }
+    return next
+}
+
+@test "chrono/timer_countdown" {
+    float remaining = 1.0
+    for i in 0..3 {
+        remaining = countdown(remaining, 0.25)
+    }
+    expect_eq(remaining, 0.25)
+    remaining = countdown(remaining, 0.25)
+    expect_eq(remaining, 0.0)
+    remaining = countdown(remaining, 0.25)
+    expect_eq(remaining, 0.0)
+}
+
+fn expire_once(float& remaining, float step) -> bool {
+    if remaining <= 0.0 {
+        return false
+    }
+    remaining -= step
+    if remaining <= 0.0 {
+        remaining = 0.0
+        return true
+    }
+    return false
+}
+
+@test "chrono/timer_expire_once" {
+    float remaining = 0.125
+    expect_eq(expire_once(&remaining, 0.25), true)
+    expect_eq(remaining, 0.0)
+    expect_eq(expire_once(&remaining, 0.25), false)
+    expect_eq(expire_once(&remaining, 0.25), false)
+}
+
+fn try_fire(float& cooldown) -> bool {
+    if cooldown > 0.0 {
+        return false
+    }
+    cooldown = 0.5
+    return true
+}
+
+fn tick_cooldown(float cooldown, float step) -> float {
+    float next = cooldown - step
+    return next > 0.0 ? next : 0.0
+}
+
+@test "chrono/timer_cooldown" {
+    float cooldown = 0.0
+    expect_eq(try_fire(&cooldown), true)
+    expect_eq(cooldown, 0.5)
+    expect_eq(try_fire(&cooldown), false)
+    cooldown = tick_cooldown(cooldown, 0.25)
+    expect_eq(try_fire(&cooldown), false)
+    cooldown = tick_cooldown(cooldown, 0.25)
+    expect_eq(try_fire(&cooldown), true)
+    expect_eq(cooldown, 0.5)
+}
+
+fn tick_timer(float remaining, float step, bool paused) -> float {
+    if paused {
+        return remaining
+    }
+    float next = remaining - step
+    return next > 0.0 ? next : 0.0
+}
+
+@test "chrono/timer_pause_policy" {
+    float remaining = 1.0
+    remaining = tick_timer(remaining, 0.25, false)
+    expect_eq(remaining, 0.75)
+    remaining = tick_timer(remaining, 0.25, true)
+    expect_eq(remaining, 0.75)
+    remaining = tick_timer(remaining, 0.25, false)
+    expect_eq(remaining, 0.5)
+}
+
+fn collect_pulses(float& pending, float step, float period) -> int {
+    // Precondition: positive finite period, bounded nonnegative step.
+    pending += step
+    int due = 0
+    while pending >= period {
+        pending -= period
+        due += 1
+    }
+    return due
+}
+
+@test "chrono/periodic_remainder" {
+    float pending = 0.0
+    int pulses = 0
+    pulses += collect_pulses(&pending, 0.375, 0.5)
+    expect_eq(pulses, 0)
+    pulses += collect_pulses(&pending, 0.25, 0.5)
+    expect_eq(pulses, 1)
+    expect_eq(pending, 0.125)
+    pulses += collect_pulses(&pending, 0.5, 0.5)
+    pulses += collect_pulses(&pending, 0.125, 0.5)
+    expect_eq(pulses, 2)
+    expect_eq(pending, 0.25)
+}
+
+fn bounded_due(float& pending, float step, float period, int limit) -> int {
+    // Precondition: finite positive period and bounded nonnegative inputs.
+    pending += step
+    int emitted = 0
+    while pending >= period && emitted < limit {
+        pending -= period
+        emitted += 1
+    }
+    return emitted
+}
+
+@test "chrono/periodic_bounded_catchup" {
+    float pending = 0.0
+    expect_eq(bounded_due(&pending, 1.25, 0.25, 2), 2)
+    expect_eq(pending, 0.75)
+    expect_eq(bounded_due(&pending, 0.0, 0.25, 2), 2)
+    expect_eq(pending, 0.25)
+    expect_eq(bounded_due(&pending, 0.0, 0.25, 2), 1)
+    expect_eq(pending, 0.0)
+}
+
+fn regen_due(float& pending, float step, bool paused) -> int {
+    if paused {
+        return 0
+    }
+    pending += step
+    int count = 0
+    while pending >= 0.5 {
+        pending -= 0.5
+        count += 1
+    }
+    return count
+}
+
+@test "chrono/periodic_pause_policy" {
+    float pending = 0.0
+    expect_eq(regen_due(&pending, 0.25, false), 0)
+    expect_eq(pending, 0.25)
+    expect_eq(regen_due(&pending, 1.0, true), 0)
+    expect_eq(pending, 0.25)
+    expect_eq(regen_due(&pending, 0.25, false), 1)
+    expect_eq(pending, 0.0)
+}
+
+@test "chrono/tick_vs_frame" {
+    list<int> groups = [0, 2, 1, 3]
+    int ticks = 0
+    int presentations = 0
+    for count in groups {
+        presentations += 1
+        for i in 0..(count as int) {
+            ticks += 1
+        }
+    }
+    expect_eq(ticks, 6)
+    expect_eq(presentations, 4)
+}
+
+@test "chrono/tick_interval" {
+    int ticks = 0
+    list<int> award_ticks = []
+    for i in 0..10 {
+        ticks += 1
+        if ticks % 4 == 0 {
+            award_ticks.push(ticks)
+        }
+    }
+    expect_eq(award_ticks, [4, 8])
+    expect_eq(ticks, 10)
+}
+
+fn sim_seconds(int ticks, float step) -> float {
+    return ticks * step
+}
+
+@test "chrono/tick_to_seconds" {
+    int ticks = 6
+    float step = 0.25
+    expect_eq(sim_seconds(ticks, step), 1.5)
+    expect_eq(sim_seconds(0, step), 0.0)
+    expect_eq(ticks, 6)
+}
+
+@test "chrono/elapsed_active_only" {
+    list<bool> playing = [true, true, false, false, true]
+    float active = 0.0
+    float updates = 0.0
+    for is_active in playing {
+        updates += 0.25
+        if is_active {
+            active += 0.25
+        }
+    }
+    expect_eq(active, 0.75)
+    expect_eq(updates, 1.25)
+}
+
+@test "chrono/elapsed_nominal_tolerance" {
+    float elapsed = 0.0
+    float step = 1.0 / 60.0
+    int ticks = 0
+    for i in 0..60 {
+        elapsed += step
+        ticks += 1
+    }
+    expect_eq(ticks, 60)
+    expect_eq(math::abs(elapsed - 1.0) < 0.0001, true)
+}
+
+fn real_duration(float start_seconds, float end_seconds) -> float {
+    return end_seconds - start_seconds
+}
+
+@test "chrono/elapsed_monotonic_difference" {
+    expect_eq(real_duration(12.25, 12.75), 0.5)
+    expect_eq(real_duration(9.0, 9.0), 0.0)
+}
+
+@test "chrono/elapsed_display" {
+    float elapsed = 12.75
+    int whole = elapsed as int
+    string label = (whole as string) + " s"
+    expect_eq(label, "12 s")
+    expect_eq(elapsed, 12.75)
+}
+
+@test "chrono/date_metadata_copy" {
+    obj date = { .year = 2026, .month = 12, .day = 18 }
+    obj achievement = { .score = 250, .utc_date = date }
+    date.day = 19
+    expect_eq(achievement.score, 250)
+    expect_eq(achievement.utc_date.year, 2026)
+    expect_eq(achievement.utc_date.month, 12)
+    expect_eq(achievement.utc_date.day, 18)
+}
+
+fn date_key(obj date) -> int {
+    return (date.year as int) * 10000 + (date.month as int) * 100 + (date.day as int)
+}
+
+@test "chrono/date_challenge_key" {
+    obj first = { .year = 2026, .month = 12, .day = 18 }
+    obj next = { .year = 2026, .month = 12, .day = 19 }
+    expect_eq(date_key(first), 20261218)
+    expect_eq(date_key(next), 20261219)
+    expect_eq(date_key(first) == date_key(next), false)
+}
+
+fn same_day(obj a, obj b) -> bool {
+    return a.year == b.year && a.month == b.month && a.day == b.day
+}
+
+@test "chrono/date_compare" {
+    obj saved = { .year = 2026, .month = 12, .day = 31 }
+    obj same = { .year = 2026, .month = 12, .day = 31 }
+    obj january = { .year = 2027, .month = 1, .day = 1 }
+    expect_eq(same_day(saved, same), true)
+    expect_eq(same_day(saved, january), false)
+}
+
+fn replay_position(list<int> directions) -> float {
+    float x = 10.0
+    float speed = 4.0
+    float step = 0.25
+    for direction in directions {
+        x += (direction as int) * speed * step
+    }
+    return x
+}
+
+@test "chrono/replay_motion_inputs" {
+    list<int> inputs = [1, 1, 0, -1, 1, 1]
+    float first = replay_position(inputs)
+    float second = replay_position(inputs)
+    expect_eq(first, second)
+    expect_eq(first, 13.0)
+    expect_eq(len(inputs), 6)
+}
+
+fn reward_replay(int seed, list<bool> attacks) -> list<int> {
+    random::srand(seed)
+    list<int> rewards = []
+    for attack in attacks {
+        if attack {
+            rewards.push(rand(1, 5))
+        }
+    }
+    return rewards
+}
+
+@test "chrono/replay_random_events" {
+    list<bool> attacks = [true, false, true, false, true]
+    auto first = reward_replay(25, attacks)
+    auto second = reward_replay(25, attacks)
+    expect_eq(first, second)
+    expect_eq(len(first), 3)
+    for reward in first {
+        expect_eq(reward >= 1 && reward < 5, true)
+    }
+}
+
+@test "chrono/replay_checkpoints" {
+    list<bool> inputs = [true, false, true, true]
+    list<int> checkpoints = []
+    int score = 0
+    for success in inputs {
+        if success {
+            score += 2
+        }
+        checkpoints.push(score)
+    }
+    expect_eq(checkpoints, [2, 2, 4, 6])
+    expect_eq(score, 6)
+}
+
+fn step_state(obj& state, int direction) {
+    state.x += direction * 4.0 * 0.25
+    if direction > 0 {
+        state.score += 1
+    }
+    state.ticks += 1
+}
+
+@test "chrono/replay_state_snapshot" {
+    obj baseline = { .x = 0.0, .score = 0, .ticks = 0 }
+    obj first = baseline
+    obj second = baseline
+    list<int> inputs = [1, -1, 1]
+    for direction in inputs {
+        step_state(&first, direction as int)
+    }
+    for direction in inputs {
+        step_state(&second, direction as int)
+    }
+    expect_eq(first, second)
+    expect_eq(first.x, 1.0)
+    expect_eq(first.score, 2)
+    expect_eq(first.ticks, 3)
+    expect_eq(baseline, { .x = 0.0, .score = 0, .ticks = 0 })
+}
+
+@test "chrono/calendar_leap_boundaries_and_copy" {
+    obj leap = chrono::date(day = 29, year = 2000, month = 2)
+    obj other = leap
+    other.day = 28
+    expect_eq(leap.year, 2000)
+    expect_eq(leap.month, 2)
+    expect_eq(leap.day, 29)
+    expect_eq(other.day, 28)
+    expect_eq(chrono::date(1, 1, 1).year, 1)
+    expect_eq(chrono::date(9999, 12, 31).day, 31)
+}
+
+@test "chrono/utc_fields_and_monotonic_invariants" {
+    float before = chrono::monotonic()
+    obj now = chrono::utc()
+    float after = chrono::monotonic()
+    expect_eq(before >= 0.0 && after >= before, true)
+    obj calendar = chrono::date(now.year, now.month, now.day)
+    expect_eq(calendar.year, now.year)
+    expect_eq((now.hour as int) >= 0 && (now.hour as int) < 24, true)
+    expect_eq((now.minute as int) >= 0 && (now.minute as int) < 60, true)
+    expect_eq((now.second as int) >= 0 && (now.second as int) <= 60, true)
+    expect_eq(chrono::ticks(), 0)
+    expect_eq(chrono::elapsed(), 0.0)
+}
+
+@test "chrono/invalid_calendar_century" {
+    chrono::date(1900, 2, 29)
+}
+
+@test "chrono/invalid_calendar_month" {
+    chrono::date(2024, 0, 1)
+}
+
+@test "chrono/invalid_calendar_day" {
+    chrono::date(2024, 4, 31)
+}
+
+@test "chrono/out_of_range_calendar_year" {
+    chrono::date(10000, 1, 1)
+}

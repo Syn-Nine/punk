@@ -176,8 +176,28 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
     
     SourceSpan span = p.next.span;
     StmtIdList global;
+    bool game_declared = false;
+    bool[HandlerKind::len] handlers;
     while (!p.is_at_end()) {
-        StmtId id = p.check(FN) ? p.function_stmt()! : p.statement()!;
+        if (p.next.text == "game" && p.check_next(STRING)) {
+            Token title = p.advance()!;
+            if (game_declared) {
+                diagnostics.error(PARSER, title.span, "game is already declared.");
+                return SRC_ERROR~;
+            }
+            game_declared = true;
+            p.advance()!;
+            p.consume_eol()!;
+            continue;
+        }
+        StmtId id;
+        if (p.check(FN)) {
+            id = p.function_stmt()!;
+        } else if (p.plain_handler()) {
+            id = p.handler_stmt()!;
+        } else {
+            id = p.statement()!;
+        }
         if (STMT_INVALID == id) continue;
         StmtKind kind = ast.statements[(sz)id].kind;
         switch (kind) {
@@ -187,9 +207,16 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
             case STATIC_DECL_GROUP:
                 diagnostics.report_parser_consume_error(ast.statements[id].span, "static declarations require a local scope.");
                 return SRC_ERROR~;
-            case FUNCTION:
+            case FUNCTION: break;
             case HANDLER:
-                break;
+                HandlerKind handler = ast.statements[id].data.handler_stmt.kind;
+                if (handler == START || handler == UPDATE || handler == DRAW) {
+                    if (handlers[handler]) {
+                        diagnostics.error(PARSER, ast.statements[id].span, "game handler is already declared.");
+                        return SRC_ERROR~;
+                    }
+                    handlers[handler] = true;
+                }
             default:
                 diagnostics.report_parser_invalid_statement_in_global(ast.statements[(sz)id].span);
                 return SRC_ERROR~;
@@ -331,46 +358,82 @@ fn StmtId? Parser.for_stmt(Parser* p) {
 
 
 //---------------------------------------------------------
+fn bool Parser.plain_handler(Parser* p) {
+    switch (p.next.text) {
+        case "start": return p.check_next(L_BRACE);
+        case "update":
+        case "draw": return p.check_next(L_BRACE) || p.check_next(IF);
+        case "every":
+        case "on": return !p.check_next(L_PAREN);
+        default: return false;
+    }
+}
+
+
+//---------------------------------------------------------
 fn StmtId? Parser.handler_stmt(Parser* p) {
-    p.advance()!; // consume '@'
+    p.match(AT)!;
     Token id = p.advance()!;
-    HandlerKind kind;
-    
-    Token test_name = { .kind = INVALID };
+    StmtHandler handler = { .name = id.text, .period = EXPR_INVALID };
+
     switch (id.text) {
-        case "entry":  kind = ENTRY;
-        case "every":  kind = EVERY;
-        case "on":     kind = ON;
-        case "start":  kind = START;
+        case "entry": handler.kind = ENTRY;
+        case "every":
+            handler.kind = EVERY;
+            handler.period = p.expression()!;
+        case "on":
+            handler.kind = ON;
+            Token edge = p.consume(IDENTIFIER, "expected an input condition after on.")!;
+            switch (edge.text) {
+                case "pressed": handler.input_edge = PRESS;
+                case "released": handler.input_edge = RELEASE;
+                case "held": handler.input_edge = HOLD;
+                default:
+                    p.diagnostics.error(PARSER, edge.span, "input condition must be pressed, released, or held.");
+                    return SRC_ERROR~;
+            }
+            p.consume(L_PAREN, "expected '(' after the input condition.")!;
+            if (!p.check(COLON)) {
+                p.diagnostics.error(PARSER, p.next.span, "expected an enum input action.");
+                return SRC_ERROR~;
+            }
+            Token action = p.enum_token()!;
+            handler.action = input_action((String)action.text[1..]);
+            if (handler.action == INVALID) {
+                p.diagnostics.error(PARSER, action.span, "unknown input action.");
+                return SRC_ERROR~;
+            }
+            p.consume(R_PAREN, "expected ')' after the input action.")!;
+        case "start": handler.kind = START;
+        case "update": handler.kind = UPDATE;
+        case "draw": handler.kind = DRAW;
         case "test":
-            kind = TEST;
-            test_name = p.consume(STRING, "expected name for test case.")!;
-        case "update": kind = UPDATE;
-            
+            handler.kind = TEST;
+            Token name = p.consume(STRING, "expected name for test case.")!;
+            handler.test_name = name.text;
         default:
             p.diagnostics.report_parser_expected_handler_kind(id);
             return SRC_ERROR~;
     }
-        
+
+    ExprId guard = EXPR_INVALID;
+    if (p.match(IF)!) guard = p.expression()!;
     if (!p.check(L_BRACE)) {
         p.diagnostics.report_parser_expected_lbrace_for_handler(p.peek());
         return SRC_ERROR~;
     }
-    
-    StmtId body = p.statement()!;
-    Statement stmt = {
-        .kind = HANDLER,
-        .data = {
-            .handler_stmt = {
-                .kind = kind,
-                .body = body,
-                .name = id.text,
-                .test_name = test_name.text
-            }
-        },
-        .span = id.span
-    };
-    return p.push_stmt(stmt);
+
+    handler.body = p.block_stmt()!;
+    if (guard != EXPR_INVALID) {
+        SourceSpan body_span = p.ast.statements[handler.body].span;
+        StmtId guarded = p.push_stmt({
+            .kind = IF, .span = body_span, .data.if_stmt = { guard, handler.body, STMT_INVALID },
+        });
+        StmtIdList statements;
+        statements.push(guarded);
+        handler.body = p.push_stmt({ .kind = BLOCK, .span = body_span, .data.block_stmt = { statements } });
+    }
+    return p.push_stmt({ .kind = HANDLER, .span = id.span, .data.handler_stmt = handler });
 }
 
 
@@ -997,7 +1060,11 @@ fn ExprId? Parser.qualified_call(Parser* p) {
 
 
 //---------------------------------------------------------
-fn ExprId? Parser.enum_literal(Parser* p) {
+fn ExprId? Parser.enum_literal(Parser* p) => p.new_literal_expr(p.enum_token()!);
+
+
+//---------------------------------------------------------
+fn Token? Parser.enum_token(Parser* p) {
     Token literal = p.advance()!;
     Token name = p.peek();
     // a colon in primary position introduces an enum literal
@@ -1011,7 +1078,7 @@ fn ExprId? Parser.enum_literal(Parser* p) {
     literal.kind = ENUM;
     literal.span.end = name.span.end;
     literal.text = (String)p.lexer.buffer.bytes[literal.span.start:literal.span.end - literal.span.start];
-    return p.new_literal_expr(literal);
+    return literal;
 }
 
 

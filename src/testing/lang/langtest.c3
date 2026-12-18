@@ -65,6 +65,7 @@ fn int run_lang_tests() {
         &run_str_utils_suite,
         &run_list_obj_utils_suite,
         &run_random_suite,
+        &run_chrono_suite,
     };
     SuiteResult[suites.len] results;
     foreach (i, suite : suites) {
@@ -281,7 +282,7 @@ fn bool expect_startup_error(String fixture, StartupPhase phase, String message)
             session.diagnostics.report();
             return false;
         }
-        observed = @catch(session.platform.vm.dispatch_if_defined("start"));
+        observed = @catch(session.platform.vm.dispatch_game_handler(START));
     }
     if ((!observed || observed == punk::VM_ERROR) && has_expected_error(&session.diagnostics, VM, message)) {
         return true;

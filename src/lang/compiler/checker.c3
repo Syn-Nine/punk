@@ -185,6 +185,22 @@ fn void? Checker.check_function_body(Checker* self, StmtId id, StmtFunction* fun
 fn void? Checker.check_handler(Checker* self, int idx) {
     self.reachable = true;
     StmtHandler* stmt = &self.ast.statements[idx].data.handler_stmt;
+    if (stmt.kind == EVERY) {
+        TypeId type = self.check_expr(stmt.period)!;
+        SourceSpan span = self.ast.expressions[stmt.period].span;
+        if (type != self.basic_types.type_int && type != self.basic_types.type_float) {
+            self.diagnostics.error(CHECKER, span, "every requires a constant numeric period in seconds.");
+            return SRC_ERROR~;
+        }
+        ConstValue period = self.eval_constant(stmt.period)!;
+        double seconds = period.kind == INT ? (double)period.data.ival : (double)period.data.fval;
+        double ns = seconds * 1_000_000_000.0;
+        if (!(ns >= 1.0 && ns < (double)long::max)) {
+            self.diagnostics.error(CHECKER, span, "every period must be positive, finite, and representable in nanoseconds.");
+            return SRC_ERROR~;
+        }
+        stmt.period_ns = (long)ns;
+    }
     self.check_stmt(stmt.body)!;
 }
 
