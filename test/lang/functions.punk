@@ -373,3 +373,46 @@ fn first_global_item() -> int {
     expect_eq(guarded_items, [1, 2, 3])
     expect_eq(guarded_rows, [[1, 9], [2]])
 }
+
+const int comparison_floor = -2
+
+fn comparison_returns() -> int {
+    if 1 < 2 {
+        return 7
+    }
+}
+
+fn comparison_promotion_returns() -> int {
+    if comparison_floor > -1.5 {
+        return 0
+    }
+    if 16_777_217 == 16_777_216.0 {
+        return 8
+    }
+}
+
+@test "functions/constant-comparison-return-paths" {
+    expect_eq(comparison_returns(), 7)
+    expect_eq(comparison_promotion_returns(), 8)
+}
+
+list<int> separately_writable_items = guarded_items
+
+fn append_to_separate_global() {
+    separately_writable_items.push(8)
+}
+
+@test "functions/global-copy-remains-writable" {
+    for item in guarded_items {
+        append_to_separate_global()
+    }
+    expect_eq(guarded_items, [1, 2])
+    expect_eq(separately_writable_items, [1, 2, 8, 8])
+}
+
+@test "functions/outer-guard-survives-callee-return" {
+    for item in guarded_items {
+        expect_eq(first_global_item(), 1)
+        append_global()
+    }
+}

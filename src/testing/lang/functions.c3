@@ -20,10 +20,13 @@ fn SuiteResult run_functions_suite() {
         "recursive-frame-growth",
         "evaluation-order-and-coercion",
         "negated-constant-return-paths",
+        "constant-comparison-return-paths",
+        "global-copy-remains-writable",
         "callee-can-mutate-sibling-and-value-copy",
         "guard-released-after-return-and-break",
     };
     RuntimeErrorSpec[*] runtime_errors = {
+        { "outer-guard-survives-callee-return", "cannot structurally modify a list during its for loop." },
         { "callee-mutates-active-global-list", "cannot structurally modify a list during its for loop." },
         { "callee-mutates-active-global-path", "cannot structurally modify a list during its for loop." },
         { "callee-replaces-active-global-ancestor", "cannot structurally modify a list during its for loop." },
@@ -50,6 +53,8 @@ fn SuiteResult run_functions_suite() {
         { "possibly-empty-loop", CHECKER, "function `rule` can reach its end without returning int." },
         { "reachable-loop-break", CHECKER, "function `rule` can reach its end without returning int." },
         { "negated-constant-false-return", CHECKER, "function `rule` can reach its end without returning int." },
+        { "constant-false-comparison-return", CHECKER, "function `rule` can reach its end without returning int." },
+        { "literal-range-still-exits", CHECKER, "function `rule` can reach its end without returning int." },
         { "constant-false-return", CHECKER, "function `rule` can reach its end without returning int." },
     };
     SuiteResult result = run_suite("functions", &cases, &runtime_errors, &compiler_errors,

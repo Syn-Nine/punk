@@ -65,6 +65,27 @@ def stage_smoke(work):
     expect_eq(direct, {expected})
     expect_eq(materialized, direct)
 }}''')
+    names.append('        "function-pipeline",')
+    cases.append('''list<int> smoke_items = make_smoke_items()
+
+fn make_smoke_items() -> list<int> {
+    return [3, 8, 11]
+}
+
+fn pick_smoke_item(list<int> items) -> int {
+    for item in items {
+        if item > 5 {
+            return item
+        }
+    }
+    return -1
+}
+
+@test "smoke/function-pipeline" {
+    expect_eq(pick_smoke_item(smoke_items), 8)
+    expect_eq(pick_smoke_item(make_smoke_items()), 8)
+    expect_eq(pick_smoke_item([]), -1)
+}''')
     fixture.write_text("\n\n".join(cases) + "\n", encoding="utf-8")
     suite_dir = work / "src/testing/lang"
     (suite_dir / "smoke.c3").write_text(
@@ -139,7 +160,7 @@ def main():
     parser.add_argument("--c3c", default="c3c", help="C3 compiler command or path")
     parser.add_argument("--sdl-bindings", type=Path, default=ROOT / "lib/sdl3.c3l",
                         help="path to the unpacked SDL3 C3 binding directory")
-    parser.add_argument("--smoke", action="store_true", help="include deterministic range smoke cases")
+    parser.add_argument("--smoke", action="store_true", help="include deterministic range and function smoke cases")
     parser.add_argument("--verbose", action="store_true", help="print full command output")
     parser.add_argument("--log-dir", type=Path, help="also save full build and test logs")
     parser.add_argument("--timeout", type=int, default=120, help="seconds allowed per command")

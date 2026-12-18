@@ -676,12 +676,12 @@ fn int? Compiler.codegen_binary_operation(Compiler* self, Token op, TypeId lhs_t
         case SLASH:   return self.ir_builder.make_binary(op.span, DIV, lhs, rhs);
         case HAT:     return self.ir_builder.make_binary(op.span, POW, lhs, rhs);
         case PERCENT: return self.ir_builder.make_binary(op.span, MOD, lhs, rhs);
-        case EQUAL_EQUAL: return self.ir_builder.make_binary(op.span, CMP_EQ, lhs, rhs);
-        case BANG_EQUAL: return self.ir_builder.make_binary(op.span, CMP_NE, lhs, rhs);
-        case LESS: return self.ir_builder.make_binary(op.span, CMP_LT, lhs, rhs);
-        case LESS_EQUAL: return self.ir_builder.make_binary(op.span, CMP_LE, lhs, rhs);
-        case GREATER: return self.ir_builder.make_binary(op.span, CMP_GT, lhs, rhs);
-        case GREATER_EQUAL: return self.ir_builder.make_binary(op.span, CMP_GE, lhs, rhs);
+        case EQUAL_EQUAL: return self.ir_builder.make_comparison(op.span, CMP_EQ, lhs, rhs);
+        case BANG_EQUAL: return self.ir_builder.make_comparison(op.span, CMP_NE, lhs, rhs);
+        case LESS: return self.ir_builder.make_comparison(op.span, CMP_LT, lhs, rhs);
+        case LESS_EQUAL: return self.ir_builder.make_comparison(op.span, CMP_LE, lhs, rhs);
+        case GREATER: return self.ir_builder.make_comparison(op.span, CMP_GT, lhs, rhs);
+        case GREATER_EQUAL: return self.ir_builder.make_comparison(op.span, CMP_GE, lhs, rhs);
         default:
             self.diagnostics.report_compiler_unexpected_binary_kind(op);
             break;

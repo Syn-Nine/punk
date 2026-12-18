@@ -219,6 +219,46 @@ fn int IrBuilder.make_binary(IrBuilder* b, SourceSpan span, IrOp op, int lhs, in
 
 
 //-----------------------------------------------------------------------------
+// Source expressions use stable operands. Generated loop tests use make_binary
+// directly because a range cursor can change on each trip around the loop.
+fn int IrBuilder.make_comparison(IrBuilder* b, SourceSpan span, IrOp op, int lhs, int rhs) {
+    int dst = b.make_binary(span, op, lhs, rhs);
+    IrFunction* function = b.get_fp();
+    IrValue left = function.values[lhs];
+    IrValue right = function.values[rhs];
+    if (!left.constant || !right.constant) return dst;
+
+    bool numeric = (left.kind == INT || left.kind == FLOAT) && (right.kind == INT || right.kind == FLOAT);
+    bool boolean_equality = left.kind == BOOL && right.kind == BOOL && (op == CMP_EQ || op == CMP_NE);
+    if (!numeric && !boolean_equality) return dst;
+
+    // Match the VM: int pairs compare exactly, mixed pairs promote to float.
+    double lhs_value, rhs_value;
+    if (left.kind == FLOAT || right.kind == FLOAT) {
+        lhs_value = left.kind == FLOAT ? left.data.fval : (float)left.data.ival;
+        rhs_value = right.kind == FLOAT ? right.data.fval : (float)right.data.ival;
+    } else {
+        lhs_value = (double)left.data.ival;
+        rhs_value = (double)right.data.ival;
+    }
+
+    bool value;
+    switch (op) {
+        case CMP_EQ: value = lhs_value == rhs_value;
+        case CMP_NE: value = lhs_value != rhs_value;
+        case CMP_LT: value = lhs_value < rhs_value;
+        case CMP_LE: value = lhs_value <= rhs_value;
+        case CMP_GT: value = lhs_value > rhs_value;
+        case CMP_GE: value = lhs_value >= rhs_value;
+        default: return dst;
+    }
+    function.values[dst].constant = true;
+    function.values[dst].data.ival = (int)value;
+    return dst;
+}
+
+
+//-----------------------------------------------------------------------------
 fn int IrBuilder.make_bool(IrBuilder* b, SourceSpan span, bool value) {
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
@@ -295,9 +335,8 @@ fn int IrBuilder.make_float(IrBuilder* b, SourceSpan span, float value) {
     int saddr = b.next_static();
     b.statics.push(sval);
     
-    IrValue v = { .kind = sval.kind };
     int addr = fp.next_addr();
-    fp.values.push(v);
+    fp.values.push(sval);
 
     IrInst inst = { .op = LOAD_FLOAT, .dst = addr, .src1 = saddr, .span = span };
     bp.inst.push(inst);
@@ -337,9 +376,8 @@ fn int IrBuilder.make_int(IrBuilder* b, SourceSpan span, int value) {
     int saddr = b.next_static();
     b.statics.push(sval);
     
-    IrValue v = { .kind = sval.kind };
     int addr = fp.next_addr();
-    fp.values.push(v);
+    fp.values.push(sval);
 
     IrInst inst = { .op = LOAD_INT, .dst = addr, .src1 = saddr, .span = span };
     bp.inst.push(inst);
@@ -363,6 +401,16 @@ fn int IrBuilder.make_neg(IrBuilder* b, SourceSpan span, int expr) {
     IrValueKind kind = fp.values[expr].kind;
     IrValue v = { .kind = kind };
     int addr = fp.next_addr();
+    IrValue operand = fp.values[expr];
+    if (operand.constant) {
+        if (kind == INT && operand.data.ival != int::min) {
+            v.constant = true;
+            v.data.ival = -operand.data.ival;
+        } else if (kind == FLOAT) {
+            v.constant = true;
+            v.data.fval = -operand.data.fval;
+        }
+    }
     fp.values.push(v);
     IrInst inst = { .op = NEG, .dst = addr, .src1 = expr, .span = span };
     bp.inst.push(inst);

@@ -1,0 +1,5 @@
+fn rule() -> int {
+    for n in 0..3 {
+        continue
+    }
+}
