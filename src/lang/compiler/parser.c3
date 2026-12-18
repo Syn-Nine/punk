@@ -566,15 +566,25 @@ fn ExprId? Parser.ternary(Parser* p) {
     ExprId condition = p.or()!;
     if (!p.match(QUESTION)!) return condition;
 
-    ExprId then_expr = p.expression()!;
+    ExprId then_expr = p.ternary_arm()!;
     p.consume(COLON, "expected ':' after the true branch.")!;
-    ExprId else_expr = p.expression()!;
+    ExprId else_expr = p.ternary_arm()!;
     span.end = p.previous.span.end;
     return p.push_expr({
         .kind = TERNARY,
         .span = span,
         .data = { .ternary_expr = { condition, then_expr, else_expr } },
     });
+}
+
+
+//-----------------------------------------------------------------------------
+fn ExprId? Parser.ternary_arm(Parser* p) {
+    if (p.check(L_BRACE)) {
+        p.diagnostics.error(PARSER, p.next.span, "a ternary branch requires an expression in place of a brace block.");
+        return SRC_ERROR~;
+    }
+    return p.expression();
 }
 
 

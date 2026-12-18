@@ -1,0 +1,4 @@
+@test "decisions/reject-a-numeric-condition" {
+    int keys = 1
+    string label = keys ? "Open" : "Locked"  // Expected compile-time error: condition must be bool.
+}

@@ -1,0 +1,4 @@
+@test "decisions/reject-a-block-in-a-branch" {
+    bool bonus = true
+    int score = bonus ? { 10 } : 0  // Expected compile-time error: brace block is not a ternary branch.
+}

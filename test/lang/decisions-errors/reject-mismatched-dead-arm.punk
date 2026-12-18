@@ -1,0 +1,1 @@
+@test "decisions/reject-mismatched-dead-arm" { auto points = true ? 1 : "Points" }

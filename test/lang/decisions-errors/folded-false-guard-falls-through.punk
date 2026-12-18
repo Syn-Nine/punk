@@ -1,0 +1,3 @@
+fn never_reward() -> int {
+    if (true ? false : true) { return 7 }
+}

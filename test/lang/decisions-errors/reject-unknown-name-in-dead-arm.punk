@@ -1,0 +1,1 @@
+@test "decisions/reject-unknown-name-in-dead-arm" { int points = true ? 1 : missing_reward }

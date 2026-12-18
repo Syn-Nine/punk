@@ -1,0 +1,1 @@
+@test "decisions/reject-missing-branch-delimiter" { int points = true ? 1 }

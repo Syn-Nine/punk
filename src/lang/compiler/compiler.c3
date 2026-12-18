@@ -652,15 +652,31 @@ fn int? Compiler.expr_codegen_ternary(Compiler* self, SourceSpan span, ExprTerna
 
     ExprId[2] arms = { branch.then_expr, branch.else_expr };
     int[2] blocks = { then_block, else_block };
+    int[2] results;
     foreach (i, arm : arms) {
         b.set_block(blocks[i]);
         int value = self.expr_codegen(arm)!;
         Expression* expr = &self.ast.expressions[arm];
         value = self.codegen_store_coercion(expr.span, value, expr.type_id, type)!;
+        results[i] = value;
         b.emit_mov(expr.span, result, value);
         b.end_jump(span, join_block);
     }
     b.set_block(join_block);
+
+    // Keep both arms checked and emitted. Reachability can use a known Boolean
+    // result when the selected arm is known or both arms yield the same value.
+    if (kind == BOOL) {
+        IrFunction* function = b.get_fp();
+        IrValue test = function.values[condition];
+        IrValue yes = function.values[results[0]];
+        IrValue no = function.values[results[1]];
+        if (test.constant) {
+            function.values[result] = test.data.ival ? yes : no;
+        } else if (yes.constant && no.constant && yes.data.ival == no.data.ival) {
+            function.values[result] = yes;
+        }
+    }
     return result;
 }
 

@@ -347,3 +347,225 @@
     expect_eq(preview, ["Aon"])
     expect_eq(original, ["Éon"])
 }
+
+
+@test "decisions/choose-a-pickup-award" {
+    bool rare = true
+    int award = rare ? 50 : 10
+    expect_eq(award, 50)
+    rare = false
+    award = rare ? 50 : 10
+    expect_eq(award, 10)
+}
+
+@test "decisions/select-a-game-state" {
+    bool paused = true
+    enum state = paused ? :PAUSED : :PLAYING
+    expect_eq(state, :PAUSED)
+    paused = false
+    state = paused ? :PAUSED : :PLAYING
+    expect_eq(state, :PLAYING)
+}
+
+@test "decisions/make-numeric-alternatives-agree" {
+    int base = 6
+    bool boosted = false
+    float speed = boosted ? 7.5 : (base as float)
+    expect_eq(speed, 6.0)
+    boosted = true
+    speed = boosted ? 7.5 : (base as float)
+    expect_eq(speed, 7.5)
+}
+
+@test "decisions/avoid-reading-an-empty-inventory" {
+    list<string> items = []
+    string label = len(items) > 0 ? items[0] : "Empty"
+    expect_eq(label, "Empty")
+    items.push("Key")
+    label = len(items) > 0 ? items[0] : "Empty"
+    expect_eq(label, "Key")
+}
+
+int bonus_calls = 0
+int normal_calls = 0
+
+fn bonus_reward() -> int {
+    bonus_calls += 1
+    return 50
+}
+
+fn normal_reward() -> int {
+    normal_calls += 1
+    return 10
+}
+
+@test "decisions/execute-only-the-selected-reward-function" {
+    int points = true ? bonus_reward() : normal_reward()
+    expect_eq(points, 50)
+    expect_eq(bonus_calls, 1)
+    expect_eq(normal_calls, 0)
+}
+
+fn race_medal(int place) -> enum {
+    return place == 1 ? :GOLD : (place == 2 ? :SILVER : :BRONZE)
+}
+
+@test "decisions/award-a-race-medal" {
+    expect_eq(race_medal(1), :GOLD)
+    expect_eq(race_medal(2), :SILVER)
+    expect_eq(race_medal(3), :BRONZE)
+}
+
+fn action(bool paused, bool ready) -> string {
+    return paused ? (ready ? "Resume" : "Wait") : "Pause"
+}
+
+@test "decisions/choose-a-menu-action" {
+    expect_eq(action(true, true), "Resume")
+    expect_eq(action(true, false), "Wait")
+    expect_eq(action(false, false), "Pause")
+}
+
+@test "decisions/read-a-priority-chain" {
+    bool critical = true
+    bool low_ammo = true
+    string raw = critical ? "Health" : low_ammo ? "Ammo" : "Ready"
+    string grouped = critical ? "Health" : (low_ammo ? "Ammo" : "Ready")
+    expect_eq(raw, "Health")
+    expect_eq(raw, grouped)
+}
+
+@test "decisions/reach-the-final-fallback" {
+    bool won = false
+    bool lost = false
+    string raw = won ? "Win" : lost ? "Lose" : "Playing"
+    expect_eq(raw, "Playing")
+    expect_eq(raw, won ? "Win" : (lost ? "Lose" : "Playing"))
+}
+
+@test "decisions/multiply-a-selected-reward" {
+    bool rare = false
+    int points = (rare ? 20 : 10) * 3
+    expect_eq(points, 30)
+    rare = true
+    points = (rare ? 20 : 10) * 3
+    expect_eq(points, 60)
+}
+
+@test "decisions/select-a-boolean-before-another-decision" {
+    bool automatic = true
+    bool sensor = false
+    bool manual_switch = true
+    string label = (automatic ? sensor : manual_switch) ? "Open" : "Closed"
+    expect_eq(label, "Closed")
+    automatic = false
+    label = (automatic ? sensor : manual_switch) ? "Open" : "Closed"
+    expect_eq(label, "Open")
+}
+
+int conditional_trace = 0
+
+fn conditional_flag(bool value) -> bool {
+    conditional_trace = conditional_trace * 10 + 1
+    return value
+}
+
+fn conditional_amount(int digit) -> int {
+    conditional_trace = conditional_trace * 10 + digit
+    return digit
+}
+
+@test "decisions/condition-and-selected-arm-evaluation-order" {
+    expect_eq(conditional_flag(false) ? conditional_amount(2) : conditional_amount(3), 3)
+    expect_eq(conditional_trace, 13)
+    expect_eq(conditional_flag(true) ? conditional_amount(2) : conditional_amount(3), 2)
+    expect_eq(conditional_trace, 1312)
+}
+
+@test "decisions/lazy-conditions-in-right-associated-chain" {
+    int first = conditional_flag(true) ? conditional_amount(2) : conditional_flag(true) ? conditional_amount(3) : conditional_amount(4)
+    expect_eq(first, 2)
+    expect_eq(conditional_trace, 12)
+    conditional_trace = 0
+    int fallback = conditional_flag(false) ? conditional_amount(2) : conditional_flag(false) ? conditional_amount(3) : conditional_amount(4)
+    expect_eq(fallback, 4)
+    expect_eq(conditional_trace, 114)
+}
+
+@test "decisions/compact-enum-delimiters" {
+    bool paused = true
+    expect_eq(paused?:PAUSED::PLAYING, :PAUSED)
+    paused = false
+    expect_eq(paused?:PAUSED::PLAYING, :PLAYING)
+}
+
+@test "decisions/conditional-precedence-with-logical-operators" {
+    bool available = false
+    int result = true || available && false ? 10 : 20
+    expect_eq(result, 10)
+    expect_eq(false || available && true ? 10 : 20, 20)
+}
+
+@test "decisions/selected-list-copy-retains-context" {
+    list<list<int>> original = [[1]]
+    bool present = true
+    list<list<float>> preview = present ? original : []
+    preview[0].push(0.5)
+    expect_eq(typeof(preview) == list<list<float>>, true)
+    expect_eq(is_float(preview[0][0]), true)
+    expect_eq(preview, [[1.0, 0.5]])
+    expect_eq(original, [[1]])
+    present = false
+    preview = present ? original : []
+    expect_eq(preview, [])
+}
+
+const int CONDITIONAL_LAZY = (1 as float < 2.0) ? (false ? (2147483648.0 as int) : 9) : (2147483648.0 as int)
+
+@test "decisions/lazy-nested-constant-conditionals" {
+    expect_eq(CONDITIONAL_LAZY, 9)
+}
+
+fn selected_boolean_is_true() -> int {
+    if (true ? (false ? false : true) : false) {
+        return 7
+    }
+}
+
+fn either_boolean_is_true(bool choice) -> int {
+    if (conditional_flag(choice) ? true : true) {
+        return 8
+    }
+}
+
+@test "decisions/constant-conditional-used-as-return-guard" {
+    expect_eq(selected_boolean_is_true(), 7)
+    expect_eq(either_boolean_is_true(false), 8)
+    expect_eq(either_boolean_is_true(true), 8)
+    expect_eq(conditional_trace, 11)
+}
+
+@test "decisions/dynamic-condition-with-bool-payload" {
+    var gate = true
+    expect_eq(gate ? "Open" : "Closed", "Open")
+    gate = false
+    expect_eq(gate ? "Open" : "Closed", "Closed")
+}
+
+@test "decisions/non-boolean-dynamic-conditional" {
+    var gate = 1
+    string label = gate ? "Open" : "Closed"
+}
+
+@test "decisions/selected-empty-inventory-faults" {
+    list<string> items = []
+    bool request_item = true
+    string value = request_item ? items[0] : "Empty"
+}
+
+@test "decisions/selected-nested-cast-faults" {
+    var invalid = "Shield"
+    bool outer = true
+    bool inner = false
+    int value = outer ? (inner ? 1 : invalid as int) : 0
+}

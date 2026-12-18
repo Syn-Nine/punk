@@ -2,6 +2,25 @@ module punk::testing::lang;
 
 fn SuiteResult run_decisions_suite() {
     String[*] cases = {
+        "choose-a-pickup-award",
+        "select-a-game-state",
+        "make-numeric-alternatives-agree",
+        "avoid-reading-an-empty-inventory",
+        "execute-only-the-selected-reward-function",
+        "award-a-race-medal",
+        "choose-a-menu-action",
+        "read-a-priority-chain",
+        "reach-the-final-fallback",
+        "multiply-a-selected-reward",
+        "select-a-boolean-before-another-decision",
+        "condition-and-selected-arm-evaluation-order",
+        "lazy-conditions-in-right-associated-chain",
+        "compact-enum-delimiters",
+        "conditional-precedence-with-logical-operators",
+        "selected-list-copy-retains-context",
+        "lazy-nested-constant-conditionals",
+        "constant-conditional-used-as-return-guard",
+        "dynamic-condition-with-bool-payload",
         "key-gate",
         "dash-cost",
         "finish-message",
@@ -22,11 +41,24 @@ fn SuiteResult run_decisions_suite() {
         "nested-ternary",
         "branch-updates-only-selected-copy",
     };
+    RuntimeErrorSpec[*] runtime_errors = {
+        { "non-boolean-dynamic-conditional", "expected a bool operand." },
+        { "selected-empty-inventory-faults", "list index is out of bounds." },
+        { "selected-nested-cast-faults", "cannot convert value to int." },
+    };
     CompilerErrorSpec[*] compiler_errors = {
+        { "reject-a-numeric-condition", CHECKER, "condition must have type bool." },
+        { "reject-a-block-in-a-branch", PARSER, "a ternary branch requires an expression in place of a brace block." },
+        { "reject-false-arm-block", PARSER, "a ternary branch requires an expression in place of a brace block." },
+        { "reject-unknown-name-in-dead-arm", RESOLVER, "failed to resolve identifier `missing_reward`." },
+        { "reject-mismatched-dead-arm", CHECKER, "ternary branches have incompatible types `int` and `string`." },
+        { "reject-missing-branch-delimiter", PARSER, "expected ':' after the true branch." },
+        { "conditional-guard-may-fall-through", CHECKER, "function `maybe_reward` can reach its end without returning int." },
+        { "folded-false-guard-falls-through", CHECKER, "function `never_reward` can reach its end without returning int." },
         { "non-boolean-condition", CHECKER, "condition must have type bool." },
         { "missing-braces", PARSER, "expected '{' to start block." },
         { "out-of-scope-damage", RESOLVER, "failed to resolve identifier `damage`." },
         { "ternary-assignment", PARSER, "expected ')' after expression." },
     };
-    return run_suite("decisions", &cases, {}, &compiler_errors);
+    return run_suite("decisions", &cases, &runtime_errors, &compiler_errors);
 }

@@ -1,0 +1,3 @@
+fn maybe_reward(bool input) -> int {
+    if (input ? true : false) { return 7 }
+}
