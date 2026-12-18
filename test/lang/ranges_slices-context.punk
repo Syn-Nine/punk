@@ -1,0 +1,30 @@
+fn by(int boundary) -> int {
+    return boundary
+}
+
+@test "ranges_slices/review_by_bound_function" {
+    expect_eq("abcd"[..by(2)], "ab")
+    expect_eq("abcd"[.. by (1 + 1)], "ac")
+    expect_eq("abcd"[.. by by(2)], "ac")
+}
+
+list<int> review_slice_source = [3, 5, 7]
+int review_slice_effects = 0
+
+fn invalid_slice_start() -> int {
+    review_slice_effects += 1
+    return -1
+}
+
+@test "ranges_slices/review_invalid_slice_preserves_source" {
+    list<int> selected = review_slice_source[invalid_slice_start()..]
+}
+
+@test "ranges_slices/review_slice_recovers_after_fault" {
+    expect_eq(review_slice_effects, 1)
+    expect_eq(review_slice_source, [3, 5, 7])
+    list<int> selected = review_slice_source[.. by -1]
+    selected[0] = 9
+    expect_eq(selected, [9, 5, 3])
+    expect_eq(review_slice_source, [3, 5, 7])
+}

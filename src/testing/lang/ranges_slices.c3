@@ -49,6 +49,20 @@ fn SuiteResult run_ranges_slices_suite() {
         "unicode_mixed_width_slicing_and_replacement",
         "dynamic_string_reverse_with_inclusive_oversized_start",
         "contextual_by_identifier",
+        "review_by_bound_arithmetic",
+        "review_by_bound_member",
+        "review_by_bound_index",
+        "review_by_bound_and_contextual_step",
+        "review_dynamic_step_preserves_descending_range",
+        "review_wrong_direction_loop_skips_body",
+        "review_nested_stepped_loops_resume_outer_cursor",
+        "review_stepped_range_break_before_oversized_count",
+        "review_boundary_step_larger_than_inclusive_distance",
+        "review_slice_composes_with_reference_mutation",
+        "review_typed_empty_slice_supports_later_insert",
+        "review_unicode_strided_slice_stays_owned_after_replacement",
+        "review_slice_copy_can_mutate_during_borrowed_source_traversal",
+        "review_parenthesized_by_expressions_disambiguate_negative_steps",
     };
     RuntimeErrorSpec[*] runtime_errors = {
         { "zero_step", "range step cannot be zero." },
@@ -61,6 +75,9 @@ fn SuiteResult run_ranges_slices_suite() {
         { "runtime_slice_bound_type", "value is incompatible with the destination type." },
         { "runtime_slice_source_type", "slice source must be a list or string." },
         { "oversized_stepped_range_is_rejected", "range has too many elements for a list." },
+        { "review_dynamic_slice_preserves_coercion_for_mutation", "value is incompatible with the destination type." },
+        { "review_negative_step_slice_does_not_accept_negative_start", "explicit slice bounds cannot be negative." },
+        { "review_dynamic_range_value_is_not_a_slice_selector", "index must have type int." },
     };
     CompilerErrorSpec[*] compiler_errors = {
         { "list_is_not_index", CHECKER, "index must have type int." },
@@ -73,5 +90,12 @@ fn SuiteResult run_ranges_slices_suite() {
         { "slice_is_not_writable_storage", CHECKER, "expression is not writeable." },
         { "slice_is_not_reference_storage", CHECKER, "reference target must be writable storage." },
     };
-    return run_suite("ranges_slices", &cases, &runtime_errors, &compiler_errors);
+    SuiteResult result = run_suite("ranges_slices", &cases, &runtime_errors, &compiler_errors);
+    RuntimeErrorSpec[*] contextual = {
+        { "review_by_bound_function", "" },
+        { "review_invalid_slice_preserves_source", "explicit slice bounds cannot be negative." },
+        { "review_slice_recovers_after_fault", "" },
+    };
+    run_lifecycle_cases(&result, "test/lang/ranges_slices-context.punk", &contextual);
+    return result;
 }

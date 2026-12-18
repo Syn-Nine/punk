@@ -239,6 +239,40 @@ fn smoke_select_old_route() -> int {
     expect_eq(values, [2, 9, 5])
     expect_eq(saved, [5, 2, 4])
 }''')
+    names.extend((
+        '        "range-stepped-boundary",',
+        '        "slice-independent-nested-values",',
+        '        "slice-unicode-reversal",',
+        '        "slice-contextual-bound",',
+    ))
+    cases.append('''@test "smoke/range-stepped-boundary" {
+    list<int> visited = []
+    for value in 0..=-2_147_483_648 by -2_147_483_648 {
+        visited.push(value)
+    }
+    expect_eq(visited, [0, -2_147_483_648])
+    expect_eq(visited, 0..=-2_147_483_648 by -2_147_483_648)
+}
+
+@test "smoke/slice-independent-nested-values" {
+    list<list<int>> original = [[1], [2], [3]]
+    auto selected = original[.. by -2]
+    selected[0].push(4)
+    expect_eq(selected, [[3, 4], [1]])
+    expect_eq(original, [[1], [2], [3]])
+}
+
+@test "smoke/slice-unicode-reversal" {
+    string source = "A🌟éB"
+    expect_eq(source[99..=1 by -1], "Bé🌟")
+    expect_eq(source[.. by 2], "Aé")
+}
+
+@test "smoke/slice-contextual-bound" {
+    list<int> by = [2]
+    expect_eq("ABCDE"[..by[0]], "AB")
+    expect_eq("ABCDE"[.. by by[0]], "ACE")
+}''')
     fixture.write_text("\n\n".join(cases) + "\n", encoding="utf-8")
     suite_dir = work / "src/testing/lang"
     (suite_dir / "smoke.c3").write_text(

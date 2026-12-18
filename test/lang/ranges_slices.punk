@@ -457,3 +457,152 @@ fn mark_slice_start() -> int {
 @test "ranges_slices/oversized_stepped_range_is_rejected" {
     auto values = 2_147_483_647..=-2_147_483_648 by -1
 }
+
+// Review coverage for parser ambiguity, evaluation boundaries, and copy ownership.
+
+@test "ranges_slices/review_by_bound_arithmetic" {
+    int by = 2
+    list<int> values = [10, 20, 30, 40, 50, 60]
+    expect_eq(values[..by * 2], [10, 20, 30, 40])
+    expect_eq(values[1..by ^ 2], [20, 30, 40])
+    expect_eq(values[..(by - 1)], [10])
+}
+
+@test "ranges_slices/review_by_bound_member" {
+    obj by = { .edge = 2 }
+    expect_eq("abcd"[..by.edge], "ab")
+}
+
+@test "ranges_slices/review_by_bound_index" {
+    list<int> by = [3]
+    list<int> values = [10, 20, 30, 40]
+    expect_eq(values[..by[0]], [10, 20, 30])
+    expect_eq(values[.. by by[0]], [10, 40])
+}
+
+@test "ranges_slices/review_by_bound_and_contextual_step" {
+    int by = 4
+    expect_eq([1, 2, 3, 4, 5][0..by by 2], [1, 3])
+    expect_eq([1, 2, 3, 4, 5][0.. by by], [1, 5])
+}
+
+@test "ranges_slices/review_dynamic_step_preserves_descending_range" {
+    var stride = -2
+    expect_eq(8..=0 by stride, [8, 6, 4, 2, 0])
+    list<int> observed = []
+    for i in 8..=0 by stride {
+        stride = 0
+        observed.push(i)
+    }
+    expect_eq(observed, [8, 6, 4, 2, 0])
+}
+
+@test "ranges_slices/review_wrong_direction_loop_skips_body" {
+    int visited = 0
+    for i in -2..5 by -1 {
+        visited += 1
+    }
+    for i in 5..=-2 by 1 {
+        visited += 1
+    }
+    for i in 5..5 by -1 {
+        visited += 1
+    }
+    expect_eq(visited, 0)
+}
+
+@test "ranges_slices/review_nested_stepped_loops_resume_outer_cursor" {
+    list<int> visited = []
+    for outer in 5..=1 by -2 {
+        for inner in 0..=4 by 2 {
+            if inner == 0 {
+                continue
+            }
+            visited.push(outer * 10 + inner)
+            break
+        }
+    }
+    expect_eq(visited, [52, 32, 12])
+}
+
+@test "ranges_slices/review_stepped_range_break_before_oversized_count" {
+    int count = 0
+    for i in 2_147_483_647..=-2_147_483_648 by -1 {
+        expect_eq(i, 2_147_483_647 - count)
+        count += 1
+        if count == 2 {
+            break
+        }
+    }
+    expect_eq(count, 2)
+}
+
+@test "ranges_slices/review_boundary_step_larger_than_inclusive_distance" {
+    expect_eq(2_147_483_646..=2_147_483_647 by 2, [2_147_483_646])
+    expect_eq(-2_147_483_647..=-2_147_483_648 by -2, [-2_147_483_647])
+}
+
+@test "ranges_slices/review_slice_composes_with_reference_mutation" {
+    list<obj> values = [{ .hp = 2 }, { .hp = 3 }, { .hp = 4 }]
+    list<obj> sample = values[.. by -1]
+    int& hp = &sample[0].hp
+    hp += 5
+    expect_eq(sample[0].hp, 9)
+    expect_eq(values[2].hp, 4)
+}
+
+@test "ranges_slices/review_typed_empty_slice_supports_later_insert" {
+    list<list<float>> values = [[1.0]]
+    auto subset = values[8..=9]
+    expect_eq(typeof(subset) == list<list<float>>, true)
+    subset.push([2])
+    expect_eq(subset, [[2.0]])
+    expect_eq(values, [[1.0]])
+}
+
+@test "ranges_slices/review_unicode_strided_slice_stays_owned_after_replacement" {
+    string letter = "é"
+    string original = letter + "x🌟yñ"
+    string extracted = original[.. by 2]
+    original = ""
+    letter = ""
+    expect_eq(extracted, "é🌟ñ")
+    expect_eq(extracted[.. by -2], "ñé")
+}
+
+@test "ranges_slices/review_dynamic_slice_preserves_coercion_for_mutation" {
+    list<int> values = [5, 6, 7]
+    var source = values
+    var subset = source[2..=0 by -1]
+    subset[0] = "wrong"
+}
+
+@test "ranges_slices/review_negative_step_slice_does_not_accept_negative_start" {
+    auto subset = "é🌟"[-1..=0 by -1]
+}
+
+@test "ranges_slices/review_dynamic_range_value_is_not_a_slice_selector" {
+    var values = [10, 20, 30]
+    var indices = 0..2
+    auto value = values[indices]
+}
+
+@test "ranges_slices/review_slice_copy_can_mutate_during_borrowed_source_traversal" {
+    obj route = { list<int> .points = [2, 4, 6] }
+    list<int>& points = &route.points
+    list<int> sampled = points[.. by -2]
+    int total = 0
+    for point in points {
+        sampled.push(point)
+        total += point
+    }
+    expect_eq(sampled, [6, 2, 2, 4, 6])
+    expect_eq(route.points, [2, 4, 6])
+    expect_eq(total, 12)
+}
+
+@test "ranges_slices/review_parenthesized_by_expressions_disambiguate_negative_steps" {
+    int by = 3
+    expect_eq([10, 20, 30, 40, 50][(by).. by -(by - 1)], [40, 20])
+    expect_eq([10, 20, 30, 40, 50][.. by (1 - by)], [50, 30, 10])
+}

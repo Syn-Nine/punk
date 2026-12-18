@@ -674,13 +674,44 @@ fn bool Parser.check_range_step(Parser* p) {
 
 
 //---------------------------------------------------------
+fn bool range_operand_can_start(TokenKind kind) {
+    switch (kind) {
+        case IDENTIFIER: case INTEGER: case FLOAT: case STRING: case TRUE: case FALSE:
+        case L_PAREN: case L_BRACKET: case L_BRACE: case COLON: case PI: case TYPEOF:
+        case MINUS: case BANG: case AMPERSAND:
+        case VAR_BOOL: case VAR_ENUM: case VAR_FLOAT: case VAR_INT: case VAR_LIST: case VAR_OBJ:
+        case VAR_STRING: case VAR_VAR:
+            return true;
+        default: return false;
+    }
+}
+
+//---------------------------------------------------------
+fn bool? Parser.slice_starts_step(Parser* p) {
+    if (!p.check_range_step() || !range_operand_can_start(p.next_next.kind)) return false;
+
+    // A postfix operation attached to the identifier belongs to the bound.
+    if ((p.check_next(L_PAREN) || p.check_next(L_BRACKET)) &&
+        p.next.span.end == p.next_next.span.start) return false;
+
+    if (p.check_next(IDENTIFIER) && p.next_next.text == "by") {
+        // "by by" can supply a step named by. If another operand follows,
+        // the first by instead supplies the bound and the second is the marker.
+        Lexer lookahead = p.lexer;
+        Token after = lookahead.scan_token()!;
+        if ((after.kind == L_PAREN || after.kind == L_BRACKET) &&
+            p.next_next.span.end == after.span.start) return true;
+        return !range_operand_can_start(after.kind);
+    }
+    return true;
+}
+
+//---------------------------------------------------------
 fn ExprId? Parser.range_tail(Parser* p, ExprId lo, Token op, SourceSpan span, bool slice_selector) {
     int min_precedence = infix_precedence(op.kind) + 1;
     ExprId hi = EXPR_INVALID;
     bool omitted = p.at_statement_end() || p.check_any(TokenKind.R_BRACKET, TokenKind.R_PAREN, TokenKind.COMMA);
-    // "by" can also be an identifier. A closing bracket after it makes it
-    // the explicit end bound, and standalone ranges always parse that bound.
-    if (slice_selector && p.check_range_step() && !p.check_next(R_BRACKET) && !p.check_next(PLUS)) omitted = true;
+    if (slice_selector && p.slice_starts_step()!) omitted = true;
     if (!omitted) hi = p.infix(min_precedence)!;
     ExprId step = EXPR_INVALID;
     if (p.check_range_step()) {
