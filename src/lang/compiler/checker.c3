@@ -253,6 +253,10 @@ fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, Symb
         return SRC_ERROR~;
     }
 
+    // Numeric native results follow their numeric arguments.
+    bool numeric_result = sig.result_type == self.basic_types.type_numeric;
+    TypeId result = numeric_result ? self.basic_types.type_int : sig.result_type;
+
     // check symbols in arguments
     foreach (i, arg : args) {
         TypeId expected = i < sig.param_count ? self.signatures.params[sig.param_start + i] : TYPE_INVALID;
@@ -264,9 +268,13 @@ fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, Symb
                 self.table.types[expected].name);
             return SRC_ERROR~;
         }
+        if (numeric_result && expected == self.basic_types.type_numeric) {
+            if (found == self.basic_types.type_float) result = found;
+            if (found == self.basic_types.type_var && result != self.basic_types.type_float) result = found;
+        }
     }
-    
-    return sig.result_type;
+
+    return result;
 }
 
 
@@ -739,7 +747,7 @@ fn bool Checker.can_coerce(Checker* self, TypeId src_id, TypeId dst_id) {
     if (dst.kind == SIZED) return src.kind == STRING || src.kind == LIST || src.kind == VAR;
     if (src.kind == VAR) {
         return dst.kind == BOOL || dst.kind == ENUM || dst.kind == FLOAT ||
-            dst.kind == INT || dst.kind == STRING || dst.kind == LIST;
+            dst.kind == INT || dst.kind == STRING || dst.kind == LIST || dst.kind == NUMERIC;
     }
     if (src.kind == LIST && dst.kind == LIST) return self.can_coerce(src.child_id, dst.child_id);
 

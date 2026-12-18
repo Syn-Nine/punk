@@ -1,0 +1,3 @@
+@test "math/too-many-arguments" {
+    sin(0, 1)
+}

@@ -1,0 +1,3 @@
+@test "math/wrong-div-argument" {
+    div(5.5, 2)
+}

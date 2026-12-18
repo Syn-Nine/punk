@@ -1,0 +1,3 @@
+@test "math/wrong-float-argument" {
+    sqrt("tile")
+}

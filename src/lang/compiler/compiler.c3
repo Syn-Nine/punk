@@ -172,7 +172,7 @@ fn void? Compiler.stmt_codegen(Compiler* self, int idx) {
     switch (stmt.kind) {
         case BLOCK:           return self.stmt_codegen_block(&stmt.data.block_stmt);
         case IF:              return self.stmt_codegen_if(span, stmt.data.if_stmt);
-        case CALL:            self.codegen_call(span, stmt.data.call_stmt.id, stmt.data.call_stmt.symbol_id, stmt.data.call_stmt.args, false)!;
+        case CALL:            self.codegen_call(span, stmt.data.call_stmt.id, stmt.data.call_stmt.symbol_id, stmt.data.call_stmt.args, TYPE_INVALID)!;
         case EXPRESSION:      self.stmt_codegen_expr(span, stmt)!;
         case ASSIGN:          self.stmt_codegen_assign(&stmt.data.assign_stmt)!;
         case COMPOUND_ASSIGN: self.stmt_codegen_compound_assign(&stmt.data.compound_assign_stmt)!;
@@ -418,7 +418,7 @@ fn int? Compiler.codegen_store_coercion(Compiler* self, SourceSpan span, int val
 
 
 //-----------------------------------------------------------------------------
-fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, SymbolId sym_id, ExprIdList args, bool has_return) {
+fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, SymbolId sym_id, ExprIdList args, TypeId result_type) {
     Symbol*? callee = self.ir_builder.symbols.get_symbol_by_ref(sym_id);
     if (catch err = callee) {
         self.diagnostics.report_symbol_failed_to_get_symbol_ref(name);
@@ -439,9 +439,8 @@ fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, Symbo
         values.push(value);
     }
     IrValueKind kind = INVALID;
-    if (has_return) {
-        TypeId type = self.checker.signatures.sigs[callee.sig_id].result_type;
-        kind = self.ir_value_kind(span, self.checker.table.types[type].kind)!;
+    if (result_type != TYPE_INVALID) {
+        kind = self.ir_value_kind(span, self.checker.table.types[result_type].kind)!;
     }
     int end_temp = self.ir_builder.get_fp().next_addr();
     int result = self.ir_builder.make_call_native(span, callee.func_id, values, kind);
@@ -458,7 +457,7 @@ fn int? Compiler.expr_codegen(Compiler* self, int idx) {
 
     switch (expr.kind) {
         case BINARY:  return self.expr_codegen_binary(span, expr.data.binary_expr)!;
-        case CALL:    return self.codegen_call(span, expr.data.call_expr.id, expr.data.call_expr.symbol_id, expr.data.call_expr.args, true)!;
+        case CALL:    return self.codegen_call(span, expr.data.call_expr.id, expr.data.call_expr.symbol_id, expr.data.call_expr.args, expr.type_id)!;
         case CAST:    return self.expr_codegen_cast(span, expr.data.cast_expr, expr.type_id)!;
         case INDEX:   return self.expr_codegen_index(span, expr.type_id, &expr.data.index_expr)!;
         case LIST_LITERAL: return self.codegen_list_literal(span, expr.type_id, expr.data.list_expr)!;

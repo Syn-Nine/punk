@@ -1,0 +1,3 @@
+@test "math/wrong-numeric-argument" {
+    abs(true)
+}
