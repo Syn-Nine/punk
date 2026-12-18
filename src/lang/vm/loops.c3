@@ -9,6 +9,8 @@ struct ForStorageGuard {
     int slot;
     List{VmValue} indices;
     bool object;
+    bool detached;
+    VmValue snapshot;
 }
 
 
@@ -65,8 +67,17 @@ fn void Vm.enter_for_storage(Vm* self, int slot, VmValue[] path, bool object) {
 
 
 //---------------------------------------------------------
+fn void Vm.enter_for_snapshot(Vm* self, VmValue value) {
+    ForStorageGuard guard = { .detached = true };
+    guard.snapshot.copy_value(value);
+    self.for_storage_guards.push(guard);
+}
+
+
+//---------------------------------------------------------
 fn void Vm.leave_for_storage(Vm* self) {
     ForStorageGuard guard = self.for_storage_guards.pop()!!;
+    if (guard.detached) guard.snapshot.clear_value();
     foreach (&index : guard.indices) index.clear_value();
     guard.indices.free();
 }
@@ -74,7 +85,7 @@ fn void Vm.leave_for_storage(Vm* self) {
 
 //---------------------------------------------------------
 fn bool ForStorageGuard.is_at_or_below(ForStorageGuard* guard, int slot, VmValue[] path) {
-    if (guard.slot != slot || path.len > guard.indices.len()) return false;
+    if (guard.detached || guard.slot != slot || path.len > guard.indices.len()) return false;
     foreach (i, index : path) {
         if (!object_keys_equal(index, guard.indices[i])) return false;
     }
@@ -89,6 +100,7 @@ fn VmValue*? Vm.for_storage_value(Vm* self, SourceSpan span) {
         return VM_ERROR~;
     }
     ForStorageGuard* guard = &self.for_storage_guards[self.for_storage_guards.len() - 1];
+    if (guard.detached) return &guard.snapshot;
     return self.read_storage_path(span, guard.slot, guard.indices.array_view());
 }
 

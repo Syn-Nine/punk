@@ -196,6 +196,49 @@ fn smoke_reference_forward(int& value) {
     list::push(&items, 3)
     expect_eq(player.items, [1, 2, 3])
 }''')
+    names.extend((
+        '        "traversal-live-elements",',
+        '        "traversal-detached-source",',
+        '        "traversal-mutation-copies",',
+    ))
+    cases.append('''@test "smoke/traversal-live-elements" {
+    list<int> values = [2, 4]
+    list<int> visited = []
+    for value in values {
+        visited.push(value)
+        if value == 2 {
+            values[1] = 6
+        }
+    }
+    expect_eq(visited, [2, 6])
+}
+
+list<list<int>> smoke_routes = [[3, 5]]
+
+fn smoke_select_old_route() -> int {
+    smoke_routes = [[9]]
+    return 0
+}
+
+@test "smoke/traversal-detached-source" {
+    int total = 0
+    for value in smoke_routes[smoke_select_old_route()] {
+        total += value
+    }
+    expect_eq(total, 8)
+    expect_eq(smoke_routes, [[9]])
+}
+
+@test "smoke/traversal-mutation-copies" {
+    list<int> values = [5, 2, 4]
+    list<int> saved = values
+    list<int>& live = &values
+    live.sort()
+    list::erase_at(&live, 1)
+    live.insert_at(1, 9)
+    expect_eq(values, [2, 9, 5])
+    expect_eq(saved, [5, 2, 4])
+}''')
     fixture.write_text("\n\n".join(cases) + "\n", encoding="utf-8")
     suite_dir = work / "src/testing/lang"
     (suite_dir / "smoke.c3").write_text(

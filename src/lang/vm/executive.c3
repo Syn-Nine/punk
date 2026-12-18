@@ -113,7 +113,7 @@ fn void? Vm.execute(Vm* vm) {
             case ENTER_FOR_STORAGE:
                 VmValue[] path = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
                 defer foreach (&index : path) index.clear_value();
-                vm.guard_storage(inst.span, inst.dst, path, inst.src1 != 0)!;
+                vm.guard_storage(inst.span, inst.dst, path, *vm.reg(inst.src1)!)!;
 
             //---------------------------------------------
             case FOR_STORAGE_VALUE:

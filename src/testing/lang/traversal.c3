@@ -45,6 +45,15 @@ fn SuiteResult run_traversal_suite() {
         "object_traversal_allows_nested_list_mutation",
         "empty_reorder_is_well_defined",
         "ancestor_mutation_after_traversed_position_is_safe",
+        "review_indexed_source_captures_collection_before_selector_effects",
+        "review_captured_source_survives_live_path_removal",
+        "review_object_keys_and_values_stay_with_captured_source",
+        "review_whole_alias_uses_captured_indexed_source",
+        "review_interior_alias_can_go_stale_during_selector",
+        "review_nested_temporary_traversal_preserves_outer_guard",
+        "review_strings_remain_owned_after_sort_erase_and_copy",
+        "review_parent_insert_after_active_child_is_safe",
+        "review_equal_copy_replacement_detaches_storage",
     };
     RuntimeErrorSpec[*] runtime_errors = {
         { "element_reference_invalidated", "reference target was invalidated by replacement or structural mutation." },
@@ -63,6 +72,12 @@ fn SuiteResult run_traversal_suite() {
         { "ancestor_erasure_cannot_shift_traversed_list", "cannot structurally modify a list during its for loop." },
         { "ancestor_reverse_cannot_move_traversed_list", "cannot structurally modify a list during its for loop." },
         { "ancestor_pop_cannot_remove_traversed_list", "cannot structurally modify a list during its for loop." },
+        { "review_guard_survives_selector_update_to_sibling", "cannot structurally modify a list during its for loop." },
+        { "review_insert_before_nested_traversal_is_rejected", "cannot structurally modify a list during its for loop." },
+        { "review_ancestor_prepend_is_rejected", "cannot structurally modify a list during its for loop." },
+        { "review_cross_frame_guard_targets_selected_child", "cannot structurally modify a list during its for loop." },
+        { "review_reorder_one_slot_invalidates_member_alias", "reference target was invalidated by replacement or structural mutation." },
+        { "review_dynamic_nan_sort_fault", "list sort requires either all numbers without NaN or all strings." },
     };
     CompilerErrorSpec[*] compiler_errors = {
         { "replace_invalid_type", CHECKER, "assignment type is incompatible with target type `int`." },

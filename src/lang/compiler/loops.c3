@@ -69,8 +69,8 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
     bool inclusive = is_range && source.data.range_expr.inclusive;
     int cursor, end, list_register;
 
-    List{int} indices;
-    defer indices.free();
+    List{int} captured_path;
+    defer captured_path.free();
     bool guard_storage = false;
     if (is_range) {
         // Direct range iteration captures both bounds without allocating a list.
@@ -84,7 +84,7 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
         Expression* base = &self.ast.expressions[root];
         guard_storage = base.kind == VAR;
         if (guard_storage && source_id != root) {
-            list_register = self.codegen_for_path(source_id, &indices)!;
+            list_register = self.codegen_for_path(source_id, &captured_path, capture_parents: true)!;
         } else {
             list_register = self.expr_codegen(source_id)!;
         }
@@ -96,7 +96,7 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
             StorageLocation loc = self.variable_storage(variable.id, variable.symbol_id)!;
             b.get_bp().inst.push({
                 .op = ENTER_FOR_STORAGE, .span = span, .dst = loc.kind == GLOBAL_SLOT ? ~loc.slot : loc.slot,
-                .src1 = (int)stmt.pair, .src2 = b.pack_operands(indices.array_view()), .src3 = (int)indices.len(),
+                .src1 = list_register, .src2 = b.pack_operands(captured_path.array_view()), .src3 = (int)captured_path.len(),
             });
         }
     }
@@ -163,13 +163,14 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
     b.release_temps(span, first, end + 1);
 }
 
-fn int? Compiler.codegen_for_path(Compiler* self, ExprId id, List{int}* indices) {
+fn int? Compiler.codegen_for_path(Compiler* self, ExprId id, List{int}* indices, bool capture_parents = false) {
     id = self.ast.ungroup(id);
     Expression* expr = &self.ast.expressions[id];
     if (expr.kind != INDEX) return self.expr_codegen(id);
 
-    int base = self.codegen_for_path(expr.data.index_expr.base, indices)!;
+    int base = self.codegen_for_path(expr.data.index_expr.base, indices, capture_parents)!;
     int index = self.expr_codegen(expr.data.index_expr.index)!;
+    if (capture_parents) indices.push(base);
     indices.push(index);
     IrValueKind kind = self.ir_value_kind(expr.span, self.checker.table.types[expr.type_id].kind)!;
     return self.ir_builder.emit_value(kind, { .op = INDEX_VALUE, .span = expr.span, .src1 = base, .src2 = index });

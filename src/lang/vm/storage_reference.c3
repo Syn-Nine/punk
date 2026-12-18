@@ -73,21 +73,23 @@ fn VmValue*? Vm.read_storage_path(Vm* self, SourceSpan span, int address, VmValu
 
 //---------------------------------------------------------
 fn VmValue*? Vm.reference_path(Vm* self, SourceSpan span, VmReference* reference,
-    TypeId expected = TYPE_INVALID, bool capture = false) {
+    TypeId expected = TYPE_INVALID, bool capture = false, bool probing = false) {
     VmValue* slot = self.absolute_storage(span, reference.address)!;
     TypeId type = TYPE_INVALID;
     foreach (i, key : reference.path) {
         if (capture) {
             reference.revisions.push(slot.revision);
         } else if (slot.revision != reference.revisions[i]) {
-            self.diagnostics.error(VM, span, "reference target was invalidated by replacement or structural mutation.");
+            if (!probing) {
+                self.diagnostics.error(VM, span, "reference target was invalidated by replacement or structural mutation.");
+            }
             return VM_ERROR~;
         }
 
         slot = self.storage_child(span, slot, key, &type)!;
     }
     if (slot.kind == INVALID) {
-        self.diagnostics.error(VM, span, "reference target has not been initialized.");
+        if (!probing) self.diagnostics.error(VM, span, "reference target has not been initialized.");
         return VM_ERROR~;
     }
     if (expected != TYPE_INVALID && type != TYPE_INVALID && type != expected) {
@@ -163,11 +165,38 @@ fn void? Vm.storage_path(Vm* self, SourceSpan span, int address, VmValue[] path,
 
 
 //---------------------------------------------------------
-fn void? Vm.guard_storage(Vm* self, SourceSpan span, int address, VmValue[] path, bool object) {
-    StoragePath target;
-    defer target.combined.free();
-    self.storage_path(span, address, path, &target)!;
-    self.enter_for_storage(target.address, target.indices, object);
+fn void? Vm.guard_storage(Vm* self, SourceSpan span, int address, VmValue[] captured_path, VmValue collection) {
+    if (address >= 0) address += self.current_frame().register_base;
+    VmValue* slot = self.absolute_storage(span, address)!;
+    List{VmValue} indices;
+    defer indices.free();
+    if (slot.kind == REFERENCE) {
+        VmReference* reference = slot.data.reference;
+        VmValue*? referent = self.reference_path(span, reference, probing: true);
+        if (catch err = referent) return self.enter_for_snapshot(collection);
+        slot = referent;
+        address = reference.address;
+        indices.push_all(reference.path.array_view());
+    }
+
+    // Indexed reads evaluate each receiver before its selector. The captured
+    // parent revisions distinguish replacement from a write to a sibling.
+    for (sz i = 0; i < captured_path.len; i += 2) {
+        VmValue container = captured_path[i];
+        if (slot.kind != container.kind || slot.revision != container.revision) {
+            return self.enter_for_snapshot(collection);
+        }
+        VmValue key = captured_path[i + 1];
+        indices.push(key);
+        slot = self.storage_child(span, slot, key)!;
+    }
+    bool same_collection = slot.kind == collection.kind && slot.revision == collection.revision &&
+        (collection.kind == OBJ ? slot.data.object == collection.data.object : slot.data.list == collection.data.list);
+    if (same_collection) {
+        self.enter_for_storage(address, indices.array_view(), collection.kind == OBJ);
+    } else {
+        self.enter_for_snapshot(collection);
+    }
 }
 
 

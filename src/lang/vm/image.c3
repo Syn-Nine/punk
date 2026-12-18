@@ -48,7 +48,7 @@ fn bool dump_shared_instruction(VmInst i) {
             io::printfn("  %%%d = MAKE_REFERENCE slot %d, path %d, count %d", i.dst, i.src1, i.src2, i.src3);
         case OBJECT_NEW:
             io::printfn("  %s operands %d, count %d", i.op, i.src2, i.src3);
-        case ENTER_FOR_STORAGE: io::printfn("  ENTER_FOR_STORAGE slot %d, path %d, count %d", i.dst, i.src2, i.src3);
+        case ENTER_FOR_STORAGE: io::printfn("  ENTER_FOR_STORAGE slot %d, source %%%d, path %d, count %d", i.dst, i.src1, i.src2, i.src3);
         case FOR_STORAGE_VALUE: io::printfn("  %%%d = FOR_STORAGE_VALUE", i.dst);
         case LEAVE_FOR_STORAGE:
         case BEGIN_ASSIGNMENT:
