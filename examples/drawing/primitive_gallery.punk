@@ -1,3 +1,6 @@
+// Draw a line, filled rectangle, filled circle, pixel, and aligned labels.
+// Controls: Press Enter or pad Start to move the circle.
+
 game "Primitive Gallery"
 int anchor = 84
 

@@ -26,6 +26,7 @@ fn void? Vm.report_structural_iteration_write(Vm* vm, SourceSpan span, bool obje
 //---------------------------------------------------------
 fn void Vm.enter_for_storage(Vm* self, int slot, VmValue[] path, bool object) {
     ForStorageGuard guard = { .slot = slot, .object = object };
+    guard.indices.init(mem, (sz)path.len);
     foreach (index : path) {
         VmValue retained;
         retained.copy_value(index);

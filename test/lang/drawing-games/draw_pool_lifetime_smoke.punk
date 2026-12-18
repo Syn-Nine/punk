@@ -1,0 +1,19 @@
+game "Draw Pool Lifetime Smoke"
+obj state = {}
+int frames = 0
+
+draw {
+    frames += 1
+    if frames == 1 {
+        state = { list<int> .scores = [2, 3] }
+    }
+    int& first = &state.scores[0]
+    first += 1
+    int total = 0
+    for score in state.scores {
+        total += score as int
+    }
+    // Reading this item traps if the list, reference, or traversal state is corrupted.
+    list colors = [BLACK]
+    clear(colors[total - frames - 5])
+}

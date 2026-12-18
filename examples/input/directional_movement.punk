@@ -1,3 +1,6 @@
+// Move a marker with held directions on fixed simulation ticks.
+// Controls: Use the arrow keys or gamepad D-pad.
+
 game "Directional Movement"
 float x = 40.0
 float y = 40.0
@@ -10,5 +13,6 @@ update {
 
 draw {
     clear(BLACK)
+    text("ARROWS OR D-PAD TO MOVE", 160, 145, WHITE, align = :CENTER)
     rect([x as int, y as int], [8, 8], RED)
 }

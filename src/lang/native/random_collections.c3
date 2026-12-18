@@ -13,14 +13,12 @@ fn VmValue native_sample(Vm* vm, VmValue[]* args) {
     if (!replacement && count > population) return random_error(vm, "sample count exceeds the population without replacement.");
     if ((usz)count > (usz)int::max / VmValue::size) return random_error(vm, "sample result exceeds the maximum supported allocation size.");
 
-    VmValue result = new_list_value(source.type_id, {});
-    if (!count) return result;
+    if (!count) return new_list_value(source.type_id, {});
     VmValue[]? selected = alloc::alloc_array_try(mem, VmValue, (sz)count);
     if (catch err = selected) {
-        result.clear_value();
         return random_error(vm, "could not allocate a random sample.");
     }
-    result.data.list.items.init_wrapping_array(mem, selected);
+    VmValue result = wrap_list_items(source.type_id, selected);
     foreach (&item : selected) *item = { .kind = INVALID };
     if (replacement || count == 1) {
         foreach (&item : selected) item.copy_value(source.items[(sz)vm.random_below((ulong)population)]);
@@ -103,14 +101,12 @@ fn VmValue native_grid(Vm* vm, VmValue[]* args) {
 
     TypeId cell_type = vm.image.list_result_type(INT);
     TypeId grid_type = vm.image.list_type_for_element(cell_type);
-    VmValue result = new_list_value(grid_type, {});
-    if (!count) return result;
+    if (!count) return new_list_value(grid_type, {});
     VmValue[]? cells = alloc::alloc_array_try(mem, VmValue, (sz)count);
     if (catch err = cells) {
-        result.clear_value();
         return random_error(vm, "could not allocate grid coordinates.");
     }
-    result.data.list.items.init_wrapping_array(mem, cells);
+    VmValue result = wrap_list_items(grid_type, cells);
     sz index = 0;
     for (int y = 0; y < height; y++) {
         for (int x = 0; x < width; x++) {

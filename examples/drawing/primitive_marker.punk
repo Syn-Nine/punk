@@ -1,6 +1,10 @@
+// Clear to black, then draw a red marker at a fixed position.
+// Controls: No input is needed.
+
 game "Primitive Marker"
 
 draw {
     clear(BLACK)
     rect([20, 30], [8, 8], RED)
+    text("FIXED RED MARKER", 160, 145, WHITE, align = :CENTER)
 }

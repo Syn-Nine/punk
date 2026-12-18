@@ -31,6 +31,7 @@ const int MAX_RESOURCE_COUNT = 1024;
 
 struct RscTexture {
     SdlTexture* ptr;
+    SdlTexture* mirrored;
     int width;
     int height;
     int frame_width;
@@ -145,7 +146,9 @@ fn void Platform.draw(Platform* self, Graphics* graphics, Scratch* scratch) {
                 RscTexture* texture = &self.resources.db[data.texture].data.texture;
                 SdlFRect src = { data.src.x, data.src.y, data.src.w, data.src.h };
                 SdlFRect dst = { data.dst.x, data.dst.y, data.dst.w, data.dst.h };
-                sdl3::renderTextureRotated(renderer, texture.ptr, &src, &dst, 0.0, null, { .horizontal = data.flip_x });
+                // A mirrored atlas also reverses frame order horizontally.
+                if (data.flip_x) src.x = (float)texture.width - src.x - src.w;
+                sdl3::renderTexture(renderer, data.flip_x ? texture.mirrored : texture.ptr, &src, &dst);
 
             case TEXT:
                 TextCmd* data = &cmd.data.text;
@@ -172,7 +175,10 @@ fn void Platform.draw_circle(Platform* self, CircleCmd circle) {
         double offset = math::sqrt(math::max(0.0, radius * radius - dy * dy));
         double left = math::max(0.0, math::ceil((double)circle.center.x - offset));
         double right = math::min((double)SCREEN_WIDTH - 1.0, math::floor((double)circle.center.x + offset));
-        if (left <= right) sdl3::renderLine(self.renderer, (float)left, (float)y, (float)right, (float)y);
+        if (left <= right) {
+            SdlFRect span = { (float)left, (float)y, (float)(right - left + 1), 1.0f };
+            sdl3::renderFillRect(self.renderer, &span);
+        }
     }
 }
 
@@ -240,6 +246,11 @@ fn void? Platform.load_cart(Platform* self, Cart* cart, String path) {
     *cart = { .diagnostics = self.diagnostics };
 
     // read game code bytes from disk
+    String error = game_path_error(path);
+    if (error.len) {
+        self.diagnostics.error(PLATFORM, {}, error);
+        return IO_ERROR~;
+    }
     self.read_file(path, &cart.file_bytes)!;
     self.diagnostics.file_bytes = &cart.file_bytes;
 
@@ -250,13 +261,33 @@ fn void? Platform.load_cart(Platform* self, Cart* cart, String path) {
 
 
 //---------------------------------------------------------
+fn String game_path_error(String path) {
+    if (!path.ends_with(".punk")) return "game path must have a .punk extension.";
+    if (!file::is_file(path)) return "game path must refer to an existing regular .punk file.";
+    return "";
+}
+
+
+//---------------------------------------------------------
 fn void? load_desktop_sprite(Platform* self, String path, RscTexture* texture, SourceSpan span) {
-    SdlSurface* surface = sdl3::loadPNG(path);
+    SdlSurface* surface = sdl3::loadPNG(path.zstr_tcopy());
     if (surface == null) {
         self.diagnostics.error(VM, span, "could not decode sprite atlas PNG.");
         return VM_ERROR~;
     }
     defer sdl3::destroySurface(surface);
+    texture.ptr = self.create_sprite_texture(surface, span)!;
+    defer (catch err) release_desktop_sprite(texture);
+    if (!sdl3::flipSurface(surface, { .horizontal = true })) {
+        self.diagnostics.error(VM, span, "could not mirror the sprite atlas.");
+        return VM_ERROR~;
+    }
+    texture.mirrored = self.create_sprite_texture(surface, span)!;
+}
+
+
+//---------------------------------------------------------
+fn SdlTexture*? Platform.create_sprite_texture(Platform* self, SdlSurface* surface, SourceSpan span) {
     SdlTexture* handle = sdl3::createTextureFromSurface(self.renderer, surface);
     if (handle == null) {
         self.diagnostics.error(VM, span, "could not create the sprite texture.");
@@ -267,13 +298,16 @@ fn void? load_desktop_sprite(Platform* self, String path, RscTexture* texture, S
         self.diagnostics.error(VM, span, "could not configure the sprite texture.");
         return VM_ERROR~;
     }
-    texture.ptr = handle;
+    return handle;
 }
 
 
 //---------------------------------------------------------
 fn void release_desktop_sprite(RscTexture* texture) {
     if (texture.ptr != null) sdl3::destroyTexture(texture.ptr);
+    if (texture.mirrored != null) sdl3::destroyTexture(texture.mirrored);
+    texture.ptr = null;
+    texture.mirrored = null;
 }
 
 

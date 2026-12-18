@@ -1,7 +1,13 @@
+// Draw a red foreground rectangle over a white background rectangle.
+// Controls: No input is needed.
+
 game "Layered Rectangles"
 
 draw {
     clear(BLACK)
     rect([20, 20], [30, 20], WHITE)
-    rect([25, 25], [10, 8], RED)
+    rect([25, 25], [10, 30], RED)
+    text("RED DRAWS OVER WHITE", 160, 145, WHITE, align = :CENTER)
+    rect([25, 25], [30, 10], BLUE, alpha = 0.5)
+    text("TRANSPARENT BLUE DRAWS OVER BOTH", 160, 160, WHITE, align = :CENTER)
 }

@@ -91,6 +91,7 @@ fn void Diagnostics.destroy(Diagnostics* self) {
 
 //---------------------------------------------------------
 fn void Diagnostics.push(Diagnostics* self, Diagnostic d) {
+    if (!self.entries.is_initialized()) self.entries.init(mem, 0);
     self.entries.push(d);
     if (d.severity == ERROR) self.has_errors = true;
 

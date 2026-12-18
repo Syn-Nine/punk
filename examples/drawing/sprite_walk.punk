@@ -1,3 +1,6 @@
+// Animate an atlas sprite and mirror the same frame when walking left.
+// Controls: Hold Left or Right and release it to see the idle frame.
+
 game "Sprite Walk"
 int atlas = sprite_load("walk.png", 8, 12)
 float x = 160.0

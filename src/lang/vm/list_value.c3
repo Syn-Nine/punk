@@ -5,9 +5,25 @@ module punk;
 
 
 //---------------------------------------------------------
-fn VmValue new_list_value(TypeId type_id, VmValue[] items) {
+fn VmList* allocate_list(TypeId type_id) {
     VmList* list = mem::new(VmList);
     *list = { .refs = 1, .type_id = type_id };
+    return list;
+}
+
+
+//---------------------------------------------------------
+fn VmValue wrap_list_items(TypeId type_id, VmValue[] items) {
+    VmList* list = allocate_list(type_id);
+    list.items.init_wrapping_array(mem, items);
+    return { .kind = LIST, .data.list = list };
+}
+
+
+//---------------------------------------------------------
+fn VmValue new_list_value(TypeId type_id, VmValue[] items) {
+    VmList* list = allocate_list(type_id);
+    list.items.init(mem, (sz)items.len);
     foreach (item : items) {
         VmValue retained;
         retained.copy_value(item);

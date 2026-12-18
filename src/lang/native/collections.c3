@@ -122,9 +122,7 @@ fn VmValue native_list_fill(Vm* vm, VmValue[]* args) {
         *item = { .kind = INVALID };
         item.copy_value(value);
     }
-    VmValue result = new_list_value(type, {});
-    result.data.list.items.init_wrapping_array(mem, items);
-    return result;
+    return wrap_list_items(type, items);
 }
 
 

@@ -48,6 +48,14 @@ fn int main(String[] argv) {
         }
     }
 
+    if (argv.len > 1) {
+        String path = argv[1] == "run" ? argv[2] : argv[1];
+        String error = game_path_error(path);
+        if (error.len) {
+            io::fprintfn(io::stderr(), "%s", error);
+            return 1;
+        }
+    }
     ZString[] native_args = mem::new_array(ZString, argv.len + 1);
     defer free(native_args.ptr);
     foreach (index, arg : argv) native_args[index] = arg.zstr_copy(mem);
@@ -219,7 +227,7 @@ fn void? Session.init(Session* self, int argc, ZString* argv) {
     }
     self.diagnostics.file_path = path;
     self.platform.load_cart(&self.cart, path)!;
-    if (self.cart.image.game_title.len) sdl3::setWindowTitle(self.platform.window, self.cart.image.game_title);
+    if (self.cart.image.game_title.len) sdl3::setWindowTitle(self.platform.window, self.cart.image.game_title.zstr_tcopy());
 
     self.game.launch(&self.cart, &self.platform)!;
 }

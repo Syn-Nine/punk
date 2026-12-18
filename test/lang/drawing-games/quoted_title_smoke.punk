@@ -1,0 +1,4 @@
+game "Punk \"é\" Title"
+draw {
+    clear(BLACK)
+}

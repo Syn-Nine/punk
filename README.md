@@ -16,6 +16,12 @@ The script builds in a temporary directory, then runs the language, symbol, and 
 
 Use `--c3c` and `--sdl-bindings` to reuse an installed toolchain or vendor checkout. Add `--log-dir /tmp/punk-logs` to retain full output for debugging. `--smoke` adds a fixed matrix for smoke tests.
 
+To check the desktop renderer on Linux, build the desktop binary and run this command with SDL3 available to the dynamic linker. The offscreen checks use a C compiler and the SDL3 development headers.
+
+```sh
+python3 scripts/verify_desktop.py build/punk --sdl-include /path/to/SDL/include
+```
+
 ## Headless replay and inspection
 
 ```sh
@@ -27,6 +33,8 @@ Input ticks are 1-based and must be in ascending order. The runner validates the
 The final JSON snapshot includes each requested global once. Objects with integer keys or a literal `$entries` key use a `$entries` array of key-value records. This keeps integer keys distinct from strings and makes the reserved representation unambiguous.
 
 ## Example demos
+
+`punk run` takes a `.punk` file. Each example starts with a description and a `Controls` comment that explains how to exercise it.
 
 Example demos can be run from the repository root after building the desktop binary with SDL3. For example:
 

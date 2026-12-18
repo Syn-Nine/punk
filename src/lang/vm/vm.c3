@@ -225,6 +225,11 @@ fn void? Vm.init(Vm* self, Diagnostics* diagnostics, ProgramImage* image) {
         self.string_scratch = null;
         return VM_ERROR~;
     }
+    // VM storage survives the temporary allocator pool around each draw.
+    self.globals.init(mem, 0);
+    self.assignment_backups.init(mem, 0);
+    self.for_storage_guards.init(mem, 0);
+    self.static_initializers.init(mem, 0);
     self.reserve_globals();
     if (!diagnostics.quiet) io::printn("Output:");
 }

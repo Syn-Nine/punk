@@ -59,6 +59,8 @@ fn VmValue? Vm.make_range_list(Vm* self, SourceSpan span, TypeId type_id, int lo
             *item = { .kind = INT, .data.ival = (int)(lo + (long)offset * step) };
         }
         list.items.init_wrapping_array(mem, items);
+    } else {
+        list.items.init(mem, 0);
     }
     return { .kind = LIST, .data.list = list };
 }

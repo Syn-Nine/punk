@@ -669,13 +669,15 @@ def check_input_drawing_cli(executable, work, timeout):
 
         clear = {"op": "clear", "color": 0}
         require(visible(snapshot("examples/drawing/primitive_marker", draw=True)) ==
-                [clear, rectangle(20, 30, 8, 8, 14)], "primitive marker commands differed")
+                [clear, rectangle(20, 30, 8, 8, 14), label("FIXED RED MARKER", 160, 145, 7, "CENTER")], "primitive marker commands differed")
         require(visible(snapshot("examples/drawing/rectangle_player", draw=True)) ==
-                [rectangle(30, 40, 8, 6, 14)], "rectangle position or extent differed")
+                [rectangle(30, 40, 8, 6, 14), label("RECTANGLE FROM POSITION AND SIZE", 160, 145, 7, "CENTER")], "rectangle position or extent differed")
         require(visible(snapshot("examples/drawing/hazard_map", draw=True)) ==
-                [clear, *(rectangle(x, 32, 6, 6, 14) for x in (16, 40, 64))], "hazard traversal order differed")
+                [clear, *(rectangle(x, 32, 6, 6, 14) for x in (16, 40, 64)),
+                 label("ONE RECTANGLE PER HAZARD", 160, 145, 7, "CENTER")], "hazard traversal order differed")
         require(visible(snapshot("examples/drawing/layered_rectangles", draw=True)) ==
-                [clear, rectangle(20, 20, 30, 20, 7), rectangle(25, 25, 10, 8, 14)], "layer order differed")
+                [clear, rectangle(20, 20, 30, 20, 7), rectangle(25, 25, 10, 8, 14),
+                 label("RED DRAWS OVER WHITE", 160, 145, 7, "CENTER")], "layer order differed")
         score = snapshot("examples/drawing/score_display", 0, "--inspect", "score", draw=True)
         require(score["state"] == {"score": 120} and visible(score) ==
                 [clear, label("SCORE 120", 4, 4, 7), label("YOU WIN", 160, 72, 14, "CENTER")],
@@ -687,7 +689,7 @@ def check_input_drawing_cli(executable, work, timeout):
         toggled = snapshot("examples/drawing/input_and_drawing", 1, "--input", "1:START:down", "--inspect", "x", draw=True)
         no_draw = snapshot("examples/drawing/input_and_drawing", 1, "--input", "1:START:down", "--inspect", "x")
         require(toggled["state"] == no_draw["state"] == {"x": 80}
-                and visible(toggled)[-1] == rectangle(80, 40, 8, 8, 14), "draw changed input-driven state")
+                and rectangle(80, 40, 8, 8, 14) in visible(toggled), "draw changed input-driven state")
 
         walking = snapshot("examples/drawing/sprite_walk", 7, "--input", "1:RIGHT:down",
                            "--inspect", "frame", "--inspect", "facing", draw=True)
@@ -745,6 +747,53 @@ def check_input_drawing_cli(executable, work, timeout):
     return 0
 
 
+
+def check_game_paths_and_examples(executable, work, timeout):
+    print("== game paths and examples ==", flush=True)
+
+    def run(path, *args):
+        return subprocess.run([executable, "run", str(path), *args], cwd=work,
+                              text=True, capture_output=True, timeout=timeout)
+
+    try:
+        folder = work / "folder.punk"
+        folder.mkdir()
+        non_punk = work / "program.txt"
+        non_punk.write_text('game "Wrong Extension"\n', encoding="utf-8")
+        pipe = work / "pipe.punk"
+        import os
+        os.mkfifo(pipe, mode=0o600)
+        for flags in [(), ("--headless", "--ticks", "0")]:
+            for path, diagnostic in (
+                ("examples", "game path must have a .punk extension."),
+                (folder, "existing regular .punk file."),
+                ("missing.punk", "existing regular .punk file."),
+                (non_punk, "game path must have a .punk extension."),
+                (pipe, "existing regular .punk file."),
+            ):
+                result = run(path, *flags)
+                if result.returncode != 1 or result.stdout or diagnostic not in result.stderr:
+                    raise ValueError(f"{path}: received exit {result.returncode}: {result.stderr}")
+        named = work / "Valid Example.punk"
+        named.write_text('game "Valid Example"\nint result = 42\n', encoding="utf-8")
+        result = run(named, "--headless", "--ticks", "0", "--inspect", "result")
+        if result.returncode or json.loads(result.stdout)["state"] != {"result": 42}:
+            raise ValueError(f"a valid .punk path with spaces failed: {result.stderr}")
+
+        for path in sorted((work / "examples").rglob("*.punk")):
+            header = path.read_text(encoding="utf-8").splitlines()[:2]
+            if len(header) != 2 or not header[0].startswith("// ") or not header[1].startswith("// Controls: "):
+                raise ValueError(f"{path.name} is missing its description or controls")
+            result = run(path, "--headless", "--ticks", "3", "--draw")
+            if result.returncode or not json.loads(result.stdout)["draw"]:
+                raise ValueError(f"{path.name} did not render: {result.stderr}")
+    except (ValueError, OSError, KeyError, subprocess.TimeoutExpired) as error:
+        print(f"Game path or example verification failed: {error}", file=sys.stderr)
+        return 1
+    print("Game path and example checks passed.")
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--c3c", default="c3c", help="C3 compiler command or path")
@@ -785,7 +834,8 @@ def main():
             symbols = run("test-symbols", [executable, "test-symbols"], work, options)
             headless = check_headless_cli(executable, work, options.timeout)
             input_drawing = check_input_drawing_cli(executable, work, options.timeout)
-            return language or symbols or headless or input_drawing
+            paths = check_game_paths_and_examples(executable, work, options.timeout)
+            return language or symbols or headless or input_drawing or paths
         except (OSError, ValueError) as error:
             print(f"Headless verification failed: {error}", file=sys.stderr)
             return 1

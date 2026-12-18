@@ -1,7 +1,11 @@
+// Draw a rectangle from a position and a size.
+// Controls: No input is needed.
+
 game "Rectangle Player"
 list<int> pos = [30, 40]
 list<int> size = [8, 6]
 
 draw {
     rect(pos, size, RED)
+    text("RECTANGLE FROM POSITION AND SIZE", 160, 145, WHITE, align = :CENTER)
 }

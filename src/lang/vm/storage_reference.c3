@@ -127,6 +127,8 @@ fn VmValue? Vm.capture_reference(Vm* self, SourceSpan span, int address, VmValue
 
     VmReference* reference = mem::new(VmReference);
     *reference = { .address = address, .refs = 1 };
+    reference.path.init(mem, (sz)(prefix.len + path.len));
+    reference.revisions.init(mem, (sz)(prefix.len + path.len));
     defer (catch err) reference.release();
     foreach (key : prefix) {
         VmValue owned;

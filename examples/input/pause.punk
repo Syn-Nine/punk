@@ -1,3 +1,6 @@
+// Pause and resume a fixed-step counter.
+// Controls: Press Enter or pad Start to toggle the pause state.
+
 game "Pause Example"
 enum state = :PLAYING
 int steps = 0

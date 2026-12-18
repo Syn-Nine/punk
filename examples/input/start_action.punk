@@ -1,3 +1,6 @@
+// Switch from the title screen to play on a press.
+// Controls: Press Enter or the gamepad Start button.
+
 game "Start Action"
 enum state = :TITLE
 

@@ -1,3 +1,6 @@
+// Move a marker in response to input and display its new position.
+// Controls: Press Enter or pad Start to toggle the position.
+
 game "Input and Drawing"
 int x = 20
 
@@ -12,4 +15,5 @@ on pressed(:START) {
 draw {
     clear(BLACK)
     rect([x, 40], [8, 8], RED)
+    text("ENTER TO MOVE THE MARKER", 160, 145, WHITE, align = :CENTER)
 }

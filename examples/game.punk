@@ -1,2 +1,15 @@
-1 + 2
-print((1 + 2) / -3.2 * 77)
+// Evaluate a numeric expression, print its value, and display the same result.
+// Controls: No input is needed.
+
+game "Arithmetic Demo"
+float result = (1 + 2) / -3.2 * 77
+
+start {
+    print(result)
+}
+
+draw {
+    clear(INK)
+    text("ARITHMETIC DEMO", 160, 54, WHITE, align = :CENTER)
+    text("RESULT " + (result as string), 160, 84, MINT, align = :CENTER)
+}

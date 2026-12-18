@@ -1,3 +1,6 @@
+// Draw a score label and a centered status message.
+// Controls: No input is needed.
+
 game "Score Display"
 int score = 120
 

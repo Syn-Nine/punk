@@ -15,6 +15,7 @@ struct VmObject {
 fn VmValue new_object() {
     VmObject* object = mem::new(VmObject);
     *object = { .refs = 1 };
+    object.members.init(mem, 0);
     return { .kind = OBJ, .data.object = object };
 }
 

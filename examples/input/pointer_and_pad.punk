@@ -1,3 +1,6 @@
+// Use mouse hit-testing and combine keyboard and gamepad actions.
+// Controls: Click BUY, press Enter or pad Start, and move the left stick.
+
 game "Pointer and Pad"
 int clicks = 0
 int confirmations = 0
@@ -32,6 +35,7 @@ draw {
     text("CLICKS " + (clicks as string), 4, 44, WHITE)
     text("CONFIRMS " + (confirmations as string), 4, 64, WHITE)
     text("RELEASES " + (releases as string), 4, 84, WHITE)
+    text("CLICK BUY / ENTER TO CONFIRM", 4, 102, PALE_BLUE)
     text("MOVE THE LEFT PAD STICK", 4, 120, PALE_BLUE)
     rect([cursor_x, 148], [8, 8], gamepad_connected() ? MINT : GRAY)
     if mouse_inside() {
