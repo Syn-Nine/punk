@@ -1,0 +1,6 @@
+@test "traversal/for_append_forbidden" {
+    list<int> enemies = [20]
+    for hp in enemies {
+        enemies.push(30)  // Expected error (compile-time or runtime): structural modification of traversed list.
+    }
+}

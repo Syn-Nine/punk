@@ -49,6 +49,7 @@ fn bool dump_shared_instruction(VmInst i) {
         case OBJECT_NEW:
             io::printfn("  %s operands %d, count %d", i.op, i.src2, i.src3);
         case ENTER_FOR_STORAGE: io::printfn("  ENTER_FOR_STORAGE slot %d, path %d, count %d", i.dst, i.src2, i.src3);
+        case FOR_STORAGE_VALUE: io::printfn("  %%%d = FOR_STORAGE_VALUE", i.dst);
         case LEAVE_FOR_STORAGE:
         case BEGIN_ASSIGNMENT:
         case END_ASSIGNMENT:
@@ -77,8 +78,9 @@ fn bool dump_shared_instruction(VmInst i) {
         case CMP_GT:
         case CMP_GE:
             io::printfn("  %%%d = %s %%%d, %%%d", i.dst, i.op, i.src1, i.src2);
+        case LIST_MUTATE:
+            io::printfn("  LIST_MUTATE slot %d, value %d, index %d, operation %d", i.dst, i.src1, i.src2, i.src3);
         case INDEX_STORE:
-        case LIST_PUSH:
             io::printfn("  %s slot %d, %%%d, path %d, count %d", i.op, i.dst, i.src1, i.src2, i.src3);
         case RELEASE_TEMPS: io::printfn("  RELEASE_TEMPS first %d, count %d", i.src1, i.src2);
         case COERCE_VALUE: io::printfn("  %%%d = COERCE_VALUE %%%d, type %d", i.dst, i.src1, i.src2);

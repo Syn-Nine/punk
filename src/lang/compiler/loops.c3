@@ -71,9 +71,7 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
 
     List{int} indices;
     defer indices.free();
-    bool protect_path = false;
     bool guard_storage = false;
-    ExprId source_root = EXPR_INVALID;
     if (is_range) {
         // Direct range iteration captures both bounds without allocating a list.
         cursor = self.codegen_range_bound(source.data.range_expr.lo)!;
@@ -83,11 +81,9 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
         while (self.ast.expressions[root].kind == INDEX) {
             root = self.ast.ungroup(self.ast.expressions[root].data.index_expr.base);
         }
-        source_root = root;
         Expression* base = &self.ast.expressions[root];
-        protect_path = base.kind == VAR && (source_id != root || stmt.pair);
         guard_storage = base.kind == VAR;
-        if (protect_path) {
+        if (guard_storage && source_id != root) {
             list_register = self.codegen_for_path(source_id, &indices)!;
         } else {
             list_register = self.expr_codegen(source_id)!;
@@ -118,25 +114,27 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
 
     b.set_block(body);
     int element = cursor;
-    if (stmt.pair) {
-        element = b.emit_value(DYNAMIC, { .op = OBJECT_KEY, .span = span, .src1 = list_register, .src2 = cursor });
-        // Keep the original keys, but read current member values after compatible replacements.
+    if (!is_range) {
+        if (stmt.pair) {
+            element = b.emit_value(DYNAMIC, { .op = OBJECT_KEY, .span = span, .src1 = list_register, .src2 = cursor });
+        }
+        // Keep the original indices or keys. Addressable sources may have new
+        // values at those positions, without re-evaluating any index expression.
         int first_read = b.get_fp().next_addr();
         int live = list_register;
-        if (protect_path) {
-            live = self.expr_codegen(source_root)!;
-            foreach (index : indices) {
-                live = b.emit_value(DYNAMIC, { .op = INDEX_VALUE, .span = span, .src1 = live, .src2 = index });
-            }
-        }
-        int value = b.emit_value(DYNAMIC, { .op = INDEX_VALUE, .span = span, .src1 = live, .src2 = element });
+        if (guard_storage) live = b.emit_value(DYNAMIC, { .op = FOR_STORAGE_VALUE, .span = span });
+        SymbolId symbol = stmt.pair ? stmt.value_symbol : stmt.symbol_id;
+        Token name = stmt.pair ? stmt.value_binding : stmt.binding;
+        TypeId type = self.resolver.table.symbols[symbol].type_id;
+        IrValueKind kind = self.ir_value_kind(name.span, self.checker.table.types[type].kind)!;
+        int value = b.emit_value(kind, { .op = INDEX_VALUE, .span = span, .src1 = live, .src2 = element });
         b.release_temps(span, first_read, value);
-        self.store_variable(stmt.value_binding, stmt.value_symbol, value)!;
-        b.release_temps(span, value, value + 1);
-    } else if (!is_range) {
-        Symbol* binding = self.resolver.table.require_symbol(stmt.symbol_id, stmt.binding, self.diagnostics)!;
-        IrValueKind kind = self.ir_value_kind(stmt.binding.span, self.checker.table.types[binding.type_id].kind)!;
-        element = b.emit_value(kind, { .op = INDEX_VALUE, .span = span, .src1 = list_register, .src2 = cursor });
+        if (stmt.pair) {
+            self.store_variable(name, symbol, value)!;
+            b.release_temps(span, value, value + 1);
+        } else {
+            element = value;
+        }
     }
     self.store_variable(stmt.binding, stmt.symbol_id, element)!;
     if (!is_range) b.release_temps(span, element, element + 1);

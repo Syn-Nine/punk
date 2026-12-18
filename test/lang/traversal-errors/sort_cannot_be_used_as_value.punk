@@ -1,0 +1,4 @@
+@test "traversal/sort_cannot_be_used_as_value" {
+    list<int> values = [4]
+    auto output = values.sort()
+}

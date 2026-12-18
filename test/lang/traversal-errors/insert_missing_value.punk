@@ -1,0 +1,4 @@
+@test "traversal/insert_missing_value" {
+    list<int> values = [4]
+    values.insert_at(0)
+}

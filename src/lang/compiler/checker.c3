@@ -754,29 +754,49 @@ fn TypeId? Checker.check_list_method(Checker* self, ExprListMethod expr, bool va
         self.diagnostics.report_checker_list_error(expr.name.span, "list method requires a list receiver.");
         return SRC_ERROR~;
     }
-    int arity;
-    switch (expr.name.text) {
-        case "push":
-        case "contains": arity = 1;
-        case "is_empty": arity = 0;
-        default:
-            self.diagnostics.report_checker_list_error(expr.name.span, "unknown list method.");
-            return SRC_ERROR~;
+    StorageWriteKind operation = collection_write_kind(expr.name.text);
+    int arity = collection_write_arity(operation);
+    if (operation == REPLACE || operation == INSERT_MEMBER) {
+        switch (expr.name.text) {
+            case "contains": arity = 1;
+            case "is_empty": arity = 0;
+            default:
+                self.diagnostics.report_checker_list_error(expr.name.span, "unknown list method.");
+                return SRC_ERROR~;
+        }
     }
     if (expr.args.len() != arity) {
         self.diagnostics.report_checker_parameter_count_mismatch(expr.name.span, expr.name);
         return SRC_ERROR~;
     }
-    if (expr.name.text == "push") {
+    if (operation != REPLACE) {
         if (value_required) {
             self.diagnostics.report_checker_function_has_no_return_type(expr.name);
             return SRC_ERROR~;
         }
         self.check_writable_target(expr.receiver)!;
         self.check_structural_write(expr.receiver)!;
-        TypeId element = owner.kind == LIST ? owner.child_id : self.basic_types.type_var;
-        TypeId actual = self.check_expr(expr.args[0], element)!;
-        self.check_assignment_store(expr.args[0], actual, element)!;
+        if (operation == INSERT_AT || operation == ERASE_AT) {
+            ExprId index = expr.args[0];
+            TypeId found = self.check_expr(index)!;
+            if (found != self.basic_types.type_int && found != self.basic_types.type_var) {
+                self.diagnostics.report_checker_list_error(self.ast.expressions[index].span, "index must have type int.");
+                return SRC_ERROR~;
+            }
+        }
+        if (operation == PUSH || operation == PUSH_FRONT || operation == INSERT_AT) {
+            ExprId value = expr.args[operation == INSERT_AT ? 1 : 0];
+            TypeId element = owner.kind == LIST ? owner.child_id : self.basic_types.type_var;
+            TypeId actual = self.check_expr(value, element)!;
+            self.check_assignment_store(value, actual, element)!;
+        }
+        if (operation == SORT && owner.kind == LIST) {
+            TypeKind element = self.table.types[owner.child_id].kind;
+            if (element != VAR && element != INT && element != FLOAT && element != STRING) {
+                self.diagnostics.report_checker_list_error(expr.name.span, "list sort requires numeric or string elements.");
+                return SRC_ERROR~;
+            }
+        }
         return TYPE_INVALID;
     }
     if (arity == 1) self.check_expr(expr.args[0])!;

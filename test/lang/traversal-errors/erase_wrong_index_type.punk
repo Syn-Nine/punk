@@ -1,0 +1,4 @@
+@test "traversal/erase_wrong_index_type" {
+    list<int> values = [4]
+    values.erase_at(0.5)
+}

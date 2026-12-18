@@ -1,0 +1,641 @@
+// Chapter 20 examples
+
+@test "traversal/structure_length" {
+    list<int> health = [30, 40]
+    health[0] = 20
+    expect_eq(health, [20, 40])
+    expect_eq(len(health), 2)
+    health.push(50)
+    expect_eq(health, [20, 40, 50])
+    expect_eq(len(health), 3)
+}
+
+@test "traversal/structural_reorder" {
+    list<int> times = [18, 8, 12]
+    times.sort()
+    expect_eq(times, [8, 12, 18])
+    expect_eq(len(times), 3)
+    times.reverse()
+    expect_eq(times, [18, 12, 8])
+    expect_eq(len(times), 3)
+}
+
+@test "traversal/object_shape_change" {
+    obj player = { .hp = 20 }
+    player.hp = 30
+    expect_eq(player.contains("shield"), false)
+    player.insert("shield", 5)
+    expect_eq(player.shield, 5)
+    expect_eq(player.hp, 30)
+}
+
+fn append_score(list<int>& scores) {
+    scores.push(30)
+}
+
+@test "traversal/element_reference_invalidated" {
+    list<int> scores = [10, 20]
+    int& selected = &scores[0]
+    append_score(&scores)
+    int value = selected  // Expected runtime error: invalidated list element reference.
+}
+
+@test "traversal/replace_during_scan" {
+    list<int> health = [20, 40, 10]
+    for i in 0..len(health) {
+        health[i] -= 5
+    }
+    expect_eq(health, [15, 35, 5])
+    expect_eq(len(health), 3)
+}
+
+@test "traversal/element_alias_replacement" {
+    list<int> scores = [5, 10]
+    int& selected = &scores[1]
+    scores[1] = 14
+    expect_eq(selected, 14)
+    selected += 2
+    expect_eq(scores, [5, 16])
+}
+
+@test "traversal/append_spawn" {
+    list<int> health = [20, 30]
+    health.push(40)
+    expect_eq(health, [20, 30, 40])
+    expect_eq(health[2], 40)
+    expect_eq(len(health), 3)
+}
+
+@test "traversal/front_insert" {
+    list<int> route = [12, 20]
+    route.push_front(4)
+    expect_eq(route, [4, 12, 20])
+    route.insert_at(1, 8)
+    expect_eq(route, [4, 8, 12, 20])
+}
+
+@test "traversal/insert_independent_object" {
+    obj prototype = { .loot = [:KEY] }
+    list<obj> chests = [{ .loot = [:GOLD] }, { .loot = [:SHIELD] }]
+    chests.insert_at(1, prototype)
+    chests[1].loot.push(:MAP)
+    expect_eq(chests[0].loot, [:GOLD])
+    expect_eq(chests[1].loot, [:KEY, :MAP])
+    expect_eq(chests[2].loot, [:SHIELD])
+    expect_eq(prototype.loot, [:KEY])
+}
+
+@test "traversal/erase_middle" {
+    list<int> route = [4, 8, 12]
+    route.erase_at(1)
+    expect_eq(route, [4, 12])
+    expect_eq(route[1], 12)
+    expect_eq(len(route), 2)
+}
+
+@test "traversal/pop_nonempty" {
+    list items = [:KEY, :MAP]
+    if !items.is_empty() {
+        items.pop()
+    }
+    expect_eq(items, [:KEY])
+    if !items.is_empty() {
+        items.pop()
+    }
+    if !items.is_empty() {
+        items.pop()
+    }
+    expect_eq(items.is_empty(), true)
+}
+
+@test "traversal/erase_value_not_zero" {
+    list<int> health = [20, 30]
+    health[0] = 0
+    expect_eq(health, [0, 30])
+    expect_eq(len(health), 2)
+    health.erase_at(0)
+    expect_eq(health, [30])
+    expect_eq(len(health), 1)
+}
+
+@test "traversal/filter_object_no_delete" {
+    obj stock = { .radio = 3, .battery = 0 }
+    obj available = {}
+    for key, value in stock {
+        int count = value as int
+        if count > 0 {
+            available.insert(key, count)
+        }
+    }
+    expect_eq(available["radio"], 3)
+    expect_eq(available.contains("battery"), false)
+    expect_eq(stock.contains("battery"), true)
+}
+
+@test "traversal/clear_typed_list" {
+    list<int> active = [20, 30]
+    list<int> saved = active
+    active = []
+    expect_eq(active.is_empty(), true)
+    active.push(50)
+    expect_eq(typeof(active) == list<int>, true)
+    expect_eq(active, [50])
+    expect_eq(saved, [20, 30])
+}
+
+@test "traversal/clear_object" {
+    obj daily = { .radio = 3, .battery = 2 }
+    obj yesterday = daily
+    daily = {}
+    expect_eq(daily.is_empty(), true)
+    expect_eq(yesterday.radio, 3)
+    expect_eq(yesterday.battery, 2)
+    daily.insert("map", 1)
+    expect_eq(daily.contains("radio"), false)
+    expect_eq(daily.map, 1)
+}
+
+fn reset(list<int>& values) {
+    values = []
+}
+
+@test "traversal/clear_whole_alias" {
+    list<int> active = [10, 20]
+    list<int> saved = active
+    reset(&active)
+    expect_eq(active.is_empty(), true)
+    expect_eq(saved, [10, 20])
+}
+
+@test "traversal/loop_value_copy" {
+    list<int> scores = [10, 20]
+    list<int> display = []
+    for score in scores {
+        score += 5
+        display.push(score)
+    }
+    expect_eq(display, [15, 25])
+    expect_eq(scores, [10, 20])
+}
+
+@test "traversal/loop_nested_copy" {
+    list<obj> enemies = [{ .pos = { .x = 10 } }, { .pos = { .x = 20 } }]
+    list<obj> preview = []
+    for enemy in enemies {
+        enemy.pos.x += 1
+        preview.push(enemy)
+    }
+    expect_eq(preview[0].pos.x, 11)
+    expect_eq(preview[1].pos.x, 21)
+    expect_eq(enemies[0].pos.x, 10)
+    expect_eq(enemies[1].pos.x, 20)
+}
+
+@test "traversal/direct_traversal_replace" {
+    list<int> scores = [10, 20]
+    int index = 0
+    for score in scores {
+        scores[index] = score + 5
+        index += 1
+    }
+    expect_eq(scores, [15, 25])
+    expect_eq(index, 2)
+}
+
+@test "traversal/object_sum" {
+    obj stock = { .radio = 3, .battery = 2 }
+    int total = 0
+    for key, value in stock {
+        total += value as int
+    }
+    expect_eq(total, 5)
+    expect_eq(stock.radio, 3)
+    expect_eq(stock.battery, 2)
+}
+
+@test "traversal/object_replace" {
+    obj prices = { .radio = 20, .battery = 5 }
+    for key, value in prices {
+        prices[key] = (value as int) + 2
+    }
+    expect_eq(prices.radio, 22)
+    expect_eq(prices.battery, 7)
+    expect_eq(prices.contains("map"), false)
+}
+
+@test "traversal/build_survivors" {
+    list<int> active = [20, 0, 30, 0]
+    list<int> survivors = []
+    for hp in active {
+        if hp > 0 {
+            survivors.push(hp)
+        }
+    }
+    expect_eq(active, [20, 0, 30, 0])
+    active = survivors
+    expect_eq(active, [20, 30])
+}
+
+@test "traversal/defer_spawns" {
+    list<int> active = [20, 40]
+    list<int> pending = []
+    for hp in active {
+        if hp == 20 {
+            pending.push(10)
+        }
+    }
+    expect_eq(active, [20, 40])
+    for hp in pending {
+        active.push(hp)
+    }
+    expect_eq(active, [20, 40, 10])
+}
+
+fn reinforce(list<int>& active) {
+    active.push(30)
+}
+
+@test "traversal/alias_mutation_forbidden" {
+    list<int> active = [20]
+    for hp in active {
+        reinforce(&active)  // Expected error (compile-time or runtime): structural mutation through alias during traversal.
+    }
+}
+
+fn reduce(int& hp) {
+    hp -= 1
+}
+
+@test "traversal/alias_existing_update" {
+    list<int> active = [20, 30]
+    for hp in active {
+        reduce(&active[0])
+    }
+    expect_eq(active, [18, 30])
+}
+
+@test "traversal/reacquire_after_growth" {
+    list<int> scores = [10]
+    if true {
+        int& first = &scores[0]
+        first += 1
+    }
+    scores.push(20)
+    if true {
+        int& first = &scores[0]
+        first += 2
+    }
+    expect_eq(scores, [13, 20])
+}
+
+@test "traversal/erase_adjacent" {
+    list<int> health = [0, 0, 20, 0, 30, 0]
+    int i = 0
+    while i < len(health) {
+        if health[i] == 0 {
+            health.erase_at(i)
+        } else {
+            i += 1
+        }
+    }
+    expect_eq(health, [20, 30])
+    expect_eq(i, 2)
+}
+
+fn cleanup(list<int>& health) {
+    int i = 0
+    while i < len(health) {
+        if health[i] == 0 {
+            health.erase_at(i)
+        } else {
+            i += 1
+        }
+    }
+}
+
+@test "traversal/erase_all_and_empty" {
+    list<int> defeated = [0, 0]
+    cleanup(&defeated)
+    expect_eq(defeated.is_empty(), true)
+    list<int> empty = []
+    cleanup(&empty)
+    expect_eq(empty.is_empty(), true)
+}
+
+@test "traversal/reverse_index_erase" {
+    list<int> route = [4, 0, 8, 0, 12]
+    int i = len(route)
+    while i > 0 {
+        i -= 1
+        if route[i] == 0 {
+            route.erase_at(i)
+        }
+    }
+    expect_eq(route, [4, 8, 12])
+}
+
+@test "traversal/bounded_append" {
+    list<int> wave = [20, 40]
+    int initial_count = len(wave)
+    int i = 0
+    while i < initial_count {
+        wave.push(div(wave[i], 2))
+        i += 1
+    }
+    expect_eq(wave, [20, 40, 10, 20])
+    expect_eq(i, 2)
+}
+
+@test "traversal/simulation_and_cleanup" {
+    list<int> active = [5, 20, 4]
+    list<int> pending = []
+    int next_index = 0
+    for hp in active {
+        int remaining = hp - 5
+        active[next_index] = remaining
+        if remaining == 15 {
+            pending.push(10)
+        }
+        next_index += 1
+    }
+    expect_eq(active, [0, 15, -1])
+    int i = 0
+    while i < len(active) {
+        if active[i] <= 0 {
+            active.erase_at(i)
+        } else {
+            i += 1
+        }
+    }
+    for spawn_hp in pending {
+        active.push(spawn_hp)
+    }
+    expect_eq(active, [15, 10])
+    expect_eq(len(active), 2)
+}
+
+// Interactions between value updates, structural writes, and traversal.
+
+fn replace_next(list<int>& values) {
+    values[1] = 8
+}
+
+@test "traversal/live_values_through_alias" {
+    list<int> values = [1, 2, 3]
+    list<int> saved = values
+    list<int> visited = []
+    for value in values {
+        visited.push(value)
+        if value == 1 {
+            replace_next(&values)
+        }
+    }
+    expect_eq(visited, [1, 8, 3])
+    expect_eq(saved, [1, 2, 3])
+}
+
+int visit_source_calls = 0
+
+fn select_room() -> int {
+    visit_source_calls += 1
+    return 0
+}
+
+@test "traversal/nested_source_is_captured_once" {
+    list<list<int>> rooms = [[1, 2], [5, 6]]
+    list<int> visited = []
+    for value in rooms[select_room()] {
+        visited.push(value)
+        if value == 1 {
+            rooms[0][1] = 8
+            rooms[1].erase_at(0)
+        }
+    }
+    expect_eq(visit_source_calls, 1)
+    expect_eq(visited, [1, 8])
+    expect_eq(rooms, [[1, 8], [6]])
+}
+
+@test "traversal/range_bound_is_separate_from_list_structure" {
+    list<int> values = [1, 2]
+    for i in 0..len(values) {
+        values.push(values[i] + 10)
+    }
+    expect_eq(values, [1, 2, 11, 12])
+}
+
+@test "traversal/insert_at_zero_and_at_length" {
+    list<int> route = []
+    route.insert_at(0, 7)
+    route.insert_at(len(route), 9)
+    route.insert_at(0, 5)
+    route.erase_at(0)
+    route.erase_at(len(route) - 1)
+    expect_eq(route, [7])
+}
+
+@test "traversal/mutation_namespace_forms" {
+    list<int> first = [3, 1]
+    list<int> second = first
+    list::push_front(&second, 4)
+    list::insert_at(&second, 1, 2)
+    list::erase_at(&second, 2)
+    list::sort(&second)
+    list::reverse(&second)
+    list::pop(&second)
+    expect_eq(first, [3, 1])
+    expect_eq(second, [4, 2])
+}
+
+@test "traversal/typed_nested_insert_coerces_and_copies" {
+    list<int> pair = [2, 1]
+    list<list<float>> checkpoints = []
+    checkpoints.push_front(pair)
+    checkpoints[0].insert_at(1, 3)
+    expect_eq(typeof(checkpoints[0][0]) == float, true)
+    expect_eq(checkpoints[0], [2.0, 3.0, 1.0])
+    expect_eq(pair, [2, 1])
+}
+
+@test "traversal/indices_and_values_evaluated_left_to_right" {
+    list<int> values = [1, 3]
+    values.insert_at(record_mutation(1), record_mutation(2))
+    expect_eq(values, [1, 2, 3])
+    expect_eq(mutation_trace, 12)
+}
+
+int mutation_trace = 0
+
+fn record_mutation(int digit) -> int {
+    mutation_trace = mutation_trace * 10 + digit
+    return digit
+}
+
+@test "traversal/reorder_nested_copy_isolated" {
+    obj room = { list<string> .names = ["Beta", "Alpha", "Gamma"] }
+    obj saved = room
+    room.names.sort()
+    expect_eq(room.names, ["Alpha", "Beta", "Gamma"])
+    room.names.reverse()
+    expect_eq(room.names, ["Gamma", "Beta", "Alpha"])
+    expect_eq(saved.names, ["Beta", "Alpha", "Gamma"])
+}
+
+@test "traversal/sort_mixed_numbers_without_precision_loss" {
+    list scores = [16777217, 16777216.0, 1, -4.0, 2147483647]
+    scores.sort()
+    expect_eq(scores[0], -4.0)
+    expect_eq(scores[1], 1)
+    int exact_high = scores[3] as int
+    expect_eq(exact_high, 16777217)
+    expect_eq(scores[4], 2147483647)
+}
+
+@test "traversal/whole_reference_survives_reordering" {
+    list<int> values = [5, 9, 2]
+    list<int>& active = &values
+    values.sort()
+    active.erase_at(1)
+    active.reverse()
+    int& first = &active[0]
+    first += 4
+    expect_eq(values, [13, 2])
+}
+
+@test "traversal/break_releases_nested_traversal_guard" {
+    obj unit = { list<int> .route = [8, 5] }
+    for step in unit.route {
+        expect_eq(step, 8)
+        break
+    }
+    unit.route.sort()
+    unit.route.pop()
+    expect_eq(unit.route, [5])
+}
+
+@test "traversal/object_traversal_allows_nested_list_mutation" {
+    obj unit = { list<int> .route = [8, 5], .hp = 30 }
+    for key, value in unit {
+        if (key as string) == "route" {
+            unit.route.sort()
+        }
+    }
+    expect_eq(unit.route, [5, 8])
+    expect_eq(unit.hp, 30)
+}
+
+@test "traversal/empty_reorder_is_well_defined" {
+    list<int> empty = []
+    empty.sort()
+    empty.reverse()
+    empty.push_front(6)
+    expect_eq(empty, [6])
+}
+
+@test "traversal/pop_rejects_empty" {
+    list<int> values = []
+    values.pop()
+}
+
+@test "traversal/erase_rejects_length" {
+    list<int> values = [5]
+    values.erase_at(len(values))
+}
+
+@test "traversal/insert_rejects_index_past_end" {
+    list<int> values = [5]
+    values.insert_at(2, 9)
+}
+
+@test "traversal/erase_rejects_negative_index" {
+    list<int> values = [5]
+    values.erase_at(-1)
+}
+
+@test "traversal/runtime_insert_rejects_wrong_element_type" {
+    list<int> values = [5]
+    var wrong = "wrong"
+    values.insert_at(1, wrong)
+}
+
+@test "traversal/runtime_erase_rejects_noninteger_index" {
+    list<int> values = [5]
+    var wrong = "zero"
+    values.erase_at(wrong)
+}
+
+@test "traversal/runtime_sort_rejects_mixed_kinds" {
+    list values = [8, "quick", 3]
+    values.sort()
+}
+
+@test "traversal/erase_invalidates_element_reference" {
+    list<int> values = [4, 9]
+    int& first = &values[0]
+    values.erase_at(1)
+    expect_eq(first, 4)
+}
+
+@test "traversal/sort_invalidates_element_reference_even_when_unchanged" {
+    list<int> values = [4]
+    int& first = &values[0]
+    values.sort()
+    expect_eq(first, 4)
+}
+
+@test "traversal/reverse_forbidden_through_nested_reference" {
+    obj field = { list<int> .values = [4, 7] }
+    list<int>& alias = &field.values
+    for value in field[:values] {
+        alias.reverse()
+    }
+}
+
+@test "traversal/erase_forbidden_through_reference_parameter" {
+    list<int> values = [4, 7]
+    for value in values {
+        remove_first(&values)
+    }
+}
+
+fn remove_first(list<int>& values) {
+    values.erase_at(0)
+}
+
+@test "traversal/ancestor_erasure_cannot_shift_traversed_list" {
+    list<list<int>> pages = [[1], [2, 3], [4, 5]]
+    for value in pages[1] {
+        pages.erase_at(0)
+    }
+}
+
+@test "traversal/ancestor_reverse_cannot_move_traversed_list" {
+    list<list<int>> pages = [[1], [2, 3]]
+    for value in pages[0] {
+        pages.reverse()
+    }
+}
+
+@test "traversal/ancestor_pop_cannot_remove_traversed_list" {
+    list<list<int>> pages = [[1], [2, 3]]
+    for value in pages[1] {
+        pages.pop()
+    }
+}
+
+@test "traversal/ancestor_mutation_after_traversed_position_is_safe" {
+    list<list<int>> pages = [[1, 2], [3]]
+    list<int>& first = &pages[0]
+    list<int> observed = []
+    for value in first {
+        observed.push(value)
+        if value == 1 {
+            pages.pop()
+            pages.insert_at(1, [9])
+            pages.push([11])
+            pages[0][1] = 5
+        }
+    }
+    expect_eq(observed, [1, 5])
+    expect_eq(pages, [[1, 5], [9], [11]])
+}

@@ -116,6 +116,11 @@ fn void? Vm.execute(Vm* vm) {
                 vm.guard_storage(inst.span, inst.dst, path, inst.src1 != 0)!;
 
             //---------------------------------------------
+            case FOR_STORAGE_VALUE:
+                VmValue* value = vm.for_storage_value(inst.span)!;
+                vm.reg(inst.dst)!.copy_value(*value);
+
+            //---------------------------------------------
             case LEAVE_FOR_STORAGE:
                 vm.leave_for_storage();
 
@@ -154,8 +159,9 @@ fn void? Vm.execute(Vm* vm) {
                 VmValue[] operands = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
                 defer foreach (&operand : operands) operand.clear_value();
                 VmValue* value = vm.reg(inst.src1)!;
-                vm.write_storage(inst.span, inst.dst, operands[:operands.len - 1], *value, false,
-                    operands[operands.len - 1].data.ival)!;
+                vm.write_storage(inst.span, inst.dst, {}, {
+                    .kind = INSERT_MEMBER, .value = *value, .index = operands[0], .member_type = operands[1].data.ival,
+                })!;
 
             //---------------------------------------------
             case LIST_NEW:
@@ -181,11 +187,17 @@ fn void? Vm.execute(Vm* vm) {
 
             //---------------------------------------------
             case INDEX_STORE:
-            case LIST_PUSH:
                 VmValue* source = vm.reg(inst.src1)!;
                 VmValue[] path = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
                 defer foreach (&operand : path) operand.clear_value();
-                vm.write_storage(inst.span, inst.dst, path, *source, inst.op == LIST_PUSH)!;
+                vm.write_storage(inst.span, inst.dst, path, { .value = *source })!;
+
+            //---------------------------------------------
+            case LIST_MUTATE:
+                StorageWrite write = { .kind = (StorageWriteKind)inst.src3 };
+                if (inst.src1 >= 0) write.value = *vm.reg(inst.src1)!;
+                if (inst.src2 >= 0) write.index = *vm.reg(inst.src2)!;
+                vm.write_storage(inst.span, inst.dst, {}, write)!;
 
             //---------------------------------------------
             case LIST_CONTAINS:
@@ -258,7 +270,7 @@ fn void? Vm.execute(Vm* vm) {
             //---------------------------------------------
             case STORE_GLOBAL:
                 VmValue* src = vm.reg(inst.src1)!;
-                vm.write_storage(inst.span, ~inst.dst, {}, *src, false)!;
+                vm.write_storage(inst.span, ~inst.dst, {}, { .value = *src })!;
             
             //---------------------------------------------
             case LOAD_FALSE:
@@ -403,7 +415,7 @@ fn void? Vm.execute(Vm* vm) {
                 vm.reg(inst.dst)!.copy_value(*src);
 
             case STORE_LOCAL:
-                vm.write_storage(inst.span, inst.dst, {}, *vm.reg(inst.src1)!, false)!;
+                vm.write_storage(inst.span, inst.dst, {}, { .value = *vm.reg(inst.src1)! })!;
 
             case MOV:
                 vm.reg(inst.dst)!.copy_value(*vm.reg(inst.src1)!);

@@ -1,0 +1,6 @@
+@test "traversal/clear_traversed_list" {
+    list<int> values = [4]
+    for value in values {
+        values = []
+    }
+}

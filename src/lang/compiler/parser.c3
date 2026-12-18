@@ -835,9 +835,10 @@ fn ExprId? Parser.collection_namespace_call(Parser* p) {
     p.advance()!;
     p.consume(COLON, "expected '::' after the collection namespace.")!;
     Token name = p.consume(IDENTIFIER, "expected a collection function name.")!;
-    bool push = family.kind == VAR_LIST && name.text == "push";
-    bool insert = family.kind == VAR_OBJ && name.text == "insert";
-    if (!push && !insert) {
+    StorageWriteKind operation = collection_write_kind(name.text);
+    bool recognized = family.kind == VAR_OBJ ? operation == INSERT_MEMBER :
+        operation != REPLACE && operation != INSERT_MEMBER;
+    if (!recognized) {
         p.diagnostics.error(PARSER, name.span, "unknown collection namespace function.");
         return SRC_ERROR~;
     }
@@ -851,12 +852,7 @@ fn ExprId? Parser.collection_namespace_call(Parser* p) {
     receiver = marker.data.unary_expr.rhs;
     ExprIdList args;
     defer (catch err) args.free();
-    p.consume(COMMA, "expected ',' after the reference argument.")!;
-    args.push(p.expression()!);
-    if (insert) {
-        p.consume(COMMA, "expected ',' before the member value.")!;
-        args.push(p.expression()!);
-    }
+    while (p.match(COMMA)!) args.push(p.expression()!);
     Token end = p.consume(R_PAREN, "expected ')' after collection function arguments.")!;
     return p.push_expr({
         .kind = LIST_METHOD, .span = { .file_id = family.span.file_id, .line = family.span.line, .start = family.span.start, .end = end.span.end },

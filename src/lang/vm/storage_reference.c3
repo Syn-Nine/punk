@@ -46,6 +46,32 @@ fn VmValue*? Vm.absolute_storage(Vm* self, SourceSpan span, int address) {
 
 
 //---------------------------------------------------------
+fn VmValue*? Vm.storage_child(Vm* self, SourceSpan span, VmValue* slot, VmValue key, TypeId* type = null) {
+    if (slot.kind == OBJ) {
+        VmObject* object = slot.data.object;
+        VmMember* member = &object.members[self.object_member(span, object, key)!];
+        if (type != null) *type = member.type_id;
+        return &member.value;
+    }
+    if (slot.kind == LIST) {
+        VmList* list = slot.data.list;
+        if (type != null) *type = self.image.value_types[list.type_id].child_id;
+        return self.list_element(span, list, self.index_int(span, key)!);
+    }
+    self.diagnostics.error(VM, span, "reference path requires an object or list.");
+    return VM_ERROR~;
+}
+
+
+//---------------------------------------------------------
+fn VmValue*? Vm.read_storage_path(Vm* self, SourceSpan span, int address, VmValue[] indices) {
+    VmValue* slot = self.absolute_storage(span, address)!;
+    foreach (index : indices) slot = self.storage_child(span, slot, index)!;
+    return slot;
+}
+
+
+//---------------------------------------------------------
 fn VmValue*? Vm.reference_path(Vm* self, SourceSpan span, VmReference* reference,
     TypeId expected = TYPE_INVALID, bool capture = false) {
     VmValue* slot = self.absolute_storage(span, reference.address)!;
@@ -58,19 +84,7 @@ fn VmValue*? Vm.reference_path(Vm* self, SourceSpan span, VmReference* reference
             return VM_ERROR~;
         }
 
-        if (slot.kind == OBJ) {
-            VmObject* object = slot.data.object;
-            VmMember* member = &object.members[self.object_member(span, object, key)!];
-            type = member.type_id;
-            slot = &member.value;
-        } else if (slot.kind == LIST) {
-            VmList* list = slot.data.list;
-            type = self.image.value_types[list.type_id].child_id;
-            slot = self.list_element(span, list, self.index_int(span, key)!)!;
-        } else {
-            self.diagnostics.error(VM, span, "reference path requires an object or list.");
-            return VM_ERROR~;
-        }
+        slot = self.storage_child(span, slot, key, &type)!;
     }
     if (slot.kind == INVALID) {
         self.diagnostics.error(VM, span, "reference target has not been initialized.");
@@ -159,22 +173,12 @@ fn void? Vm.guard_storage(Vm* self, SourceSpan span, int address, VmValue[] path
 
 //---------------------------------------------------------
 fn void? Vm.write_storage(Vm* self, SourceSpan span, int address, VmValue[] path,
-    VmValue value, bool push, TypeId insert_type = TYPE_INVALID) {
+    StorageWrite write) {
     StoragePath target;
     defer target.combined.free();
     self.storage_path(span, address, path, &target)!;
-    // Insertion adds the key to the instruction's path, but changes the
-    // containing object's structure rather than an individual member.
-    bool structural = push || insert_type != TYPE_INVALID;
-    VmValue[] guard_path = target.indices;
-    if (insert_type != TYPE_INVALID) guard_path = guard_path[:guard_path.len - 1];
-    self.check_for_storage_write(span, target.address, guard_path, structural)!;
+    self.check_for_storage_write(span, target.address, target.indices, write)!;
     VmValue* root = self.absolute_storage(span, target.address)!;
     if (self.assignment_active) self.backup_assignment_slot(root);
-    if (target.indices.len || structural) {
-        return self.update_list_path(span, root, target.indices, value, push, insert_type);
-    }
-    VmValue retained;
-    retained.copy_value(value);
-    root.store_value(retained);
+    return self.update_storage_path(span, root, target.indices, write);
 }

@@ -215,9 +215,8 @@ fn void? Compiler.stmt_codegen_expr(Compiler* self, SourceSpan span, Statement* 
 
     if (expr.kind == LIST_METHOD) {
         ExprListMethod method = expr.data.list_method_expr;
-        if (method.name.text == "push" || method.name.text == "insert") {
-            return self.codegen_collection_mutation(span, method);
-        }
+        StorageWriteKind operation = collection_write_kind(method.name.text);
+        if (operation != REPLACE) return self.codegen_collection_mutation(span, method, operation);
     }
     self.expr_codegen(id)!;
 }
@@ -654,7 +653,8 @@ fn int? Compiler.codegen_list_method(Compiler* self, SourceSpan span, ExprListMe
 
 
 //---------------------------------------------------------
-fn void? Compiler.codegen_collection_mutation(Compiler* self, SourceSpan span, ExprListMethod expr) {
+fn void? Compiler.codegen_collection_mutation(Compiler* self, SourceSpan span, ExprListMethod expr,
+    StorageWriteKind operation) {
     ExprId receiver = self.ast.ungroup(expr.receiver);
     ExprId root = self.ast.index_root(receiver);
     ExprVar variable = self.ast.expressions[root].data.var_expr;
@@ -670,9 +670,16 @@ fn void? Compiler.codegen_collection_mutation(Compiler* self, SourceSpan span, E
     }
 
     IrBuilder* builder = &self.ir_builder;
-    if (expr.name.text == "push") {
-        int value = self.expr_codegen(expr.args[0])!;
-        builder.get_bp().inst.push({ .op = LIST_PUSH, .span = span, .dst = address, .src1 = value });
+    if (operation != INSERT_MEMBER) {
+        bool indexed = operation == INSERT_AT || operation == ERASE_AT;
+        int index = indexed ? self.expr_codegen(expr.args[0])! : -1;
+        int value = -1;
+        if (operation == PUSH || operation == PUSH_FRONT || operation == INSERT_AT) {
+            value = self.expr_codegen(expr.args[indexed ? 1 : 0])!;
+        }
+        builder.get_bp().inst.push({
+            .op = LIST_MUTATE, .span = span, .dst = address, .src1 = value, .src2 = index, .src3 = (int)operation,
+        });
         return;
     }
     int key = self.expr_codegen(expr.args[0])!;

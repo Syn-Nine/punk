@@ -1,0 +1,4 @@
+@test "traversal/append_wrong_type" {
+    list<int> crates = [1, 2]
+    crates.push("large")  // Expected compile-time error: incompatible element type for list<int>.
+}

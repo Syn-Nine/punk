@@ -1,0 +1,4 @@
+@test "traversal/replace_invalid_type" {
+    list<int> times = [12, 18]
+    times[0] = "fast"  // Expected compile-time error: incompatible list element type.
+}

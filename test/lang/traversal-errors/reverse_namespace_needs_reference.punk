@@ -1,0 +1,4 @@
+@test "traversal/reverse_namespace_needs_reference" {
+    list<int> values = [4]
+    list::reverse(values)
+}

@@ -1,0 +1,6 @@
+@test "traversal/for_sort_forbidden" {
+    list<int> times = [18, 8]
+    for time_value in times {
+        times.sort()  // Expected error (compile-time or runtime): reorder during direct traversal.
+    }
+}

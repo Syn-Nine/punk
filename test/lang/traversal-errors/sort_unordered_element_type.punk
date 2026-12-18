@@ -1,0 +1,4 @@
+@test "traversal/sort_unordered_element_type" {
+    list<obj> values = [{ .hp = 4 }]
+    values.sort()
+}

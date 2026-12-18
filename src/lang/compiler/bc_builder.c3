@@ -146,7 +146,6 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
             case MAKE_REFERENCE:
             case LIST_NEW:
             case INDEX_STORE:
-            case LIST_PUSH:
                 vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
             default: break;
         }

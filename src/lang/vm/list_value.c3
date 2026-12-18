@@ -82,35 +82,33 @@ fn VmValue? Vm.read_index(Vm* vm, SourceSpan span, VmValue base, VmValue index_v
 
 
 //---------------------------------------------------------
-fn void? Vm.update_list_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[] path, VmValue value, bool push, TypeId insert_type = TYPE_INVALID) {
-    if (insert_type != TYPE_INVALID && path.len == 1) {
-        return vm.insert_member(span, slot, path[0], value, insert_type);
-    }
-    if (slot.kind == OBJ && path.len) {
-        return vm.update_object_path(span, slot, path, value, push, insert_type);
-    }
+fn void? Vm.update_storage_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[] path, StorageWrite write) {
     if (!path.len) {
-        VmList* list = vm.require_list(span, *slot)!;
-        if (list.items.len() >= int::max) {
-            vm.diagnostics.report_vm_list_error(span, "list is too large.");
-            return VM_ERROR~;
+        switch (write.kind) {
+            case REPLACE:
+                VmValue retained;
+                retained.copy_value(write.value);
+                slot.store_value(retained);
+                return;
+            case INSERT_MEMBER:
+                return vm.insert_member(span, slot, write.index, write.value, write.member_type);
+            default:
+                return vm.mutate_list(span, slot, write);
         }
-        TypeId child = vm.image.value_types[list.type_id].child_id;
-        VmValue converted = vm.coerce_value(span, value, child)!;
-        defer (catch err) converted.clear_value();
-        list = vm.writable_list(span, slot)!;
-        list.items.push(converted);
-        slot.revision++;
-        return;
+    }
+
+    if (slot.kind == OBJ) {
+        return vm.update_object_path(span, slot, path, write);
     }
 
     int index = vm.index_int(span, path[0])!;
-    if (slot.kind == STRING && path.len == 1 && !push) {
-        if (value.kind != STRING) {
+    bool replace_element = path.len == 1 && write.kind == REPLACE;
+    if (slot.kind == STRING && replace_element) {
+        if (write.value.kind != STRING) {
             vm.diagnostics.report_vm_list_error(span, "string replacement must have type string.");
             return VM_ERROR~;
         }
-        VmValue replacement = vm.replace_string_scalar(span, slot.data.sval.text, index, value.data.sval.text)!;
+        VmValue replacement = vm.replace_string_scalar(span, slot.data.sval.text, index, write.value.data.sval.text)!;
         slot.store_value(replacement);
         return;
     }
@@ -119,12 +117,12 @@ fn void? Vm.update_list_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[] p
     vm.list_element(span, list, index)!;
     list = vm.writable_list(span, slot)!;
     VmValue* child = &list.items[index];
-    if (path.len == 1 && !push) {
+    if (replace_element) {
         TypeId type = vm.image.value_types[list.type_id].child_id;
-        child.store_value(vm.coerce_value(span, value, type)!);
+        child.store_value(vm.coerce_value(span, write.value, type)!);
         return;
     }
-    vm.update_list_path(span, child, path[1:path.len - 1], value, push, insert_type)!;
+    return vm.update_storage_path(span, child, path[1:path.len - 1], write);
 }
 
 

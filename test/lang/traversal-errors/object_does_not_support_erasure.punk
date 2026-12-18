@@ -1,0 +1,4 @@
+@test "traversal/object_does_not_support_erasure" {
+    obj values = { .hp = 4 }
+    values.erase_at(0)
+}

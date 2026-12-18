@@ -1,0 +1,4 @@
+@test "traversal/insert_wrong_type" {
+    list<int> values = []
+    values.insert_at(0, "wrong")
+}

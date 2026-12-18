@@ -73,10 +73,8 @@ fn void Vm.leave_for_storage(Vm* self) {
 
 
 //---------------------------------------------------------
-fn bool ForStorageGuard.blocks_write(ForStorageGuard* guard, int slot, VmValue[] path, bool push) {
-    if (guard.slot != slot) return false;
-    // Replacement also invalidates traversals below the destination path.
-    if (push ? path.len != guard.indices.len() : path.len > guard.indices.len()) return false;
+fn bool ForStorageGuard.is_at_or_below(ForStorageGuard* guard, int slot, VmValue[] path) {
+    if (guard.slot != slot || path.len > guard.indices.len()) return false;
     foreach (i, index : path) {
         if (!object_keys_equal(index, guard.indices[i])) return false;
     }
@@ -85,9 +83,42 @@ fn bool ForStorageGuard.blocks_write(ForStorageGuard* guard, int slot, VmValue[]
 
 
 //---------------------------------------------------------
-fn void? Vm.check_for_storage_write(Vm* self, SourceSpan span, int slot, VmValue[] path, bool push) {
+fn VmValue*? Vm.for_storage_value(Vm* self, SourceSpan span) {
+    if (!self.for_storage_guards.len()) {
+        self.diagnostics.error(VM, span, "traversal has no active storage guard.");
+        return VM_ERROR~;
+    }
+    ForStorageGuard* guard = &self.for_storage_guards[self.for_storage_guards.len() - 1];
+    return self.read_storage_path(span, guard.slot, guard.indices.array_view());
+}
+
+
+//---------------------------------------------------------
+fn void? Vm.check_for_storage_write(Vm* self, SourceSpan span, int slot, VmValue[] path, StorageWrite write) {
     foreach (&guard : self.for_storage_guards) {
-        if (!guard.blocks_write(slot, path, push)) continue;
+        if (!guard.is_at_or_below(slot, path)) continue;
+        if (path.len == guard.indices.len() || write.kind == REPLACE) {
+            return self.report_structural_iteration_write(span, guard.object);
+        }
+
+        // Ancestor mutations are safe only when the child on the guarded path
+        // retains its position. Appending and member insertion never move it.
+        switch (write.kind) {
+            case PUSH:
+            case INSERT_MEMBER:
+                continue;
+            case INSERT_AT:
+            case ERASE_AT:
+                VmValue child = guard.indices[path.len];
+                if (write.index.kind != INT || write.index.data.ival < 0 ||
+                    child.kind != INT || write.index.data.ival > child.data.ival) continue;
+            case POP:
+                VmValue child = guard.indices[path.len];
+                VmValue* parent = self.read_storage_path(span, slot, path)!;
+                VmList* list = self.require_list(span, *parent)!;
+                if (child.kind != INT || child.data.ival < list.items.len() - 1) continue;
+            default: break;
+        }
         return self.report_structural_iteration_write(span, guard.object);
     }
 }

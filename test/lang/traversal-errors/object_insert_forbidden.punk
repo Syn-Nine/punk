@@ -1,0 +1,6 @@
+@test "traversal/object_insert_forbidden" {
+    obj rewards = { .race = 15 }
+    for key, value in rewards {
+        rewards.insert("total", 15)  // Expected error (compile-time or runtime): structural insertion during traversal.
+    }
+}

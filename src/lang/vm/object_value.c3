@@ -102,17 +102,16 @@ fn void? Vm.insert_member(Vm* vm, SourceSpan span, VmValue* slot, VmValue key, V
     slot.revision++;
 }
 
-fn void? Vm.update_object_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[] path,
-    VmValue value, bool push, TypeId insert_type) {
+fn void? Vm.update_object_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[] path, StorageWrite write) {
     VmObject* object = slot.data.object;
     int index = vm.object_member(span, object, path[0])!;
     object = object.detach(slot);
     VmMember* member = &object.members[index];
-    if (path.len == 1 && !push) {
-        member.value.store_value(vm.coerce_value(span, value, member.type_id)!);
+    if (path.len == 1 && write.kind == REPLACE) {
+        member.value.store_value(vm.coerce_value(span, write.value, member.type_id)!);
         return;
     }
-    return vm.update_list_path(span, &member.value, path[1:path.len - 1], value, push, insert_type);
+    return vm.update_storage_path(span, &member.value, path[1:path.len - 1], write);
 }
 
 fn bool VmObject.content_equals(VmObject* self, VmObject* other) {

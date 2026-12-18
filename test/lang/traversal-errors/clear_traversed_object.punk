@@ -1,0 +1,6 @@
+@test "traversal/clear_traversed_object" {
+    obj values = { .hp = 4 }
+    for key, value in values {
+        values = {}
+    }
+}

@@ -1,0 +1,29 @@
+obj active = { list<int> .route = [5, 1, 4] }
+list mixed = [9, "non-numeric", 2]
+
+fn reorder(list<int>& route) {
+    route.sort()
+}
+
+@test "traversal/guarded_mutation_fault" {
+    for waypoint in active.route {
+        reorder(&active.route)
+    }
+}
+
+@test "traversal/guarded_mutation_recovers" {
+    expect_eq(active.route, [5, 1, 4])
+    reorder(&active.route)
+    expect_eq(active.route, [1, 4, 5])
+}
+
+@test "traversal/order_validation_fault" {
+    mixed.sort()
+}
+
+@test "traversal/order_validation_preserves_contents" {
+    expect_eq(mixed, [9, "non-numeric", 2])
+    mixed.erase_at(1)
+    mixed.sort()
+    expect_eq(mixed, [2, 9])
+}
