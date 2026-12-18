@@ -1,0 +1,7 @@
+fn health_bonus(int amount) -> int {
+    return amount + 5
+}
+
+@test "namespaces/incompatible_argument" {
+    int hp = health_bonus(true)  // Expected compile-time error: incompatible argument type.
+}

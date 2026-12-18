@@ -238,7 +238,7 @@ fn void Checker.set_object_shape(Checker* self, ExprId id, int shape) {
 
 
 //---------------------------------------------------------
-fn TypeId? Checker.check_object_method(Checker* self, ExprListMethod expr, bool value_required) {
+fn TypeId? Checker.check_object_method(Checker* self, ExprListMethod* expr, bool value_required) {
     int arity;
     switch (expr.name.text) {
         case "is_empty": arity = 0;
@@ -248,12 +248,9 @@ fn TypeId? Checker.check_object_method(Checker* self, ExprListMethod expr, bool 
             self.diagnostics.error(CHECKER, expr.name.span, "unknown object method.");
             return SRC_ERROR~;
     }
-    if (expr.args.len() != arity) {
-        self.diagnostics.report_checker_parameter_count_mismatch(expr.name.span, expr.name);
-        return SRC_ERROR~;
-    }
+    if (!expr.qualified()) self.bind_collection_arguments(expr, true, arity)!;
     if (arity == 0) return self.basic_types.type_bool;
-    ExprId key_expr = expr.args[0];
+    ExprId key_expr = expr.operands[0];
     TypeId key_type = self.check_expr(key_expr)!;
     self.check_object_key(key_expr, key_type)!;
     if (arity == 1) return self.basic_types.type_bool;
@@ -263,7 +260,7 @@ fn TypeId? Checker.check_object_method(Checker* self, ExprListMethod expr, bool 
     }
     self.check_writable_target(expr.receiver)!;
     self.check_structural_write(expr.receiver)!;
-    TypeId type = self.check_expr(expr.args[1])!;
+    TypeId type = self.check_expr(expr.operands[1])!;
     if (type == self.basic_types.type_inspection) {
         self.diagnostics.error(CHECKER, expr.name.span, "object members cannot store a type inspection result.");
         return SRC_ERROR~;
@@ -289,7 +286,7 @@ fn TypeId? Checker.check_object_method(Checker* self, ExprListMethod expr, bool 
         updated.complete = before.complete;
         foreach (field : before.fields) updated.fields.push(field);
     }
-    updated.fields.push({ key, type, self.ast.expressions[expr.args[1]].shape });
+    updated.fields.push({ key, type, self.ast.expressions[expr.operands[1]].shape });
     self.set_object_shape(expr.receiver, self.save_object_shape(updated));
     return TYPE_INVALID;
 }
@@ -319,7 +316,8 @@ fn void Checker.forget_loop_writes(Checker* self, StmtId id) {
         case EXPRESSION:
             Expression* expr = &self.ast.expressions[stmt.data.expr_stmt.expr];
             if (expr.kind == LIST_METHOD && expr.data.list_method_expr.name.text == "insert") {
-                self.forget_target_shape(expr.data.list_method_expr.receiver);
+                ExprId receiver = expr.data.list_method_expr.receiver;
+                if (receiver != EXPR_INVALID) self.forget_target_shape(receiver);
             }
         default: break;
     }

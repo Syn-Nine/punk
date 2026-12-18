@@ -8,6 +8,7 @@ fn void Compiler.register_math_natives(Compiler* self) {
 
     self.register_builtin("div", { integer, integer }, integer, &native_div);
     self.register_builtin("abs", { numeric }, numeric, &native_abs);
+    self.register_named_builtin("math::abs", { { .type = numeric, .name = "x" } }, numeric, &native_abs);
     self.register_builtin("deg2rad", { real }, real, &native_deg2rad);
     self.register_builtin("rad2deg", { real }, real, &native_rad2deg);
     self.register_builtin("cos", { real }, real, &native_cos);

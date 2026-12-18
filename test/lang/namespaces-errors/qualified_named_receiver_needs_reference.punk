@@ -1,0 +1,4 @@
+@test "namespaces/qualified_named_receiver_needs_reference" {
+    list values = []
+    list::push(value = 3, xs = values)
+}

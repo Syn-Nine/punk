@@ -194,7 +194,7 @@ fn StmtId? Parser.statement(Parser* p) {
         p.diagnostics.error(PARSER, p.next.span, "TypeKind is not a user-declarable type.");
         return SRC_ERROR~;
     }
-    if (!p.check_collection_namespace() && (p.check(CONST) || p.check(STATIC) || p.check(AUTO) || p.check_any_basic_type())) {
+    if (!p.check_namespace()! && (p.check(CONST) || p.check(STATIC) || p.check(AUTO) || p.check_any_basic_type())) {
         return p.var_declaration_stmt()!;
     }
 
@@ -835,7 +835,7 @@ fn ExprId? Parser.primary(Parser* p) {
         case VAR_OBJ:
         case VAR_STRING:
         case VAR_VAR:
-            if (p.check_collection_namespace()) return p.collection_namespace_call();
+            if (p.check_namespace()!) return p.qualified_call();
             ExprId type = p.parse_type()!;
             return p.push_expr({ .kind = TYPE_VALUE, .span = p.ast.expressions[type].span,
                 .data.type_inspection.subject = type });
@@ -845,6 +845,7 @@ fn ExprId? Parser.primary(Parser* p) {
             span.end = p.consume(R_PAREN, "expected ')' after expression.")!.span.end;
             return p.new_group_expr(span, expr);
         case IDENTIFIER:
+            if (p.check_namespace()!) return p.qualified_call();
             return p.check_next(L_PAREN) ? p.call_expr() : p.var_expr();
         default:
             p.diagnostics.report_parser_expected_expression(p.peek());
@@ -874,15 +875,8 @@ fn ExprId? Parser.list_literal(Parser* p) {
 //---------------------------------------------------------
 fn ExprId? Parser.list_method(Parser* p, SourceSpan span, ExprId receiver) {
     Token name = p.consume(IDENTIFIER, "expected a method name after '.'.")!;
-    p.consume(L_PAREN, "expected '(' after method name.")!;
-    ExprIdList args;
-    defer (catch err) args.free();
-    if (!p.check(R_PAREN)) {
-        do {
-            args.push(p.expression()!);
-        } while (p.match(COMMA)!);
-    }
-    Token end = p.consume(R_PAREN, "expected ')' after method arguments.")!;
+    List{CallArgument} args = p.call_arguments()!;
+    Token end = p.previous;
     span.end = end.span.end;
     return p.push_expr({
         .kind = LIST_METHOD, .span = span, .data.list_method_expr = { .receiver = receiver, .name = name, .args = args },
@@ -891,42 +885,66 @@ fn ExprId? Parser.list_method(Parser* p, SourceSpan span, ExprId receiver) {
 
 
 //---------------------------------------------------------
-fn bool Parser.check_collection_namespace(Parser* p) {
-    if (!(p.check(VAR_LIST) || p.check(VAR_OBJ)) || !p.check_next(COLON)) return false;
-    // Consecutive colons are also used in compact ternaries with enum arms.
+fn bool? Parser.check_namespace(Parser* p) {
+    if (!p.check_next(COLON) || !p.check_any(TokenKind.IDENTIFIER, TokenKind.VAR_LIST, TokenKind.VAR_OBJ)) return false;
+    // A compact ternary can have the same two colons before an enum arm.
+    // Only a following function call disambiguates namespace qualification.
     int after = p.next_next.span.end;
-    return p.next.span.end == p.next_next.span.start &&
-        after < p.lexer.buffer.bytes.len && p.lexer.buffer.bytes[after] == ':';
+    if (p.next.span.end != p.next_next.span.start ||
+        after >= p.lexer.buffer.bytes.len || p.lexer.buffer.bytes[after] != ':') return false;
+    Lexer lookahead = p.lexer;
+    lookahead.scan_token()!; // second colon
+    Token member = lookahead.scan_token()!;
+    if (member.kind != IDENTIFIER) return false;
+    Token opening = lookahead.scan_token()!;
+    return opening.kind == L_PAREN;
 }
 
 
 //---------------------------------------------------------
-fn ExprId? Parser.collection_namespace_call(Parser* p) {
+fn ExprId? Parser.qualified_call(Parser* p) {
     Token family = p.advance()!;
     p.advance()!;
-    p.consume(COLON, "expected '::' after the collection namespace.")!;
-    Token name = p.consume(IDENTIFIER, "expected a collection function name.")!;
+    p.consume(COLON, "expected '::' after the namespace.")!;
+    Token name = p.consume(IDENTIFIER, "expected a function name after the namespace.")!;
     StorageWriteKind operation = collection_write_kind(name.text);
-    bool recognized = family.kind == VAR_OBJ ? operation == INSERT_MEMBER :
-        operation != REPLACE && operation != INSERT_MEMBER;
-    if (!recognized) {
-        p.diagnostics.error(PARSER, name.span, "unknown collection namespace function.");
+    bool mutates = family.kind == VAR_OBJ ? operation == INSERT_MEMBER :
+        family.kind == VAR_LIST && operation != REPLACE && operation != INSERT_MEMBER;
+    SourceSpan span = family.span;
+    span.end = name.span.end;
+    if (!mutates) {
+        if (!p.check(L_PAREN)) {
+            p.diagnostics.report_parser_consume_error(p.next.span, "expected '(' after the qualified function name.");
+            return SRC_ERROR~;
+        }
+        List{CallArgument} args = p.call_arguments()!;
+        span.end = p.previous.span.end;
+        name.span.start = family.span.start;
+        return p.push_expr({ .kind = CALL, .span = span,
+            .data.call_expr = { .id = name, .qualifier = family.text, .args = args } });
+    }
+
+    if (!p.check(L_PAREN)) {
+        p.diagnostics.report_parser_consume_error(p.next.span, "expected '(' before collection function arguments.");
         return SRC_ERROR~;
     }
-    p.consume(L_PAREN, "expected '(' before collection function arguments.")!;
-    ExprId receiver = p.expression()!;
-    Expression* marker = &p.ast.expressions[p.ast.ungroup(receiver)];
-    if (marker.kind != UNARY || marker.data.unary_expr.op.kind != AMPERSAND) {
-        p.diagnostics.error(PARSER, marker.span, "an explicit reference argument is required.");
-        return SRC_ERROR~;
-    }
-    receiver = marker.data.unary_expr.rhs;
-    ExprIdList args;
+    List{CallArgument} args = p.call_arguments()!;
     defer (catch err) args.free();
-    while (p.match(COMMA)!) args.push(p.expression()!);
-    Token end = p.consume(R_PAREN, "expected ')' after collection function arguments.")!;
+    ExprId receiver = EXPR_INVALID;
+    String receiver_name = collection_receiver_name(family.kind == VAR_OBJ);
+    foreach (i, arg : args) {
+        if (arg.name.text != receiver_name && (i != 0 || arg.name.text.len)) continue;
+        Expression* marker = &p.ast.expressions[p.ast.ungroup(arg.value)];
+        if (marker.kind != UNARY || marker.data.unary_expr.op.kind != AMPERSAND) {
+            p.diagnostics.error(PARSER, marker.span, "an explicit reference argument is required.");
+            return SRC_ERROR~;
+        }
+        receiver = marker.data.unary_expr.rhs;
+        break;
+    }
+    span.end = p.previous.span.end;
     return p.push_expr({
-        .kind = LIST_METHOD, .span = { .file_id = family.span.file_id, .line = family.span.line, .start = family.span.start, .end = end.span.end },
+        .kind = LIST_METHOD, .span = span,
         .data.list_method_expr = { .namespace_kind = family.kind, .receiver = receiver, .name = name, .args = args },
     });
 }

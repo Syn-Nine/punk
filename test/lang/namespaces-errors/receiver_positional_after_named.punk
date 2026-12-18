@@ -1,0 +1,4 @@
+@test "namespaces/receiver_positional_after_named" {
+    list values = []
+    values.insert_at(value = 3, 0)
+}

@@ -1,0 +1,3 @@
+@test "namespaces/unknown_qualifier" {
+    int value = missing::abs(3)
+}

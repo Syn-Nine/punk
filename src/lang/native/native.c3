@@ -2,6 +2,7 @@
 // bindings to native function calls
 //---------------------------------------------------------
 module punk;
+import std::collections;
 
 alias FuncId = int;
 const FuncId FUNC_INVALID = -1;
@@ -34,7 +35,15 @@ fn void Compiler.register_punk_natives(Compiler* self) {
 }
 
 fn void Compiler.register_builtin(Compiler* self, String name, TypeId[] params, TypeId result, NativeFnPtr func, bool variadic = false) {
-    SignatureId signature = self.checker.signatures.insert(params, result, variadic);
+    List{CallParameter} arguments;
+    defer arguments.free();
+    foreach (type : params) arguments.push({ .type = type });
+    SignatureId signature = self.checker.signatures.insert(arguments.array_view(), result, variadic);
+    self.image.register_native(name, signature, func);
+}
+
+fn void Compiler.register_named_builtin(Compiler* self, String name, CallParameter[] params, TypeId result, NativeFnPtr func) {
+    SignatureId signature = self.checker.signatures.insert(params, result, false, binds_arguments: true);
     self.image.register_native(name, signature, func);
 }
 

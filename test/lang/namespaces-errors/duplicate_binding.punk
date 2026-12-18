@@ -1,0 +1,7 @@
+fn checkpoint_award(int base, int bonus = 0) -> int {
+    return base + bonus
+}
+
+@test "namespaces/duplicate_binding" {
+    int points = checkpoint_award(10, base = 20)  // Expected compile-time error: base already supplied.
+}

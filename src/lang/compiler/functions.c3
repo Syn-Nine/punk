@@ -5,16 +5,24 @@ alias SignatureId = int;
 const SignatureId SIGNATURE_INVALID = -1;
 
 
+struct CallParameter {
+    TypeId type;
+    String name;
+    bool optional;
+    bool reference;
+}
+
 struct Signature {
     int param_start;
     int param_count;
     bool has_varargs;
+    bool binds_arguments;
     TypeId result_type;
 }
 
 struct SignatureTable {
     List{Signature} sigs;
-    List{TypeId} params;
+    List{CallParameter} params;
 }
 
 
@@ -26,9 +34,10 @@ struct SignatureTable {
 //---------------------------------------------------------
 fn SignatureId SignatureTable.insert(
     SignatureTable* self,
-    TypeId[] params,
+    CallParameter[] params,
     TypeId result_type,
-    bool has_varargs)
+    bool has_varargs,
+    bool binds_arguments = false)
 {
     int start = (int)self.params.len();
     foreach (p : params) {
@@ -41,6 +50,7 @@ fn SignatureId SignatureTable.insert(
         .param_start = start,
         .param_count = count,
         .has_varargs = has_varargs,
+        .binds_arguments = binds_arguments,
         .result_type = result_type,
     });
 

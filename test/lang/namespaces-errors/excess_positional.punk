@@ -1,0 +1,7 @@
+fn powerup_duration(int seconds) -> int {
+    return seconds
+}
+
+@test "namespaces/excess_positional" {
+    int duration = powerup_duration(5, 2)  // Expected compile-time error: too many arguments.
+}

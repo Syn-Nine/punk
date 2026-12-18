@@ -1,0 +1,4 @@
+@test "namespaces/sort_missing_reference" {
+    list scores = [10, 4, 7]
+    list::sort(scores)  // Expected compile-time error: mutating parameter requires an explicit reference.
+}

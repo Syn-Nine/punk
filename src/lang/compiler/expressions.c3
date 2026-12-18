@@ -39,6 +39,7 @@ struct CallArgument {
 
 struct ExprCall {
     Token id;
+    String qualifier;
     List{CallArgument} args;
     SymbolId symbol_id;
 }
@@ -76,7 +77,8 @@ struct ExprListMethod {
     TokenKind namespace_kind;
     ExprId receiver;
     Token name;
-    ExprIdList args;
+    List{CallArgument} args;
+    ExprId[2] operands;
 }
 
 struct ExprLiteral {

@@ -1,0 +1,3 @@
+@test "namespaces/qualified_unknown_named_option" {
+    auto result = list::permsort([1], reverse = true)
+}

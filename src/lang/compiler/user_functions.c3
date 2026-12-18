@@ -103,23 +103,24 @@ fn void? Resolver.resolve_function(Resolver* self, StmtId id) {
 
 //---------------------------------------------------------
 fn void? Checker.check_function_signature(Checker* self, StmtFunction* function) {
-    List{TypeId} types;
-    defer types.free();
+    List{CallParameter} params;
+    defer params.free();
     foreach (param : function.params) {
         TypeId type = self.check_expr(param.type)!;
         Symbol* symbol = self.symbols.get_symbol_by_ref(param.symbol)!!;
         symbol.type_id = type;
-        types.push(type);
+        params.push({ .type = type, .name = param.name.text,
+            .optional = param.default_value != EXPR_INVALID, .reference = param.reference });
     }
     TypeId result = function.result == EXPR_INVALID ? TYPE_INVALID : self.check_expr(function.result)!;
     Symbol* symbol = self.symbols.get_symbol_by_ref(function.symbol)!!;
-    symbol.sig_id = self.signatures.insert(types.array_view(), result, false);
+    symbol.sig_id = self.signatures.insert(params.array_view(), result, false, binds_arguments: true);
 }
 
 
 //---------------------------------------------------------
 fn void? Checker.bind_arguments(Checker* self, SourceSpan span, Token callee,
-    FunctionParameter[] params, CallArgument[] args) {
+    CallParameter[] params, CallArgument[] args) {
     int positional = 0;
     while (positional < args.len && !args[positional].name.text.len) {
         args[positional].parameter = positional;
@@ -142,7 +143,7 @@ fn void? Checker.bind_arguments(Checker* self, SourceSpan span, Token callee,
             }
             int index = -1;
             foreach (i, param : params) {
-                if (param.name.text == arg.name.text) {
+                if (param.name == arg.name.text) {
                     index = (int)i;
                     break;
                 }
@@ -162,10 +163,10 @@ fn void? Checker.bind_arguments(Checker* self, SourceSpan span, Token callee,
         }
     }
     foreach (i, param : params[positional..]) {
-        if (param.default_value != EXPR_INVALID || (named.len() && named[positional + i])) continue;
+        if (param.optional || (named.len() && named[positional + i])) continue;
         if (named.len()) {
             self.diagnostics.error(CHECKER, span, string::format(mem,
-                "missing argument for parameter `%s` of function `%s`.", param.name.text, callee.text));
+                "missing argument for parameter `%s` of function `%s`.", param.name, callee.text));
         } else {
             self.diagnostics.report_checker_parameter_count_mismatch(span, callee);
         }

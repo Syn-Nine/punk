@@ -1,0 +1,7 @@
+fn coin_reward(int points) -> int {
+    return points
+}
+
+@test "namespaces/unknown_named" {
+    int coins = coin_reward(score = 8)  // Expected compile-time error: unknown parameter score.
+}

@@ -1,0 +1,7 @@
+fn sale_total(int count, int price) -> int {
+    return count * price
+}
+
+@test "namespaces/positional_after_named" {
+    int total = sale_total(count = 3, 7)  // Expected compile-time error: positional argument after named argument.
+}

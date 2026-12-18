@@ -152,10 +152,11 @@ fn void? Resolver.resolve_nested_block(Resolver* self, StmtBlock* stmt) {
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_call(Resolver* self, Token name, List{CallArgument} args, SymbolId* sym_id, bool uses_result = false) {
+fn void? Resolver.resolve_call(Resolver* self, Token name, List{CallArgument} args, SymbolId* sym_id,
+    bool uses_result = false, String qualifier = "") {
     // resolve symbol of function
     
-    // does symbol exist
+    if (qualifier.len) name.text = string::tformat("%s::%s", qualifier, name.text);
     SymbolId id = self.table.lookup(name.text);
     if (id == SYMBOL_INVALID) {
         self.diagnostics.report_resolver_failed_to_resolve_identifier(name);
@@ -312,7 +313,9 @@ fn void? Resolver.resolve_expr(Resolver* self, ExprId idx) {
             return self.resolve_range(expr.data.slice_expr.range);
         case TERNARY: return self.resolve_expr_ternary(&expr.data.ternary_expr)!;
         case LOGICAL: return self.resolve_expr_logical(&expr.data.logical_expr)!;
-        case CALL: return self.resolve_call(expr.data.call_expr.id, expr.data.call_expr.args, &expr.data.call_expr.symbol_id, true)!;
+        case CALL:
+            return self.resolve_call(expr.data.call_expr.id, expr.data.call_expr.args,
+                &expr.data.call_expr.symbol_id, true, expr.data.call_expr.qualifier);
         case CAST: return self.resolve_expr(expr.data.cast_expr.value)!;
         case TYPEOF: return self.resolve_expr(expr.data.type_inspection.subject);
         case TYPE_VALUE: return;
@@ -323,8 +326,9 @@ fn void? Resolver.resolve_expr(Resolver* self, ExprId idx) {
             foreach (item : expr.data.list_expr.items) self.resolve_expr(item)!;
             return;
         case LIST_METHOD:
-            self.resolve_expr(expr.data.list_method_expr.receiver)!;
-            foreach (arg : expr.data.list_method_expr.args) self.resolve_expr(arg)!;
+            ExprListMethod* method = &expr.data.list_method_expr;
+            if (!method.qualified()) self.resolve_expr(method.receiver)!;
+            foreach (arg : method.args) self.resolve_expr(arg.value)!;
             return;
         case INDEX: return self.resolve_expr_index(&expr.data.index_expr)!;
         case GROUP: return self.resolve_expr(expr.data.group_expr.expr)!;

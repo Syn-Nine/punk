@@ -1,0 +1,7 @@
+fn shield_capacity(int energy, int bonus = 0) -> int {
+    return energy + bonus
+}
+
+@test "namespaces/required_missing" {
+    int shield = shield_capacity(bonus = 4)  // Expected compile-time error: missing required energy argument.
+}

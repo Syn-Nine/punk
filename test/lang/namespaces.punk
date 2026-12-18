@@ -1,0 +1,429 @@
+// Chapter 22 examples
+
+fn remaining_hp(int health, int damage) -> int {
+    return health - damage
+}
+
+@test "namespaces/positional_damage" {
+    int hp = 40
+    int hit = 12
+    expect_eq(remaining_hp(hp, hit), 28)
+    expect_eq(hp, 40)
+    expect_eq(hit, 12)
+}
+
+fn objective_score(int count, int bonus) -> int {
+    return count * 10 + bonus
+}
+
+@test "namespaces/position_matters" {
+    expect_eq(objective_score(3, 2), 32)
+    expect_eq(objective_score(2, 3), 23)
+}
+
+fn purchase_cost(int quantity, int price) -> int {
+    return quantity * price
+}
+
+@test "namespaces/named_purchase" {
+    int price = 7
+    int quantity = 3
+    expect_eq(purchase_cost(price = price, quantity = quantity), 21)
+    expect_eq(price, 7)
+    expect_eq(quantity, 3)
+}
+
+fn streak_score(int base, int bonus) -> int {
+    return base + bonus
+}
+
+@test "namespaces/mixed_named" {
+    expect_eq(streak_score(10, bonus = 3), 13)
+    expect_eq(streak_score(10, 3), 13)
+}
+
+fn enemy_reward(int base, int bonus = 0) -> int {
+    return base + bonus
+}
+
+@test "namespaces/scalar_default" {
+    expect_eq(enemy_reward(10), 10)
+    expect_eq(enemy_reward(10, 5), 15)
+    expect_eq(enemy_reward(10, bonus = 5), 15)
+    expect_eq(enemy_reward(10, 0), 10)
+}
+
+fn stage_points(int base, int multiplier = 1, int award = 0) -> int {
+    return base * multiplier + award
+}
+
+@test "namespaces/skip_default" {
+    expect_eq(stage_points(10), 10)
+    expect_eq(stage_points(10, award = 7), 17)
+    expect_eq(stage_points(10, 2, 7), 27)
+}
+
+fn training_setup(int lives = 3, int shields = 1) -> list<int> {
+    return [lives, shields]
+}
+
+@test "namespaces/all_defaults" {
+    expect_eq(training_setup(), [3, 1])
+    expect_eq(training_setup(shields = 4), [3, 4])
+    expect_eq(training_setup(5, 2), [5, 2])
+}
+
+fn stamp(int& count) -> int {
+    count += 1
+    return count
+}
+fn combine_stamps(int first, int second) -> int {
+    return first * 10 + second
+}
+
+@test "namespaces/positional_eval_order" {
+    int count = 0
+    int result = combine_stamps(stamp(&count), stamp(&count))
+    expect_eq(result, 12)
+    expect_eq(count, 2)
+}
+
+fn next_marker(int& count) -> int {
+    count += 1
+    return count
+}
+fn marker_code(int left, int right) -> int {
+    return left * 10 + right
+}
+
+@test "namespaces/named_eval_order" {
+    int count = 0
+    int code = marker_code(right = next_marker(&count), left = next_marker(&count))
+    expect_eq(code, 21)
+    expect_eq(count, 2)
+}
+
+fn register_hit(int& health) -> int {
+    health -= 5
+    return 5
+}
+fn resolved_health(int original, int damage) -> int {
+    return original - damage
+}
+
+@test "namespaces/snapshot_before_later_argument" {
+    int health = 40
+    int result = resolved_health(health, register_hit(&health))
+    expect_eq(result, 35)
+    expect_eq(health, 35)
+}
+
+fn spawn_inventory(list<int> items = []) -> list<int> {
+    items.push(1)
+    return items
+}
+
+@test "namespaces/fresh_list_default" {
+    auto first = spawn_inventory()
+    auto second = spawn_inventory()
+    first.push(9)
+    expect_eq(first, [1, 9])
+    expect_eq(second, [1])
+    list<int> supplied = [7]
+    expect_eq(spawn_inventory(supplied), [7, 1])
+    expect_eq(supplied, [7])
+}
+
+fn next_ticket() -> int {
+    static int ticket = 0
+    ticket += 1
+    return ticket
+}
+fn training_ticket(int id = next_ticket()) -> int {
+    return id
+}
+
+@test "namespaces/fresh_computed_default" {
+    expect_eq(training_ticket(), 1)
+    expect_eq(training_ticket(99), 99)
+    expect_eq(training_ticket(), 2)
+}
+
+fn next_event_id() -> int {
+    static int id = 0
+    id += 1
+    return id
+}
+fn event_pair(int first = next_event_id(), int second = next_event_id()) -> int {
+    return first * 10 + second
+}
+
+@test "namespaces/supplied_then_defaults" {
+    int result = event_pair(second = next_event_id())
+    expect_eq(result, 21)
+}
+
+fn next_phase_id() -> int {
+    static int serial = 0
+    serial += 1
+    return serial
+}
+fn phase_pair(int opening = next_phase_id(), int closing = next_phase_id()) -> int {
+    return opening * 10 + closing
+}
+
+@test "namespaces/default_parameter_order" {
+    expect_eq(phase_pair(), 12)
+    expect_eq(phase_pair(), 34)
+}
+
+@test "namespaces/receiver_membership" {
+    list items = [:KEY, :COIN]
+    expect_eq(items.contains(:KEY), true)
+    expect_eq(items.contains(:MAP), false)
+    expect_eq(items, [:KEY, :COIN])
+}
+
+@test "namespaces/receiver_nested" {
+    obj enemy = { .hp = 20, .loot = [:GEM] }
+    expect_eq(enemy.loot.contains(:GEM), true)
+    expect_eq(enemy.contains("loot"), true)
+    expect_eq(enemy.contains("GEM"), false)
+}
+
+@test "namespaces/receiver_field_collision" {
+    obj map = { .contains = false, .level = 2 }
+    expect_eq(map.contains, false)
+    expect_eq(map.contains("contains"), true)
+    expect_eq(map.contains("level"), true)
+}
+
+@test "namespaces/sort_forms" {
+    list xs = [18, 8, 12]
+    list ys = xs
+    xs.sort()
+    list::sort(&ys)
+    expect_eq(xs, [8, 12, 18])
+    expect_eq(ys, xs)
+}
+
+@test "namespaces/sort_copy" {
+    list times = [30, 10, 20]
+    list ordered = times
+    ordered.sort()
+    expect_eq(ordered, [10, 20, 30])
+    expect_eq(times, [30, 10, 20])
+}
+
+@test "namespaces/mutate_aliased_receiver" {
+    list items = [:COIN]
+    list& slot = &items
+    slot.push(:KEY)
+    expect_eq(items, [:COIN, :KEY])
+    expect_eq(slot, items)
+}
+
+@test "namespaces/namespace_find" {
+    list items = [:COIN, :KEY, :KEY]
+    expect_eq(list::find(items, :KEY), 1)
+    expect_eq(list::find(items, :MAP), -1)
+    expect_eq(items.contains(:KEY), true)
+    expect_eq(items.contains(:MAP), false)
+}
+
+@test "namespaces/namespace_fill" {
+    list row = list::fill(5, 3)
+    expect_eq(row, [5, 5, 5])
+    expect_eq(list::fill(5, 0), [])
+}
+
+@test "namespaces/namespace_math_alias" {
+    int displacement = -7
+    expect_eq(math::abs(displacement), 7)
+    expect_eq(abs(displacement), 7)
+    expect_eq(math::abs(0), 0)
+}
+
+@test "namespaces/namespace_permutation" {
+    list scores = [10, 30, 20]
+    auto order = list::permsort(scores, descending = true)
+    expect_eq(order, [1, 2, 0])
+    expect_eq(scores, [10, 30, 20])
+}
+
+fn distance_penalty(int magnitude) -> int {
+    return magnitude * 2
+}
+
+@test "namespaces/resolution_composition" {
+    int dx = -3
+    expect_eq(distance_penalty(math::abs(dx)), 6)
+}
+
+fn append_enemy(list<int>& wave) -> int {
+    wave.push(30)
+    return 5
+}
+fn hit_enemy(int& hp, int damage) {
+    hp -= damage
+}
+
+@test "namespaces/revalidate_reference" {
+    list<int> wave = [10, 20]
+    hit_enemy(&wave[0], append_enemy(&wave))  // Expected runtime error: first argument invalidated before callee entry.
+}
+
+// Qualified calls composed with defaults, aliases, and receiver mutation.
+
+int namespace_trace = 0
+
+fn mark_namespace(int digit, int value) -> int {
+    namespace_trace = namespace_trace * 10 + digit
+    return value
+}
+
+fn marked_scores(int digit) -> list<int> {
+    mark_namespace(digit, 0)
+    return [20, 10, 20, 30]
+}
+
+fn marked_direction(int digit) -> bool {
+    mark_namespace(digit, 0)
+    return true
+}
+
+@test "namespaces/qualified_named_order_and_stable_ties" {
+    list<int> order = list::permsort(descending = marked_direction(1), xs = marked_scores(2))
+    expect_eq(order, [3, 0, 2, 1])
+    expect_eq(namespace_trace, 12)
+    expect_eq(list::permsort([20, 10, 20, 30]), [1, 0, 2, 3])
+}
+
+@test "namespaces/qualified_argument_snapshots_before_later_mutation" {
+    list<int> scores = [40, 10, 30]
+    expect_eq(list::find(xs = scores, value = replace_first(&scores)), 0)
+    expect_eq(scores, [99, 10, 30])
+}
+
+fn replace_first(list<int>& scores) -> int {
+    scores[0] = 99
+    return 40
+}
+
+@test "namespaces/qualified_namespace_and_local_name_are_distinct" {
+    int math = 9
+    int absolute = math::abs(x = -math)
+    expect_eq(absolute, 9)
+    expect_eq(math, 9)
+    expect_eq(typeof(math::abs(x = -1.5)) == float, true)
+}
+
+@test "namespaces/qualified_fill_nested_copies" {
+    obj prototype = { .items = [:KEY] }
+    list copies = list::fill(count = 3, value = prototype)
+    copies[0].items.push(:MAP)
+    expect_eq(copies[0].items, [:KEY, :MAP])
+    expect_eq(copies[1].items, [:KEY])
+    expect_eq(prototype.items, [:KEY])
+}
+
+fn ranked_default(list<int> values = list::fill(3, 3), bool descending = false) -> list<int> {
+    values[1] += 5
+    return list::permsort(xs = values, descending = descending)
+}
+
+@test "namespaces/default_uses_qualified_call_and_explicit_override" {
+    expect_eq(ranked_default(), [0, 2, 1])
+    expect_eq(ranked_default(descending = true), [1, 0, 2])
+    list<int> values = [4, 2, 8]
+    expect_eq(ranked_default(values = values), [0, 1, 2])
+    expect_eq(values, [4, 2, 8])
+}
+
+@test "namespaces/receiver_named_arguments_evaluate_in_source_order" {
+    list<int> values = [1, 3]
+    values.insert_at(value = mark_namespace(1, 2), index = mark_namespace(2, 1))
+    expect_eq(values, [1, 2, 3])
+    expect_eq(values.contains(value = 3), true)
+    expect_eq(namespace_trace, 12)
+}
+
+@test "namespaces/qualified_mutation_evaluates_reference_in_source_order" {
+    list<list<int>> rows = [[2, 8]]
+    list::insert_at(value = mark_namespace(1, 4), xs = &rows[mark_namespace(2, 0)], index = mark_namespace(3, 1))
+    expect_eq(rows, [[2, 4, 8]])
+    expect_eq(namespace_trace, 123)
+}
+
+@test "namespaces/object_receiver_and_qualified_mutation_names" {
+    obj inventory = { .item = 1 }
+    obj& live = &inventory
+    obj::insert(value = 8, object = &live, key = "coins")
+    live.insert(value = 10, key = "points")
+    expect_eq(live.contains(key = "coins"), true)
+    expect_eq(live.coins, 8)
+    expect_eq(live.points, 10)
+}
+
+@test "namespaces/permutation_preserves_exact_integer_order" {
+    list values = [16_777_217, 16_777_216.0, -1, 16_777_216]
+    expect_eq(list::permsort(values), [2, 1, 3, 0])
+    expect_eq(list::permsort(values, descending = true), [0, 1, 3, 2])
+}
+
+@test "namespaces/permutation_orders_strings_and_empty_lists" {
+    list<string> values = ["b", "a", "b", "c"]
+    expect_eq(list::permsort(values, descending = true), [3, 0, 2, 1])
+    expect_eq(list::permsort([]), [])
+    expect_eq(typeof(list::permsort(values)) == list<int>, true)
+    expect_eq(values, ["b", "a", "b", "c"])
+}
+
+@test "namespaces/short_circuit_and_type_inspection_skip_qualified_calls" {
+    expect_eq(typeof(list::permsort(descending = marked_direction(1), xs = marked_scores(2))) == list<int>, true)
+    expect_eq(false && list::find(marked_scores(3), 20) == 0, false)
+    expect_eq(namespace_trace, 0)
+}
+
+@test "namespaces/grouped_read_receivers_allow_named_lookup" {
+    expect_eq((list::fill(4, 2)).contains(value = 4), true)
+    expect_eq(({ .hp = 5 }).contains(key = "hp"), true)
+}
+
+@test "namespaces/runtime_negative_fill_count" {
+    list::fill(9, count = -1)
+}
+
+@test "namespaces/runtime_find_requires_actual_list" {
+    var value = "not a list"
+    list::find(value, :KEY)
+}
+
+@test "namespaces/runtime_permutation_rejects_unordered_values" {
+    list values = [1, "text"]
+    list::permsort(xs = values)
+}
+
+@test "namespaces/runtime_permutation_rejects_dynamic_non_boolean_option" {
+    var descending = "yes"
+    list::permsort([1, 2], descending = descending)
+}
+
+@test "namespaces/runtime_qualified_abs_reports_overflow" {
+    math::abs(-2_147_483_648)
+}
+
+@test "namespaces/runtime_qualified_sort_respects_traversal_guard" {
+    list<int> scores = [3, 1]
+    list<int>& alias = &scores
+    for value in scores {
+        list::sort(xs = &alias)
+    }
+}
+
+@test "namespaces/compact_ternary_still_accepts_identifier_enum_arms" {
+    enum current = :READY
+    expect_eq(true?current::WAITING, :READY)
+    expect_eq(false?current::WAITING, :WAITING)
+    expect_eq(true?math::abs(-7):2, 7)
+}

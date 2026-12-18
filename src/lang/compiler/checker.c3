@@ -20,6 +20,7 @@ struct BasicTypeIds {
     TypeId type_var;
     TypeId type_numeric;
     TypeId type_list;
+    TypeId type_list_input;
     TypeId type_sized;
     TypeId type_obj;
     TypeId type_inspection;
@@ -65,6 +66,8 @@ fn void Checker.destroy(Checker* self) {
     self.object_shapes.free();
     self.direct_object_loops.free();
     self.direct_for_sources.free();
+    self.signatures.sigs.free();
+    self.signatures.params.free();
     self.table.destroy();
 }
 
@@ -84,6 +87,7 @@ fn void Checker.init(Checker* self, Diagnostics* diagnostics, SymbolTable* symbo
     self.basic_types.type_var = self.table.insert_leaf(VAR, "var");
     self.basic_types.type_numeric = self.table.insert_leaf(NUMERIC, "numeric");
     self.basic_types.type_list = self.table.list_of(self.basic_types.type_var);
+    self.basic_types.type_list_input = self.table.insert_leaf(LIST_INPUT, "list");
     self.basic_types.type_obj = self.table.insert_leaf(OBJ, "obj");
     self.basic_types.type_sized = self.table.insert_leaf(SIZED, "string or list");
     self.basic_types.type_inspection = self.table.insert_leaf(TYPE_VALUE, "TypeKind");
@@ -229,7 +233,7 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
             ExprId id = stmt.data.expr_stmt.expr;
             Expression* expr = &self.ast.expressions[id];
             if (expr.kind == LIST_METHOD) {
-                expr.type_id = self.check_list_method(expr.data.list_method_expr, false)!;
+                expr.type_id = self.check_list_method(&expr.data.list_method_expr, false)!;
             } else {
                 self.check_expr(id)!;
             }
@@ -400,10 +404,10 @@ fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, Symb
     Signature sig = self.signatures.sigs[sym.sig_id];
     int count = (int)args.len();
 
-    StmtFunction* function = null;
-    if (sym.kind == FUNCTION) {
-        function = &self.ast.statements[sym.location.function_stmt].data.function_stmt;
-        self.bind_arguments(span, callee, function.params.array_view(), args.array_view())!;
+    CallParameter[] params = self.signatures.params.array_view()[sig.param_start:sig.param_count];
+    callee.text = sym.name;
+    if (sig.binds_arguments) {
+        self.bind_arguments(span, callee, params, args.array_view())!;
     } else if (count < sig.param_count || (count > sig.param_count && !sig.has_varargs)) {
         self.diagnostics.report_checker_parameter_count_mismatch(span, callee);
         return SRC_ERROR~;
@@ -421,13 +425,13 @@ fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, Symb
 
     // check symbols in arguments
     foreach (i, &arg : args) {
-        if (sym.kind == FUNCTION_NATIVE && arg.name.text.len) {
+        if (!sig.binds_arguments && arg.name.text.len) {
             self.diagnostics.error(CHECKER, arg.name.span, "native functions do not accept named arguments.");
             return SRC_ERROR~;
         }
-        int parameter = sym.kind == FUNCTION ? arg.parameter : (int)i;
-        TypeId expected = parameter < sig.param_count ? self.signatures.params[sig.param_start + (sz)parameter] : TYPE_INVALID;
-        if (function != null && function.params[parameter].reference) {
+        int parameter = sig.binds_arguments ? arg.parameter : (int)i;
+        TypeId expected = parameter < sig.param_count ? params[parameter].type : TYPE_INVALID;
+        if (parameter < sig.param_count && params[parameter].reference) {
             self.check_reference(arg.value, expected)!;
             arg.reference_type = expected;
             continue;
@@ -652,7 +656,7 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx, TypeId expected = TYPE_
                 expr.shape = self.ast.expressions[expr.data.cast_expr.value].shape;
             }
         case LIST_LITERAL: type_id = self.check_list_literal(expr.data.list_expr, expected)!;
-        case LIST_METHOD: type_id = self.check_list_method(expr.data.list_method_expr, true)!;
+        case LIST_METHOD: type_id = self.check_list_method(&expr.data.list_method_expr, true)!;
         case INDEX: type_id = self.check_index(expr)!;
         case GROUP:
             type_id = self.check_expr(expr.data.group_expr.expr, expected)!;
@@ -757,7 +761,8 @@ fn TypeId? Checker.check_list_literal(Checker* self, ExprList expr, TypeId expec
 
 // todo - make this more generic and put in a standard library section
 //---------------------------------------------------------
-fn TypeId? Checker.check_list_method(Checker* self, ExprListMethod expr, bool value_required) {
+fn TypeId? Checker.check_list_method(Checker* self, ExprListMethod* expr, bool value_required) {
+    if (expr.qualified()) self.bind_collection_arguments(expr, expr.namespace_kind == VAR_OBJ)!;
     TypeId type = self.check_expr(expr.receiver)!;
     Type owner = self.table.types[type];
     if ((expr.namespace_kind == VAR_LIST && owner.kind != LIST && owner.kind != VAR) ||
@@ -784,10 +789,7 @@ fn TypeId? Checker.check_list_method(Checker* self, ExprListMethod expr, bool va
                 return SRC_ERROR~;
         }
     }
-    if (expr.args.len() != arity) {
-        self.diagnostics.report_checker_parameter_count_mismatch(expr.name.span, expr.name);
-        return SRC_ERROR~;
-    }
+    if (!expr.qualified()) self.bind_collection_arguments(expr, false, arity)!;
     if (operation != REPLACE) {
         if (value_required) {
             self.diagnostics.report_checker_function_has_no_return_type(expr.name);
@@ -796,7 +798,7 @@ fn TypeId? Checker.check_list_method(Checker* self, ExprListMethod expr, bool va
         self.check_writable_target(expr.receiver)!;
         self.check_structural_write(expr.receiver)!;
         if (operation == INSERT_AT || operation == ERASE_AT) {
-            ExprId index = expr.args[0];
+            ExprId index = expr.operands[0];
             TypeId found = self.check_expr(index)!;
             if (found != self.basic_types.type_int && found != self.basic_types.type_var) {
                 self.diagnostics.report_checker_list_error(self.ast.expressions[index].span, "index must have type int.");
@@ -804,7 +806,7 @@ fn TypeId? Checker.check_list_method(Checker* self, ExprListMethod expr, bool va
             }
         }
         if (operation == PUSH || operation == PUSH_FRONT || operation == INSERT_AT) {
-            ExprId value = expr.args[operation == INSERT_AT ? 1 : 0];
+            ExprId value = expr.operands[operation == INSERT_AT ? 1 : 0];
             TypeId element = owner.kind == LIST ? owner.child_id : self.basic_types.type_var;
             TypeId actual = self.check_expr(value, element)!;
             self.check_assignment_store(value, actual, element)!;
@@ -818,7 +820,7 @@ fn TypeId? Checker.check_list_method(Checker* self, ExprListMethod expr, bool va
         }
         return TYPE_INVALID;
     }
-    if (arity == 1) self.check_expr(expr.args[0])!;
+    if (arity == 1) self.check_expr(expr.operands[0])!;
     return self.basic_types.type_bool;
 }
 
@@ -1056,6 +1058,7 @@ fn bool Checker.can_coerce(Checker* self, TypeId src_id, TypeId dst_id) {
     if (dst.kind == NUMERIC) return src.kind == INT || src.kind == FLOAT || src.kind == VAR;
     if (dst.kind == VAR) return true;
     if (dst.kind == SIZED) return src.kind == STRING || src.kind == LIST || src.kind == VAR;
+    if (dst.kind == LIST_INPUT) return src.kind == LIST || src.kind == VAR;
     if (src.kind == VAR) {
         return dst.kind == BOOL || dst.kind == ENUM || dst.kind == FLOAT ||
             dst.kind == INT || dst.kind == STRING || dst.kind == LIST || dst.kind == OBJ;

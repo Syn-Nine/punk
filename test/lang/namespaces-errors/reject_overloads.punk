@@ -1,0 +1,7 @@
+fn convert_points(int amount) -> int {
+    return amount
+}
+
+fn convert_points(string label) -> int {  // Expected compile-time error: user-defined overloads are not supported.
+    return len(label)
+}

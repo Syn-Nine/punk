@@ -1,0 +1,41 @@
+obj unit = { .hp = 12, list<int> .scores = [8, 9] }
+int trace = 0
+
+fn note(int digit, int result) -> int {
+    trace = trace * 10 + digit
+    return result
+}
+
+fn replace_unit() -> int {
+    unit = { .hp = 70, list<int> .scores = [10] }
+    return note(2, 0)
+}
+
+fn apply(int& hp, int power, int extra = note(3, 1)) {
+    note(4, 0)
+    hp -= power + extra
+}
+
+@test "namespaces/named_reference_fault_precedes_default" {
+    apply(hp = &unit.hp, power = replace_unit())
+}
+
+@test "namespaces/named_reference_fault_preserves_argument_effects" {
+    expect_eq(trace, 2)
+    expect_eq(unit.hp, 70)
+    apply(power = 4, hp = &unit.hp)
+    expect_eq(trace, 234)
+    expect_eq(unit.hp, 65)
+    trace = 0
+}
+
+@test "namespaces/named_namespace_mutation_revalidates_reference" {
+    list::insert_at(value = note(1, 5), xs = &unit.scores, index = replace_unit())
+}
+
+@test "namespaces/named_namespace_mutation_recovers" {
+    expect_eq(trace, 12)
+    expect_eq(unit.scores, [10])
+    list::insert_at(index = 0, xs = &unit.scores, value = 6)
+    expect_eq(unit.scores, [6, 10])
+}

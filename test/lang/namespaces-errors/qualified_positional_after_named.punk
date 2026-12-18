@@ -1,0 +1,3 @@
+@test "namespaces/qualified_positional_after_named" {
+    auto result = list::permsort(descending = true, [1])
+}

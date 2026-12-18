@@ -1,0 +1,3 @@
+@test "namespaces/unresolved_function" {
+    int points = award_checkpoint_bonuss(10)  // Expected compile-time error: unresolved function name.
+}

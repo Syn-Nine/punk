@@ -1,0 +1,86 @@
+module punk::testing::lang;
+
+fn SuiteResult run_namespaces_suite() {
+    String[*] cases = {
+        "positional_damage",
+        "position_matters",
+        "named_purchase",
+        "mixed_named",
+        "scalar_default",
+        "skip_default",
+        "all_defaults",
+        "positional_eval_order",
+        "named_eval_order",
+        "snapshot_before_later_argument",
+        "fresh_list_default",
+        "fresh_computed_default",
+        "supplied_then_defaults",
+        "default_parameter_order",
+        "receiver_membership",
+        "receiver_nested",
+        "receiver_field_collision",
+        "sort_forms",
+        "sort_copy",
+        "mutate_aliased_receiver",
+        "namespace_find",
+        "namespace_fill",
+        "namespace_math_alias",
+        "namespace_permutation",
+        "resolution_composition",
+        "qualified_named_order_and_stable_ties",
+        "qualified_argument_snapshots_before_later_mutation",
+        "qualified_namespace_and_local_name_are_distinct",
+        "qualified_fill_nested_copies",
+        "default_uses_qualified_call_and_explicit_override",
+        "receiver_named_arguments_evaluate_in_source_order",
+        "qualified_mutation_evaluates_reference_in_source_order",
+        "object_receiver_and_qualified_mutation_names",
+        "permutation_preserves_exact_integer_order",
+        "permutation_orders_strings_and_empty_lists",
+        "short_circuit_and_type_inspection_skip_qualified_calls",
+        "grouped_read_receivers_allow_named_lookup",
+        "compact_ternary_still_accepts_identifier_enum_arms",
+    };
+    RuntimeErrorSpec[*] runtime_errors = {
+        { "revalidate_reference", "reference target was invalidated by replacement or structural mutation." },
+        { "runtime_negative_fill_count", "list fill count cannot be negative." },
+        { "runtime_find_requires_actual_list", "expected a list." },
+        { "runtime_permutation_rejects_unordered_values", "list sort requires either all numbers without NaN or all strings." },
+        { "runtime_permutation_rejects_dynamic_non_boolean_option", "value is incompatible with the destination type." },
+        { "runtime_qualified_abs_reports_overflow", "abs result is out of range for int." },
+        { "runtime_qualified_sort_respects_traversal_guard", "cannot structurally modify a list during its for loop." },
+    };
+    CompilerErrorSpec[*] compiler_errors = {
+        { "excess_positional", CHECKER, "parameter count mismatch for function `powerup_duration`." },
+        { "unknown_named", CHECKER, "function `coin_reward` has no parameter named `score`." },
+        { "duplicate_binding", CHECKER, "parameter `base` of function `checkpoint_award` already has an argument." },
+        { "required_missing", CHECKER, "missing argument for parameter `energy` of function `shield_capacity`." },
+        { "positional_after_named", CHECKER, "positional arguments must precede named arguments." },
+        { "sort_missing_reference", PARSER, "an explicit reference argument is required." },
+        { "unresolved_function", RESOLVER, "failed to resolve identifier `award_checkpoint_bonuss`." },
+        { "reject_overloads", RESOLVER, "function name is already declared." },
+        { "incompatible_argument", CHECKER, "expected argument type `int`." },
+        { "unknown_qualified_function", RESOLVER, "failed to resolve identifier `math::find`." },
+        { "unknown_qualifier", RESOLVER, "failed to resolve identifier `missing::abs`." },
+        { "qualified_unknown_named_option", CHECKER, "function `list::permsort` has no parameter named `reverse`." },
+        { "qualified_duplicate_binding", CHECKER, "parameter `xs` of function `list::permsort` already has an argument." },
+        { "qualified_missing_required_source", CHECKER, "missing argument for parameter `xs` of function `list::permsort`." },
+        { "qualified_positional_after_named", CHECKER, "positional arguments must precede named arguments." },
+        { "qualified_list_input_type", CHECKER, "expected argument type `list`." },
+        { "qualified_fill_count_type", CHECKER, "expected argument type `int`." },
+        { "unknown_receiver_named_argument", CHECKER, "function `push` has no parameter named `item`." },
+        { "qualified_named_receiver_needs_reference", PARSER, "an explicit reference argument is required." },
+        { "receiver_positional_after_named", CHECKER, "positional arguments must precede named arguments." },
+        { "reference_not_allowed_in_read_namespace", CHECKER, "a reference may only initialize a reference binding or supply a reference argument." },
+    };
+    SuiteResult result = run_suite("namespaces", &cases, &runtime_errors, &compiler_errors);
+    String stale = "reference target was invalidated by replacement or structural mutation.";
+    RuntimeErrorSpec[*] lifecycle = {
+        { "named_reference_fault_precedes_default", stale },
+        { "named_reference_fault_preserves_argument_effects", "" },
+        { "named_namespace_mutation_revalidates_reference", stale },
+        { "named_namespace_mutation_recovers", "" },
+    };
+    run_lifecycle_cases(&result, "test/lang/namespaces-lifecycle.punk", &lifecycle);
+    return result;
+}

@@ -484,7 +484,8 @@ fn int? Compiler.codegen_store_coercion(Compiler* self, SourceSpan span, int val
         return self.ir_builder.emit_value(FLOAT, { .op = CAST_INT_TO_FLOAT, .span = span, .src1 = value });
     }
 
-    if (dst_type.kind == VAR || dst_type.kind == NUMERIC || dst_type.kind == SIZED) return value;
+    if (dst_type.kind == VAR || dst_type.kind == NUMERIC ||
+        dst_type.kind == SIZED || dst_type.kind == LIST_INPUT) return value;
     if (src_type.kind == VAR || (src_type.kind == LIST && dst_type.kind == LIST)) {
         IrValueKind kind = self.ir_value_kind(span, dst_type.kind)!;
         return self.ir_builder.emit_value(kind, { .op = COERCE_VALUE, .span = span, .src1 = value, .src2 = dst });
@@ -503,13 +504,13 @@ fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, Symbo
     defer values.free();
     Signature signature = self.checker.signatures.sigs[callee.sig_id];
     bool user_call = callee.kind == FUNCTION;
-    if (user_call) {
+    if (signature.binds_arguments) {
         // An unwritten frame register carries an omitted argument to the callee.
         int unset = args.len() < signature.param_count ? self.ir_builder.reserve_value(INVALID) : -1;
         for (int i = 0; i < signature.param_count; i++) values.push(unset);
     }
     foreach (i, arg : args) {
-        int parameter = user_call ? arg.parameter : (int)i;
+        int parameter = signature.binds_arguments ? arg.parameter : (int)i;
         if (arg.reference_type != TYPE_INVALID) {
             Expression* marker = &self.ast.expressions[self.ast.ungroup(arg.value)];
             values[parameter] = self.codegen_reference(marker.data.unary_expr.rhs, marker.span, arg.reference_type)!;
@@ -518,10 +519,10 @@ fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, Symbo
         int value = self.expr_codegen(arg.value)!;
         if (parameter < signature.param_count) {
             Expression* expr = &self.ast.expressions[arg.value];
-            TypeId expected = self.checker.signatures.params[signature.param_start + (sz)parameter];
+            TypeId expected = self.checker.signatures.params[signature.param_start + (sz)parameter].type;
             value = self.codegen_store_coercion(expr.span, value, expr.type_id, expected)!;
         }
-        if (user_call) {
+        if (signature.binds_arguments) {
             values[parameter] = value;
         } else {
             values.push(value);
@@ -644,7 +645,7 @@ fn int? Compiler.codegen_list_method(Compiler* self, SourceSpan span, ExprListMe
         inst.op = LIST_IS_EMPTY;
     } else {
         inst.op = LIST_CONTAINS;
-        inst.src2 = self.expr_codegen(expr.args[0])!;
+        inst.src2 = self.expr_codegen(expr.operands[0])!;
     }
 
     int result = b.emit_value(BOOL, inst);
@@ -656,36 +657,44 @@ fn int? Compiler.codegen_list_method(Compiler* self, SourceSpan span, ExprListMe
 //---------------------------------------------------------
 fn void? Compiler.codegen_collection_mutation(Compiler* self, SourceSpan span, ExprListMethod expr,
     StorageWriteKind operation) {
-    ExprId receiver = self.ast.ungroup(expr.receiver);
-    ExprId root = self.ast.index_root(receiver);
-    ExprVar variable = self.ast.expressions[root].data.var_expr;
-    Symbol* symbol = &self.resolver.table.symbols[variable.symbol_id];
-    bool explicit_reference = expr.namespace_kind == VAR_LIST || expr.namespace_kind == VAR_OBJ;
-    int address;
-    if (receiver == root && !explicit_reference && !symbol.reference) {
-        StorageLocation loc = self.variable_storage(variable.id, variable.symbol_id)!;
-        address = loc.kind == GLOBAL_SLOT ? ~loc.slot : loc.slot;
-    } else {
-        // A receiver supplies a reference before the remaining arguments run.
-        address = self.codegen_reference(receiver, span, TYPE_INVALID)!;
+    bool qualified = expr.qualified();
+    int address = -1;
+    if (!qualified) {
+        ExprId receiver = self.ast.ungroup(expr.receiver);
+        ExprId root = self.ast.index_root(receiver);
+        ExprVar variable = self.ast.expressions[root].data.var_expr;
+        Symbol* symbol = &self.resolver.table.symbols[variable.symbol_id];
+        if (receiver == root && !symbol.reference) {
+            StorageLocation loc = self.variable_storage(variable.id, variable.symbol_id)!;
+            address = loc.kind == GLOBAL_SLOT ? ~loc.slot : loc.slot;
+        } else {
+            address = self.codegen_reference(receiver, span, TYPE_INVALID)!;
+        }
+    }
+
+    // Binding selects the VM operand slots; evaluation stays in source order.
+    int[2] registers = { -1, -1 };
+    foreach (arg : expr.args) {
+        if (qualified && arg.parameter == 0) {
+            address = self.codegen_reference(expr.receiver, span, TYPE_INVALID)!;
+        } else {
+            registers[arg.parameter - (int)qualified] = self.expr_codegen(arg.value)!;
+        }
     }
 
     IrBuilder* builder = &self.ir_builder;
     if (operation != INSERT_MEMBER) {
         bool indexed = operation == INSERT_AT || operation == ERASE_AT;
-        int index = indexed ? self.expr_codegen(expr.args[0])! : -1;
-        int value = -1;
-        if (operation == PUSH || operation == PUSH_FRONT || operation == INSERT_AT) {
-            value = self.expr_codegen(expr.args[indexed ? 1 : 0])!;
-        }
+        int index = indexed ? registers[0] : -1;
+        int value = operation == ERASE_AT ? -1 : registers[(int)indexed];
         builder.get_bp().inst.push({
             .op = LIST_MUTATE, .span = span, .dst = address, .src1 = value, .src2 = index, .src3 = (int)operation,
         });
         return;
     }
-    int key = self.expr_codegen(expr.args[0])!;
-    int value = self.expr_codegen(expr.args[1])!;
-    int type = builder.make_int(span, self.ast.expressions[expr.args[1]].type_id);
+    int key = registers[0];
+    int value = registers[1];
+    int type = builder.make_int(span, self.ast.expressions[expr.operands[1]].type_id);
     builder.get_bp().inst.push({
         .op = OBJECT_INSERT, .span = span, .dst = address, .src1 = value,
         .src2 = builder.pack_operands({ key, type }), .src3 = 2,

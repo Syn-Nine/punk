@@ -1,0 +1,4 @@
+@test "namespaces/unknown_receiver_named_argument" {
+    list values = []
+    values.push(item = 7)
+}
