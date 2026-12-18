@@ -606,24 +606,26 @@ fn TypeId? Checker.check_writable_target(Checker* self, ExprId id) {
 //-----------------------------------------------------------------------------
 fn TypeId? Checker.check_cast(Checker* self, SourceSpan span, ExprCast expr) {
     TypeId input = self.check_expr(expr.value)!;
-    TypeKind kind = self.table.types[input].kind;
-    switch (expr.target.kind) {
-        case VAR_INT:
-            if (kind == INT || kind == FLOAT || kind == VAR) return self.basic_types.type_int;
-        case VAR_FLOAT:
-            if (kind == INT || kind == FLOAT || kind == VAR) return self.basic_types.type_float;
-        case VAR_STRING:
-            if (kind == BOOL || kind == INT || kind == FLOAT || kind == STRING ||
-        kind == ENUM || kind == LIST || kind == VAR) {
-            return self.basic_types.type_string;
-        }
-        case VAR_BOOL:
-            if (kind == BOOL || kind == VAR) return self.basic_types.type_bool;
-        case VAR_ENUM:
-            if (kind == ENUM || kind == VAR) return self.basic_types.type_enum;
+    TypeId target = self.check_expr(expr.target)!;
+    if (input == target) return target;
+
+    TypeKind from = self.table.types[input].kind;
+    TypeKind to = self.table.types[target].kind;
+    switch (to) {
+        case INT:
+        case FLOAT:
+            if (from == INT || from == FLOAT || from == VAR) return target;
+        case STRING:
+            if (from == BOOL || from == INT || from == FLOAT ||
+                from == ENUM || from == LIST || from == VAR) return target;
+        case BOOL:
+        case ENUM:
+        case LIST:
+            if (from == VAR) return target;
         default: break;
     }
-    self.diagnostics.report_checker_invalid_cast(span, self.table.types[input].full_name, expr.target.text);
+    self.diagnostics.report_checker_invalid_cast(span,
+        self.table.types[input].full_name, self.table.types[target].full_name);
     return SRC_ERROR~;
 }
 
@@ -749,33 +751,21 @@ fn TypeId? Checker.check_expr_type(Checker* self, SourceSpan span, ExprType expr
             return SRC_ERROR~;
     }
 
-    Type type = {
-        .kind = kind,
-        .name = expr.family.text,
-        .full_name = expr.full_name,
-        .child_id = TYPE_INVALID,
-        .child_kind = INVALID,
-    };
-
-    if (expr.child != EXPR_INVALID) {
-        if (kind != LIST) {
-            self.diagnostics.error(CHECKER, span, "only list types accept an element type.");
-            return SRC_ERROR~;
-        }
-        Expression* e = &self.ast.expressions[expr.child];
-        if (e.kind != TYPE) {
-            self.diagnostics.report_checker_expected_type_expression(e.span);
-            return SRC_ERROR~;
-        }
-        TypeId child_id = self.check_expr_type(e.span, e.data.type_expr)!;
-        type.child_id = child_id;
-        type.child_kind = self.table.types[child_id].kind;
+    if (expr.child == EXPR_INVALID) {
+        if (kind == LIST) return self.basic_types.type_list;
+        return self.table.insert_leaf(kind, expr.family.text);
     }
-
-    if (kind == LIST) {
-        return type.child_id == TYPE_INVALID ? self.basic_types.type_list : self.table.list_of(type.child_id);
+    if (kind != LIST) {
+        self.diagnostics.error(CHECKER, span, "only list types accept an element type.");
+        return SRC_ERROR~;
     }
-    return self.table.insert(type);
+    Expression* child = &self.ast.expressions[expr.child];
+    if (child.kind != TYPE) {
+        self.diagnostics.report_checker_expected_type_expression(child.span);
+        return SRC_ERROR~;
+    }
+    TypeId element = self.check_expr_type(child.span, child.data.type_expr)!;
+    return self.table.list_of(element);
 }
 
 

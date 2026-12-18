@@ -1,0 +1,4 @@
+@test "conversion/reject-numeric-text-casting" {
+    string room = "12"
+    int number = room as int  // Expected compile-time error: string to numeric cast prohibited.
+}

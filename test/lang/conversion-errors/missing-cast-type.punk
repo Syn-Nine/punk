@@ -1,0 +1,1 @@
+@test "conversion/missing-cast-type" { int result = 1 as }

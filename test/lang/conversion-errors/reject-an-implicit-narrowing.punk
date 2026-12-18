@@ -1,0 +1,3 @@
+@test "conversion/reject-an-implicit-narrowing" {
+    int average = 8 / 2  // Expected compile-time error: explicit narrowing required.
+}

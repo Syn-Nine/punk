@@ -357,22 +357,19 @@ fn StmtId? Parser.call_stmt(Parser* p) {
 
 
 //-----------------------------------------------------------------------------
-fn ExprId? Parser.parse_type(Parser* p) {
+fn ExprId? Parser.parse_type(Parser* p, bool allow_element = true) {
 
     Token family = p.advance()!;
     ExprId child = EXPR_INVALID;
     SourceSpan span = family.span;
-    DString full_name = dstring::new(mem);
-    full_name.append(family.text);
 
-    if (p.match(LESS)!) {
+    if (allow_element && p.match(LESS)!) {
         if (!p.check_any_basic_type()) {
             p.diagnostics.report_parser_consume_error(p.next.span, "expected child type.");
             return SRC_ERROR~;
         }
         child = p.parse_type()!;
         p.consume(GREATER, "expected '>' after child type.")!;
-        full_name.appendf("<%s>", p.ast.expressions[child].data.type_expr.full_name);
     }
 
     span.end = p.previous.span.end;
@@ -383,7 +380,6 @@ fn ExprId? Parser.parse_type(Parser* p) {
         .data = {
             .type_expr = {
                 .family = family,
-                .full_name = full_name.str_view(),
                 .child = child,
             },
         },
@@ -691,9 +687,10 @@ fn ExprId? Parser.cast(Parser* p) {
             p.diagnostics.report_parser_consume_error(p.peek().span, "expected a type after 'as'.");
             return SRC_ERROR~;
         }
-        Token target = p.advance()!;
-        span.end = target.span.end;
-    expr = p.new_cast_expr(span, expr, target);
+        // Only list casts can have a type argument. A scalar cast can be followed by '<'.
+        ExprId target = p.parse_type(p.check(VAR_LIST))!;
+        span.end = p.ast.expressions[target].span.end;
+        expr = p.new_cast_expr(span, expr, target);
     }
     return expr;
 }
@@ -893,10 +890,10 @@ fn ExprId Parser.new_binary_expr(Parser* p, SourceSpan span, ExprId lhs, Token o
 
 
 //-----------------------------------------------------------------------------
-fn ExprId Parser.new_cast_expr(Parser* p, SourceSpan span, ExprId expr, Token target) {
+fn ExprId Parser.new_cast_expr(Parser* p, SourceSpan span, ExprId expr, ExprId target) {
     return p.push_expr({
         .kind = CAST,
-    .span = span,
+        .span = span,
         .data = { .cast_expr = { expr, target } },
     });
 }

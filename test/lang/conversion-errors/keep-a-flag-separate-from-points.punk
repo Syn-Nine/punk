@@ -1,0 +1,4 @@
+@test "conversion/keep-a-flag-separate-from-points" {
+    bool active = true
+    int points = active as int  // Expected compile-time error: Boolean to numeric conversion prohibited.
+}

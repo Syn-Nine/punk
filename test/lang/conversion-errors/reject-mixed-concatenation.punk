@@ -1,0 +1,4 @@
+@test "conversion/reject-mixed-concatenation" {
+    int tickets = 12
+    string label = "Tickets " + tickets  // Expected compile-time error: concatenation requires strings.
+}

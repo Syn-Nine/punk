@@ -1,0 +1,4 @@
+@test "conversion/typed-list-narrowing" {
+    list<float> values = [1.0]
+    auto result = values as list<int>
+}

@@ -38,7 +38,7 @@ struct ExprCall {
 
 struct ExprCast {
     ExprId value;
-    Token target;
+    ExprId target;
 }
 
 struct ExprIndex {
@@ -84,7 +84,6 @@ struct ExprTernary {
 
 struct ExprType {
     Token family;
-    String full_name;
     ExprId child;
 }
 

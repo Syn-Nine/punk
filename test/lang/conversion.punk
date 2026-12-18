@@ -1,0 +1,229 @@
+@test "conversion/measure-a-whole-starting-distance" {
+    int marker = 12
+    float distance = marker
+    distance += 0.5
+    expect_eq(distance, 12.5)
+    expect_eq(marker, 12)
+}
+
+@test "conversion/combine-speed-and-a-boost" {
+    int speed = 8
+    auto boosted = speed + 0.25
+    expect_eq(typeof(boosted) == float, true)
+    expect_eq(boosted, 8.25)
+}
+
+@test "conversion/convert-a-timer-deliberately" {
+    int seconds = 5
+    auto duration = seconds as float
+    expect_eq(typeof(duration) == float, true)
+    expect_eq(duration, 5.0)
+    expect_eq(seconds, 5)
+}
+
+@test "conversion/keep-an-existing-integer-type" {
+    int score = 40
+    auto displayed = score as int
+    expect_eq(displayed, 40)
+    expect_eq(typeof(displayed) == int, true)
+}
+
+@test "conversion/award-completed-meters" {
+    float distance = 12.75
+    int points = distance as int
+    expect_eq(points, 12)
+    expect_eq(distance, 12.75)
+}
+
+@test "conversion/convert-a-negative-offset" {
+    float offset = -3.75
+    expect_eq(offset as int, -3)
+    expect_eq(3.75 as int, 3)
+}
+
+fn to_score(float distance) -> int {
+    return distance as int
+}
+
+@test "conversion/reject-an-oversized-conversion" {
+    int score = to_score(2147483648.0)  // Expected runtime error: integer conversion out of bounds.
+}
+
+@test "conversion/compute-a-fractional-lap-ratio" {
+    int completed = 1
+    int total = 4
+    float progress = (completed as float) / total
+    expect_eq(progress, 0.25)
+}
+
+fn half_speed(float speed) -> float {
+    return speed / 2
+}
+
+@test "conversion/pass-a-whole-speed-to-a-float-parameter" {
+    expect_eq(half_speed(7), 3.5)
+}
+
+@test "conversion/build-a-score-label" {
+    int score = 125
+    string label = "Score " + (score as string)
+    expect_eq(label, "Score 125")
+    expect_eq(score, 125)
+}
+
+@test "conversion/format-a-truncated-distance" {
+    float distance = 7.75
+    string label = "Meters " + (distance as int as string)
+    expect_eq(label, "Meters 7")
+}
+
+@test "conversion/choose-which-calculation-to-truncate" {
+    float a = 1.75
+    float b = 2.75
+    float partial = a + b as int
+    int whole = (a + b) as int
+    expect_eq(partial, 3.75)
+    expect_eq(whole, 4)
+}
+
+@test "conversion/read-a-dynamic-numeric-reward" {
+    var reward = 9.75
+    int points = reward as int
+    expect_eq(points, 9)
+    expect_eq(is_float(reward), true)
+}
+
+@test "conversion/reject-a-text-reward-as-a-number" {
+    var reward = "shield"
+    int points = reward as int  // Expected runtime error: string cannot be cast to int.
+}
+
+@test "conversion/distinguish-a-label-from-a-count" {
+    string input = "12"
+    int count = 12
+    expect_eq(is_string(input), true)
+    expect_eq(input, count as string)
+}
+
+@test "conversion/keep-a-fallback-until-parsing-succeeds" {
+    string input = ""
+    int difficulty = 3
+    expect_eq(input == "", true)
+    expect_eq(difficulty, 3)
+}
+
+fn as_distance(int meters) -> float {
+    return meters
+}
+
+@test "conversion/promotion-at-return-and-overwrite" {
+    float distance = as_distance(12)
+    expect_eq(is_float(distance), true)
+    distance = 7
+    expect_eq(is_float(distance), true)
+    expect_eq(distance, 7.0)
+}
+
+@test "conversion/float-precision-and-int-boundaries" {
+    expect_eq(16777217 as float as int, 16777216)
+    expect_eq(2147483520.0 as int, 2147483520)
+    expect_eq(-2147483648.0 as int, -2147483648)
+    expect_eq(-0.75 as int, 0)
+}
+
+@test "conversion/scalar-cast-before-comparison" {
+    float value = 3.75
+    expect_eq(value as int < 4, true)
+    expect_eq(value as int >= 3, true)
+}
+
+const string FOLDED_CONVERSION = -3.75 as int as string
+const float FOLDED_PROMOTION = 9 as float
+
+@test "conversion/constant-and-runtime-casts-agree" {
+    float value = -3.75
+    expect_eq(FOLDED_CONVERSION, value as int as string)
+    expect_eq(FOLDED_CONVERSION, "-3")
+    expect_eq(FOLDED_PROMOTION, 9.0)
+}
+
+@test "conversion/dynamic-identity-and-promotion" {
+    var item = 5
+    expect_eq(is_float(item as float), true)
+    expect_eq(item as float, 5.0)
+    expect_eq(is_int(item), true)
+    item = 0.25
+    expect_eq(item as float, 0.25)
+    item = false
+    expect_eq(item as bool, false)
+    expect_eq(item as string, "false")
+    item = :READY
+    expect_eq(item as enum, :READY)
+    expect_eq(typeof(item as var) == var, true)
+    expect_eq(item as var, :READY)
+}
+
+@test "conversion/redundant-typed-list-cast-copies" {
+    list<list<int>> source = [[1, 2]]
+    auto result = source as list<list<int>>
+    result[0].push(3)
+    expect_eq(typeof(result) == list<list<int>>, true)
+    expect_eq(result, [[1, 2, 3]])
+    expect_eq(source, [[1, 2]])
+}
+
+@test "conversion/checked-dynamic-list-cast" {
+    var source = [[1, 2]]
+    auto result = source as list<list<float>>
+    expect_eq(typeof(result) == list<list<float>>, true)
+    expect_eq(is_float(result[0][0]), true)
+    result[0].push(1.5)
+    expect_eq(result, [[1.0, 2.0, 1.5]])
+    expect_eq(source, [[1, 2]])
+    expect_eq(is_int(source[0][0]), true)
+}
+
+@test "conversion/container-to-debug-text" {
+    list<int> items = [1, 2]
+    auto text = items as string
+    expect_eq(typeof(text) == string, true)
+    expect_eq(text == "", false)
+    expect_eq(items, [1, 2])
+}
+
+@test "conversion/below-minimum-int" {
+    float number = -2147483904.0
+    int value = number as int
+}
+
+@test "conversion/infinity-to-int" {
+    float zero = 0.0
+    float infinity = 1.0 / zero
+    int value = infinity as int
+}
+
+@test "conversion/nan-to-int" {
+    float zero = 0.0
+    float nan = zero / zero
+    int value = nan as int
+}
+
+@test "conversion/dynamic-bool-to-float" {
+    var enabled = true
+    float value = enabled as float
+}
+
+@test "conversion/dynamic-int-to-bool" {
+    var score = 1
+    bool value = score as bool
+}
+
+@test "conversion/dynamic-string-to-enum" {
+    var label = "READY"
+    enum value = label as enum
+}
+
+@test "conversion/nested-dynamic-cast-element-failure" {
+    var payload = [[1.0], ["Key"]]
+    auto value = payload as list<list<float>>
+}

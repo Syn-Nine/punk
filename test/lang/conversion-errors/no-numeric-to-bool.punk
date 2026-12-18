@@ -1,0 +1,1 @@
+@test "conversion/no-numeric-to-bool" { bool enabled = 1 as bool }

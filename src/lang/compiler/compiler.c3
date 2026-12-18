@@ -549,8 +549,9 @@ fn int? Compiler.expr_codegen_cast(Compiler* self, SourceSpan span, ExprCast exp
     if (source == type) return value;
     switch (self.checker.table.types[type].kind) {
         case INT:    return self.ir_builder.emit_value(INT, { .op = CAST_TO_INT, .span = span, .src1 = value });
-        case BOOL:   nextcase;
-        case ENUM:   nextcase;
+        case BOOL:
+        case ENUM:
+        case LIST:
         case FLOAT:  return self.codegen_store_coercion(span, value, source, type);
         case STRING: return self.ir_builder.emit_value(STRING, { .op = CAST_TO_STRING, .span = span, .src1 = value });
         default:
