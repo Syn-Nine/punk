@@ -4,6 +4,12 @@
 module punk;
 
 //-----------------------------------------------------------------------------
+fn void Diagnostics.report_platform_sdl_error(Diagnostics* self, String action, char* message) {
+    self.error(PLATFORM, {}, string::format(mem, "failed to %s: %s.", action, message));
+}
+
+
+//-----------------------------------------------------------------------------
 fn void Diagnostics.report_platform_failed_to_init_sdl(Diagnostics* self, char* message) {
     Diagnostic d = {
         .severity = ERROR,

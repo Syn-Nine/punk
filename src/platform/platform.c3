@@ -69,6 +69,7 @@ struct Platform {
 // push resource into database
 //-----------------------------------------------------------------------------
 fn int? Resources.push(Resources* self, Resource rsc) {
+    // the loader reports this fault with the resource path.
     if (self.count >= MAX_RESOURCE_COUNT) return RSC_ERROR~;
     self.db[self.count] = rsc;
     self.count++;
@@ -188,22 +189,28 @@ fn void? Platform.init(Platform* self, Diagnostics* diagnostics) {
         { .resizable = true },
         &self.window,
         &self.renderer
-    )) return SDL_ERROR~;
+    )) {
+        self.diagnostics.report_platform_sdl_error("create the window and renderer", sdl3::getError());
+        return SDL_ERROR~;
+    }
 
     sdl3::setWindowPosition(self.window, (int)sdl3::windowpos_centered(), (int)sdl3::windowpos_centered());
     sdl3::setRenderLogicalPresentation(self.renderer, 320, 180, LETTERBOX);
     sdl3::setRenderVSync(self.renderer, (SdlRendererVSync)1);
 
     self.framebuffer = sdl3::createTexture(self.renderer, RGBA8888, TARGET, 320, 180);
-    sdl3::setTextureScaleMode(self.framebuffer, NEAREST);
+    if (self.framebuffer == null || !sdl3::setTextureScaleMode(self.framebuffer, NEAREST)) {
+        self.diagnostics.report_platform_sdl_error("initialize the framebuffer", sdl3::getError());
+        return SDL_ERROR~;
+    }
 
-    self.fonts.init(self.renderer, tamzen16_fnt[..])!;
+    self.fonts.init(self.renderer, tamzen16_fnt[..], self.diagnostics)!;
 }
 
 
 // init the desktop platform layer as headless
 //-----------------------------------------------------------------------------
-fn void? Platform.init_headless(Platform* self, Diagnostics* diagnostics) {
+fn void Platform.init_headless(Platform* self, Diagnostics* diagnostics) {
     self.diagnostics = diagnostics;
     self.diagnostics.info("Initializing Headless Desktop Platform");
     self.headless = true;
@@ -232,11 +239,18 @@ fn int? Platform.load_png(Platform* self, String path) {
     self.diagnostics.info(string::tformat("Loading PNG: \"%s\"", path));
     
     SdlSurface* surf = sdl3::loadPNG(path);
-    if (surf == null) return IO_ERROR~;
+    if (surf == null) {
+        self.diagnostics.report_platform_sdl_error(string::tformat("load PNG `%s`", path), sdl3::getError());
+        return IO_ERROR~;
+    }
     defer sdl3::destroySurface(surf);
 
     SdlTexture* tex = sdl3::createTextureFromSurface(self.renderer, surf);
-    if (tex == null) return SDL_ERROR~;
+    if (tex == null) {
+        self.diagnostics.report_platform_sdl_error(string::tformat("create a texture for `%s`", path), sdl3::getError());
+        return SDL_ERROR~;
+    }
+    defer (catch err) sdl3::destroyTexture(tex);
 
     Resource rsc = {
         .kind = TEXTURE,
@@ -249,7 +263,11 @@ fn int? Platform.load_png(Platform* self, String path) {
         }
     };
     
-    int id = self.resources.push(rsc)!;
+    int? id = self.resources.push(rsc);
+    if (catch err = id) {
+        self.diagnostics.error(PLATFORM, {}, string::format(mem, "resource limit reached while loading `%s`.", path));
+        return RSC_ERROR~;
+    }
     return id;
 }
 
@@ -281,16 +299,29 @@ fn void? Platform.read_file(Platform* self, String path, ByteBuffer* output) {
     defer fp.close();
 
     long? size = fp.size();
-    if (catch err = size) return IO_ERROR~;
+    if (catch err = size) {
+        self.diagnostics.report_platform_failed_to_read_file(path);
+        return IO_ERROR~;
+    }
 
     if (size > MAX_SCRIPT_BYTES) {
         self.diagnostics.report_platform_script_size_limit_exceeded(size, MAX_SCRIPT_BYTES);
         return IO_ERROR~;
     }
 
-    char[]? buf = io::read_buffer_to_end(fp, mem::new_array(char, size));
-    if (catch err = buf) return IO_ERROR~;
-    
+    if (size == 0) return;
+    char[]? storage = alloc::alloc_array_try(mem, char, (sz)size);
+    if (catch err = storage) {
+        self.diagnostics.error(PLATFORM, {}, string::format(mem, "could not allocate a read buffer for `%s`.", path));
+        return IO_ERROR~;
+    }
+    char[]? buf = io::read_buffer_to_end(fp, storage);
+    if (catch err = buf) {
+        free(storage.ptr);
+        self.diagnostics.report_platform_failed_to_read_file(path);
+        return IO_ERROR~;
+    }
+
     output.bytes = buf;
 }
 
@@ -327,8 +358,9 @@ fn void Platform.shutdown(Platform* self) {
         }
     }
 
-    sdl3::destroyRenderer(self.renderer);
-    sdl3::destroyWindow(self.window);
+    free(self.resources.db);
+    if (self.renderer != null) sdl3::destroyRenderer(self.renderer);
+    if (self.window != null) sdl3::destroyWindow(self.window);
     
     self.vm.destroy();
     *self = {};

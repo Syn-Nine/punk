@@ -73,6 +73,7 @@ fn void? Compiler.compile(Compiler* self, ByteBuffer bytes) {
     self.register_punk_natives();
 
     self.resolver.resolve(&self.ast, self.image, global_block)!;
+    if (self.diagnostics.has_errors) return SRC_ERROR~;
     self.checker.check(&self.ast, self.image, global_block)!;
     foreach (type : self.checker.table.types) {
         self.image.value_types.push({ .kind = type.kind, .child_id = type.child_id });
@@ -374,8 +375,23 @@ fn StorageLocation? Compiler.variable_storage(Compiler* self, Token target, Symb
         self.diagnostics.report_symbol_failed_to_get_symbol_ref(target);
         return SRC_ERROR~;
     }
+    return self.checked_storage_location(target, symbol);
+}
+
+
+//-----------------------------------------------------------------------------
+fn StorageLocation? Compiler.checked_storage_location(Compiler* self, Token target, Symbol* symbol) {
+    if (symbol.location.storage_id < 0 || symbol.location.storage_id >= self.resolver.table.storage.locations.len()) {
+        self.diagnostics.error(COMPILER, target.span, "variable has no storage location.");
+        return IR_ERROR~;
+    }
     StorageLocation loc = self.resolver.table.storage.locations[symbol.location.storage_id];
-    if (loc.kind != GLOBAL_SLOT && (loc.kind != FRAME_SLOT || loc.frame_root != self.active_frame_root)) {
+    if (loc.kind != GLOBAL_SLOT && loc.kind != FRAME_SLOT) {
+        self.diagnostics.report_compiler_unexpected_storage_location_kind(target.span, loc.kind);
+        return IR_ERROR~;
+    }
+    if (loc.kind == FRAME_SLOT && loc.frame_root != self.active_frame_root) {
+        self.diagnostics.report_compiler_storage_root_doesnt_match_frame_root(target.span, loc.frame_root, self.active_frame_root);
         return IR_ERROR~;
     }
     return loc;
@@ -499,7 +515,9 @@ fn int? Compiler.expr_codegen_cast(Compiler* self, SourceSpan span, ExprCast exp
         case ENUM:   nextcase;
         case FLOAT:  return self.codegen_store_coercion(span, value, source, type);
         case STRING: return self.ir_builder.emit_value(STRING, { .op = CAST_TO_STRING, .span = span, .src1 = value });
-        default: return IR_ERROR~;
+        default:
+            self.diagnostics.report_compiler_unexpected_ir_type_kind(span, self.checker.table.types[type].kind);
+            return IR_ERROR~;
     }
 }
 
@@ -663,8 +681,20 @@ fn int? Compiler.expr_codegen_literal(Compiler* self, SourceSpan span, ExprLiter
     switch (expr.value.kind) {
         case FALSE:   return self.ir_builder.make_bool(span, false);
         case TRUE:    return self.ir_builder.make_bool(span, true);
-        case INTEGER: return self.ir_builder.make_int(span, expr.value.text.to_int()!);
-        case FLOAT:   return self.ir_builder.make_float(span, expr.value.text.to_float()!);
+        case INTEGER:
+            int? integer = expr.value.text.to_int();
+            if (catch err = integer) {
+                self.diagnostics.error(COMPILER, expr.value.span, "integer literal is outside the range of int.");
+                return SRC_ERROR~;
+            }
+            return self.ir_builder.make_int(span, integer);
+        case FLOAT:
+            float? real = expr.value.text.to_float();
+            if (catch err = real) {
+                self.diagnostics.error(COMPILER, expr.value.span, "could not convert float literal.");
+                return SRC_ERROR~;
+            }
+            return self.ir_builder.make_float(span, real);
         case ENUM:    return self.ir_builder.make_enum(span, expr.value.text);
         case STRING:  return self.ir_builder.make_static_string(span, expr.value.text);
         default:
@@ -677,7 +707,9 @@ fn int? Compiler.expr_codegen_literal(Compiler* self, SourceSpan span, ExprLiter
 
 //-----------------------------------------------------------------------------
 fn int? Compiler.expr_codegen_unary(Compiler* self, SourceSpan span, ExprUnary expr) {
-    // io::printn("expr_codegen_unary");
+    if (expr.op.kind == MINUS && self.ast.is_int_min_magnitude(expr.rhs)) {
+        return self.ir_builder.make_int(span, int::min);
+    }
     int rhs = self.expr_codegen(expr.rhs)!;
     switch (expr.op.kind) {
         case BANG:  return self.ir_builder.make_not(span, rhs);
@@ -718,26 +750,12 @@ fn int? Compiler.expr_codegen_var(Compiler* self, SourceSpan span, ExprVar expr)
         }
     }
 
-    // must happen after verifying that this symbol is not a constant
-    StorageLocation loc = self.resolver.table.storage.locations[symbol.location.storage_id];
+    StorageLocation loc = self.checked_storage_location(expr.id, symbol)!;
     TypeKind type_kind = self.checker.table.types[symbol.type_id].kind;
 
     IrValueKind kind = self.ir_value_kind(span, type_kind)!;
 
-    IrOp op;
-    switch (loc.kind) {
-        case GLOBAL_SLOT: op = LOAD_GLOBAL;
-        case FRAME_SLOT:
-            if (loc.frame_root != self.active_frame_root) {
-                self.diagnostics.report_compiler_storage_root_doesnt_match_frame_root(span, loc.frame_root, self.active_frame_root);
-                return IR_ERROR~;
-            }
-            op = LOAD_LOCAL;
-        default:
-            self.diagnostics.report_compiler_unexpected_storage_location_kind(span, loc.kind);
-            return IR_ERROR~;
-    }
-
+    IrOp op = loc.kind == GLOBAL_SLOT ? LOAD_GLOBAL : LOAD_LOCAL;
     return self.ir_builder.make_load_var(op, kind, span, loc.slot);
 }
 

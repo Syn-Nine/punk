@@ -79,7 +79,11 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
 
         case VAR:
             ExprVar var_expr = expr.data.var_expr;
-            Symbol* symbol = self.symbols.get_symbol_by_ref(var_expr.symbol_id)!;
+            Symbol*? symbol = self.symbols.get_symbol_by_ref(var_expr.symbol_id);
+            if (catch err = symbol) {
+                self.diagnostics.report_symbol_failed_to_get_symbol_ref(var_expr.id);
+                return SRC_ERROR~;
+            }
             if (symbol.kind != CONSTANT || symbol.location.const_id == CONST_INVALID) {
                 return self.const_error(expr.span, "constant initializer requires an earlier constant.");
             }
@@ -94,11 +98,7 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
             if (unary.op.kind != MINUS) {
                 return self.const_error(unary.op.span, "unsupported unary operator in constant initializer.");
             }
-            // the magnitude of int::min is one greater than int::max.
-            Expression* operand = &self.ast.expressions[unary.rhs];
-            if (operand.kind == LITERAL &&
-                operand.data.literal_expr.value.kind == INTEGER &&
-                operand.data.literal_expr.value.text == "2147483648") {
+            if (self.ast.is_int_min_magnitude(unary.rhs)) {
                 return self.const_int(unary.op.span, (long)int::min);
             }
             ConstValue value = self.eval_constant(unary.rhs)!;

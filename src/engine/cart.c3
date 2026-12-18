@@ -12,7 +12,13 @@ struct Cart {
 
 fn void? Cart.compile(Cart* self) {
     // allocate and init the program image
-    self.image = mem::new(ProgramImage);
+    ProgramImage*? image = alloc::alloc_try(mem, ProgramImage);
+    if (catch err = image) {
+        self.diagnostics.error(PLATFORM, {}, "could not allocate the program image.");
+        return err~;
+    }
+    *image = {};
+    self.image = image;
     self.image.init(self.diagnostics);
 
     // compile the image using the cart file buffer
@@ -23,7 +29,10 @@ fn void? Cart.compile(Cart* self) {
 
 
 fn void Cart.destroy(Cart* self) {
-    self.image.destroy();
-    free(self.image);
+    if (self.image != null) {
+        self.image.destroy();
+        free(self.image);
+        self.image = null;
+    }
     byte_buffer_release(&self.file_bytes);
 }

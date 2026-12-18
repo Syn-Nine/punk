@@ -63,8 +63,12 @@ struct Diagnostics (Printable) {
 // FUNCTIONS
 //-----------------------------------------------------------------------------
 
-// print info message to console
+// print info message to console, todo - evaluate if this should go straight to console or report db
 //-----------------------------------------------------------------------------
+fn void Diagnostics.error(Diagnostics* self, DiagnosticComponent component, SourceSpan span, String message) {
+    self.push({ .severity = ERROR, .component = component, .span = span, .message = message });
+}
+
 fn void Diagnostics.info(Diagnostics* self, String message) {
     io::printfn("[%s] %s", DiagnosticSeverity.INFO, message);
 }
@@ -189,12 +193,10 @@ fn void append_diagnostic(DString* out, Diagnostic* d, String source, String pat
 
 //-----------------------------------------------------------------------------
 fn sz? Diagnostics.to_format(&self, Formatter* formatter) @dynamic {
-    if (self.file_bytes == null) return 0;
-    
     DString report = dstring::new(mem);
     defer report.free();
 
-    String source = (String)self.file_bytes.bytes;
+    String source = self.file_bytes != null ? (String)self.file_bytes.bytes : "";
     sz written = 0;
 
     foreach (entry : self.entries) {

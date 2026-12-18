@@ -113,7 +113,11 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
     b.set_block(body);
     int element = cursor;
     if (!is_range) {
-        Symbol* binding = self.resolver.table.get_symbol_by_ref(stmt.symbol_id)!;
+        Symbol*? binding = self.resolver.table.get_symbol_by_ref(stmt.symbol_id);
+        if (catch err = binding) {
+            self.diagnostics.report_symbol_failed_to_get_symbol_ref(stmt.binding);
+            return SRC_ERROR~;
+        }
         IrValueKind kind = self.ir_value_kind(stmt.binding.span, self.checker.table.types[binding.type_id].kind)!;
         element = b.emit_value(kind, { .op = INDEX_VALUE, .span = span, .src1 = list_register, .src2 = cursor });
     }

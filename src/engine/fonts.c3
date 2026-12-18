@@ -30,8 +30,11 @@ struct Fonts {
 
 
 //-----------------------------------------------------------------------------
-fn void? Fonts.init(Fonts* self, SdlRenderer* renderer, int[] data) {
-    if (renderer == null || data.len < 4) return FONT_ERROR~;
+fn void? Fonts.init(Fonts* self, SdlRenderer* renderer, int[] data, Diagnostics* diagnostics) {
+    if (renderer == null || data.len < 4) {
+        diagnostics.error(PLATFORM, {}, "font initialization requires a renderer and a valid font header.");
+        return FONT_ERROR~;
+    }
     
     int height = data[0];
     int image_width = data[1];
@@ -39,11 +42,13 @@ fn void? Fonts.init(Fonts* self, SdlRenderer* renderer, int[] data) {
     int glyph_count = data[3];
 
     if (height <= 0 || image_width <= 0 || image_height <= 0 || glyph_count <= 0 || glyph_count > 256) {
+        diagnostics.error(PLATFORM, {}, "font dimensions or glyph count are invalid.");
         return FONT_ERROR~;
     }
 
     int pixel_start = 4 + glyph_count * 8;
     if (data.len < pixel_start || (long)image_width * image_height > (long)data.len - pixel_start) {
+        diagnostics.error(PLATFORM, {}, "font data is truncated.");
         return FONT_ERROR~;
     }
 
@@ -52,7 +57,10 @@ fn void? Fonts.init(Fonts* self, SdlRenderer* renderer, int[] data) {
     for (int i = 0; i < glyph_count; i++) {
         int offset = 4 + i * 8;
         int id = data[offset];
-        if (id < 0 || id >= 256) return FONT_ERROR~;
+        if (id < 0 || id >= 256) {
+            diagnostics.error(PLATFORM, {}, "font glyph id is outside the supported range.");
+            return FONT_ERROR~;
+        }
         
         Glyph* glyph = &self.glyphs[id];
         glyph.rect = {
@@ -67,10 +75,16 @@ fn void? Fonts.init(Fonts* self, SdlRenderer* renderer, int[] data) {
     }
 
     SdlSurface* surface = sdl3::createSurface(image_width, image_height, RGBA32);
-    if (surface == null) return FONT_ERROR~;
+    if (surface == null) {
+        diagnostics.report_platform_sdl_error("create the font surface", sdl3::getError());
+        return FONT_ERROR~;
+    }
     defer sdl3::destroySurface(surface);
 
-    if (!sdl3::lockSurface(surface)) return FONT_ERROR~;
+    if (!sdl3::lockSurface(surface)) {
+        diagnostics.report_platform_sdl_error("lock the font surface", sdl3::getError());
+        return FONT_ERROR~;
+    }
 
     char* pixels = (char*)surface.pixels;
     for (int row = 0; row < image_height; row++) {
@@ -90,12 +104,17 @@ fn void? Fonts.init(Fonts* self, SdlRenderer* renderer, int[] data) {
     sdl3::unlockSurface(surface);
 
     self.texture = sdl3::createTextureFromSurface(renderer, surface);
-    if (self.texture == null) return FONT_ERROR~;
+    if (self.texture == null) {
+        diagnostics.report_platform_sdl_error("create the font texture", sdl3::getError());
+        return FONT_ERROR~;
+    }
     
     if (!sdl3::setTextureScaleMode(self.texture, NEAREST) ||
         !sdl3::setTextureBlendMode(self.texture, BLEND))
     {
+        diagnostics.report_platform_sdl_error("configure the font texture", sdl3::getError());
         sdl3::destroyTexture(self.texture);
+        self.texture = null;
         return FONT_ERROR~;
     }
 }

@@ -1,0 +1,3 @@
+@test "expressions/integer-literal-overflow" {
+    int score = 2_147_483_648
+}

@@ -34,11 +34,11 @@ struct Game {
 // launch the compiled game
 //-----------------------------------------------------------------------------
 fn void? Game.launch(Game* self, Cart* cart, Platform* platform) {
-    self.diagnostics = platform.diagnostics;
-    self.diagnostics.info("Launching Game");
+    platform.diagnostics.info("Launching Game");
     *self = {
         .cart = cart,
         .platform = platform,
+        .diagnostics = platform.diagnostics,
         .first_frame = true,
     };
     self.scratch.bytes = mem::new_array(char, MAX_SCRATCH_BYTES);
@@ -79,7 +79,6 @@ fn void Game.shutdown(Game* self) {
     self.diagnostics.info("Shutting Down Game");
     free(self.scratch.bytes);
     free(self.graphics.queue.commands);
-    free(self.platform.resources.db);
 }
 
 

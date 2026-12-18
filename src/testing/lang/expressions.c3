@@ -39,6 +39,9 @@ fn SuiteResult run_expressions_suite() {
     CompilerErrorSpec[*] compiler_errors = {
         { "division-narrowing", CHECKER, "assignment type is incompatible with target type `int`." },
         { "non-boolean-operand", CHECKER, "logical operand must have type bool." },
+        { "integer-literal-overflow", COMPILER, "integer literal is outside the range of int." },
+        { "single-ampersand", LEXER, "unexpected character `&`." },
+        { "single-pipe", LEXER, "unexpected character `|`." },
     };
     return run_suite("expressions", &cases, &runtime_errors, &compiler_errors);
 }

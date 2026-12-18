@@ -13,6 +13,7 @@ fn SuiteResult run_math_suite() {
         "numeric-native-types",
         "native-composition",
         "interpolation-boundaries",
+        "infinity-equals-itself",
     };
     RuntimeErrorSpec[*] runtime_errors = {
         { "divide-by-zero", "runtime error divide by zero." },

@@ -118,7 +118,7 @@ fn bool expect_compiler_error(String suite, CompilerErrorSpec expected) {
     Platform platform;
     ByteBuffer input;
     defer punk::byte_buffer_release(&input);
-    if (catch err = platform.init_headless(&diagnostics)) return false;
+    platform.init_headless(&diagnostics);
     if (catch err = platform.read_file(path, &input)) {
         diagnostics.report();
         return false;
@@ -148,11 +148,7 @@ fn void? execute_cases(SuiteResult* result, String[] cases, RuntimeErrorSpec[] r
     defer session.diagnostics.destroy();
     session.diagnostics.file_path = path;
     defer if (session.cart.image != null) session.cart.destroy();
-    if (catch err = session.platform.init_headless(&session.diagnostics)) {
-        session.diagnostics.report();
-        io::printfn("Could not initialize language suite `%s`.", result.name);
-        return err~;
-    }
+    session.platform.init_headless(&session.diagnostics);
     if (catch err = session.platform.load_cart(&session.cart, path)) {
         session.diagnostics.report();
         return err~;

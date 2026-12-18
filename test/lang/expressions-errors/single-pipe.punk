@@ -1,0 +1,3 @@
+@test "expressions/single-pipe" {
+    bool ready = true | false
+}

@@ -530,3 +530,27 @@ list<list<int>> loop_global_waves = [[3, 7], [11]]
         routes[1], routes[route] = [7], [tile]
     }
 }
+
+@test "loops/minimum-integer-literal" {
+    int minimum = -2_147_483_648
+    expect_eq(minimum, -2_147_483_647 - 1)
+    expect_eq(-2_147_483_648..=-2_147_483_648, [minimum])
+    list<int> seen = []
+    for value in -(2_147_483_648)..=(-2_147_483_648 + 1) {
+        seen.push(value)
+    }
+    expect_eq(seen, [minimum, minimum + 1])
+
+    list<int> charges = -2..=0
+    list<int> initial = charges
+    charges.push(1)
+    expect_eq(charges, [-2, -1, 0, 1])
+    expect_eq(initial, [-2, -1, 0])
+}
+
+@test "loops/negation-out-of-range" {
+    int minimum = -2_147_483_648
+    for value in minimum..=minimum {
+        int invalid = -value
+    }
+}

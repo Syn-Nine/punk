@@ -99,16 +99,27 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
     foreach (ip : fixups) {
         VmInst* inst = &self.image.code[ip];
         if (inst.op == JUMP) {
-            inst.src1 = block_starts.get(inst.src1)!;
+            inst.src1 = self.resolve_block_start(&block_starts, inst.span, inst.src1)!;
         } else {
-            inst.src2 = block_starts.get(inst.src2)!;
-            inst.src3 = block_starts.get(inst.src3)!;
+            inst.src2 = self.resolve_block_start(&block_starts, inst.span, inst.src2)!;
+            inst.src3 = self.resolve_block_start(&block_starts, inst.span, inst.src3)!;
         }
     }
 
     func.register_count = (int)self.ir.funcs[ftn].values.len();
     func.code_count = (int)self.image.code.len() - func.code_start;
     self.image.functions.push(func);
+}
+
+
+//-----------------------------------------------------------------------------
+fn int? BcBuilder.resolve_block_start(BcBuilder* self, HashMap{int, int}* starts, SourceSpan span, int id) {
+    int? address = starts.get(id);
+    if (catch err = address) {
+        self.diagnostics.error(BC_BUILDER, span, "branch target has no bytecode address.");
+        return BC_ERROR~;
+    }
+    return address;
 }
 
 

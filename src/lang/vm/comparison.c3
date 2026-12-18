@@ -40,6 +40,8 @@ fn bool? Vm.compare_values(Vm* vm, VmInst* inst, VmValue* lhs, VmValue* rhs) {
         case CMP_LE: return left <= right;
         case CMP_GT: return left > right;
         case CMP_GE: return left >= right;
-        default: return VM_ERROR~;
+        default:
+            vm.diagnostics.report_vm_unrecognized_inst_in_executive(*inst);
+            return VM_ERROR~;
     }
 }

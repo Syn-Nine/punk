@@ -145,11 +145,8 @@ fn void? Session.init(Session* self, int argc, ZString* argv) {
 fn void Session.shutdown(Session* self) {
     self.diagnostics.info("Shutting Down Punk Desktop");
 
-    if (self.initialized) {
-        // free resources
-        self.game.shutdown();
-        self.platform.shutdown();
-    }
+    if (self.platform.diagnostics != null) self.platform.shutdown();
+    if (self.initialized) self.game.shutdown();
 
     self.diagnostics.report();
     self.diagnostics.destroy();

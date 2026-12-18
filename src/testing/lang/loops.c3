@@ -44,6 +44,7 @@ fn SuiteResult run_loops_suite() {
         "while-shrinks-work-list",
         "both-branches-exit-iteration",
         "indexed-global-source",
+        "minimum-integer-literal",
     };
     RuntimeErrorSpec[*] runtime_errors = {
         { "parallel-write-replaces-active-path", "cannot structurally modify a list during its for loop." },
@@ -54,6 +55,7 @@ fn SuiteResult run_loops_suite() {
         { "replacing-ancestor-of-nested-source", "cannot structurally modify a list during its for loop." },
         { "invalid-index-from-body", "list index is out of bounds." },
         { "invalid-index-in-source", "list index is out of bounds." },
+        { "negation-out-of-range", "integer negation is outside the range of int." },
     };
     CompilerErrorSpec[*] compiler_errors = {
         { "boolean-loop-condition", CHECKER, "condition must have type bool." },
@@ -64,6 +66,7 @@ fn SuiteResult run_loops_suite() {
         { "non-list-source", CHECKER, "for source must be a list or an integer range." },
         { "non-integer-lower-bound", CHECKER, "range bound must have type int." },
         { "non-integer-upper-bound", CHECKER, "range bound must have type int." },
+        { "range-bound-overflow", COMPILER, "integer literal is outside the range of int." },
         { "push-during-traversal", CHECKER, "cannot structurally modify a list during its for loop." },
         { "replace-during-traversal", CHECKER, "cannot structurally modify a list during its for loop." },
         { "scope-after-loop", RESOLVER, "failed to resolve identifier `room`." },

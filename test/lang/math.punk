@@ -219,3 +219,11 @@
     var input = "wall"
     clamp(3, 0, input)
 }
+
+@test "math/infinity-equals-itself" {
+    float positive = 1.0 / 0.0
+    float negative = -1.0 / 0.0
+    expect_eq(positive, positive)
+    expect_eq(negative, negative)
+    expect_eq(positive == negative, false)
+}

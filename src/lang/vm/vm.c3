@@ -187,7 +187,10 @@ struct Vm {
 
 //-----------------------------------------------------------------------------
 fn void? Vm.ensure_frame_capacity(Vm* self, int count) {
-    if (self.frame_ptr + count >= MAX_FRAME_DEPTH) return VM_ERROR~;
+    if ((long)self.frame_ptr + count >= MAX_FRAME_DEPTH) {
+        self.diagnostics.error(VM, {}, "call frame limit exceeded.");
+        return VM_ERROR~;
+    }
 }
 
 
@@ -195,8 +198,18 @@ fn void? Vm.ensure_frame_capacity(Vm* self, int count) {
 fn void? Vm.init(Vm* self, Diagnostics* diagnostics, ProgramImage* image) {
     self.diagnostics = diagnostics;
     self.image = image;
-    self.string_scratch = mem::new_array(char, MAX_STRING_SCRATCH_BYTES);
-    self.stack.create()!;
+    char[]? scratch = alloc::alloc_array_try(mem, char, MAX_STRING_SCRATCH_BYTES);
+    if (catch err = scratch) {
+        self.diagnostics.error(VM, {}, "could not allocate the string scratch buffer.");
+        return VM_ERROR~;
+    }
+    self.string_scratch = scratch.ptr;
+    if (catch err = self.stack.create()) {
+        self.diagnostics.error(VM, {}, "could not initialize the register stack.");
+        free(self.string_scratch);
+        self.string_scratch = null;
+        return VM_ERROR~;
+    }
     self.reserve_globals();
     io::printn("Output:");
 }
@@ -215,7 +228,11 @@ fn void Vm.destroy(Vm* self) {
 
 //-----------------------------------------------------------------------------
 fn void? Vm.dispatch_global(Vm* self) {
-    int ftn = self.image.func_lookup.get("__global")!;
+    int? ftn = self.image.func_lookup.get("__global");
+    if (catch err = ftn) {
+        self.diagnostics.error(VM, {}, "program image has no global initializer.");
+        return VM_ERROR~;
+    }
     self.inst_ptr = self.image.functions[ftn].code_start;
     self.push_root_frame(ftn)!;
     defer self.pop_root_frame();
@@ -225,8 +242,8 @@ fn void? Vm.dispatch_global(Vm* self) {
 
 //-----------------------------------------------------------------------------
 fn void? Vm.dispatch_if_defined(Vm* self, String name) {
-    if (!self.image.func_lookup.has_key(name)) return;
-    int ftn = self.image.func_lookup.get(name)!;
+    int? ftn = self.image.func_lookup.get(name);
+    if (catch err = ftn) return; // An optional handler may be absent.
     self.inst_ptr = self.image.functions[ftn].code_start;
     self.push_root_frame(ftn)!;
     defer self.pop_root_frame();
@@ -236,12 +253,11 @@ fn void? Vm.dispatch_if_defined(Vm* self, String name) {
 
 //-----------------------------------------------------------------------------
 fn void? Vm.dispatch_test(Vm* self, String name) {
-    name = string::format(tmem, "__test_%s", name);
-    if (!self.image.func_lookup.has_key(name)) {
-        io::printfn("Test Case `%s` not found.", name);
+    int? ftn = self.image.func_lookup.get(string::format(tmem, "__test_%s", name));
+    if (catch err = ftn) {
+        self.diagnostics.error(LANG_TEST, {}, string::format(mem, "test case `%s` not found.", name));
         return VM_ERROR~;
     }
-    int ftn = self.image.func_lookup.get(name)!;
     self.inst_ptr = self.image.functions[ftn].code_start;
     self.push_root_frame(ftn)!;
     defer self.pop_root_frame();
@@ -253,7 +269,11 @@ fn void? Vm.dispatch_test(Vm* self, String name) {
 //-----------------------------------------------------------------------------
 fn void? Vm.push_root_frame(Vm* self, int func_idx) {
     VmFunction* func = &self.image.functions[func_idx];
-    self.stack.ensure_capacity(func.register_count)!;
+    if (catch err = self.stack.ensure_capacity(func.register_count)) {
+        String message = err == VM_ERROR ? "register stack limit exceeded." : "could not grow the register stack.";
+        self.diagnostics.error(VM, {}, message);
+        return VM_ERROR~;
+    }
     
     VmFrame frame = {
         .function = func_idx,

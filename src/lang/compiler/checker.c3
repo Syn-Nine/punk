@@ -241,7 +241,11 @@ fn void? Checker.check_for(Checker* self, StmtFor stmt) {
             "for source must be a list or an integer range.");
         return SRC_ERROR~;
     }
-    Symbol* binding = self.symbols.get_symbol_by_ref(stmt.symbol_id)!;
+    Symbol*? binding = self.symbols.get_symbol_by_ref(stmt.symbol_id);
+    if (catch err = binding) {
+        self.diagnostics.report_symbol_failed_to_get_symbol_ref(stmt.binding);
+        return SRC_ERROR~;
+    }
     binding.type_id = source.kind == LIST ? source.child_id : self.basic_types.type_var;
 
     Expression* iterable = &self.ast.expressions[self.ast.ungroup(stmt.source)];
@@ -335,7 +339,7 @@ fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, Symb
 // check if target is a writable type
 //-----------------------------------------------------------------------------
 fn TypeId? Checker.writable_target_type(Checker* self, Token target, SymbolId id) {
-    Symbol*? sym = self.symbols.get_symbol_by_ref(id)!;
+    Symbol*? sym = self.symbols.get_symbol_by_ref(id);
     if (catch err = sym) {
         self.diagnostics.report_symbol_failed_to_get_symbol_ref(target);
         return SRC_ERROR~;

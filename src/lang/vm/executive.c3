@@ -318,6 +318,10 @@ fn void? Vm.execute(Vm* vm) {
                 }
                 VmValue value = *src;
                 if (value.kind == INT) {
+                    if (value.data.ival == int::min) {
+                        vm.diagnostics.error(VM, inst.span, "integer negation is outside the range of int.");
+                        return VM_ERROR~;
+                    }
                     value.data.ival = -value.data.ival;
                 } else {
                     value.data.fval = -value.data.fval;

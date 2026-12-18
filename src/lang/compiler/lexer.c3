@@ -332,8 +332,12 @@ fn Token? Lexer.scan_token(Lexer* lex) {
         case '.':
             if (lex.match('.')) return lex.new_token(lex.match('=') ? RANGE_INCLUSIVE : RANGE);
             return is_digit(lex.peek()) ? lex.decimal() : lex.new_token(DOT);
-        case '&': return lex.match('&') ? lex.new_token(AND)  : SRC_ERROR~;
-        case '|': return lex.match('|') ? lex.new_token(OR)   : SRC_ERROR~;
+        case '&':
+            if (lex.match('&')) return lex.new_token(AND);
+            nextcase default;
+        case '|':
+            if (lex.match('|')) return lex.new_token(OR);
+            nextcase default;
         case '\n': 
             lex.line++;
             return lex.new_token(EOL);

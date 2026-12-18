@@ -68,6 +68,16 @@ fn ExprId Ast.ungroup(Ast* self, ExprId id) {
 
 
 //-----------------------------------------------------------------------------
+// The signed minimum has a magnitude one larger than int::max.
+fn bool Ast.is_int_min_magnitude(Ast* self, ExprId id) {
+    Expression* operand = &self.expressions[self.ungroup(id)];
+    return operand.kind == LITERAL &&
+        operand.data.literal_expr.value.kind == INTEGER &&
+        operand.data.literal_expr.value.text == "2147483648";
+}
+
+
+//-----------------------------------------------------------------------------
 fn ExprId Ast.index_root(Ast* self, ExprId id) {
     while (self.expressions[id].kind == INDEX) {
         id = self.expressions[id].data.index_expr.base;

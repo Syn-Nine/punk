@@ -68,10 +68,18 @@ fn void? Resolver.resolve(Resolver* self, Ast* ast, ProgramImage* image, StmtId 
 
 
 //-----------------------------------------------------------------------------
+fn void Resolver.leave_scope(Resolver* self, SourceSpan span) {
+    if (catch err = self.table.leave_scope()) {
+        self.diagnostics.error(RESOLVER, span, "cannot leave the current symbol scope.");
+    }
+}
+
+
+//-----------------------------------------------------------------------------
 fn void? Resolver.resolve_handler(Resolver* self, int idx) {
     StmtHandler* stmt = &self.ast.statements[idx].data.handler_stmt;
     self.table.enter_scope();
-    defer self.table.leave_scope()!!;
+    defer self.leave_scope(self.ast.statements[idx].span);
     self.resolve_block(&self.ast.statements[stmt.body].data.block_stmt)!;
 }
 
@@ -124,7 +132,7 @@ fn void? Resolver.resolve_nested_block(Resolver* self, StmtBlock* stmt) {
     self.in_nested_block = true;
     self.table.enter_scope();
     defer {
-        self.table.leave_scope()!!;
+        self.leave_scope({});
         self.in_nested_block = prev_nested;
     }
     self.resolve_block(stmt)!;
@@ -239,7 +247,7 @@ fn void? Resolver.resolve_stmt_var_decl_group(Resolver* self, SourceSpan span, S
 fn void? Resolver.resolve_for(Resolver* self, StmtFor* stmt) {
     self.resolve_expr(stmt.source)!;
     self.table.enter_scope();
-    defer self.table.leave_scope()!!;
+    defer self.leave_scope(stmt.binding.span);
     StorageId slot = self.table.make_storage(FRAME_SLOT, self.storage_root);
     SymbolDeclareResult result = self.table.declare(stmt.binding.text, LOCAL_VAR, stmt.binding.span, slot);
     if (!result.success) {

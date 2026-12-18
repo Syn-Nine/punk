@@ -1,0 +1,3 @@
+@test "loops/range-bound-overflow" {
+    list<int> checkpoints = 0..2_147_483_648
+}
