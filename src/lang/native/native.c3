@@ -29,7 +29,6 @@ struct NativeFn {
 fn void Compiler.register_punk_natives(Compiler* self) {
 
     TypeId type_int = self.checker.basic_types.type_int;
-    TypeId type_string = self.checker.basic_types.type_string;
     TypeId type_float = self.checker.basic_types.type_float;
     TypeId type_numeric = self.checker.basic_types.type_numeric;
     TypeId type_var = self.checker.basic_types.type_var;
@@ -40,8 +39,8 @@ fn void Compiler.register_punk_natives(Compiler* self) {
     sig_id = self.checker.signatures.insert( { type_int, type_int }, type_int, false);
     self.image.register_native("div", sig_id, &native_div);
 
-    sig_id = self.checker.signatures.insert({ type_string }, type_int, false);
-    self.image.register_native("len", sig_id, &native_string_len);
+    sig_id = self.checker.signatures.insert({ self.checker.basic_types.type_sized }, type_int, false);
+    self.image.register_native("len", sig_id, &native_len);
     
     sig_id = self.checker.signatures.insert( { type_var, type_var }, type_void, false);
     self.image.register_native("expect_eq", sig_id, &native_expect_eq);
@@ -85,8 +84,14 @@ fn void Compiler.register_punk_natives(Compiler* self) {
 
 
 //-----------------------------------------------------------------------------
-fn VmValue native_string_len(Vm* vm, VmValue[]* args) {
-    int? length = vm.string_length(*vm.cursor_span, (*args)[0].data.sval.text);
+fn VmValue native_len(Vm* vm, VmValue[]* args) {
+    VmValue value = (*args)[0];
+    if (value.kind == LIST) return { .kind = INT, .data.ival = (int)value.data.list.items.len() };
+    if (value.kind != STRING) {
+        vm.diagnostics.report_vm_list_error(*vm.cursor_span, "len requires a string or list.");
+        return { .kind = INVALID };
+    }
+    int? length = vm.string_length(*vm.cursor_span, value.data.sval.text);
     if (catch err = length) return { .kind = INVALID };
     return { .kind = INT, .data.ival = length };
 }
@@ -113,6 +118,13 @@ fn VmValue native_expect_eq(Vm* vm, VmValue[]* args) {
 
     VmValueKind lhs_kind = (*args)[0].kind;
     VmValueKind rhs_kind = (*args)[1].kind;
+    
+    if (lhs_kind == LIST || rhs_kind == LIST) {
+        if (!VmValue.content_equals((*args)[0], (*args)[1])) {
+            vm.diagnostics.report_langtest_expect_eq_failed(vm.cursor_span);
+        }
+        return {};
+    }
     
     if (lhs_kind == rhs_kind) {
         if (lhs_kind == INT) {

@@ -1,0 +1,4 @@
+@test "lists/wrong-push-type" {
+    list<int> scores
+    scores.push("20")
+}

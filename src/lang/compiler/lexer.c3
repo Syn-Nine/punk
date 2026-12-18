@@ -323,7 +323,7 @@ fn Token? Lexer.scan_token(Lexer* lex) {
         case '>': return lex.match('=') ? lex.new_token(GREATER_EQUAL) : lex.new_token(GREATER);
         case '?': return lex.new_token(QUESTION);
         case ':': return lex.new_token(COLON);
-        case '.': return is_digit(lex.peek()) ? lex.decimal() : SRC_ERROR~;
+        case '.': return is_digit(lex.peek()) ? lex.decimal() : lex.new_token(DOT);
         case '&': return lex.match('&') ? lex.new_token(AND)  : SRC_ERROR~;
         case '|': return lex.match('|') ? lex.new_token(OR)   : SRC_ERROR~;
         case '\n': 

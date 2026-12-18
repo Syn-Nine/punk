@@ -25,7 +25,18 @@ struct Ast {
 
 fn void Ast.destroy(Ast* ast) {
     ast.globals.free();
+    
+    // expressions
+    foreach (&expr : ast.expressions) {
+        switch (expr.kind) {
+            case LIST_LITERAL: expr.data.list_expr.items.free();
+            case LIST_METHOD: expr.data.list_method_expr.args.free();
+            default: break;
+        }
+    }
     ast.expressions.free();
+    
+    // statements
     foreach (&stmt : ast.statements) {
         switch (stmt.kind) {
             case BLOCK:
@@ -44,4 +55,13 @@ fn void Ast.destroy(Ast* ast) {
         }
     }
     ast.statements.free();
+}
+
+
+//-----------------------------------------------------------------------------
+fn ExprId Ast.index_root(Ast* self, ExprId id) {
+    while (self.expressions[id].kind == INDEX) {
+        id = self.expressions[id].data.index_expr.base;
+    }
+    return id;
 }

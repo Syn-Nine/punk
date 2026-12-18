@@ -132,9 +132,10 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int ftn, int bidx) {
             case CONCAT_STRING: vm_inst.op = CONCAT_STRING;
             //
             case CAST_INT_TO_FLOAT: vm_inst.op = CAST_INT_TO_FLOAT;
-            case STRING_INDEX: vm_inst.op = STRING_INDEX;
-            case CHECK_STRING_INDEX: vm_inst.op = CHECK_STRING_INDEX;
-            case STRING_REPLACE: vm_inst.op = STRING_REPLACE;
+            case INDEX_VALUE: vm_inst.op = INDEX_VALUE;
+            case LIST_CONTAINS: vm_inst.op = LIST_CONTAINS;
+            case LIST_IS_EMPTY: vm_inst.op = LIST_IS_EMPTY;
+            case COERCE_VALUE: vm_inst.op = COERCE_VALUE;
             case CAST_FLOAT_TO_INT: vm_inst.op = CAST_FLOAT_TO_INT;
             case CAST_TO_STRING: vm_inst.op = CAST_TO_STRING;
             //
@@ -167,28 +168,18 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int ftn, int bidx) {
             case STOP: vm_inst.op = STOP;
             //
             case CALL_NATIVE:
-                // make mov instructions
-                int start_addr = self.ir.funcs[ftn].next_addr();
-                int count = ir_inst.src3;
-                for (int i = 0; i < count; i++) {
-                    sz operidx = (sz)(ir_inst.src2 + i);
-                    sz validx = self.ir.operands[operidx];
-                    IrValue v = self.ir.funcs[ftn].values[validx]; // clone contents
-                    self.ir.funcs[ftn].values.push(v); // allocate register
-                    VmInst mov_inst = {
-                        .op = MOV,
-                        .dst = start_addr + i,
-                        .src1 = self.ir.operands[operidx],
-                        .span = ir_inst.span
-                    };
-                    self.image.code.push(mov_inst);
-                }
                 vm_inst.op = CALL_NATIVE;
-                vm_inst.src1 = ir_inst.src1;
-                vm_inst.src2 = start_addr;
-                vm_inst.src3 = count;
+                vm_inst.src2 = self.stage_operands(ftn, ir_inst);
+            case LIST_NEW:
+                vm_inst.op = LIST_NEW;
+                vm_inst.src2 = self.stage_operands(ftn, ir_inst);
+            case INDEX_STORE:
+                vm_inst.op = INDEX_STORE;
+                vm_inst.src2 = self.stage_operands(ftn, ir_inst);
+            case LIST_PUSH:
+                vm_inst.op = LIST_PUSH;
+                vm_inst.src2 = self.stage_operands(ftn, ir_inst);
 
-            //
             case RET: vm_inst.op = RET;
             case RET_VOID: vm_inst.op = RET_VOID;
             //
@@ -201,3 +192,23 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int ftn, int bidx) {
     }
 }
 
+
+//-----------------------------------------------------------------------------
+fn int BcBuilder.stage_operands(BcBuilder* self, int ftn, IrInst inst) {
+    int start_addr = self.ir.funcs[ftn].next_addr();
+    int count = inst.src3;
+    for (int i = 0; i < count; i++) {
+        sz operidx = (sz)(inst.src2 + i);
+        sz validx = self.ir.operands[operidx];
+        IrValue v = self.ir.funcs[ftn].values[validx]; // clone contents
+        self.ir.funcs[ftn].values.push(v); // allocate register
+        VmInst mov_inst = {
+            .op = MOV,
+            .dst = start_addr + i,
+            .src1 = self.ir.operands[operidx],
+            .span = inst.span
+        };
+        self.image.code.push(mov_inst);
+    }
+    return start_addr;
+}

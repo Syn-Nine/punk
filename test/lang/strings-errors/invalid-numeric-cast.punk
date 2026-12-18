@@ -1,0 +1,4 @@
+@test "strings/invalid-numeric-cast" {
+    string entered = "120"
+    int score = entered as int  // Expected compile-time error: numeric parsing is not supported by string casts.
+}

@@ -8,6 +8,19 @@ import std::math;
 extern fn double fmod(double x, double y);
 
 //-----------------------------------------------------------------------------
+fn VmValue[]? Vm.instruction_operands(Vm* vm, SourceSpan span, int start, int count) {
+    VmFrame* frame = vm.current_frame();
+    int limit = frame.register_count;
+    if (start < 0 || count < 0 || start > limit || count > limit - start) {
+        vm.diagnostics.report_vm_invalid_argument_range(span);
+        return VM_ERROR~;
+    }
+    int first = frame.register_base + start;
+    return vm.stack.data[first:count];
+}
+
+
+//-----------------------------------------------------------------------------
 fn void? Vm.execute(Vm* vm) {
     bool debug = false;
     if (debug) io::printn("VM Execute:");
@@ -77,28 +90,53 @@ fn void? Vm.execute(Vm* vm) {
                 dst.replace_value(value);
 
             //---------------------------------------------
-            case STRING_INDEX:
+            case LIST_NEW:
                 VmValue* dst = vm.reg(inst.dst)!;
-                VmValue* src = vm.reg(inst.src1)!;
-                VmValue* index = vm.reg(inst.src2)!;
-                String selected = vm.string_scalar_at(inst.span, src.data.sval.text, index.data.ival)!;
-                VmValue value = vm.build_string(inst.span, { selected })!;
-                dst.replace_value(value);
+                VmValue[] items = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
+                dst.replace_value(new_list_value(inst.src1, items));
 
             //---------------------------------------------
-            case CHECK_STRING_INDEX:
-                VmValue* src = vm.reg(inst.src1)!;
+            case INDEX_VALUE:
+                VmValue* dst = vm.reg(inst.dst)!;
+                VmValue* base = vm.reg(inst.src1)!;
                 VmValue* index = vm.reg(inst.src2)!;
-                vm.string_scalar_at(inst.span, src.data.sval.text, index.data.ival)!;
+                dst.replace_value(vm.read_index(inst.span, *base, *index)!);
 
             //---------------------------------------------
-            case STRING_REPLACE:
+            case INDEX_STORE:
+            case LIST_PUSH:
+                VmValue* slot = inst.dst < 0 ? vm.global_at(~inst.dst)! : vm.reg(inst.dst)!;
+                VmValue* source = vm.reg(inst.src1)!;
+                VmValue[] path = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
+                vm.update_list_path(inst.span, slot, path, *source, inst.op == LIST_PUSH)!;
+
+            //---------------------------------------------
+            case LIST_CONTAINS:
+                VmValue* dst = vm.reg(inst.dst)!;
+                VmValue* base = vm.reg(inst.src1)!;
+                VmValue* needle = vm.reg(inst.src2)!;
+                VmList* list = vm.require_list(inst.span, *base)!;
+                bool found = false;
+                foreach (item : list.items) {
+                    if (VmValue.content_equals(item, *needle)) {
+                        found = true;
+                        break;
+                    }
+                }
+                dst.replace_value({ .kind = BOOL, .data.bval = found });
+
+            //---------------------------------------------
+            case LIST_IS_EMPTY:
+                VmValue* dst = vm.reg(inst.dst)!;
+                VmValue* base = vm.reg(inst.src1)!;
+                VmList* list = vm.require_list(inst.span, *base)!;
+                dst.replace_value({ .kind = BOOL, .data.bval = list.items.is_empty() });
+
+            //---------------------------------------------
+            case COERCE_VALUE:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;
-                VmValue* index = vm.reg(inst.src2)!;
-                VmValue* replacement = vm.reg(inst.src3)!;
-                VmValue value = vm.replace_string_scalar(inst.span, src.data.sval.text, index.data.ival, replacement.data.sval.text)!;
-                dst.replace_value(value);
+                dst.replace_value(vm.coerce_value(inst.span, *src, inst.src2)!);
 
             //---------------------------------------------
             case LOAD_GLOBAL:
@@ -256,22 +294,7 @@ fn void? Vm.execute(Vm* vm) {
 
             //---------------------------------------------
             case CALL_NATIVE:
-                VmFrame* frame = vm.current_frame();
-                int start = inst.src2;
-                int count = inst.src3;
-                int limit = frame.register_count;
-
-                if (start < 0 || count < 0 || start > limit || count > limit - start) {
-                    vm.diagnostics.report_vm_invalid_argument_range(inst.span);
-                    return VM_ERROR~;
-                }
-
-                VmValue[] args = {};
-                if (count > 0) {
-                    int first = frame.register_base + start;
-                    args = vm.stack.data[first..(first + count - 1)];
-                }
-                
+                VmValue[] args = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
                 NativeFn* native = &vm.image.native_funcs[inst.src1];
                 VmValue* dst = null;
                 if (inst.dst >= 0) dst = vm.reg(inst.dst)!;

@@ -1,0 +1,7 @@
+@test "decisions/non-boolean-condition" {
+    int passengers = 3
+    int distance = 0
+    if passengers {  // Expected compile-time error: an if condition must be bool.
+        distance += 1
+    }
+}

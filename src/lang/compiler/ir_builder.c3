@@ -15,9 +15,13 @@ enum IrOp {
     LOAD_STRING,
     LOAD_ENUM,
     CONCAT_STRING,
-    STRING_INDEX,
-    CHECK_STRING_INDEX,
-    STRING_REPLACE,
+    LIST_NEW,
+    INDEX_VALUE,
+    INDEX_STORE,
+    LIST_PUSH,
+    LIST_CONTAINS,
+    LIST_IS_EMPTY,
+    COERCE_VALUE,
 
     LOAD_GLOBAL,
     STORE_GLOBAL,
@@ -60,7 +64,7 @@ enum IrOp {
 }
 
 enum IrValueKind {
-    BOOL, INT, FLOAT, STRING, ENUM,
+    BOOL, INT, FLOAT, STRING, ENUM, LIST, DYNAMIC,
     INVALID,
 }
 
@@ -241,15 +245,20 @@ fn int IrBuilder.make_bool(IrBuilder* b, SourceSpan span, bool value) {
 
 
 //-----------------------------------------------------------------------------
+fn int IrBuilder.pack_operands(IrBuilder* b, int[] operands) {
+    int start = (int)b.operands.len();
+    foreach (operand : operands) b.operands.push(operand);
+    return start;
+}
+
+
+//-----------------------------------------------------------------------------
 fn int IrBuilder.make_call_native(IrBuilder* b, SourceSpan span, int id, List{int} args, IrValueKind result_kind) {
     // io::printfn("make_call_native: %d", id);
     IrBlock* bp = b.get_bp();
     int dst = -1;
     if (result_kind != INVALID) dst = b.reserve_value(result_kind);
-    int op_start = (int)b.operands.len();
-    foreach (p : args) {
-        b.operands.push(p);
-    }
+    int op_start = b.pack_operands(args.array_view());
     IrInst inst = { .op = CALL_NATIVE, .dst = dst, .src1 = id, .src2 = op_start, .src3 = (int)args.len(), .span = span };
     bp.inst.push(inst);
     return dst;
@@ -551,9 +560,13 @@ fn void? IrBuilder.dump_block(IrBuilder* b, int ftn, int bidx) {
             case CAST_INT_TO_FLOAT: io::printfn("  %%%d = CAST_INT_TO_FLOAT %%%d", i.dst, i.src1);
             case CAST_TO_STRING: io::printfn("  %%%d = CAST_TO_STRING %%%d", i.dst, i.src1);
             case CAST_FLOAT_TO_INT: io::printfn("  %%%d = CAST_FLOAT_TO_INT %%%d", i.dst, i.src1);
-            case CHECK_STRING_INDEX: io::printfn("  CHECK_STRING_INDEX %%%d, %%%d", i.src1, i.src2);
-            case STRING_REPLACE: io::printfn("  %%%d = STRING_REPLACE %%%d, %%%d, %%%d", i.dst, i.src1, i.src2, i.src3);
-            case STRING_INDEX: io::printfn("  %%%d = STRING_INDEX %%%d, %%%d", i.dst, i.src1, i.src2);
+            case LIST_NEW: io::printfn("  %%%d = LIST_NEW type %d, operands %d, count %d", i.dst, i.src1, i.src2, i.src3);
+            case INDEX_VALUE: io::printfn("  %%%d = INDEX_VALUE %%%d, %%%d", i.dst, i.src1, i.src2);
+            case INDEX_STORE: io::printfn("  INDEX_STORE slot %d, %%%d, path %d, count %d", i.dst, i.src1, i.src2, i.src3);
+            case LIST_PUSH: io::printfn("  LIST_PUSH slot %d, %%%d, path %d, count %d", i.dst, i.src1, i.src2, i.src3);
+            case LIST_CONTAINS: io::printfn("  %%%d = LIST_CONTAINS %%%d, %%%d", i.dst, i.src1, i.src2);
+            case LIST_IS_EMPTY: io::printfn("  %%%d = LIST_IS_EMPTY %%%d", i.dst, i.src1);
+            case COERCE_VALUE: io::printfn("  %%%d = COERCE_VALUE %%%d, type %d", i.dst, i.src1, i.src2);
             //
             case LOAD_GLOBAL: io::printfn("  %%%d = LOAD_GLOBAL %d", i.dst, i.src1);
             case STORE_GLOBAL: io::printfn("  STORE_GLOBAL %d, %%%d", i.dst, i.src1);

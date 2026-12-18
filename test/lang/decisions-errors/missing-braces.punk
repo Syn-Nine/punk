@@ -1,0 +1,5 @@
+@test "decisions/missing-braces" {
+    bool touched = true
+    int score = 0
+    if touched score += 1  // Expected compile-time error: an if body requires braces.
+}

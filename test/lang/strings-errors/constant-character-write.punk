@@ -1,0 +1,4 @@
+@test "strings/constant-character-write" {
+    const string TITLE = "Moon Rally"
+    TITLE[0] = "S"  // Expected compile-time error: cannot modify a constant string.
+}

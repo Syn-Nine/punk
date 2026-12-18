@@ -1,0 +1,8 @@
+@test "decisions/out-of-scope-damage" {
+    int health = 100
+    bool collided = true
+    if collided {
+        int damage = 10
+    }
+    health -= damage  // Expected compile-time error: damage is not visible outside its block.
+}

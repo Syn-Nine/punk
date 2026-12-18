@@ -14,6 +14,7 @@ import std::collections;
 struct ProgramImage {
     List{VmInst} code;
     List{VmValue} statics;
+    List{VmType} value_types;
     List{String} folded_const_strings;
     List{VmFunction} functions;
     List{NativeFn} native_funcs;
@@ -47,9 +48,13 @@ fn void? ProgramImage.dump(ProgramImage* image) {
             case CAST_INT_TO_FLOAT: io::printfn("  %%%d = CAST_INT_TO_FLOAT %%%d", i.dst, i.src1);
             case CAST_TO_STRING: io::printfn("  %%%d = CAST_TO_STRING %%%d", i.dst, i.src1);
             case CAST_FLOAT_TO_INT: io::printfn("  %%%d = CAST_FLOAT_TO_INT %%%d", i.dst, i.src1);
-            case CHECK_STRING_INDEX: io::printfn("  CHECK_STRING_INDEX %%%d, %%%d", i.src1, i.src2);
-            case STRING_REPLACE: io::printfn("  %%%d = STRING_REPLACE %%%d, %%%d, %%%d", i.dst, i.src1, i.src2, i.src3);
-            case STRING_INDEX: io::printfn("  %%%d = STRING_INDEX %%%d, %%%d", i.dst, i.src1, i.src2);
+            case LIST_NEW: io::printfn("  %%%d = LIST_NEW type %d, operands %d, count %d", i.dst, i.src1, i.src2, i.src3);
+            case INDEX_VALUE: io::printfn("  %%%d = INDEX_VALUE %%%d, %%%d", i.dst, i.src1, i.src2);
+            case INDEX_STORE: io::printfn("  INDEX_STORE slot %d, %%%d, path %d, count %d", i.dst, i.src1, i.src2, i.src3);
+            case LIST_PUSH: io::printfn("  LIST_PUSH slot %d, %%%d, path %d, count %d", i.dst, i.src1, i.src2, i.src3);
+            case LIST_CONTAINS: io::printfn("  %%%d = LIST_CONTAINS %%%d, %%%d", i.dst, i.src1, i.src2);
+            case LIST_IS_EMPTY: io::printfn("  %%%d = LIST_IS_EMPTY %%%d", i.dst, i.src1);
+            case COERCE_VALUE: io::printfn("  %%%d = COERCE_VALUE %%%d, type %d", i.dst, i.src1, i.src2);
             //
             case LOAD_GLOBAL: io::printfn("  %%%d = LOAD_GLOBAL %d", i.dst, i.src1);
             case STORE_GLOBAL: io::printfn("  STORE_GLOBAL %d, %%%d", i.dst, i.src1);
@@ -104,6 +109,7 @@ fn void? ProgramImage.dump(ProgramImage* image) {
 fn void ProgramImage.destroy(ProgramImage* self) {
     self.code.free();
     self.statics.free();
+    self.value_types.free();
     foreach (text : self.folded_const_strings) {
         mem::free(text.ptr);
     }

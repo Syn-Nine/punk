@@ -1,0 +1,4 @@
+@test "lists/incompatible-replacement" {
+    list<int> health = [30, 40]
+    health[0] = "Defeated"  // Expected compile-time error: string incompatible with int element.
+}

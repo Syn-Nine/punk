@@ -1,0 +1,3 @@
+@test "lists/wrong-element-type" {
+    list<int> health = [30, "40"]  // Expected compile-time error: string element incompatible with int.
+}

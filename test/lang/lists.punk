@@ -249,6 +249,49 @@
 
 
 
+
+//-----------------------------------------------------------------------------
+@test "lists/nested-push-and-self-copy" {
+    list<list<int>> routes = [[1], [2]]
+    list<list<int>> original = routes
+    routes[0].push(3)
+    expect_eq(routes, [[1, 3], [2]])
+    expect_eq(original, [[1], [2]])
+
+    list history = [1]
+    history.push(history)
+    expect_eq(history, [1, [1]])
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/parallel-index-replacement" {
+    list<list<int>> board = [[1, 2], [3, 4]]
+    int row = 0
+    row, board[row][0], board[row][1] = 1, board[row][1], board[row][0]
+    expect_eq(row, 1)
+    expect_eq(board, [[2, 1], [3, 4]])
+    expect_eq(board.contains([3, 4]), true)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/dynamic-elements-keep-type" {
+    list<int> scores = [10]
+    list mixed = [scores]
+    mixed[0][0] = "invalid"
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/dynamic-copy-checks-type" {
+    list values = [10, "invalid"]
+    list<int> scores = values
+}
+
+
+
+
 // compile time errors
 
 //-----------------------------------------------------------------------------
@@ -264,6 +307,19 @@
 // }
 
 
+
+//-----------------------------------------------------------------------------
+@test "lists/typed-copy-and-dynamic-read" {
+    list<int> lap_times = [4, 9]
+    list<float> measurements = lap_times
+    measurements.push(12)
+    list recent = measurements
+    recent[1] = "invalidated"
+    float first = recent[0]
+    expect_eq(first, 4.0)
+    expect_eq(measurements, [4.0, 9.0, 12.0])
+    expect_eq(lap_times, [4, 9])
+}
 
 
 // runtime errors

@@ -28,17 +28,6 @@ fn void Diagnostics.report_vm_invalid_comparison(Diagnostics* self, SourceSpan s
 
 
 //-----------------------------------------------------------------------------
-fn void Diagnostics.report_vm_cannot_compare_equality_of_floats(Diagnostics* self, SourceSpan span) {
-    self.push({
-        .severity = ERROR,
-        .component = VM,
-        .span = span,
-        .message = "cannot compare equality of float values.",
-    });
-}
-
-
-//-----------------------------------------------------------------------------
 fn void Diagnostics.report_vm_dump_unknown_instruction(Diagnostics* self, VmOp inst) {
     self.push({
         .severity = ERROR,
@@ -240,4 +229,11 @@ fn void Diagnostics.report_vm_cannot_convert_value_to_string(Diagnostics* self, 
         .span = span,
         .message = "cannot convert value to string.",
     });
+}
+
+
+// todo - break these into individual error reports
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_vm_list_error(Diagnostics* self, SourceSpan span, String message) {
+    self.push({ .severity = ERROR, .component = VM, .span = span, .message = message });
 }

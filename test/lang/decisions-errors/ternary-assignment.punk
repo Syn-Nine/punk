@@ -1,0 +1,6 @@
+@test "decisions/ternary-assignment" {
+    bool is_coin = true
+    int score = 0
+    int energy = 0
+    int award = is_coin ? (score += 10) : (energy += 5)  // Expected compile-time error: a ternary branch cannot be an assignment statement.
+}

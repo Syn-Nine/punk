@@ -663,11 +663,17 @@ fn ExprId? Parser.power(Parser* p) {
 fn ExprId? Parser.indexed(Parser* p) {
     SourceSpan span = p.peek().span;
     ExprId expr = p.primary()!;
-    while (p.match(L_BRACKET)!) {
-        ExprId index = p.expression()!;
-        Token end = p.consume(R_BRACKET, "expected ']' after index.")!;
-        span.end = end.span.end;
-        expr = p.new_index_expr(span, expr, index);
+    while (true) {
+        if (p.match(L_BRACKET)!) {
+            ExprId index = p.expression()!;
+            Token end = p.consume(R_BRACKET, "expected ']' after index.")!;
+            span.end = end.span.end;
+            expr = p.new_index_expr(span, expr, index);
+        } else if (p.match(DOT)!) {
+            expr = p.list_method(span, expr)!;
+        } else {
+            break;
+        }
     }
     return expr;
 }
@@ -681,6 +687,7 @@ fn ExprId? Parser.primary(Parser* p) {
         return p.new_literal_expr(p.advance()!);
     }
 
+    if (p.check(L_BRACKET)) return p.list_literal();
     if (p.check(COLON)) return p.enum_literal();
 
     if (p.check(PI)) {
@@ -707,6 +714,43 @@ fn ExprId? Parser.primary(Parser* p) {
 
     p.diagnostics.report_parser_expected_expression(p.peek());
     return SRC_ERROR~;
+}
+
+
+//-----------------------------------------------------------------------------
+fn ExprId? Parser.list_literal(Parser* p) {
+    SourceSpan span = p.advance()!.span;
+    ExprIdList items;
+    defer (catch err) items.free();
+    while (p.match(EOL)!) {}
+    while (!p.check(R_BRACKET)) {
+        items.push(p.expression()!);
+        while (p.match(EOL)!) {}
+        if (!p.match(COMMA)!) break;
+        while (p.match(EOL)!) {}
+    }
+    Token end = p.consume(R_BRACKET, "expected ']' after list literal.")!;
+    span.end = end.span.end;
+    return p.push_expr({ .kind = LIST_LITERAL, .span = span, .data.list_expr = { .items = items } });
+}
+
+
+//-----------------------------------------------------------------------------
+fn ExprId? Parser.list_method(Parser* p, SourceSpan span, ExprId receiver) {
+    Token name = p.consume(IDENTIFIER, "expected a method name after '.'.")!;
+    p.consume(L_PAREN, "expected '(' after method name.")!;
+    ExprIdList args;
+    defer (catch err) args.free();
+    if (!p.check(R_PAREN)) {
+        do {
+            args.push(p.expression()!);
+        } while (p.match(COMMA)!);
+    }
+    Token end = p.consume(R_PAREN, "expected ')' after method arguments.")!;
+    span.end = end.span.end;
+    return p.push_expr({
+        .kind = LIST_METHOD, .span = span, .data.list_method_expr = { receiver, name, args },
+    });
 }
 
 

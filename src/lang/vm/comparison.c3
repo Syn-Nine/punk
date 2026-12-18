@@ -23,10 +23,11 @@ fn bool? Vm.compare_values(Vm* vm, VmInst* inst, VmValue* lhs, VmValue* rhs) {
         return inst.op == CMP_EQ ? equal : !equal;
     }
 
-    if (equality && lhs.kind == FLOAT && rhs.kind == FLOAT) {
-        vm.diagnostics.report_vm_cannot_compare_equality_of_floats(inst.span);
-        return VM_ERROR~;
+    if (equality && (lhs.kind == LIST || rhs.kind == LIST)) {
+        bool equal = VmValue.content_equals(*lhs, *rhs);
+        return inst.op == CMP_EQ ? equal : !equal;
     }
+
 
     if ((lhs.kind != INT && lhs.kind != FLOAT) ||
         (rhs.kind != INT && rhs.kind != FLOAT)) {

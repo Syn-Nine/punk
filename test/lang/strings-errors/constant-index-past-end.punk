@@ -1,0 +1,2 @@
+const string TITLE = "Éon"
+const string LETTER = TITLE[3]

@@ -304,3 +304,10 @@ fn void Diagnostics.report_checker_expected_numeric_negation(Diagnostics* self, 
     .message = "negation requires a numeric operand."
     });
 }
+
+
+// todo - break these into individual error reports
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_list_error(Diagnostics* self, SourceSpan span, String message) {
+    self.push({ .severity = ERROR, .component = CHECKER, .span = span, .message = message });
+}

@@ -237,6 +237,13 @@ fn void? Resolver.resolve_expr(Resolver* self, ExprId idx) {
         case LOGICAL: return self.resolve_expr_logical(&expr.data.logical_expr)!;
         case CALL: return self.resolve_call(expr.data.call_expr.id, expr.data.call_expr.args, &expr.data.call_expr.symbol_id)!;
         case CAST: return self.resolve_expr(expr.data.cast_expr.value)!;
+        case LIST_LITERAL:
+            foreach (item : expr.data.list_expr.items) self.resolve_expr(item)!;
+            return;
+        case LIST_METHOD:
+            self.resolve_expr(expr.data.list_method_expr.receiver)!;
+            foreach (arg : expr.data.list_method_expr.args) self.resolve_expr(arg)!;
+            return;
         case INDEX: return self.resolve_expr_index(&expr.data.index_expr)!;
         case GROUP: return self.resolve_expr(expr.data.group_expr.expr)!;
         case LITERAL: return;

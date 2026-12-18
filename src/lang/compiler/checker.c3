@@ -19,6 +19,8 @@ struct BasicTypeIds {
     TypeId type_string;
     TypeId type_var;
     TypeId type_numeric;
+    TypeId type_list;
+    TypeId type_sized;
 }
 
 
@@ -119,6 +121,12 @@ fn void Checker.init(Checker* self, Diagnostics* diagnostics, SymbolTable* symbo
         .child_id = TYPE_INVALID,
     });
 
+    self.basic_types.type_list = self.table.list_of(self.basic_types.type_var);
+    self.basic_types.type_sized = self.table.insert({
+        .kind = SIZED, .name = "string or list", .full_name = "string or list",
+        .child_id = TYPE_INVALID, .child_kind = INVALID,
+    });
+
 }
 
 
@@ -182,7 +190,14 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
             stmt.data.call_stmt.args,
             false
         )!;
-        case EXPRESSION: self.check_expr(stmt.data.expr_stmt.expr)!;
+        case EXPRESSION:
+            ExprId id = stmt.data.expr_stmt.expr;
+            Expression* expr = &self.ast.expressions[id];
+            if (expr.kind == LIST_METHOD) {
+                expr.type_id = self.check_list_method(expr.data.list_method_expr, false)!;
+            } else {
+                self.check_expr(id)!;
+            }
         case ASSIGN: self.check_stmt_assign(&stmt.data.assign_stmt)!;
         case COMPOUND_ASSIGN: self.check_stmt_compound_assign(&stmt.data.compound_assign_stmt)!;
         case CONST: nextcase;
@@ -240,10 +255,9 @@ fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, Symb
 
     // check symbols in arguments
     foreach (i, arg : args) {
-        TypeId found = self.check_expr(arg)!;
-        if (i >= sig.param_count) continue;
-
-        TypeId expected = self.signatures.params[sig.param_start + i];
+        TypeId expected = i < sig.param_count ? self.signatures.params[sig.param_start + i] : TYPE_INVALID;
+        TypeId found = self.check_expr(arg, expected)!;
+        if (expected == TYPE_INVALID) continue;
         if (!self.can_coerce(found, expected)) {
             self.diagnostics.report_checker_expected_argument_type(
                 self.ast.expressions[arg].span,
@@ -294,16 +308,14 @@ fn void? Checker.check_assignment_store(Checker* self, ExprId source, TypeId act
 
 //-----------------------------------------------------------------------------
 fn void? Checker.check_stmt_assign(Checker* self, StmtAssign* stmt) {
+    // check targets
+    foreach (id : stmt.targets) self.check_writable_target(id)!;
+    
     // check sources
-    foreach (source : stmt.sources) {
-        self.check_expr(source)!;
-    }
-
-    // target symbols
-    foreach (i, id : stmt.targets) {
-        ExprId source = stmt.sources[i];
-        TypeId expected = self.check_writable_target(id)!;
-        self.check_assignment_store(source, self.ast.expressions[source].type_id, expected)!;
+    foreach (i, source : stmt.sources) {
+        TypeId expected = self.ast.expressions[stmt.targets[i]].type_id;
+        TypeId actual = self.check_expr(source, expected)!;
+        self.check_assignment_store(source, actual, expected)!;
     }
 }
 
@@ -344,7 +356,7 @@ fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
     
     // get source types
     foreach (e : vdg.exprs) {
-        TypeId src = self.check_expr(e)!;
+        TypeId src = self.check_expr(e, tgt)!;
         if (!self.can_coerce(src, tgt)) {
             Expression* expr = &self.ast.expressions[e];
             self.diagnostics.report_checker_assignment_has_incompatible_types(expr.span, self.table.types[tgt].full_name);
@@ -373,14 +385,14 @@ fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
 
 
 //-----------------------------------------------------------------------------
-fn TypeId? Checker.check_expr(Checker* self, ExprId idx) {
+fn TypeId? Checker.check_expr(Checker* self, ExprId idx, TypeId expected = TYPE_INVALID) {
     Expression* expr = &self.ast.expressions[idx];
     SourceSpan span = expr.span;
     TypeId type_id = TYPE_INVALID;
     
     switch (expr.kind) {
         case BINARY: type_id = self.check_expr_binary(span, expr.data.binary_expr)!;
-        case TERNARY: type_id = self.check_expr_ternary(span, expr.data.ternary_expr)!;
+        case TERNARY: type_id = self.check_expr_ternary(span, expr.data.ternary_expr, expected)!;
         case LOGICAL: type_id = self.check_expr_logical(span, expr.data.logical_expr)!;
         case CALL: type_id = self.check_call(
             span,
@@ -390,8 +402,10 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx) {
             true
         )!;
         case CAST: type_id = self.check_cast(span, expr.data.cast_expr)!;
+        case LIST_LITERAL: type_id = self.check_list_literal(expr.data.list_expr, expected)!;
+        case LIST_METHOD: type_id = self.check_list_method(expr.data.list_method_expr, true)!;
         case INDEX: type_id = self.check_index(expr.data.index_expr)!;
-        case GROUP: type_id = self.check_expr(expr.data.group_expr.expr)!;
+        case GROUP: type_id = self.check_expr(expr.data.group_expr.expr, expected)!;
         case LITERAL: type_id = self.check_expr_literal(expr.data.literal_expr)!;
         case PI: type_id = self.basic_types.type_float;
         case UNARY: type_id = self.check_expr_unary(expr.data.unary_expr)!;
@@ -418,11 +432,16 @@ fn void? Checker.check_condition(Checker* self, ExprId id) {
 
 
 //-----------------------------------------------------------------------------
-fn TypeId? Checker.check_expr_ternary(Checker* self, SourceSpan span, ExprTernary branch) {
+fn TypeId? Checker.check_expr_ternary(Checker* self, SourceSpan span, ExprTernary branch, TypeId expected) {
     self.check_condition(branch.condition)!;
-    TypeId then_type = self.check_expr(branch.then_expr)!;
-    TypeId else_type = self.check_expr(branch.else_expr)!;
+    TypeId then_type = self.check_expr(branch.then_expr, expected)!;
+    TypeId else_type = self.check_expr(branch.else_expr, expected)!;
     if (then_type == else_type) return then_type;
+    if (self.table.types[then_type].kind == LIST && self.table.types[else_type].kind == LIST) {
+        if (expected != TYPE_INVALID && self.table.types[expected].kind == LIST &&
+            self.can_coerce(then_type, expected) && self.can_coerce(else_type, expected)) return expected;
+        return self.basic_types.type_list;
+    }
     TypeId int_type = self.basic_types.type_int;
     TypeId float_type = self.basic_types.type_float;
     if ((then_type == int_type && else_type == float_type) ||
@@ -446,28 +465,76 @@ fn void? Checker.check_bool_operand(Checker* self, ExprId id) {
 
 
 //-----------------------------------------------------------------------------
+fn TypeId? Checker.check_list_literal(Checker* self, ExprList expr, TypeId expected) {
+    TypeId type = self.basic_types.type_list;
+    if (expected != TYPE_INVALID && self.table.types[expected].kind == LIST) type = expected;
+    TypeId element = self.table.types[type].child_id;
+    foreach (id : expr.items) {
+        TypeId actual = self.check_expr(id, element)!;
+        self.check_assignment_store(id, actual, element)!;
+    }
+    return type;
+}
+
+
+// todo - make this more generic and put in a standard library section
+//-----------------------------------------------------------------------------
+fn TypeId? Checker.check_list_method(Checker* self, ExprListMethod expr, bool value_required) {
+    TypeId type = self.check_expr(expr.receiver)!;
+    Type owner = self.table.types[type];
+    if (owner.kind != LIST && owner.kind != VAR) {
+        self.diagnostics.report_checker_list_error(expr.name.span, "list method requires a list receiver.");
+        return SRC_ERROR~;
+    }
+    int arity;
+    switch (expr.name.text) {
+        case "push":
+        case "contains": arity = 1;
+        case "is_empty": arity = 0;
+        default:
+            self.diagnostics.report_checker_list_error(expr.name.span, "unknown list method.");
+            return SRC_ERROR~;
+    }
+    if (expr.args.len() != arity) {
+        self.diagnostics.report_checker_parameter_count_mismatch(expr.name.span, expr.name);
+        return SRC_ERROR~;
+    }
+    if (expr.name.text == "push") {
+        if (value_required) {
+            self.diagnostics.report_checker_function_has_no_return_type(expr.name);
+            return SRC_ERROR~;
+        }
+        self.check_writable_target(expr.receiver)!;
+        TypeId element = owner.kind == LIST ? owner.child_id : self.basic_types.type_var;
+        TypeId actual = self.check_expr(expr.args[0], element)!;
+        self.check_assignment_store(expr.args[0], actual, element)!;
+        return TYPE_INVALID;
+    }
+    if (arity == 1) self.check_expr(expr.args[0])!;
+    return self.basic_types.type_bool;
+}
+
+
+//-----------------------------------------------------------------------------
 fn TypeId? Checker.check_index(Checker* self, ExprIndex expr) {
     TypeId base = self.check_expr(expr.base)!;
     TypeId index = self.check_expr(expr.index)!;
-    if (base != self.basic_types.type_string) {
+    Type container = self.table.types[base];
+    if (container.kind != STRING && container.kind != LIST && container.kind != VAR) {
         self.diagnostics.report_checker_cannot_index_type(self.ast.expressions[expr.base].span);
         return SRC_ERROR~;
     }
-    if (index != self.basic_types.type_int) {
-        self.diagnostics.report_checker_string_index_must_be_type_int(self.ast.expressions[expr.index].span);
+    if (index != self.basic_types.type_int && index != self.basic_types.type_var) {
+        self.diagnostics.report_checker_list_error(self.ast.expressions[expr.index].span, "index must have type int.");
         return SRC_ERROR~;
     }
-    return base;
+    return container.kind == LIST ? container.child_id : base;
 }
 
 
 //-----------------------------------------------------------------------------
 fn TypeId? Checker.check_writable_target(Checker* self, ExprId id) {
-    Expression* target = &self.ast.expressions[id];
-    Expression* base = target;
-    if (target.kind == INDEX) {
-        base = &self.ast.expressions[target.data.index_expr.base];
-    }
+    Expression* base = &self.ast.expressions[self.ast.index_root(id)];
     if (base.kind != VAR) {
         self.diagnostics.report_checker_expression_not_writeable(base.span);
         return SRC_ERROR~;
@@ -531,12 +598,8 @@ fn TypeId? Checker.check_binary_types(Checker* self, SourceSpan span, TokenKind 
             bool numeric = (lhs.kind == INT || lhs.kind == FLOAT) &&
                            (rhs.kind == INT || rhs.kind == FLOAT);
             bool equality = op == EQUAL_EQUAL || op == BANG_EQUAL;
-            if (equality && lhs.kind == FLOAT && rhs.kind == FLOAT) {
-                self.diagnostics.report_vm_cannot_compare_equality_of_floats(span);
-                return SRC_ERROR~;    
-            }
             if (numeric || (equality && lhs.kind == rhs.kind &&
-                (lhs.kind == BOOL || lhs.kind == STRING || lhs.kind == ENUM))) {
+                (lhs.kind == BOOL || lhs.kind == STRING || lhs.kind == ENUM || lhs.kind == LIST))) {
                 return self.basic_types.type_bool;
             }
             self.diagnostics.report_checker_binary_has_incompatible_types(span, lhs.full_name, rhs.full_name);
@@ -641,6 +704,9 @@ fn TypeId? Checker.check_expr_type(Checker* self, SourceSpan span, ExprType expr
         type.child_kind = self.table.types[child_id].kind;
     }
 
+    if (kind == LIST) {
+        return type.child_id == TYPE_INVALID ? self.basic_types.type_list : self.table.list_of(type.child_id);
+    }
     return self.table.insert(type);
 }
 
@@ -667,6 +733,12 @@ fn bool Checker.can_coerce(Checker* self, TypeId src_id, TypeId dst_id) {
     if (src.kind == INT && dst.kind == NUMERIC) return true;
     if (src.kind == FLOAT && dst.kind == NUMERIC) return true;
     if (dst.kind == VAR) return true;
+    if (dst.kind == SIZED) return src.kind == STRING || src.kind == LIST || src.kind == VAR;
+    if (src.kind == VAR) {
+        return dst.kind == BOOL || dst.kind == ENUM || dst.kind == FLOAT ||
+            dst.kind == INT || dst.kind == STRING || dst.kind == LIST;
+    }
+    if (src.kind == LIST && dst.kind == LIST) return self.can_coerce(src.child_id, dst.child_id);
 
     return false;
 }

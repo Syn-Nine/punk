@@ -135,6 +135,15 @@
 
 
 //-----------------------------------------------------------------------------
+@test "expressions/chained-powers-float" {
+    expect_eq(512.0001 == 512.0001, true)
+    expect_eq(2.0 ^ 3 ^ 2 == 512.0, true)
+    expect_eq(2.0 ^ (3 ^ 2) == 512.0, true)
+    expect_eq((2.0 ^ 3) ^ 2 == 64.0, true)
+}
+
+
+//-----------------------------------------------------------------------------
 @test "expressions/objective-equality" {
     int activated = 2
     int required = 3

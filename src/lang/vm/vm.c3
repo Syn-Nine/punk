@@ -23,9 +23,13 @@ enum VmOp {
     LOAD_STRING,
     LOAD_ENUM,
     CONCAT_STRING,
-    STRING_INDEX,
-    CHECK_STRING_INDEX,
-    STRING_REPLACE,
+    LIST_NEW,
+    INDEX_VALUE,
+    INDEX_STORE,
+    LIST_PUSH,
+    LIST_CONTAINS,
+    LIST_IS_EMPTY,
+    COERCE_VALUE,
 
     LOAD_GLOBAL,
     STORE_GLOBAL,
@@ -69,7 +73,7 @@ enum VmOp {
 }
 
 enum VmValueKind {
-    BOOL, INT, FLOAT, STRING, ENUM,
+    BOOL, INT, FLOAT, STRING, ENUM, LIST,
     INVALID,
 }
 
@@ -106,12 +110,26 @@ struct VmEnum {
 }
 
 
+struct VmList {
+    List{VmValue} items;
+    usz refs;
+    TypeId type_id;
+}
+
+
+struct VmType {
+    TypeKind kind;
+    TypeId child_id;
+}
+
+
 union VmValueData {
     int ival;
     float fval;
     bool bval;
     VmString sval;
     VmEnum eval;
+    VmList* list;
 }
 
 
@@ -313,6 +331,13 @@ fn sz? VmValue.to_format(&self, Formatter* formatter) @dynamic {
         case FLOAT: out.appendf("%.8f", self.data.fval);
         case STRING: out.append(self.data.sval.text);
         case ENUM: out.append(self.data.eval.spelling);
+        case LIST:
+            out.append("[");
+            foreach (i, item : self.data.list.items) {
+                if (i > 0) out.append(", ");
+                out.appendf("%s", item);
+            }
+            out.append("]");
         default:
             out.appendf("VmValue cannot print type: %s", self.kind);
             break;

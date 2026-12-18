@@ -1,0 +1,4 @@
+@test "lists/noninteger-index" {
+    list<int> scores = [10]
+    int score = scores[0.5]
+}

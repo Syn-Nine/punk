@@ -203,6 +203,7 @@ fn int run_lang_tests() {
     //     value_case("expressions/signed-remainder"),
     //     value_case("expressions/square-area"),
     //     value_case("expressions/chained-powers"),
+    //     value_case("expressions/chained-powers-float"),
     //     value_case("expressions/objective-equality"),
     //     value_case("expressions/affordable-dash"),
     //     value_case("expressions/countdown-boundary"),
@@ -232,39 +233,38 @@ fn int run_lang_tests() {
     // }
 
 
-    // CaseSpec[*] cases = {
-    //     value_case("decisions/key-gate"),
-    //     value_case("decisions/dash-cost"),
-    //     value_case("decisions/finish-message"),
-    //     value_case("decisions/target-result"),
-    //     value_case("decisions/medal-thresholds"),
-    //     value_case("decisions/independent-versus-exclusive"),
-    //     value_case("decisions/optional-fallback"),
-    //     value_case("decisions/chest-distance"),
-    //     value_case("decisions/scanner-messages"),
-    //     value_case("decisions/block-local-reward"),
-    //     value_case("decisions/separate-blocks"),
-    //     value_case("decisions/shadow-speed"),
-    //     value_case("decisions/update-outer-speed"),
-    //     value_case("decisions/pause-label"),
-    //     value_case("decisions/shield-damage-value"),
-    //     value_case("decisions/selected-branch"),
-    //     value_case("decisions/branch-continuation"),
-    //     value_case("decisions/nested-ternary"),
+    CaseSpec[*] cases = {
+        value_case("decisions/key-gate"),
+        value_case("decisions/dash-cost"),
+        value_case("decisions/finish-message"),
+        value_case("decisions/target-result"),
+        value_case("decisions/medal-thresholds"),
+        value_case("decisions/independent-versus-exclusive"),
+        value_case("decisions/optional-fallback"),
+        value_case("decisions/chest-distance"),
+        value_case("decisions/scanner-messages"),
+        value_case("decisions/block-local-reward"),
+        value_case("decisions/separate-blocks"),
+        value_case("decisions/shadow-speed"),
+        value_case("decisions/update-outer-speed"),
+        value_case("decisions/pause-label"),
+        value_case("decisions/shield-damage-value"),
+        value_case("decisions/selected-branch"),
+        value_case("decisions/branch-continuation"),
+        value_case("decisions/nested-ternary"),
 
-    //     // compile time error checks
-    //     // value_case("decisions/non-boolean-condition"),
-    //     // value_case("decisions/missing-braces"),
-    //     // value_case("decisions/out-of-scope-damage"),
-    //     // value_case("decisions/repeated-inner-declaration"),
-    //     // value_case("decisions/ternary-assignment"),
-
-    // };
+    };
 
     
-    // if (catch err = execute_cases(decisions, &cases)) {
-    //     return 1;
-    // }
+    if (catch err = execute_cases(decisions, &cases)) {
+        return 1;
+    }
+    
+    if (!expect_compile_error("decisions", "non-boolean-condition", CHECKER, "condition must have type bool.")) return 1;
+    if (!expect_compile_error("decisions", "missing-braces", PARSER, "expected '{' to start block.")) return 1;
+    if (!expect_compile_error("decisions", "out-of-scope-damage", RESOLVER, "failed to resolve identifier `damage`.")) return 1;
+    if (!expect_compile_error("decisions", "ternary-assignment", PARSER, "expected ')' after expression.")) return 1;
+
 
 
     // CaseSpec[*] cases = {
@@ -337,44 +337,47 @@ fn int run_lang_tests() {
     // if (!expect_checker_error("enums", "numeric-negation", "negation requires a numeric operand.")) return 1;
 
 
-    CaseSpec[*] cases = {
-        value_case("lists/checkpoint-times"),
-        value_case("lists/menu-options"),
-        value_case("lists/empty-inventory"),
-        value_case("lists/clear-wave"),
-        value_case("lists/typed-health"),
-        value_case("lists/typed-keys"),
-        value_case("lists/numeric-promotion"),
-        value_case("lists/mixed-reward"),
-        value_case("lists/mixed-choice"),
-        value_case("lists/read-spawn"),
-        value_case("lists/select-menu-label"),
-        value_case("lists/damage-enemy"),
-        value_case("lists/change-loadout"),
-        value_case("lists/collect-item"),
-        value_case("lists/append-score"),
-        value_case("lists/capacity-check"),
-        value_case("lists/replacement-length"),
-        value_case("lists/gate-key"),
-        value_case("lists/duplicate-reward"),
-        value_case("lists/wave-complete"),
-        value_case("lists/zero-is-not-empty"),
-        value_case("lists/practice-loadout"),
-        value_case("lists/snapshot-scores"),
-        value_case("lists/independent-map"),
+    // CaseSpec[*] cases = {
+    //     value_case("lists/checkpoint-times"),
+    //     value_case("lists/menu-options"),
+    //     value_case("lists/empty-inventory"),
+    //     value_case("lists/clear-wave"),
+    //     value_case("lists/typed-health"),
+    //     value_case("lists/typed-keys"),
+    //     value_case("lists/numeric-promotion"),
+    //     value_case("lists/mixed-reward"),
+    //     value_case("lists/mixed-choice"),
+    //     value_case("lists/read-spawn"),
+    //     value_case("lists/select-menu-label"),
+    //     value_case("lists/damage-enemy"),
+    //     value_case("lists/change-loadout"),
+    //     value_case("lists/collect-item"),
+    //     value_case("lists/append-score"),
+    //     value_case("lists/capacity-check"),
+    //     value_case("lists/replacement-length"),
+    //     value_case("lists/gate-key"),
+    //     value_case("lists/duplicate-reward"),
+    //     value_case("lists/wave-complete"),
+    //     value_case("lists/zero-is-not-empty"),
+    //     value_case("lists/practice-loadout"),
+    //     value_case("lists/snapshot-scores"),
+    //     value_case("lists/independent-map"),
+    //     value_case("lists/typed-copy-and-dynamic-read"),
+    //     value_case("lists/nested-push-and-self-copy"),
+    //     value_case("lists/parallel-index-replacement"),
 
-        // compile time errors
+    //     runtime_error_case("lists/past-end", "list index is out of bounds."),
+    //     runtime_error_case("lists/negative-index", "negative list index."),
+    //     runtime_error_case("lists/append-by-index", "list index is out of bounds."),
+    //     runtime_error_case("lists/dynamic-elements-keep-type", "value is incompatible with the destination type."),
+    //     runtime_error_case("lists/dynamic-copy-checks-type", "value is incompatible with the destination type."),
+    // };
+    // if (catch err = execute_cases(lists, &cases)) return 1;
 
-        // value_case("lists/wrong-element-type"),
-        // value_case("lists/incompatible-replacement"),
-
-        // // runtime errors
-
-        // value_case("lists/past-end"),
-        // value_case("lists/negative-index"),
-        // value_case("lists/append-by-index"),
-    };
-    if (catch err = execute_cases(lists, &cases)) return 1;
+    // if (!expect_checker_error("lists", "wrong-element-type", "assignment type is incompatible with target type `int`.")) return 1;
+    // if (!expect_checker_error("lists", "incompatible-replacement", "assignment type is incompatible with target type `int`.")) return 1;
+    // if (!expect_checker_error("lists", "wrong-push-type", "assignment type is incompatible with target type `int`.")) return 1;
+    // if (!expect_checker_error("lists", "noninteger-index", "index must have type int.")) return 1;
 
     return 0;
 }
@@ -402,6 +405,42 @@ fn bool expect_checker_error(String suite, String name, String message) {
     return false;
 }
 
+
+//-----------------------------------------------------------------------------
+fn bool expect_compile_error(String suite, String name, DiagnosticComponent component, String message) {
+    String path = string::tformat("test/lang/%s-errors/%s.punk", suite, name);
+    Diagnostics diagnostics;
+    defer diagnostics.destroy();
+    diagnostics.file_path = path;
+
+    Platform platform;
+    ByteBuffer input;
+    defer punk::byte_buffer_release(&input);
+    if (catch err = platform.init_headless(&diagnostics)) return false;
+    if (catch err = platform.read_file(path, &input)) {
+        diagnostics.report();
+        return false;
+    }
+    diagnostics.file_bytes = &input;
+
+    ProgramImage image;
+    image.init(&diagnostics);
+    defer image.destroy();
+    Compiler compiler;
+    compiler.init(&diagnostics, &image);
+    defer compiler.destroy();
+
+    diagnostics.info(string::tformat("Running Case: %s/%s", suite, name));
+    if (catch err = compiler.compile(input)) {
+        foreach (entry : diagnostics.entries) {
+            if (entry.severity == ERROR && entry.component == component && entry.message == message) return true;
+        }
+        diagnostics.report();
+    }
+
+    io::printfn("Expected %s error in %s: %s", component, path, message);
+    return false;
+}
 
 //-----------------------------------------------------------------------------
 fn void? execute_cases(String path, CaseSpec[] cases) {

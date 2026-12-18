@@ -1,0 +1,4 @@
+@test "strings/mixed-concatenation" {
+    int score = 120
+    string label = "Score " + score  // Expected compile-time error: concatenation requires two strings.
+}
