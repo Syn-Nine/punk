@@ -1,0 +1,150 @@
+//-----------------------------------------------------------------------------
+@test "enums/starting-signal" {
+    expect_eq(:START == :START, true)
+    expect_eq(:WAITING == :START, false)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "enums/literal-versus-name" {
+    enum direction = :LEFT
+    expect_eq(direction == :LEFT, true)
+    expect_eq(direction == :RIGHT, false)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "enums/palette-integer" {
+    int lamp_color = RED
+    enum alarm = :ACTIVE
+    expect_eq(lamp_color, 14)
+    expect_eq(alarm, :ACTIVE)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "enums/door-state" {
+    enum door = :CLOSED
+    expect_eq(door, :CLOSED)
+    door = :OPEN
+    expect_eq(door, :OPEN)
+    door = :CLOSED
+    expect_eq(door, :CLOSED)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "enums/saved-direction" {
+    enum current_direction = :UP
+    enum previous_direction = current_direction
+    current_direction = :RIGHT
+    expect_eq(current_direction, :RIGHT)
+    expect_eq(previous_direction, :UP)
+}
+
+
+
+
+//-----------------------------------------------------------------------------
+@test "enums/compare-equipment" {
+    enum equipped = :SHIELD
+    enum selected = :SHIELD
+    expect_eq(selected != equipped, false)
+    selected = :LANTERN
+    expect_eq(selected != equipped, true)
+    equipped = selected
+    expect_eq(selected == equipped, true)
+    expect_eq(selected != equipped, false)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "enums/matching-destination" {
+    enum destination = :DEPOT
+    enum location = :HARBOR
+    expect_eq(location == destination, false)
+    location = :DEPOT
+    expect_eq(location == destination, true)
+    expect_eq(location != destination, false)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "enums/start-race" {
+    enum state = :TITLE
+    int score = 50
+    bool start_pressed = true
+    if start_pressed && (state == :TITLE) {
+        score = 0
+        state = :PLAYING
+    }
+    expect_eq(state, :PLAYING)
+    expect_eq(score, 0)
+
+    score += 10
+    if start_pressed && (state == :TITLE) {
+        score = 0
+        state = :PLAYING
+    }
+    expect_eq(state, :PLAYING)
+    expect_eq(score, 10)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "enums/pause-simulation" {
+    enum state = :PLAYING
+    int tile_x = 4
+    if state == :PLAYING {
+        tile_x += 1
+    }
+    expect_eq(tile_x, 5)
+
+    state = :PAUSED
+    if state == :PLAYING {
+        tile_x += 1
+    }
+    expect_eq(tile_x, 5)
+
+    state = :PLAYING
+    if state == :PLAYING {
+        tile_x += 1
+    }
+    expect_eq(tile_x, 6)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "enums/results-banner" {
+    enum state = :RESULTS
+    string banner = "Unknown state"
+    if state == :TITLE {
+        banner = "Ready"
+    } else if state == :PLAYING {
+        banner = "Race"
+    } else if state == :RESULTS {
+        banner = "Race complete"
+    }
+    expect_eq(banner, "Race complete")
+    expect_eq(state, :RESULTS)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "enums/conditional-state" {
+    bool dialogue_open = true
+    enum state = dialogue_open ? :PAUSED : :PLAYING
+    expect_eq(state, :PAUSED)
+    dialogue_open = false
+    state = dialogue_open ? :PAUSED : :PLAYING
+    expect_eq(state, :PLAYING)
+}
+
+
+// compile time error
+
+//-----------------------------------------------------------------------------
+// @test "enums/string-not-enum" {
+//     enum state = :TITLE
+//     state = "Playing"  // Expected compile-time error: cannot assign a string to an enum.
+// }

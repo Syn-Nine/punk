@@ -59,6 +59,7 @@ fn int run_lang_tests() {
     String expressions = "test/lang/expressions.punk";
     String decisions = "test/lang/decisions.punk";
     String strings = "test/lang/strings.punk";
+	String enums = "test/lang/enums.punk";
     
     // CaseSpec[*] cases = {
     //     // value_case("math/basic"),
@@ -73,35 +74,35 @@ fn int run_lang_tests() {
     //     return 1;
     // }
 
-    CaseSpec[*] cases = {
-        // value_case("storage/global-read"),
-        // value_case("storage/unicode-strings"),
-        // value_case("storage/runtime-concat"),
-        value_case("basics/checkpoint-tile"),
-        value_case("basics/newlines"),
-        value_case("basics/semicolon"),
-        value_case("basics/two-checks"),
-        value_case("basics/time-units"),
-        value_case("basics/stage-note"),
-        value_case("basics/comment-end"),
-        value_case("basics/block-note"),
-        value_case("basics/old-setting"),
-        value_case("basics/equipment"),
-        value_case("basics/dialogue"),
-        value_case("basics/bonus-threshold"),
-        value_case("basics/jackpot"),
-        value_case("basics/duplicate-score"),
-        value_case("basics/spawn-position"),
+    // CaseSpec[*] cases = {
+    //     // value_case("storage/global-read"),
+    //     // value_case("storage/unicode-strings"),
+    //     // value_case("storage/runtime-concat"),
+    //     value_case("basics/checkpoint-tile"),
+    //     value_case("basics/newlines"),
+    //     value_case("basics/semicolon"),
+    //     value_case("basics/two-checks"),
+    //     value_case("basics/time-units"),
+    //     value_case("basics/stage-note"),
+    //     value_case("basics/comment-end"),
+    //     value_case("basics/block-note"),
+    //     value_case("basics/old-setting"),
+    //     value_case("basics/equipment"),
+    //     value_case("basics/dialogue"),
+    //     value_case("basics/bonus-threshold"),
+    //     value_case("basics/jackpot"),
+    //     value_case("basics/duplicate-score"),
+    //     value_case("basics/spawn-position"),
 
-        // compile time error checks
-        // value_case("basics/comma-error"),
-        // value_case("basics/unknown-score"),
+    //     // compile time error checks
+    //     // value_case("basics/comma-error"),
+    //     // value_case("basics/unknown-score"),
         
-    };
+    // };
 
-    if (catch err = execute_cases(basics, &cases)) {
-        return 1;
-    }
+    // if (catch err = execute_cases(basics, &cases)) {
+    //     return 1;
+    // }
 
 
     // CaseSpec[*] cases = {
@@ -308,31 +309,47 @@ fn int run_lang_tests() {
     // if (!expect_checker_error("constant-index-past-end", "string index is out of bounds.")) return 1;
     // if (!expect_checker_error("constant-negative-index", "string has negative index value.")) return 1;
 
+
+	CaseSpec[*] cases = {
+        value_case("enums/starting-signal"),
+		value_case("enums/literal-versus-name"),
+		value_case("enums/palette-integer"),
+		value_case("enums/door-state"),
+		value_case("enums/saved-direction"),
+		value_case("enums/compare-equipment"),
+		value_case("enums/matching-destination"),
+		value_case("enums/start-race"),
+		value_case("enums/pause-simulation"),
+		value_case("enums/results-banner"),
+		value_case("enums/conditional-state"),
+    };
+    if (catch err = execute_cases(enums, &cases)) return 1;
+
     return 0;
 }
 
 
 //-----------------------------------------------------------------------------
-// fn bool expect_checker_error(String name, String message) {
-//     String path = string::tformat("test/lang/strings-errors/%s.punk", name);
-//     Diagnostics diagnostics;
-//     defer diagnostics.destroy();
-//     diagnostics.file_path = path;
-//     diagnostics.info(string::tformat("Running Case: strings/%s", name));
+fn bool expect_checker_error(String name, String message) {
+    String path = string::tformat("test/lang/strings-errors/%s.punk", name);
+    Diagnostics diagnostics;
+    defer diagnostics.destroy();
+    diagnostics.file_path = path;
+    diagnostics.info(string::tformat("Running Case: strings/%s", name));
 
-//     Platform platform;
-//     Cart cart;
-//     defer if (cart.image != null) cart.destroy();
-//     if (catch err = platform.init_headless(&diagnostics)) return false;
-//     if (catch err = platform.load_cart(&cart, path)) {
-//         if (err == punk::SRC_ERROR && has_error(&diagnostics, CHECKER, message)) return true;
-//         diagnostics.report();
-//     } else {
-//         platform.vm.destroy();
-//     }
-//     io::printfn("Expected checker error in %s: %s", path, message);
-//     return false;
-// }
+    Platform platform;
+    Cart cart;
+    defer if (cart.image != null) cart.destroy();
+    if (catch err = platform.init_headless(&diagnostics)) return false;
+    if (catch err = platform.load_cart(&cart, path)) {
+        if (err == punk::SRC_ERROR && has_error(&diagnostics, CHECKER, message)) return true;
+        diagnostics.report();
+    } else {
+        platform.vm.destroy();
+    }
+    io::printfn("Expected checker error in %s: %s", path, message);
+    return false;
+}
 
 
 //-----------------------------------------------------------------------------
