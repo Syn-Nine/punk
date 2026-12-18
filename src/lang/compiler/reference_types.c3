@@ -37,7 +37,8 @@ fn void? Checker.check_reference(Checker* self, ExprId marker, TypeId expected) 
         self.diagnostics.error(CHECKER, place.span, "reference target must have exactly the declared value type.");
         return SRC_ERROR~;
     }
-    if (!self.inspecting_type && (expected == self.basic_types.type_obj || expected == self.basic_types.type_var)) {
+    if (self.reachable && !self.inspecting_type &&
+        (expected == self.basic_types.type_obj || expected == self.basic_types.type_var)) {
         // Any object reachable through this root can acquire a different shape
         // through the alias. Ordinary value copies retain their own facts.
         self.symbols.symbols[base.data.var_expr.symbol_id].aliased_shape = true;
@@ -47,15 +48,22 @@ fn void? Checker.check_reference(Checker* self, ExprId marker, TypeId expected) 
 
 //---------------------------------------------------------
 fn int? Compiler.codegen_reference(Compiler* self, ExprId target, SourceSpan span, TypeId type) {
+    ExprId root_id = self.ast.index_root(target);
+    ExprVar root = self.ast.expressions[root_id].data.var_expr;
+    StorageLocation loc = self.variable_storage(root.id, root.symbol_id)!;
+    int address = loc.kind == GLOBAL_SLOT ? ~loc.slot : loc.slot;
+    if (self.ast.ungroup(target) != root_id && self.resolver.table.symbols[root.symbol_id].reference) {
+        // Validate the base alias before index expressions can have effects.
+        // MAKE_REFERENCE checks it again after those expressions finish.
+        address = self.codegen_reference(root_id, span, TYPE_INVALID)!;
+    }
     List{int} path;
     defer path.free();
     self.codegen_index_path(target, &path, false)!;
-    ExprVar root = self.ast.expressions[self.ast.index_root(target)].data.var_expr;
-    StorageLocation loc = self.variable_storage(root.id, root.symbol_id)!;
     IrBuilder* builder = &self.ir_builder;
     path.push(builder.make_int(span, type));
     return builder.emit_value(REFERENCE, {
-        .op = MAKE_REFERENCE, .span = span, .src1 = loc.kind == GLOBAL_SLOT ? ~loc.slot : loc.slot,
+        .op = MAKE_REFERENCE, .span = span, .src1 = address,
         .src2 = builder.pack_operands(path.array_view()), .src3 = (int)path.len(),
     });
 }

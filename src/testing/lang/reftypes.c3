@@ -23,7 +23,6 @@ fn SuiteResult run_reftypes_suite() {
         "shape_insert_reference",
         "mutate_collection_entity",
         "list_receiver_equivalence",
-        "list_receiver_equivalence",
         "object_receiver_equivalence",
         "read_receiver",
         "named_forwarding_captures_index_once",
@@ -38,6 +37,13 @@ fn SuiteResult run_reftypes_suite() {
         "outer_reference_can_replace_whole_container",
         "reference_to_static_storage",
         "reference_allows_nonstructural_update_during_iteration",
+        "review-dead-reference-keeps-shape",
+        "review-type-inspection-does-not-capture",
+        "review-runtime-key-owned-by-reference",
+        "review-guard-is-by-storage-not-copy",
+        "review-return-releases-aliased-guard",
+        "review-element-reference-survives-sibling-store",
+        "review-repeated-binding-in-loop",
     };
     RuntimeErrorSpec[*] runtime_errors = {
         { "reference_field_runtime_error", "value is incompatible with the destination type." },
@@ -53,6 +59,9 @@ fn SuiteResult run_reftypes_suite() {
         { "reference_preserves_iteration_guard", "cannot structurally modify a list during its for loop." },
         { "namespace_receiver_revalidates_after_argument", "reference target was invalidated by replacement or structural mutation." },
         { "implicit_receiver_revalidates_after_argument", "reference target was invalidated by replacement or structural mutation." },
+        { "review-nested-guard-normalizes-object-key", "cannot structurally modify an object during its for loop." },
+        { "review-replacing-with-snapshot-invalidates-reference", "reference target was invalidated by replacement or structural mutation." },
+        { "review-dynamic-container-replacement-invalidates-reference", "reference target was invalidated by replacement or structural mutation." },
     };
     CompilerErrorSpec[*] compiler_errors = {
         { "uninitialized_reference", PARSER, "a reference requires an initializer." },
@@ -86,6 +95,14 @@ fn SuiteResult run_reftypes_suite() {
         { "no-callee-side-effects", "" },
         { "parallel-stale-reference", stale },
         { "parallel-stores-rolled-back", "" },
+        { "review-stale-implicit-receiver", stale },
+        { "review-stale-implicit-argument-skipped", "" },
+        { "review-stale-namespace-receiver", stale },
+        { "review-stale-namespace-argument-skipped", "" },
+        { "review-default-invalidates-reference", stale },
+        { "review-default-side-effect-survives", "" },
+        { "review-stale-subreference-base", stale },
+        { "review-stale-subreference-index-skipped", "" },
     };
     run_lifecycle_cases(&result, "test/lang/reftypes-lifecycle.punk", &lifecycle);
     return result;

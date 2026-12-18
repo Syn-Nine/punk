@@ -258,15 +258,6 @@ fn damage(obj& enemy, int amount) {
     expect_eq(second, first)
 }
 
-@test "reftypes/list_receiver_equivalence" {
-    list first = [:KEY]
-    list second = first
-    first.push(:MAP)
-    list::push(&second, :MAP)
-    expect_eq(first, [:KEY, :MAP])
-    expect_eq(second, first)
-}
-
 @test "reftypes/object_receiver_equivalence" {
     obj first = { .hp = 30 }
     obj second = first
@@ -497,4 +488,133 @@ fn swap_loadout_items() -> int {
 
 @test "reftypes/implicit_receiver_revalidates_after_argument" {
     reference_loadout.items.push(swap_loadout_items())
+}
+
+// Reference review cases.
+
+fn review_replace_object(obj& unit) {
+    unit = { .hp = "changed" }
+}
+
+@test "reftypes/review-dead-reference-keeps-shape" {
+    obj unit = { .hp = 30 }
+    if false {
+        review_replace_object(&unit)
+    }
+    expect_eq(typeof(unit.hp) == int, true)
+    expect_eq(unit.hp, 30)
+}
+
+fn review_inspectable_call(obj& unit) -> int {
+    unit = { .hp = "changed" }
+    return 1
+}
+
+@test "reftypes/review-type-inspection-does-not-capture" {
+    obj unit = { .hp = 30 }
+    expect_eq(typeof(review_inspectable_call(&unit)) == int, true)
+    expect_eq(typeof(unit.hp) == int, true)
+    expect_eq(unit.hp, 30)
+}
+
+@test "reftypes/review-runtime-key-owned-by-reference" {
+    obj unit = { .health = 30, .armor = 10 }
+    string prefix = "heal"
+    string key = prefix + "th"
+    int& selected = &unit[key]
+    key = "armor"
+    prefix = "unused"
+    selected -= 3
+    expect_eq(unit.health, 27)
+    expect_eq(unit.armor, 10)
+}
+
+fn review_append_forward(list<int>& items, int value) {
+    list::push(&items, value)
+}
+
+@test "reftypes/review-guard-is-by-storage-not-copy" {
+    list<int> items = [1, 2]
+    list<int> snapshot = items
+    for item in items {
+        review_append_forward(&snapshot, item + 2)
+    }
+    expect_eq(items, [1, 2])
+    expect_eq(snapshot, [1, 2, 3, 4])
+}
+
+fn review_insert_forward(obj& unit) {
+    obj::insert(&unit, "armor", 10)
+}
+
+@test "reftypes/review-nested-guard-normalizes-object-key" {
+    obj roster = { .unit = { .hp = 30 } }
+    obj& alias = &roster[:unit]
+    for key, value in roster.unit {
+        review_insert_forward(&alias)
+    }
+}
+
+fn review_traverse_once(list<int>& items) {
+    for item in items {
+        expect_eq(item, 9)
+        return
+    }
+}
+
+@test "reftypes/review-return-releases-aliased-guard" {
+    obj unit = { list<int> .items = [9] }
+    review_traverse_once(&unit.items)
+    list::push(&unit.items, 10)
+    expect_eq(unit.items, [9, 10])
+}
+
+@test "reftypes/review-element-reference-survives-sibling-store" {
+    list<obj> units = [{ .hp = 6 }, { .hp = 7 }]
+    list<obj> checkpoint = units
+    obj& second = &units[1]
+    int& hp = &second.hp
+    units[0] = { .hp = 1 }
+    hp += 3
+    expect_eq(units[0].hp, 1)
+    expect_eq(units[1].hp, 10)
+    expect_eq(checkpoint[1].hp, 7)
+}
+
+@test "reftypes/review-replacing-with-snapshot-invalidates-reference" {
+    obj unit = { .hp = 8 }
+    obj snapshot = unit
+    int& hp = &unit.hp
+    unit = snapshot
+    expect_eq(hp, 8)
+}
+
+fn review_replace_dynamic(var& payload) {
+    payload = 7
+}
+
+@test "reftypes/review-dynamic-container-replacement-invalidates-reference" {
+    var actor = { .hp = 8 }
+    int& hp = &actor.hp
+    review_replace_dynamic(&actor)
+    expect_eq(hp, 8)
+}
+
+int review_index_reads = 0
+
+fn review_current_index() -> int {
+    review_index_reads += 1
+    return 0
+}
+
+@test "reftypes/review-repeated-binding-in-loop" {
+    list<int> scores = [1, 2, 3]
+    for i in 0..3 {
+        int& first = &scores[review_current_index()]
+        int& indexed = &scores[i]
+        first += 1
+        indexed += 5
+    }
+    expect_eq(scores, [9, 7, 8])
+    expect_eq(review_index_reads, 3)
 }

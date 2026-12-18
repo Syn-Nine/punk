@@ -160,6 +160,42 @@ fn smoke_inference_source() -> list<int> {
     expect_eq(copy[-1], 7)
     expect_eq(copy == source, true)
 }''')
+    names.extend([
+        '        "reference-named-forwarding",',
+        '        "reference-nested-value-copy",',
+        '        "reference-receiver-equivalence",',
+    ])
+    cases.append('''fn smoke_reference_add(int& value, int points = 2) {
+    value += points
+}
+
+fn smoke_reference_forward(int& value) {
+    smoke_reference_add(value = &value)
+}
+
+@test "smoke/reference-named-forwarding" {
+    list<int> scores = [4, 6]
+    int& selected = &scores[1]
+    smoke_reference_forward(&selected)
+    expect_eq(scores, [4, 8])
+}
+
+@test "smoke/reference-nested-value-copy" {
+    obj player = { .stats = { .hp = 15 } }
+    obj snapshot = player
+    int& hp = &player.stats.hp
+    smoke_reference_add(&hp, 4)
+    expect_eq(player.stats.hp, 19)
+    expect_eq(snapshot.stats.hp, 15)
+}
+
+@test "smoke/reference-receiver-equivalence" {
+    obj player = { list<int> .items = [1] }
+    list<int>& items = &player.items
+    items.push(2)
+    list::push(&items, 3)
+    expect_eq(player.items, [1, 2, 3])
+}''')
     fixture.write_text("\n\n".join(cases) + "\n", encoding="utf-8")
     suite_dir = work / "src/testing/lang"
     (suite_dir / "smoke.c3").write_text(

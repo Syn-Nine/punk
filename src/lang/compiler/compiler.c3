@@ -657,9 +657,11 @@ fn int? Compiler.codegen_list_method(Compiler* self, SourceSpan span, ExprListMe
 fn void? Compiler.codegen_collection_mutation(Compiler* self, SourceSpan span, ExprListMethod expr) {
     ExprId receiver = self.ast.ungroup(expr.receiver);
     ExprId root = self.ast.index_root(receiver);
+    ExprVar variable = self.ast.expressions[root].data.var_expr;
+    Symbol* symbol = &self.resolver.table.symbols[variable.symbol_id];
+    bool explicit_reference = expr.namespace_kind == VAR_LIST || expr.namespace_kind == VAR_OBJ;
     int address;
-    if (receiver == root) {
-        ExprVar variable = self.ast.expressions[root].data.var_expr;
+    if (receiver == root && !explicit_reference && !symbol.reference) {
         StorageLocation loc = self.variable_storage(variable.id, variable.symbol_id)!;
         address = loc.kind == GLOBAL_SLOT ? ~loc.slot : loc.slot;
     } else {

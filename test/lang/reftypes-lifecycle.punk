@@ -36,3 +36,66 @@ fn spend(int& hp, int amount) {
     expect_eq(target.hp, 17)
     expect_eq(calls_entered, 2)
 }
+
+obj review_loadout = { list<int> .items = [1] }
+int review_argument_runs = 0
+
+fn review_count_argument() -> int {
+    review_argument_runs += 1
+    return 2
+}
+
+@test "reftypes/review-stale-implicit-receiver" {
+    list<int>& items = &review_loadout.items
+    review_loadout = { list<int> .items = [4] }
+    items.push(review_count_argument())
+}
+
+@test "reftypes/review-stale-implicit-argument-skipped" {
+    expect_eq(review_argument_runs, 0)
+    expect_eq(review_loadout.items, [4])
+}
+
+@test "reftypes/review-stale-namespace-receiver" {
+    list<int>& items = &review_loadout.items
+    review_loadout = { list<int> .items = [5] }
+    list::push(&items, review_count_argument())
+}
+
+@test "reftypes/review-stale-namespace-argument-skipped" {
+    expect_eq(review_argument_runs, 0)
+    expect_eq(review_loadout.items, [5])
+    list::push(&review_loadout.items, review_count_argument())
+    expect_eq(review_loadout.items, [5, 2])
+    expect_eq(review_argument_runs, 1)
+}
+
+fn review_default_replaces_reference() -> int {
+    review_loadout = { list<int> .items = [6] }
+    return 1
+}
+
+fn review_apply_after_default(int& score, int amount = review_default_replaces_reference()) {
+    score += amount
+}
+
+@test "reftypes/review-default-invalidates-reference" {
+    review_apply_after_default(&review_loadout.items[0])
+}
+
+@test "reftypes/review-default-side-effect-survives" {
+    expect_eq(review_loadout.items, [6])
+    review_apply_after_default(&review_loadout.items[0], amount = 3)
+    expect_eq(review_loadout.items, [9])
+}
+
+@test "reftypes/review-stale-subreference-base" {
+    list<int>& items = &review_loadout.items
+    review_loadout = { list<int> .items = [11] }
+    int& score = &items[review_count_argument() - 2]
+}
+
+@test "reftypes/review-stale-subreference-index-skipped" {
+    expect_eq(review_argument_runs, 1)
+    expect_eq(review_loadout.items, [11])
+}
