@@ -1,0 +1,9 @@
+fn win_reward(bool won) -> int {
+    if won {
+        return 100
+    }
+} // Expected compile-time error: reachable exit without an int return.
+
+@test "functions/catch-an-incomplete-reward-rule" {
+    expect_eq(win_reward(true), 100)
+}

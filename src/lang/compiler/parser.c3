@@ -131,13 +131,14 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
     SourceSpan span = p.next.span;
     StmtIdList global;
     while (!p.is_at_end()) {
-        StmtId id = p.statement()!;
+        StmtId id = p.check(FN) ? p.function_stmt()! : p.statement()!;
         if (STMT_INVALID == id) continue;
         StmtKind kind = ast.statements[(sz)id].kind;
         switch (kind) {
             case CONST: nextcase;
             case VAR_DECL_GROUP:
                 global.push(id);
+            case FUNCTION:
             case HANDLER:
                 break;
             default:
@@ -163,6 +164,11 @@ fn StmtId? Parser.statement(Parser* p) {
     if (p.is_at_end()) return STMT_INVALID; // nothing to do
 
     // io::printfn("statement: %s", p.peek().kind);
+    if (p.check(RETURN)) return p.return_stmt();
+    if (p.check(FN)) {
+        p.diagnostics.report_parser_consume_error(p.next.span, "functions must be declared at module scope.");
+        return SRC_ERROR~;
+    }
     if (p.check(IF)) return p.if_stmt()!;
     if (p.check(WHILE) || p.check(LOOP)) return p.while_stmt()!;
     if (p.check(FOR)) return p.for_stmt()!;

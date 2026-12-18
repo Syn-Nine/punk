@@ -1,0 +1,7 @@
+fn purchase_cost(int quantity, int price) -> int {
+    return quantity * price
+}
+
+@test "functions/reject-a-missing-argument" {
+    int cost = purchase_cost(3)  // Expected compile-time error: missing required price argument.
+}

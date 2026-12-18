@@ -93,7 +93,8 @@ fn void? ProgramImage.dump(ProgramImage* image) {
             case CALL_NATIVE: io::printfn("  CALL_NATIVE %d, %%%d, %d", i.src1, i.src2, i.src3);
             case MOV: io::printfn("  MOV %%%d, %%%d", i.dst, i.src1);
             //
-            case RET: io::printn("  RET");
+            case CALL_USER: io::printfn("  CALL_USER %d, %%%d, %d", i.src1, i.src2, i.src3);
+            case RET: io::printfn("  RET %%%d", i.src1);
             case RET_VOID: io::printn("  RET_VOID");
             //
             default:

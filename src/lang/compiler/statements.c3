@@ -102,7 +102,23 @@ struct StmtFor {
     StmtId body;
 }
 
+struct FunctionParameter {
+    Token name;
+    ExprId type;
+    SymbolId symbol;
+}
+
+struct StmtFunction {
+    Token name;
+    List{FunctionParameter} params;
+    ExprId result;
+    StmtId body;
+    SymbolId symbol;
+}
+
 union StmtData {
+    StmtFunction function_stmt;
+    ExprId return_expr;
     StmtFor for_stmt;
     StmtAssign assign_stmt;
     StmtCompoundAssign compound_assign_stmt;

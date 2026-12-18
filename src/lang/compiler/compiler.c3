@@ -84,10 +84,23 @@ fn void? Compiler.compile(Compiler* self, ByteBuffer bytes) {
     
     self.diagnostics.info("Compiling Game");
 
+    // Assign every target before emitting calls, including forward and recursive calls.
+    foreach (&stmt : self.ast.statements) {
+        if (stmt.kind != FUNCTION) continue;
+        StmtFunction* function = &stmt.data.function_stmt;
+        Symbol* symbol = self.resolver.table.get_symbol_by_ref(function.symbol)!!;
+        symbol.func_id = self.ir_builder.make_function(stmt.span, function.name.text);
+        IrFunction* ir_func = &self.ir_builder.funcs[symbol.func_id];
+        ir_func.user_defined = true;
+        ir_func.param_count = (int)function.params.len();
+    }
+
     // codegen handlers
     for (int s = 0; s < self.ast.statements.len(); s++) {
         if (self.ast.statements[s].kind == HANDLER) {
             self.handler_codegen(s)!;
+        } else if (self.ast.statements[s].kind == FUNCTION) {
+            self.function_codegen(s)!;
         }
     }
 
@@ -174,6 +187,7 @@ fn void? Compiler.stmt_codegen(Compiler* self, int idx) {
     SourceSpan span = stmt.span;
     int first_temp = self.ir_builder.get_fp().next_addr();
     switch (stmt.kind) {
+        case RETURN:          return self.return_codegen(span, stmt.data.return_expr);
         case BLOCK:           return self.stmt_codegen_block(&stmt.data.block_stmt);
         case IF:              return self.stmt_codegen_if(span, stmt.data.if_stmt);
         case WHILE:           return self.codegen_while(span, stmt.data.while_stmt);
@@ -469,7 +483,8 @@ fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, Symbo
         kind = self.ir_value_kind(span, self.checker.table.types[result_type].kind)!;
     }
     int end_temp = self.ir_builder.get_fp().next_addr();
-    int result = self.ir_builder.make_call_native(span, callee.func_id, values, kind);
+    IrOp call_op = callee.kind == FUNCTION ? CALL_USER : CALL_NATIVE;
+    int result = self.ir_builder.make_call(span, call_op, callee.func_id, values, kind);
     self.ir_builder.release_temps(span, first_temp, end_temp);
     return result;
 }

@@ -34,6 +34,7 @@ struct Checker {
     SignatureTable signatures;
     List{ConstValue} constants;
     int loop_depth;
+    StmtId active_function;
     List{SymbolId} direct_for_sources;
 }
 
@@ -78,6 +79,11 @@ fn void? Checker.check(Checker* self, Ast* ast, ProgramImage* image, StmtId glob
 
     self.diagnostics.info("Checking Type Compatability");
 
+    self.active_function = STMT_INVALID;
+    foreach (&stmt : ast.statements) {
+        if (stmt.kind == FUNCTION) self.check_function_signature(&stmt.data.function_stmt)!;
+    }
+
     // check global block
     self.check_stmt(global_block)!;
 
@@ -85,6 +91,10 @@ fn void? Checker.check(Checker* self, Ast* ast, ProgramImage* image, StmtId glob
     for (int s = 0; s < ast.statements.len(); s++) {
         if (ast.statements[s].kind == HANDLER) {
             self.check_handler(s)!;
+        } else if (ast.statements[s].kind == FUNCTION) {
+            self.active_function = s;
+            self.check_stmt(ast.statements[s].data.function_stmt.body)!;
+            self.active_function = STMT_INVALID;
         }
     }
 
@@ -118,6 +128,7 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
     Statement* stmt = &self.ast.statements[idx];
 
     switch (stmt.kind) {
+        case RETURN: self.check_return(stmt.span, stmt.data.return_expr)!;
         case BLOCK: self.check_block(&stmt.data.block_stmt)!;
         case IF:
             StmtIf branch = stmt.data.if_stmt;
@@ -724,6 +735,10 @@ fn TypeId? Checker.check_expr_var(Checker* self, ExprVar expr) {
         return SRC_ERROR~;
     }
     // io::printfn("%s, %s", sym.name, self.table.types[sym.type_id].full_name);
+    if (sym.kind == FUNCTION || sym.kind == FUNCTION_NATIVE) {
+        self.diagnostics.error(CHECKER, expr.id.span, "a function name requires a call.");
+        return SRC_ERROR~;
+    }
     return sym.type_id;
 }
 

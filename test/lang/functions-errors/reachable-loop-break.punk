@@ -1,0 +1,6 @@
+fn rule(bool leave) -> int {
+    loop {
+        if leave { break }
+        return 7
+    }
+}

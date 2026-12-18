@@ -48,7 +48,7 @@ fn void? BcBuilder.codegen(BcBuilder* self) {
 
     // gen functions
     foreach (i, f : self.ir.funcs) {
-        self.image.func_lookup.set(f.name, (int)i);
+        if (!f.user_defined) self.image.func_lookup.set(f.name, (int)i);
         self.codegen_func((int)i)!;
     }
     
@@ -61,7 +61,7 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
     VmFunction func = {
         .name = ir_func.name,
         .code_start = (int)self.image.code.len(),
-        .param_count = 0,
+        .param_count = ir_func.param_count,
     };
 
     HashMap{int, int} block_starts;
@@ -174,7 +174,8 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
             case STOP: vm_inst.op = STOP;
             //
             case CALL_NATIVE:
-                vm_inst.op = CALL_NATIVE;
+            case CALL_USER:
+                vm_inst.op = ir_inst.op == CALL_USER ? CALL_USER : CALL_NATIVE;
                 vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
             case RANGE_LIST: vm_inst.op = RANGE_LIST;
             case LIST_LENGTH: vm_inst.op = LIST_LENGTH;

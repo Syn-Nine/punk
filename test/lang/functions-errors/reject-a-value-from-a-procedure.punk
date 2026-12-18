@@ -1,0 +1,7 @@
+fn award_medal() {
+    return 1  // Expected compile-time error: procedure cannot return a value.
+}
+
+@test "functions/reject-a-value-from-a-procedure" {
+    award_medal()
+}

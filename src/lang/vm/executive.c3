@@ -172,6 +172,10 @@ fn void? Vm.execute(Vm* vm) {
             //---------------------------------------------
             case LOAD_GLOBAL:
                 VmValue* src = vm.global_at(inst.src1)!;
+                if (src.kind == INVALID) {
+                    vm.diagnostics.error(VM, inst.span, "global variable was read before initialization.");
+                    return VM_ERROR~;
+                }
                 VmValue* dst = vm.reg(inst.dst)!;
                 dst.copy_value(*src);
 
@@ -330,10 +334,16 @@ fn void? Vm.execute(Vm* vm) {
                 }
 
             //---------------------------------------------
+            case CALL_USER:
+                vm.call_user(*inst)!;
+
+            //---------------------------------------------
             case STOP:
+                vm.unwind_frames();
             case RET:
+                vm.return_from_frame(vm.reg(inst.src1)!)!;
             case RET_VOID:
-                vm.frame_ptr = -1;
+                vm.return_from_frame(null)!;
 
             //---------------------------------------------
             default:

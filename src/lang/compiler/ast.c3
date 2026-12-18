@@ -29,6 +29,7 @@ fn void Ast.destroy(Ast* ast) {
     // expressions
     foreach (&expr : ast.expressions) {
         switch (expr.kind) {
+            case CALL: expr.data.call_expr.args.free();
             case LIST_LITERAL: expr.data.list_expr.items.free();
             case LIST_METHOD: expr.data.list_method_expr.args.free();
             default: break;
@@ -39,12 +40,15 @@ fn void Ast.destroy(Ast* ast) {
     // statements
     foreach (&stmt : ast.statements) {
         switch (stmt.kind) {
+            case CALL: stmt.data.call_stmt.args.free();
+            case FUNCTION: stmt.data.function_stmt.params.free();
             case BLOCK:
                 stmt.data.block_stmt.body.free();
             case ASSIGN:
                 stmt.data.assign_stmt.targets.free();
                 stmt.data.assign_stmt.sources.free();
 
+            case CONST:
             case VAR_DECL_GROUP:
                 stmt.data.var_decl_group_stmt.ids.free();
                 stmt.data.var_decl_group_stmt.symbols.free();

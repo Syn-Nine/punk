@@ -1,0 +1,7 @@
+fn distance_score() -> int {
+    return 3.5  // Expected compile-time error: float return requires explicit narrowing.
+}
+
+@test "functions/reject-an-incompatible-return" {
+    expect_eq(distance_score(), 3)
+}

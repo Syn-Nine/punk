@@ -52,6 +52,7 @@ fn int run_lang_tests() {
         &run_enums_suite,
         &run_lists_suite,
         &run_loops_suite,
+        &run_functions_suite,
     };
     SuiteResult[suites.len] results;
     foreach (i, suite : suites) {

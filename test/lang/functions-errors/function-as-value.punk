@@ -1,0 +1,5 @@
+fn reward() -> int { return 10 }
+
+@test "functions/function-as-value" {
+    int points = reward
+}

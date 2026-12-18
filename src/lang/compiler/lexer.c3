@@ -121,6 +121,8 @@ fn void? Lexer.digits(Lexer* lex) {
 //-----------------------------------------------------------------------------
 fn TokenKind keyword_kind(String text) {
     switch (text) {
+        case "fn": return FN;
+        case "return": return RETURN;
         case "as": return AS;
         case "const": return CONST;
         case "if": return IF;
@@ -308,7 +310,6 @@ fn Token? Lexer.scan_token(Lexer* lex) {
         case ']': return lex.new_token(R_BRACKET);
         case ';': return lex.new_token(EOL);
         case '+': return lex.new_token(lex.match('=') ? PLUS_EQUAL : PLUS);
-        case '-': return lex.new_token(lex.match('=') ? MINUS_EQUAL : MINUS);
         case '*': return lex.new_token(lex.match('=') ? STAR_EQUAL : STAR);
         case '^': return lex.new_token(lex.match('=') ? HAT_EQUAL : HAT);
         case '%': return lex.new_token(lex.match('=') ? PERCENT_EQUAL : PERCENT);
@@ -318,6 +319,9 @@ fn Token? Lexer.scan_token(Lexer* lex) {
         case '>': return lex.new_token(lex.match('=') ? GREATER_EQUAL : GREATER);
         case '?': return lex.new_token(QUESTION);
         case ':': return lex.new_token(COLON);
+        case '-':
+            if (lex.match('>')) return lex.new_token(ARROW);
+            return lex.new_token(lex.match('=') ? MINUS_EQUAL : MINUS);
         case '.':
             if (lex.match('.')) return lex.new_token(lex.match('=') ? RANGE_INCLUSIVE : RANGE);
             return is_digit(lex.peek()) ? lex.decimal() : lex.new_token(DOT);

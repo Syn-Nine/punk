@@ -47,6 +47,10 @@ fn void? Resolver.resolve(Resolver* self, Ast* ast, ProgramImage* image, StmtId 
 
     self.diagnostics.info("Resolving Symbols");
 
+    foreach (&stmt : ast.statements) {
+        if (stmt.kind == FUNCTION) self.declare_function(&stmt.data.function_stmt)!;
+    }
+
     self.in_global = true;
 
     // global block
@@ -62,6 +66,8 @@ fn void? Resolver.resolve(Resolver* self, Ast* ast, ProgramImage* image, StmtId 
             self.storage_root = s;
             self.table.init_storage(self.storage_root);
             self.resolve_handler(s)!;
+        } else if (ast.statements[s].kind == FUNCTION) {
+            self.resolve_function(s)!;
         }
     }
 }
@@ -95,6 +101,8 @@ fn void? Resolver.resolve_stmt(Resolver* self, StmtId idx) {
             } else {
                 self.resolve_nested_block(&stmt.data.block_stmt)!;
             }
+        case RETURN:
+            if (stmt.data.return_expr != EXPR_INVALID) self.resolve_expr(stmt.data.return_expr)!;
         case IF: self.resolve_stmt_if(&stmt.data.if_stmt)!;
         case WHILE:
             if (stmt.data.while_stmt.condition != EXPR_INVALID) {

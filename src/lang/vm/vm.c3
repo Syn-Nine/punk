@@ -69,7 +69,7 @@ enum VmOp {
 
     STOP,
 
-    CALL_NATIVE,
+    CALL_NATIVE, CALL_USER,
     MOV,
 
     RET,
@@ -176,7 +176,6 @@ struct Vm {
     char* string_scratch;
     int frame_ptr;
     int inst_ptr;
-    int register_count;
 }
 
 
@@ -186,18 +185,10 @@ struct Vm {
 //-----------------------------------------------------------------------------
 
 //-----------------------------------------------------------------------------
-fn void? Vm.ensure_frame_capacity(Vm* self, int count) {
-    if ((long)self.frame_ptr + count >= MAX_FRAME_DEPTH) {
-        self.diagnostics.error(VM, {}, "call frame limit exceeded.");
-        return VM_ERROR~;
-    }
-}
-
-
-//-----------------------------------------------------------------------------
 fn void? Vm.init(Vm* self, Diagnostics* diagnostics, ProgramImage* image) {
     self.diagnostics = diagnostics;
     self.image = image;
+    self.frame_ptr = -1;
     char[]? scratch = alloc::alloc_array_try(mem, char, MAX_STRING_SCRATCH_BYTES);
     if (catch err = scratch) {
         self.diagnostics.error(VM, {}, "could not allocate the string scratch buffer.");
@@ -233,10 +224,7 @@ fn void? Vm.dispatch_global(Vm* self) {
         self.diagnostics.error(VM, {}, "program image has no global initializer.");
         return VM_ERROR~;
     }
-    self.inst_ptr = self.image.functions[ftn].code_start;
-    self.push_root_frame(ftn)!;
-    defer self.pop_root_frame();
-    self.execute()!;
+    return self.run_root(ftn);
 }
 
 
@@ -244,10 +232,7 @@ fn void? Vm.dispatch_global(Vm* self) {
 fn void? Vm.dispatch_if_defined(Vm* self, String name) {
     int? ftn = self.image.func_lookup.get(name);
     if (catch err = ftn) return; // An optional handler may be absent.
-    self.inst_ptr = self.image.functions[ftn].code_start;
-    self.push_root_frame(ftn)!;
-    defer self.pop_root_frame();
-    self.execute()!;
+    return self.run_root(ftn);
 }
 
 
@@ -258,51 +243,88 @@ fn void? Vm.dispatch_test(Vm* self, String name) {
         self.diagnostics.error(LANG_TEST, {}, string::format(mem, "test case `%s` not found.", name));
         return VM_ERROR~;
     }
-    self.inst_ptr = self.image.functions[ftn].code_start;
-    self.push_root_frame(ftn)!;
-    defer self.pop_root_frame();
-    self.execute()!;
+    return self.run_root(ftn);
 }
 
 
 
 //-----------------------------------------------------------------------------
-fn void? Vm.push_root_frame(Vm* self, int func_idx) {
+fn void? Vm.run_root(Vm* self, int func_idx) {
+    self.push_frame(func_idx, -1, {})!;
+    defer self.unwind_frames();
+    return self.execute();
+}
+
+fn void? Vm.push_frame(Vm* self, int func_idx, int dst, SourceSpan span) {
+    if (self.frame_ptr + 1 >= MAX_FRAME_DEPTH) {
+        self.diagnostics.error(VM, span, "call frame limit exceeded.");
+        return VM_ERROR~;
+    }
     VmFunction* func = &self.image.functions[func_idx];
     if (catch err = self.stack.ensure_capacity(func.register_count)) {
         String message = err == VM_ERROR ? "register stack limit exceeded." : "could not grow the register stack.";
-        self.diagnostics.error(VM, {}, message);
+        self.diagnostics.error(VM, span, message);
         return VM_ERROR~;
     }
-    
-    VmFrame frame = {
-        .function = func_idx,
-        .register_base = 0,
-        .register_count = func.register_count,
-        .return_ip = -1,
-        .return_register = -1
-    };
-    
-    for (int i = 0; i < frame.register_count; i++) {
-        self.stack.data[frame.register_base + i] = { .kind = INVALID };
-    }
 
-    self.frames[0] = frame;
-    self.frame_ptr = 0;
-    self.register_count = frame.register_count;
+    int base = self.stack.count;
+    self.frames[++self.frame_ptr] = {
+        .function = func_idx,
+        .register_base = base,
+        .register_count = func.register_count,
+        .return_ip = self.inst_ptr,
+        .return_register = dst,
+    };
+    self.stack.count += func.register_count;
+    foreach (&value : self.stack.data[base:func.register_count]) {
+        *value = { .kind = INVALID };
+    }
+    self.inst_ptr = func.code_start;
 }
 
-
-//-----------------------------------------------------------------------------
-fn void Vm.pop_root_frame(Vm* self) {
-    // RET and STOP may already have set frame_ptr to -1.
-    VmFrame* frame = &self.frames[0];
-    for (int i = 0; i < frame.register_count; i++) {
-        VmValue* value = &self.stack.data[frame.register_base + i];
+fn void Vm.pop_frame(Vm* self) {
+    VmFrame frame = self.frames[self.frame_ptr--];
+    foreach (&value : self.stack.data[frame.register_base:frame.register_count]) {
         value.clear_value();
     }
-    self.frame_ptr = -1;
-    self.register_count = 0;
+    self.stack.count = frame.register_base;
+    self.inst_ptr = frame.return_ip;
+}
+
+fn void Vm.unwind_frames(Vm* self) {
+    while (self.frame_ptr >= 0) self.pop_frame();
+}
+
+fn void? Vm.call_user(Vm* self, VmInst inst) {
+    if (inst.src1 < 0 || inst.src1 >= self.image.functions.len() ||
+        inst.src3 != self.image.functions[inst.src1].param_count) {
+        self.diagnostics.error(VM, inst.span, "invalid function call target or argument count.");
+        return VM_ERROR~;
+    }
+    self.instruction_operands(inst.span, inst.src2, inst.src3)!;
+    int args_base = self.current_frame().register_base + inst.src2;
+    self.push_frame(inst.src1, inst.dst, inst.span)!;
+    // Stack growth can move the allocation. Resolve offsets after the push.
+    int params_base = self.current_frame().register_base;
+    for (int i = 0; i < inst.src3; i++) {
+        VmValue* arg = &self.stack.data[args_base + i];
+        self.stack.data[params_base + i] = *arg;
+        *arg = { .kind = INVALID };
+    }
+}
+
+fn void? Vm.return_from_frame(Vm* self, VmValue* source) {
+    int dst = self.current_frame().return_register;
+    VmValue result = { .kind = INVALID };
+    if (dst >= 0 && source != null) {
+        result = *source;
+        *source = { .kind = INVALID };
+    }
+    self.pop_frame();
+    if (dst >= 0) {
+        defer (catch err) result.clear_value();
+        self.reg(dst)!.replace_value(result);
+    }
 }
 
 

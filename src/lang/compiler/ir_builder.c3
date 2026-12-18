@@ -27,44 +27,25 @@ enum IrOp {
     COERCE_VALUE,
     RELEASE_TEMPS,
 
-    LOAD_GLOBAL,
-    STORE_GLOBAL,
+    LOAD_GLOBAL, STORE_GLOBAL,
+    LOAD_LOCAL, STORE_LOCAL,
+    LOAD_FALSE, LOAD_TRUE,
 
-    LOAD_LOCAL,
-    STORE_LOCAL,
+    CAST_INT_TO_FLOAT, CAST_TO_INT, CAST_TO_STRING,
 
-    LOAD_FALSE,
-    LOAD_TRUE,
+    ADD, SUB, MUL, DIV, POW, MOD,
 
-    CAST_INT_TO_FLOAT,
-    CAST_TO_INT,
-    CAST_TO_STRING,
-
-    ADD,
-    SUB,
-    MUL,
-    DIV,
-    POW,
-    MOD,
-
-    CMP_EQ,
-    CMP_NE,
-    CMP_LT,
-    CMP_LE,
-    CMP_GT,
-    CMP_GE,
+    CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE,
     MOV,
 
-    NEG,
-    NOT,
+    NEG, NOT,
 
     STOP,
 
     CALL,
-    CALL_NATIVE,
+    CALL_NATIVE, CALL_USER,
 
-    RET,
-    RET_VOID,
+    RET, RET_VOID,
 }
 
 enum IrValueKind {
@@ -120,6 +101,8 @@ struct IrFunction {
     List{int} block_ptrs;
     List{IrValue} values;
     String name;
+    int param_count;
+    bool user_defined;
 }
 
 struct IrBuilder {
@@ -237,7 +220,7 @@ fn int IrBuilder.make_bool(IrBuilder* b, SourceSpan span, bool value) {
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
     
-    IrValue v = { .kind = BOOL };
+    IrValue v = { .kind = BOOL, .constant = true, .data.ival = (int)value };
     int addr = fp.next_addr();
     fp.values.push(v);
 
@@ -270,13 +253,12 @@ fn void IrBuilder.release_temps(IrBuilder* b, SourceSpan span, int first, int en
 
 
 //-----------------------------------------------------------------------------
-fn int IrBuilder.make_call_native(IrBuilder* b, SourceSpan span, int id, List{int} args, IrValueKind result_kind) {
-    // io::printfn("make_call_native: %d", id);
+fn int IrBuilder.make_call(IrBuilder* b, SourceSpan span, IrOp op, int id, List{int} args, IrValueKind result_kind) {
     IrBlock* bp = b.get_bp();
     int dst = -1;
     if (result_kind != INVALID) dst = b.reserve_value(result_kind);
     int op_start = b.pack_operands(args.array_view());
-    IrInst inst = { .op = CALL_NATIVE, .dst = dst, .src1 = id, .src2 = op_start, .src3 = (int)args.len(), .span = span };
+    IrInst inst = { .op = op, .dst = dst, .src1 = id, .src2 = op_start, .src3 = (int)args.len(), .span = span };
     bp.inst.push(inst);
     return dst;
 }
@@ -620,7 +602,8 @@ fn void? IrBuilder.dump_block(IrBuilder* b, int ftn, int bidx) {
             //
             case CALL_NATIVE: io::printfn("  CALL_NATIVE %s, operand=%d, count=%d", b.image.native_funcs[i.src1].name, i.src2, i.src3);
             //
-            case RET: io::printn("  RET");
+            case CALL_USER: io::printfn("  CALL_USER %d, operand=%d, count=%d", i.src1, i.src2, i.src3);
+            case RET: io::printfn("  RET %%%d", i.src1);
             case RET_VOID: io::printn("  RET_VOID");
             //
             default:

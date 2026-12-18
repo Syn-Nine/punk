@@ -1,0 +1,9 @@
+fn armor_hit(int health) -> int {
+    int loss = 10
+    return health - loss
+}
+
+@test "functions/keep-a-calculation-private" {
+    int health = armor_hit(50)
+    expect_eq(loss, 10)  // Expected compile-time error: loss is not visible here.
+}

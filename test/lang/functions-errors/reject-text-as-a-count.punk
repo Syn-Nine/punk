@@ -1,0 +1,7 @@
+fn coin_reward(int count) -> int {
+    return count * 10
+}
+
+@test "functions/reject-text-as-a-count" {
+    int points = coin_reward("3")  // Expected compile-time error: string argument for int parameter.
+}

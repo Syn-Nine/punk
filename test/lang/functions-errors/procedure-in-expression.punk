@@ -1,0 +1,2 @@
+fn rule() {}
+@test "functions/procedure-in-expression" { int value = rule() }
