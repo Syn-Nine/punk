@@ -17,3 +17,16 @@ fn replace_parse_target() -> string {
     expect_eq(str::try_as_int("42", &parse_state.value), true)
     expect_eq(parse_state.value, 42)
 }
+
+obj parse_siblings = { int .left = 1, int .right = 2 }
+
+fn write_parse_sibling() -> string {
+    parse_siblings.right = 6
+    return "13"
+}
+
+@test "str_utils/native_parse_reference_survives_sibling_write" {
+    expect_eq(str::try_as_int(result = &parse_siblings.left, text = write_parse_sibling()), true)
+    expect_eq(parse_siblings.left, 13)
+    expect_eq(parse_siblings.right, 6)
+}

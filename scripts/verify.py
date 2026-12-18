@@ -305,6 +305,36 @@ fn abs(int x) -> int {
     expect_eq(abs(-4), -3)
     expect_eq(math::abs(x = -4), 4)
 }''')
+    names.extend((
+        '        "string-escaped-lines-join",',
+        '        "string-unicode-find-replace",',
+        '        "string-parse-and-format",',
+        '        "string-zero-with-wide-exponent",',
+    ))
+    cases.append(r'''@test "smoke/string-escaped-lines-join" {
+    auto lines = " start\r\nend\n".trim().lines()
+    expect_eq(typeof(lines) == list<string>, true)
+    expect_eq(str::join(lines, " > "), "start > end")
+}
+
+@test "smoke/string-unicode-find-replace" {
+    string label = "é🚀::exit"
+    expect_eq(label.find("::"), 2)
+    expect_eq(label.replace(needle = "::", replacement = "/"), "é🚀/exit")
+}
+
+@test "smoke/string-parse-and-format" {
+    obj config = { int .score = 3 }
+    expect_eq("+42".try_as_int(&config.score), true)
+    expect_eq(str::try_as_int("+42pts", &config.score), false)
+    expect_eq(str::format_int(value = config.score, width = 4), "0042")
+}
+
+@test "smoke/string-zero-with-wide-exponent" {
+    float delay = 2.0
+    expect_eq(str::try_as_float("-0e99999999999999999999", &delay), true)
+    expect_eq(str::format_float(delay), "-0.00")
+}''')
     fixture.write_text("\n\n".join(cases) + "\n", encoding="utf-8")
     suite_dir = work / "src/testing/lang"
     (suite_dir / "smoke.c3").write_text(

@@ -1,0 +1,4 @@
+@test "str_utils/parse_constant_output" {
+    const int SCORE = 1
+    str::try_as_int("9", &SCORE)
+}

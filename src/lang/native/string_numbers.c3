@@ -88,7 +88,7 @@ fn usz skip_number_sign(String text, usz start) {
 
 
 //---------------------------------------------------------
-fn bool is_decimal_float(String text) {
+fn bool is_decimal_float(String text, bool* zero) {
     usz start = skip_number_sign(text, 0);
     usz end = skip_decimal_digits(text, start);
     bool has_digits = end > start;
@@ -98,12 +98,21 @@ fn bool is_decimal_float(String text) {
         has_digits |= end > start;
     }
     if (!has_digits) return false;
+    usz mantissa_end = end;
     if (end < text.len && (text[end] == 'e' || text[end] == 'E')) {
         start = skip_number_sign(text, end + 1);
         end = skip_decimal_digits(text, start);
         if (end == start) return false;
     }
-    return end == text.len;
+    if (end != text.len) return false;
+    *zero = true;
+    foreach (byte : text[:mantissa_end]) {
+        if (byte >= '1' && byte <= '9') {
+            *zero = false;
+            break;
+        }
+    }
+    return true;
 }
 
 
@@ -130,16 +139,15 @@ fn VmValue native_str_try_as_int(Vm* vm, VmValue[]* args) {
 //---------------------------------------------------------
 fn VmValue native_str_try_as_float(Vm* vm, VmValue[]* args) {
     String text = (*args)[0].data.sval.text;
-    if (!is_decimal_float(text)) return { .kind = BOOL };
-    float? value = text.to_float();
-    if (catch err = value) return { .kind = BOOL };
-    if (math::is_nan(value) || math::is_inf(value)) return { .kind = BOOL };
-    if (value == 0.0f) {
-        // A nonzero mantissa rounded to zero is outside the supported range.
-        foreach (byte : text) {
-            if (byte == 'e' || byte == 'E') break;
-            if (byte >= '1' && byte <= '9') return { .kind = BOOL };
-        }
+    bool zero;
+    if (!is_decimal_float(text, &zero)) return { .kind = BOOL };
+    // An all-zero mantissa stays zero even if the exponent cannot fit in a host integer.
+    float value = text[0] == '-' ? -0.0f : 0.0f;
+    if (!zero) {
+        float? converted = text.to_float();
+        if (catch err = converted) return { .kind = BOOL };
+        if (converted == 0.0f || math::is_nan(converted) || math::is_inf(converted)) return { .kind = BOOL };
+        value = converted;
     }
     return write_number_parse_result(vm, (*args)[1].data.reference, { .kind = FLOAT, .data.fval = value });
 }

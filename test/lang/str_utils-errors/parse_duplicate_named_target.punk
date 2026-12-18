@@ -1,0 +1,4 @@
+@test "str_utils/parse_duplicate_named_target" {
+    int value = 1
+    "4".try_as_int(&value, result = &value)
+}

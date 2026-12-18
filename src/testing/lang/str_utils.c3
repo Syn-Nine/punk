@@ -54,6 +54,16 @@ fn SuiteResult run_str_utils_suite() {
         "parse_into_nested_and_aliased_storage",
         "prefix_suffix_empty_and_standalone_call",
         "config_parse_validation_and_format_pipeline",
+        "zero_with_unbounded_decimal_exponent",
+        "float_at_storage_limits",
+        "strict_mantissa_and_exponent_grammar",
+        "formatter_option_registers_in_a_loop",
+        "receiver_and_named_arguments_evaluate_once_in_source_order",
+        "typeof_and_short_circuit_skip_native_side_effects",
+        "join_snapshots_list_before_later_argument",
+        "retained_line_slices_escape_callee_and_survive_mutation",
+        "combining_mark_is_a_separate_scalar",
+        "parse_replaces_live_element_during_traversal",
     };
     RuntimeErrorSpec[*] runtime_errors = {
         { "dynamic_float_cast_prohibited", "value is incompatible with the destination type." },
@@ -67,6 +77,11 @@ fn SuiteResult run_str_utils_suite() {
         { "excess_format_precision", "float format precision must be between 0 and 32." },
         { "oversized_format_width", "runtime string too large." },
         { "nonfinite_format_float", "float formatting requires a finite value." },
+        { "runtime_join_rejects_dynamic_nonlist", "expected a list." },
+        { "runtime_join_checks_element_after_valid_prefix", "string join requires every list element to be a string." },
+        { "runtime_join_reports_result_size_overflow", "runtime string too large." },
+        { "runtime_replace_reports_result_size_overflow", "runtime string too large." },
+        { "runtime_parse_reports_dynamic_target_type", "reference target must have exactly the declared value type." },
     };
     CompilerErrorSpec[*] compiler_errors = {
         { "int_cast_prohibited", CHECKER, "cannot cast `string` to `int`." },
@@ -78,11 +93,14 @@ fn SuiteResult run_str_utils_suite() {
         { "wrong_named_option", CHECKER, "function `str::format_float` has no parameter named `places`." },
         { "join_requires_list", CHECKER, "expected argument type `list`." },
         { "receiver_duplicate_binding", CHECKER, "parameter `text` of function `str::repeat` already has an argument." },
+        { "parse_constant_output", CHECKER, "cannot assign to constant `SCORE`." },
+        { "parse_duplicate_named_target", CHECKER, "parameter `result` of function `str::try_as_int` already has an argument." },
     };
     SuiteResult result = run_suite("str_utils", &cases, &runtime_errors, &compiler_errors);
     RuntimeErrorSpec[*] lifecycle = {
         { "stale_native_parse_target", "reference target was invalidated by replacement or structural mutation." },
         { "native_parse_recovers_after_stale_target", "" },
+        { "native_parse_reference_survives_sibling_write", "" },
     };
     run_lifecycle_cases(&result, "test/lang/str_utils-lifecycle.punk", &lifecycle);
     return result;
