@@ -1,0 +1,15 @@
+game "Restart Timer"
+list<int> fired = []
+
+on pressed(:START) {
+    restart()
+}
+
+every 0.05 {
+    fired.push(chrono::ticks())
+}
+
+@test "chrono/review_restart_reinitializes_timer_phase" {
+    expect_eq(chrono::ticks(), 5)
+    expect_eq(fired, [2])
+}

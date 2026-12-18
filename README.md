@@ -12,6 +12,16 @@ python3 scripts/verify.py
 python3 scripts/verify.py --smoke
 ```
 
-The script builds in a temporary directory, then runs every language suite and the symbol tests. It prints failure diagnostics and the final suite summary. The working checkout is left untouched. SDL3 bindings are needed at compile time, but the desktop SDL runtime is unnecessary for this check.
+The script builds in a temporary directory, then runs the language, symbol, and headless CLI checks. It prints failure diagnostics and the final suite summary. The working checkout is left untouched. SDL3 bindings are needed at compile time, but the desktop SDL runtime is unnecessary for this check.
 
 Use `--c3c` and `--sdl-bindings` to reuse an installed toolchain or vendor checkout. Add `--log-dir /tmp/punk-logs` to retain full output for debugging. `--smoke` adds a fixed matrix for smoke tests.
+
+## Headless replay and inspection
+
+```sh
+punk run game.punk --headless --ticks 600 --seed 42 --input 8:START:down --input 9:START:up --inspect score
+```
+
+Input ticks are 1-based and must be in ascending order. The runner validates the replay before initialization. If startup requests another restart during a replay tick, that tick still updates held input state and its press and release edges expire before the next tick.
+
+The final JSON snapshot includes each requested global once. Objects with integer keys or a literal `$entries` key use a `$entries` array of key-value records. This keeps integer keys distinct from strings and makes the reserved representation unambiguous.

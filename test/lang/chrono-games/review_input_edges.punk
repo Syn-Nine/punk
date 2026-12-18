@@ -1,0 +1,23 @@
+game "Input Edges"
+list<string> trace = []
+
+on pressed(:FIRE) {
+    trace.push("press")
+}
+
+on released(:FIRE) {
+    trace.push("release")
+}
+
+on held(:FIRE) {
+    trace.push("held")
+}
+
+update {
+    trace.push("update")
+}
+
+@test "chrono/review_multiple_edges_in_one_tick" {
+    expect_eq(trace, ["press", "release", "update", "press", "held", "update", "release", "update"])
+    expect_eq(chrono::ticks(), 3)
+}

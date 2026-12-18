@@ -42,7 +42,8 @@ fn void? parse_headless_options(HeadlessOptions* options, String[] args) {
             case "--seed": options.seed = value.to_int()!;
             case "--max-instructions": options.instructions = value.to_long()!;
             case "--input": options.inputs.push(parse_timed_input(value)!);
-            case "--inspect": options.inspect.push(value);
+            case "--inspect":
+                if (!options.inspect.contains(value)) options.inspect.push(value);
             default: return HEADLESS_OPTIONS~;
         }
     }
@@ -61,6 +62,7 @@ fn int run_headless_cli(String[] args) {
     Session session = { .diagnostics.quiet = true };
     defer session.close_headless();
     defer if (session.diagnostics.has_errors) io::fprintfn(io::stderr(), "%s", &session.diagnostics);
+    if (catch err = validate_headless_inputs(&session.diagnostics, options.ticks, options.inputs.array_view())) return 1;
     DString snapshot = dstring::new(mem);
     defer snapshot.free();
     if (catch err = session.launch_headless(args[0], options.seed, options.instructions)) return 1;
@@ -133,23 +135,24 @@ fn void? write_snapshot_value(DString* out, VmValue value, int depth) {
             }
             out.append_char(']');
         case OBJ:
-            bool integer_keys = false;
+            bool tagged = false;
             foreach (member : value.data.object.members) {
-                if (member.key.kind == INT) {
-                    integer_keys = true;
+                if (member.key.kind == INT ||
+                    (member.key.kind == STRING && member.key.data.sval.text == "$entries")) {
+                    tagged = true;
                     break;
                 }
             }
-            out.append(integer_keys ? "{\"$entries\":[" : "{");
+            out.append(tagged ? "{\"$entries\":[" : "{");
             foreach (index, member : value.data.object.members) {
                 if (index) out.append_char(',');
-                if (integer_keys) out.append("{\"key\":");
+                if (tagged) out.append("{\"key\":");
                 write_snapshot_value(out, member.key, depth + 1)!;
-                out.append(integer_keys ? ",\"value\":" : ":");
+                out.append(tagged ? ",\"value\":" : ":");
                 write_snapshot_value(out, member.value, depth + 1)!;
-                if (integer_keys) out.append_char('}');
+                if (tagged) out.append_char('}');
             }
-            out.append(integer_keys ? "]}" : "}");
+            out.append(tagged ? "]}" : "}");
         default: out.append("null");
     }
 }

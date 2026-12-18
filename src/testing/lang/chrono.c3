@@ -38,6 +38,8 @@ fn SuiteResult run_chrono_suite() {
         "replay_state_snapshot",
         "calendar_leap_boundaries_and_copy",
         "utc_fields_and_monotonic_invariants",
+        "review_dt_is_available_to_global_constant_expressions",
+        "review_gregorian_century_and_year_rollover",
     };
     CompilerErrorSpec[*] errors = {
         { "readonly_dt", CHECKER, "cannot assign to constant `dt`." },
@@ -48,6 +50,12 @@ fn SuiteResult run_chrono_suite() {
         { "duplicate_update", PARSER, "game handler is already declared." },
         { "reference_to_dt", CHECKER, "cannot assign to constant `dt`." },
         { "wrong_date_argument", CHECKER, "expected argument type `int`." },
+        { "review_nested_legacy_update", PARSER, "game handlers must be declared at module scope." },
+        { "review_nested_legacy_test", PARSER, "game handlers must be declared at module scope." },
+        { "review_duplicate_legacy_and_plain_draw", PARSER, "game handler is already declared." },
+        { "review_subnanosecond_period", CHECKER, "every period must be positive, finite, and representable in nanoseconds." },
+        { "review_nonfinite_period", CHECKER, "every period must be positive, finite, and representable in nanoseconds." },
+        { "review_input_guard_must_be_boolean", CHECKER, "condition must have type bool." },
     };
     String date_error = "chrono::date requires a valid Gregorian date in years 1 through 9999.";
     RuntimeErrorSpec[*] runtime_errors = {
@@ -55,6 +63,8 @@ fn SuiteResult run_chrono_suite() {
         { "invalid_calendar_month", date_error },
         { "invalid_calendar_day", date_error },
         { "out_of_range_calendar_year", date_error },
+        { "review_date_rejects_zero_day", date_error },
+        { "review_date_rejects_dynamic_fractional_day", "value is incompatible with the destination type." },
     };
     SuiteResult result = run_suite("chrono", &cases, &runtime_errors, &errors);
     TimedInput[*] pause = { { .tick = 8, .action = START, .down = true }, { .tick = 9, .action = START } };
@@ -79,6 +89,22 @@ fn SuiteResult run_chrono_suite() {
     run_chrono_game(&result, "named_functions", "only_declared_handlers_dispatch", 3);
     run_chrono_game(&result, "runtime_failure", "", 6, expected_error: date_error, completed: 2);
     run_chrono_game(&result, "instruction_limit", "", 1, expected_error: "headless instruction limit exceeded.", limit: 500);
+    TimedInput[*] pending_restart_input = { { .tick = 1, .action = FIRE, .down = true } };
+    TimedInput[*] hold_period = {
+        { .tick = 4, .action = START, .down = true }, { .tick = 5, .action = START },
+        { .tick = 8, .action = START, .down = true },
+    };
+    TimedInput[*] restart_timer = { { .tick = 5, .action = START, .down = true } };
+    TimedInput[*] same_tick_edges = {
+        { .tick = 1, .action = FIRE, .down = true }, { .tick = 1, .action = FIRE },
+        { .tick = 2, .action = FIRE, .down = true }, { .tick = 2, .action = FIRE, .down = true },
+        { .tick = 3, .action = FIRE },
+    };
+    run_chrono_game(&result, "review_restart_input", "review_restart_discards_edges_without_losing_held_state",
+        2, &pending_restart_input, seed: 2);
+    run_chrono_game(&result, "review_timer_phase", "review_periodic_phase_survives_disabled_guard", 11, &hold_period);
+    run_chrono_game(&result, "review_restart_timer", "review_restart_reinitializes_timer_phase", 10, &restart_timer);
+    run_chrono_game(&result, "review_input_edges", "review_multiple_edges_in_one_tick", 3, &same_tick_edges);
     return result;
 }
 
@@ -86,12 +112,12 @@ fn SuiteResult run_chrono_suite() {
 // Run the same scheduler as the desktop and CLI before inspecting live state.
 fn void run_chrono_game(SuiteResult* result, String fixture, String test, int ticks,
     TimedInput[] events = {}, String expected_error = "", int completed = 0,
-    long limit = punk::DEFAULT_HEADLESS_INSTRUCTIONS) {
+    long limit = punk::DEFAULT_HEADLESS_INSTRUCTIONS, int seed = 0) {
     Session session = { .diagnostics.quiet = true };
     defer session.close_headless();
     result.cases_run++;
-	String path = string::tformat("test/lang/chrono-games/%s.punk", fixture);
-    fault observed = @catch(session.launch_headless(path, limit: limit));
+    String path = string::tformat("test/lang/chrono-games/%s.punk", fixture);
+    fault observed = @catch(session.launch_headless(path, seed: seed, limit: limit));
     if (!observed) {
         observed = @catch(session.game.run_headless(ticks, events));
         if (expected_error.len) {

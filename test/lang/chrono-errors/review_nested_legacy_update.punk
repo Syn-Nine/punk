@@ -1,0 +1,4 @@
+fn unrelated() {
+    @update {
+    }
+}

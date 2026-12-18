@@ -548,3 +548,26 @@ fn step_state(obj& state, int direction) {
 @test "chrono/out_of_range_calendar_year" {
     chrono::date(10000, 1, 1)
 }
+
+@test "chrono/review_dt_is_available_to_global_constant_expressions" {
+    const float HALF_SECOND = 30.0 * dt
+    expect_eq(typeof(dt) == float, true)
+    expect_eq(math::abs(HALF_SECOND - 0.5) < 0.000001, true)
+    expect_eq(chrono::ticks(), 0)
+}
+
+@test "chrono/review_gregorian_century_and_year_rollover" {
+    expect_eq(chrono::date(1600, 2, 29).day, 29)
+    expect_eq(chrono::date(2100, 2, 28).day, 28)
+    expect_eq(chrono::date(1999, 12, 31), { .year = 1999, .month = 12, .day = 31 })
+    expect_eq(chrono::date(2000, 1, 1), { .year = 2000, .month = 1, .day = 1 })
+}
+
+@test "chrono/review_date_rejects_zero_day" {
+    chrono::date(year = 2024, month = 3, day = 0)
+}
+
+@test "chrono/review_date_rejects_dynamic_fractional_day" {
+    var day = 1.5
+    chrono::date(2024, 3, day)
+}

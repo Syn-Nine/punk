@@ -102,12 +102,16 @@ fn void? Game.begin_simulation(Game* self) {
 //---------------------------------------------------------
 fn void? Game.step_simulation(Game* self) {
     Vm* vm = &self.platform.vm;
-    if (vm.restart_requested) return;
+    self.input.process();
+    if (vm.restart_requested) {
+        // This tick was skipped, but its events still update physical held state.
+        self.input.clear_edges();
+        return;
+    }
     if (vm.simulation_ticks == int::max) {
         self.diagnostics.error(VM, {}, "simulation tick count is out of range.");
         return VM_ERROR~;
     }
-    self.input.process();
     self.dispatch_bindings()!;
     if (vm.restart_requested) return;
     vm.dispatch_game_handler(UPDATE)!;

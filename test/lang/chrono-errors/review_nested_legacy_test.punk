@@ -1,0 +1,4 @@
+start {
+    @test "chrono/hidden_test" {
+    }
+}

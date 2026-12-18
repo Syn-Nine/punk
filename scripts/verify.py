@@ -410,6 +410,27 @@ fn abs(int x) -> int {
     expect_eq(len(deck), 4)
     expect_eq(original, [1, 2, 2, 3])
 }''')
+    names.extend((
+        '        "chrono-fixed-step-duration",',
+        '        "chrono-calendar-boundary",',
+        '        "chrono-sim-clock-before-ticks",',
+    ))
+    cases.append('''@test "smoke/chrono-fixed-step-duration" {
+    const float second = dt * 60
+    expect_eq(typeof(dt) == float, true)
+    expect_eq(math::abs(second - 1.0) < 0.00001, true)
+}
+
+@test "smoke/chrono-calendar-boundary" {
+    obj leap = chrono::date(day = 29, month = 2, year = 2000)
+    expect_eq(leap, { .year = 2000, .month = 2, .day = 29 })
+}
+
+@test "smoke/chrono-sim-clock-before-ticks" {
+    expect_eq(chrono::ticks(), 0)
+    expect_eq(chrono::elapsed(), 0.0)
+    expect_eq(chrono::monotonic() >= 0.0, true)
+}''')
     fixture.write_text("\n\n".join(cases) + "\n", encoding="utf-8")
     suite_dir = work / "src/testing/lang"
     (suite_dir / "smoke.c3").write_text(
@@ -493,7 +514,13 @@ def check_headless_cli(executable, work, timeout):
     def snapshot(result):
         if result.returncode:
             raise ValueError(result.stderr or "headless run failed without a diagnostic")
-        return json.loads(result.stdout)
+        def unique_members(pairs):
+            members = dict(pairs)
+            if len(members) != len(pairs):
+                raise ValueError(f"snapshot contained duplicate keys: {pairs}")
+            return members
+
+        return json.loads(result.stdout, object_pairs_hook=unique_members)
 
     def require(condition, message):
         if not condition:
@@ -529,8 +556,34 @@ def check_headless_cli(executable, work, timeout):
         require(entries == [{"key": 1, "value": "integer"}, {"key": "1", "value": [True, 'é\n"quoted"']}],
                 f"mixed-key snapshot was {entries}")
 
+        boundaries = snapshot(run_game("review_snapshot_boundaries", 0,
+                                       "--inspect", "reserved", "--inspect", "reserved",
+                                       "--inspect", "nonfinite"))
+        require(boundaries["state"] == {
+            "reserved": {"$entries": [{"key": "$entries", "value": [{"key": 1, "value": "ordinary data"}]}]},
+            "nonfinite": None,
+        }, f"reserved snapshot key or nonfinite value encoded incorrectly: {boundaries}")
+
+        invalid_input = run_game("inspect_state", 0, "--input", "1:START:down")
+        require(invalid_input.returncode == 1 and not invalid_input.stdout
+                and "headless inputs must use valid actions and ordered ticks" in invalid_input.stderr
+                and "start log" not in invalid_input.stderr,
+                f"invalid replay ran initialization: {invalid_input.stderr}")
+
+        full_tick = snapshot(run_game("step_counter", 1, *("--input", "1:START:down") * 256,
+                                      "--inspect", "steps"))
+        require(full_tick["state"] == {"steps": 1} and len(full_tick["inputs"]) == 256,
+                "the maximum per-tick input batch did not replay")
+
         failures = (
             (run_game("instruction_limit", 1, "--max-instructions", "500"), "headless instruction limit exceeded."),
+            (run_game("review_instruction_start", 0, "--max-instructions", "500"), "headless instruction limit exceeded."),
+            (run_game("review_snapshot_boundaries", 0, "--inspect", "oversize"),
+             "headless snapshot exceeds its size or nesting limit."),
+            (run_game("review_snapshot_boundaries", 0, "--inspect", "deep"),
+             "headless snapshot exceeds its size or nesting limit."),
+            (run_game("inspect_state", 1, *("--input", "1:START:down") * 257),
+             "too many headless inputs for one tick."),
             (run_game("runtime_failure", 6), "chrono::date requires a valid Gregorian date"),
             (run_game("step_counter", 1, "--inspect", "missing"), "unknown inspectable global"),
             (run_game("step_counter", 3, "--input", "3:START:down", "--input", "2:START:up"),

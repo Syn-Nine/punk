@@ -1,0 +1,23 @@
+game "Restart Input Boundary"
+int presses = 0
+int held_updates = 0
+
+start {
+    if rand(2) == 0 {
+        restart()
+    }
+}
+
+on pressed(:FIRE) {
+    presses += 1
+}
+
+on held(:FIRE) {
+    held_updates += 1
+}
+
+@test "chrono/review_restart_discards_edges_without_losing_held_state" {
+    expect_eq(chrono::ticks(), 1)
+    expect_eq(presses, 0)
+    expect_eq(held_updates, 1)
+}

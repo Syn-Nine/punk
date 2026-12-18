@@ -1,0 +1,16 @@
+game "Snapshot Boundaries"
+obj reserved = {}
+string oversize = ""
+float nonfinite = 0.0
+list<var> deep = []
+
+start {
+    reserved.insert("$entries", [{ .key = 1, .value = "ordinary data" }])
+    oversize = str::repeat("x", 1048577)
+    float zero = 0.0
+    nonfinite = 1.0 / zero
+    for i in 0..70 {
+        deep = [deep]
+    }
+    print("snapshot fixture started")
+}

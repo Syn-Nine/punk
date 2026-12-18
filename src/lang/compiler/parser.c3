@@ -193,7 +193,7 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
         StmtId id;
         if (p.check(FN)) {
             id = p.function_stmt()!;
-        } else if (p.plain_handler()) {
+        } else if (p.check(AT) || p.plain_handler()) {
             id = p.handler_stmt()!;
         } else {
             id = p.statement()!;
@@ -254,7 +254,10 @@ fn StmtId? Parser.statement(Parser* p) {
         return p.push_stmt({ .kind = control.kind == BREAK ? BREAK : CONTINUE, .span = control.span });
     }
     if (p.check(L_BRACE)) return p.block_stmt()!;
-    if (p.check(AT)) return p.handler_stmt()!;
+    if (p.check(AT)) {
+        p.diagnostics.error(PARSER, p.next.span, "game handlers must be declared at module scope.");
+        return SRC_ERROR~;
+    }
     if (p.check(IDENTIFIER)) {
         // call statement
         if (p.check_next(L_PAREN)) {
@@ -363,7 +366,7 @@ fn bool Parser.plain_handler(Parser* p) {
         case "start": return p.check_next(L_BRACE);
         case "update":
         case "draw": return p.check_next(L_BRACE) || p.check_next(IF);
-        case "every":
+        case "every": return true;
         case "on": return !p.check_next(L_PAREN);
         default: return false;
     }
