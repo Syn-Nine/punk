@@ -31,6 +31,7 @@ fn void? Vm.execute(Vm* vm) {
                 dst.copy_value(vm.image.statics[inst.src1]);
                 
             //---------------------------------------------
+            case LOAD_ENUM: nextcase;
             case LOAD_STRING:
                 VmValue* dst = vm.reg(inst.dst)!;
                 dst.copy_value(vm.image.statics[inst.src1]);
@@ -57,6 +58,10 @@ fn void? Vm.execute(Vm* vm) {
             case CAST_TO_STRING:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;
+                if (src.kind == ENUM) {
+                    dst.replace_value({ .kind = STRING, .data.sval = { .text = src.data.eval.spelling } });
+                    break;
+                }
                 String text;
                 bool owns_text = src.kind != BOOL;
                 switch (src.kind) {

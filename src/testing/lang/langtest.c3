@@ -59,7 +59,7 @@ fn int run_lang_tests() {
     String expressions = "test/lang/expressions.punk";
     String decisions = "test/lang/decisions.punk";
     String strings = "test/lang/strings.punk";
-	String enums = "test/lang/enums.punk";
+    String enums = "test/lang/enums.punk";
     
     // CaseSpec[*] cases = {
     //     // value_case("math/basic"),
@@ -303,39 +303,49 @@ fn int run_lang_tests() {
     // };
     // if (catch err = execute_cases(strings, &cases)) return 1;
 
-    // if (!expect_checker_error("mixed-concatenation", "binary operation has incompatible types `string` and `int`.")) return 1;
-    // if (!expect_checker_error("constant-character-write", "cannot assign to constant `TITLE`.")) return 1;
-    // if (!expect_checker_error("invalid-numeric-cast", "cannot cast `string` to `int`.")) return 1;
-    // if (!expect_checker_error("constant-index-past-end", "string index is out of bounds.")) return 1;
-    // if (!expect_checker_error("constant-negative-index", "string has negative index value.")) return 1;
+    // if (!expect_checker_error("strings", "mixed-concatenation", "binary operation has incompatible types `string` and `int`.")) return 1;
+    // if (!expect_checker_error("strings", "constant-character-write", "cannot assign to constant `TITLE`.")) return 1;
+    // if (!expect_checker_error("strings", "invalid-numeric-cast", "cannot cast `string` to `int`.")) return 1;
+    // if (!expect_checker_error("strings", "constant-index-past-end", "string index is out of bounds.")) return 1;
+    // if (!expect_checker_error("strings", "constant-negative-index", "string has negative index value.")) return 1;
 
 
-	CaseSpec[*] cases = {
+    CaseSpec[*] cases = {
         value_case("enums/starting-signal"),
-		value_case("enums/literal-versus-name"),
-		value_case("enums/palette-integer"),
-		value_case("enums/door-state"),
-		value_case("enums/saved-direction"),
-		value_case("enums/compare-equipment"),
-		value_case("enums/matching-destination"),
-		value_case("enums/start-race"),
-		value_case("enums/pause-simulation"),
-		value_case("enums/results-banner"),
-		value_case("enums/conditional-state"),
+        value_case("enums/literal-versus-name"),
+        value_case("enums/palette-integer"),
+        value_case("enums/door-state"),
+        value_case("enums/saved-direction"),
+        value_case("enums/compare-equipment"),
+        value_case("enums/matching-destination"),
+        value_case("enums/start-race"),
+        value_case("enums/pause-simulation"),
+        value_case("enums/results-banner"),
+        value_case("enums/conditional-state"),
+        value_case("enums/compact-conditional"),
+        value_case("enums/constant-values"),
+        value_case("enums/global-value-copy"),
     };
     if (catch err = execute_cases(enums, &cases)) return 1;
+
+    // if (!expect_checker_error("enums", "string-not-enum", "assignment type is incompatible with target type `enum`.")) return 1;
+    // if (!expect_checker_error("enums", "ordering", "binary operation has incompatible types `enum` and `enum`.")) return 1;
+    // if (!expect_checker_error("enums", "mixed-comparison", "binary operation has incompatible types `enum` and `int`.")) return 1;
+    // if (!expect_checker_error("enums", "numeric-cast", "cannot cast `enum` to `int`.")) return 1;
+    // if (!expect_checker_error("enums", "missing-initializer", "enum declarations require an initializer.")) return 1;
+    // if (!expect_checker_error("enums", "numeric-negation", "negation requires a numeric operand.")) return 1;
 
     return 0;
 }
 
 
 //-----------------------------------------------------------------------------
-fn bool expect_checker_error(String name, String message) {
-    String path = string::tformat("test/lang/strings-errors/%s.punk", name);
+fn bool expect_checker_error(String suite, String name, String message) {
+    String path = string::tformat("test/lang/%s-errors/%s.punk", suite, name);
     Diagnostics diagnostics;
     defer diagnostics.destroy();
     diagnostics.file_path = path;
-    diagnostics.info(string::tformat("Running Case: strings/%s", name));
+    diagnostics.info(string::tformat("Running Case: %s/%s", suite, name));
 
     Platform platform;
     Cart cart;

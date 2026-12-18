@@ -139,6 +139,12 @@ fn VmValue native_expect_eq(Vm* vm, VmValue[]* args) {
             }
             return {};
         }
+        else if (lhs_kind == ENUM) {
+            if ((*args)[0].data.eval.id != (*args)[1].data.eval.id) {
+                vm.diagnostics.report_langtest_expect_eq_failed(vm.cursor_span);
+            }
+            return {};
+        }
         else if (lhs_kind == STRING) {
             String sval0 = (*args)[0].data.sval.text;
             String sval1 = (*args)[1].data.sval.text;

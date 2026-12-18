@@ -330,9 +330,13 @@ fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
 
     // get target type
     TypeId tgt = self.check_expr(vdg.type)!;
+    TypeKind kind = self.table.types[tgt].kind;
+    if (kind == ENUM && vdg.exprs.is_empty()) {
+        self.diagnostics.report_checker_enum_requires_initializer(stmt.span);
+        return SRC_ERROR~;
+    }
     if (stmt.kind == CONST) {
-        TypeKind kind = self.table.types[tgt].kind;
-        if (kind != INT && kind != FLOAT && kind != BOOL && kind != STRING) {
+        if (kind != INT && kind != FLOAT && kind != BOOL && kind != STRING && kind != ENUM) {
             self.diagnostics.report_checker_invalid_constant_type(stmt.span);
             return SRC_ERROR~;
         }
@@ -484,9 +488,11 @@ fn TypeId? Checker.check_cast(Checker* self, SourceSpan span, ExprCast expr) {
         case VAR_FLOAT:
             if (kind == INT || kind == FLOAT) return self.basic_types.type_float;
         case VAR_STRING:
-            if (kind == BOOL || kind == INT || kind == FLOAT || kind == STRING) return self.basic_types.type_string;
+            if (kind == BOOL || kind == INT || kind == FLOAT || kind == STRING || kind == ENUM) return self.basic_types.type_string;
         case VAR_BOOL:
             if (kind == BOOL) return self.basic_types.type_bool;
+        case VAR_ENUM:
+            if (kind == ENUM) return self.basic_types.type_enum;
         default: break;
     }
     self.diagnostics.report_checker_invalid_cast(span, self.table.types[input].full_name, expr.target.text);
@@ -530,7 +536,7 @@ fn TypeId? Checker.check_binary_types(Checker* self, SourceSpan span, TokenKind 
                 return SRC_ERROR~;    
             }
             if (numeric || (equality && lhs.kind == rhs.kind &&
-                            (lhs.kind == BOOL || lhs.kind == STRING))) {
+                (lhs.kind == BOOL || lhs.kind == STRING || lhs.kind == ENUM))) {
                 return self.basic_types.type_bool;
             }
             self.diagnostics.report_checker_binary_has_incompatible_types(span, lhs.full_name, rhs.full_name);
@@ -587,7 +593,13 @@ fn TypeId? Checker.check_expr_unary(Checker* self, ExprUnary expr) {
         self.check_bool_operand(expr.rhs)!;
         return self.basic_types.type_bool;
     }
-    return self.check_expr(expr.rhs)!;
+    TypeId operand = self.check_expr(expr.rhs)!;
+    TypeKind kind = self.table.types[operand].kind;
+    if (kind != INT && kind != FLOAT) {
+        self.diagnostics.report_checker_expected_numeric_negation(expr.op.span);
+        return SRC_ERROR~;
+    }
+    return operand;
 }
 
 

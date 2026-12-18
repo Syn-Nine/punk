@@ -21,6 +21,7 @@ enum VmOp {
     LOAD_INT,
     LOAD_FLOAT,
     LOAD_STRING,
+    LOAD_ENUM,
     CONCAT_STRING,
     STRING_INDEX,
     CHECK_STRING_INDEX,
@@ -68,7 +69,7 @@ enum VmOp {
 }
 
 enum VmValueKind {
-    BOOL, INT, FLOAT, STRING,
+    BOOL, INT, FLOAT, STRING, ENUM,
     INVALID,
 }
 
@@ -99,11 +100,18 @@ struct VmString {
 }
 
 
+struct VmEnum {
+    int id;
+    String spelling; // borrowed from the cart source, like a static string literal
+}
+
+
 union VmValueData {
     int ival;
     float fval;
     bool bval;
     VmString sval;
+    VmEnum eval;
 }
 
 
@@ -304,6 +312,7 @@ fn sz? VmValue.to_format(&self, Formatter* formatter) @dynamic {
         case INT: out.appendf("%d", self.data.ival);
         case FLOAT: out.appendf("%.8f", self.data.fval);
         case STRING: out.append(self.data.sval.text);
+        case ENUM: out.append(self.data.eval.spelling);
         default:
             out.appendf("VmValue cannot print type: %s", self.kind);
             break;

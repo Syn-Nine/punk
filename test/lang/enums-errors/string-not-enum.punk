@@ -1,0 +1,4 @@
+@test "enums/string-not-enum" {
+    enum state = :TITLE
+    state = "Playing"  // Expected compile-time error: cannot assign a string to an enum.
+}

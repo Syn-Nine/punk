@@ -130,7 +130,7 @@ fn void Diagnostics.report_checker_assignment_has_incompatible_types(Diagnostics
         .severity = ERROR,
         .component = CHECKER,
         .span = span,
-        .message = string::format(mem, "asignment type is incompatible with target type `%s`.", name),
+        .message = string::format(mem, "assignment type is incompatible with target type `%s`.", name),
     };
     self.push(d);
 }
@@ -281,5 +281,26 @@ fn void Diagnostics.report_checker_expression_not_writeable(Diagnostics* self, S
         .component = CHECKER,
         .span = span,
         .message = "expression is not writeable.",
+    });
+}
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_enum_requires_initializer(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+    .component = CHECKER,
+    .span = span,
+    .message = "enum declarations require an initializer."
+    });
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Diagnostics.report_checker_expected_numeric_negation(Diagnostics* self, SourceSpan span) {
+    self.push({
+        .severity = ERROR,
+    .component = CHECKER,
+    .span = span,
+    .message = "negation requires a numeric operand."
     });
 }

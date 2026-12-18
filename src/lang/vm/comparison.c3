@@ -14,6 +14,10 @@ fn bool? Vm.compare_values(Vm* vm, VmInst* inst, VmValue* lhs, VmValue* rhs) {
         bool equal = lhs.data.bval == rhs.data.bval;
         return inst.op == CMP_EQ ? equal : !equal;
     }
+    if (equality && lhs.kind == ENUM && rhs.kind == ENUM) {
+        bool equal = lhs.data.eval.id == rhs.data.eval.id;
+        return inst.op == CMP_EQ ? equal : !equal;
+    }
     if (equality && lhs.kind == STRING && rhs.kind == STRING) {
         bool equal = lhs.data.sval.text == rhs.data.sval.text;
         return inst.op == CMP_EQ ? equal : !equal;

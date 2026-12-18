@@ -1,3 +1,6 @@
+enum race_mode = :TITLE
+
+
 //-----------------------------------------------------------------------------
 @test "enums/starting-signal" {
     expect_eq(:START == :START, true)
@@ -138,6 +141,51 @@
     dialogue_open = false
     state = dialogue_open ? :PAUSED : :PLAYING
     expect_eq(state, :PLAYING)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "enums/compact-conditional" {
+    bool paused = true
+    enum state = paused?:PAUSED::PLAYING
+    expect_eq(state, :PAUSED)
+
+    enum left = :LEFT
+    enum right = :RIGHT
+    paused = false
+    state = paused?left:right
+    expect_eq(state, :RIGHT)
+
+    expect_eq(:start == :START, false)
+    expect_eq(:true == :true, true)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "enums/constant-values" {
+    const enum START_STATE = :TITLE
+    const enum SELECTED = true ? START_STATE : :PLAYING
+    const bool INITIAL = SELECTED == :TITLE
+    const bool SHOULD_PAUSE = SELECTED != :TITLE
+    const string STATE_NAME = SELECTED as string
+    const int ALERT_COLOR = RED
+
+    expect_eq(SELECTED, :TITLE)
+    expect_eq(INITIAL, true)
+    expect_eq(SHOULD_PAUSE, false)
+    expect_eq(STATE_NAME, ":TITLE")
+    expect_eq(ALERT_COLOR, 14)
+    expect_eq(BLACK, 0)
+    expect_eq(WHITE, 7)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "enums/global-value-copy" {
+    enum previous = race_mode
+    race_mode = :PLAYING
+    expect_eq(previous, :TITLE)
+    expect_eq(race_mode as string, ":PLAYING")
 }
 
 

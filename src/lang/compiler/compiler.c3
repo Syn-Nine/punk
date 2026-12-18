@@ -66,6 +66,7 @@ fn void? Compiler.compile(Compiler* self, ByteBuffer bytes) {
     self.checker.init(self.diagnostics, &self.resolver.table);
 
     self.image.symbols = &self.resolver.table;
+    self.register_palette_constants();
     self.register_punk_natives();
 
     self.resolver.resolve(&self.ast, self.image, global_block)!;
@@ -89,6 +90,19 @@ fn void? Compiler.compile(Compiler* self, ByteBuffer bytes) {
     self.bc_builder.codegen()!;
     self.image.reserve_globals(self.resolver.table.storage.alloca_count.get(global_block)!!);
     self.image.dump()!;
+}
+
+
+//-----------------------------------------------------------------------------
+fn void Compiler.register_palette_constants(Compiler* self) {
+    foreach (index, name : Palette::names) {
+        SymbolDeclareResult result = self.resolver.table.declare(name, CONSTANT, {});
+        assert(result.success);
+        Symbol* symbol = &self.resolver.table.symbols[result.id];
+        symbol.type_id = self.checker.basic_types.type_int;
+        symbol.location.const_id = (ConstId)self.checker.constants.len();
+        self.checker.constants.push({ .kind = INT, .data.ival = (int)index });
+    }
 }
 
 
@@ -511,6 +525,7 @@ fn int? Compiler.expr_codegen_literal(Compiler* self, SourceSpan span, ExprLiter
         case TRUE:    return self.ir_builder.make_bool(span, true);
         case INTEGER: return self.ir_builder.make_int(span, expr.value.text.to_int()!);
         case FLOAT:   return self.ir_builder.make_float(span, expr.value.text.to_float()!);
+        case ENUM:    return self.ir_builder.make_enum(span, expr.value.text);
         case STRING:  return self.ir_builder.make_static_string(span, expr.value.text);
         default:
             self.diagnostics.report_compiler_unexpected_value_kind(expr.value);
@@ -555,6 +570,7 @@ fn int? Compiler.expr_codegen_var(Compiler* self, SourceSpan span, ExprVar expr)
             case INT: return self.ir_builder.make_int(span, value.data.ival);
             case FLOAT: return self.ir_builder.make_float(span, value.data.fval);
             case BOOL: return self.ir_builder.make_bool(span, value.data.bval);
+            case ENUM: return self.ir_builder.make_enum(span, value.data.sval);
             case STRING: return self.ir_builder.make_static_string(span, value.data.sval);
             default: 
                 self.diagnostics.report_compiler_invalid_constant_value_kind(span);
@@ -594,6 +610,7 @@ fn IrValueKind? Compiler.ir_value_kind(Compiler* self, SourceSpan span, TypeKind
         case INT: return INT;
         case FLOAT: return FLOAT;
         case STRING: return STRING;
+        case ENUM: return ENUM;
         default:
             self.diagnostics.report_compiler_unexpected_ir_type_kind(span, type_kind);
             return IR_ERROR~;

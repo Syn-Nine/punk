@@ -41,6 +41,7 @@ fn void? ProgramImage.dump(ProgramImage* image) {
         switch (i.op) {
             case LOAD_INT:   io::printfn("  %%%d = LOAD_INT %d", i.dst, image.statics[i.src1].data.ival);
             case LOAD_FLOAT: io::printfn("  %%%d = LOAD_FLOAT %f", i.dst, image.statics[i.src1].data.fval);
+            case LOAD_ENUM: io::printfn("  %%%d = LOAD_ENUM %s", i.dst, image.statics[i.src1].data.eval.spelling);
             case LOAD_STRING: io::printfn("  %%%d = LOAD_STRING \"%s\"", i.dst, image.statics[i.src1].data.sval.text);
             //
             case CAST_INT_TO_FLOAT: io::printfn("  %%%d = CAST_INT_TO_FLOAT %%%d", i.dst, i.src1);

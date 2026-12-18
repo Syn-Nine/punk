@@ -23,6 +23,10 @@ fn void BcBuilder.init(BcBuilder* self, Diagnostics* diagnostics, IrBuilder* ir,
 fn void? BcBuilder.codegen(BcBuilder* self) {
     self.diagnostics.info("Generating Bytecode Image");
 
+    // Each enum spelling gets one identity for the entire program image.
+    HashMap{String, int} enum_ids;
+    defer enum_ids.free();
+
     // load static values
     for (int i = 0; i < self.ir.statics.len(); i++) {
         IrValue* src = &self.ir.statics[i];
@@ -36,6 +40,14 @@ fn void? BcBuilder.codegen(BcBuilder* self) {
                 .kind = FLOAT,
                 .data = { .fval = src.data.fval }
             });
+        } else if (src.kind == ENUM) {
+            String spelling = src.data.sval;
+            int id = enum_ids.get(spelling) ?? -1;
+            if (id < 0) {
+                id = (int)enum_ids.len();
+                enum_ids.set(spelling, id);
+            }
+            self.image.statics.push({ .kind = ENUM, .data.eval = { .id = id, .spelling = spelling } });
         } else if (src.kind == STRING) {
             self.image.statics.push({
                 .kind = STRING,
@@ -115,6 +127,7 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int ftn, int bidx) {
         switch (ir_inst.op) {
             case LOAD_INT: vm_inst.op = LOAD_INT;
             case LOAD_FLOAT: vm_inst.op = LOAD_FLOAT;
+            case LOAD_ENUM: vm_inst.op = LOAD_ENUM;
             case LOAD_STRING: vm_inst.op = LOAD_STRING;
             case CONCAT_STRING: vm_inst.op = CONCAT_STRING;
             //

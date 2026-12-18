@@ -677,9 +677,11 @@ fn ExprId? Parser.indexed(Parser* p) {
 fn ExprId? Parser.primary(Parser* p) {
     // io::printn("primary");
     
-    if (p.check(INTEGER) || p.check(FLOAT) || p.check(STRING) || p.check(ENUM) || p.check(FALSE) || p.check(TRUE) ) {
+    if (p.check(INTEGER) || p.check(FLOAT) || p.check(STRING) || p.check(FALSE) || p.check(TRUE) ) {
         return p.new_literal_expr(p.advance()!);
     }
+
+    if (p.check(COLON)) return p.enum_literal();
 
     if (p.check(PI)) {
         return p.new_pi_expr(p.advance()!);
@@ -705,6 +707,25 @@ fn ExprId? Parser.primary(Parser* p) {
 
     p.diagnostics.report_parser_expected_expression(p.peek());
     return SRC_ERROR~;
+}
+
+
+//-----------------------------------------------------------------------------
+fn ExprId? Parser.enum_literal(Parser* p) {
+    Token literal = p.advance()!;
+    Token name = p.peek();
+    // a colon in primary position introduces an enum literal
+    // this happens here instead of in the lexer so that ternary works without whitespace
+    if (p.is_at_end() || name.span.start != literal.span.end ||
+        !is_alpha(p.lexer.buffer.bytes[name.span.start])) {
+        p.diagnostics.report_parser_consume_error(name.span, "expected an enum name directly after ':'.");
+        return SRC_ERROR~;
+    }
+    p.advance()!;
+    literal.kind = ENUM;
+    literal.span.end = name.span.end;
+    literal.text = (String)p.lexer.buffer.bytes[literal.span.start:literal.span.end - literal.span.start];
+    return p.new_literal_expr(literal);
 }
 
 

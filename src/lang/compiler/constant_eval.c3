@@ -63,6 +63,8 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
                 case TRUE:
                 case FALSE:
                     return { .kind = BOOL, .data = { .bval = token.kind == TRUE } };
+                case ENUM:
+                    return { .kind = ENUM, .data.sval = token.text };
                 case STRING:
                     return { .kind = STRING, .data = { .sval = token.text } };
                 default:
@@ -135,6 +137,7 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
             if (result == FLOAT) return { .kind = FLOAT, .data.fval = (float)value.data.ival };
             String text;
             switch (value.kind) {
+                case ENUM: return { .kind = STRING, .data.sval = value.data.sval };
                 case BOOL: return { .kind = STRING, .data.sval = value.data.bval ? "true" : "false" };
                 case INT: text = string::format(mem, "%d", value.data.ival);
                 case FLOAT: text = string::format(mem, "%.9g", value.data.fval);
@@ -175,6 +178,11 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
 //-----------------------------------------------------------------------------
 fn ConstValue? Checker.eval_constant_binary(Checker* self, Token op, TypeKind kind, ConstValue left, ConstValue right) {
     
+    if (left.kind == ENUM && right.kind == ENUM) {
+        bool equal = left.data.sval == right.data.sval;
+        return { .kind = BOOL, .data.bval = op.kind == EQUAL_EQUAL ? equal : !equal };
+    }
+
     // string concatenation
     if (kind == STRING && op.kind == PLUS) {
         String lhs = left.data.sval;

@@ -150,13 +150,6 @@ fn void? Lexer.digits(Lexer* lex) {
 
 
 //-----------------------------------------------------------------------------
-fn Token Lexer.enumval(Lexer* lex) {
-    while (is_alpha_numeric(lex.peek())) { lex.advance(); }
-    return lex.new_token(ENUM);
-}
-
-
-//-----------------------------------------------------------------------------
 fn Token Lexer.identifier(Lexer* lex) {
     while (is_alpha_numeric(lex.peek())) { lex.advance(); }
     String text = (String)lex.buffer.bytes[lex.start..lex.current-1];
@@ -329,7 +322,7 @@ fn Token? Lexer.scan_token(Lexer* lex) {
         case '<': return lex.match('=') ? lex.new_token(LESS_EQUAL)    : lex.new_token(LESS);
         case '>': return lex.match('=') ? lex.new_token(GREATER_EQUAL) : lex.new_token(GREATER);
         case '?': return lex.new_token(QUESTION);
-        case ':': return is_alpha(lex.peek()) ? lex.enumval() : lex.new_token(COLON);
+        case ':': return lex.new_token(COLON);
         case '.': return is_digit(lex.peek()) ? lex.decimal() : SRC_ERROR~;
         case '&': return lex.match('&') ? lex.new_token(AND)  : SRC_ERROR~;
         case '|': return lex.match('|') ? lex.new_token(OR)   : SRC_ERROR~;

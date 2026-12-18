@@ -13,6 +13,7 @@ enum IrOp {
     LOAD_INT,
     LOAD_FLOAT,
     LOAD_STRING,
+    LOAD_ENUM,
     CONCAT_STRING,
     STRING_INDEX,
     CHECK_STRING_INDEX,
@@ -59,7 +60,7 @@ enum IrOp {
 }
 
 enum IrValueKind {
-    BOOL, INT, FLOAT, STRING,
+    BOOL, INT, FLOAT, STRING, ENUM,
     INVALID,
 }
 
@@ -414,6 +415,14 @@ fn void IrBuilder.make_ret_void(IrBuilder* b, SourceSpan span) {
 
 
 //-----------------------------------------------------------------------------
+fn int IrBuilder.make_enum(IrBuilder* b, SourceSpan span, String spelling) {
+    int slot = b.next_static();
+    b.statics.push({ .kind = ENUM, .data.sval = spelling, .constant = true });
+    return b.emit_value(ENUM, { .op = LOAD_ENUM, .span = span, .src1 = slot });
+}
+
+
+//-----------------------------------------------------------------------------
 fn int IrBuilder.make_static_string(IrBuilder* b, SourceSpan span, String value) {
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
@@ -536,6 +545,7 @@ fn void? IrBuilder.dump_block(IrBuilder* b, int ftn, int bidx) {
         switch (i.op) {
             case LOAD_INT:   io::printfn("  %%%d = LOAD_INT %d", i.dst, b.statics[i.src1].data.ival);
             case LOAD_FLOAT: io::printfn("  %%%d = LOAD_FLOAT %f", i.dst, b.statics[i.src1].data.fval);
+            case LOAD_ENUM: io::printfn("  %%%d = LOAD_ENUM %s", i.dst, b.statics[i.src1].data.sval);
             case LOAD_STRING: io::printfn("  %%%d = LOAD_STRING \"%s\"", i.dst, b.statics[i.src1].data.sval);
             //
             case CAST_INT_TO_FLOAT: io::printfn("  %%%d = CAST_INT_TO_FLOAT %%%d", i.dst, i.src1);
@@ -610,11 +620,13 @@ fn void? IrBuilder.dump_func(IrBuilder* b, int ftn) {
 fn void? IrBuilder.dump_statics(IrBuilder* b) {
     io::printn("Static Registers:");
     for (int i = 0; i < b.statics.len(); i++) {
-        if (b.statics[i].kind  == INT) {
-            io::printfn("  %d: INT:   %d", i, b.statics[i].data.ival);
-        }
-        else {
-            io::printfn("  %d: FLOAT: %f", i, b.statics[i].data.fval);
+        IrValue entry = b.statics[i];
+        switch (entry.kind) {
+            case INT: io::printfn("  %d: INT:   %d", i, entry.data.ival);
+            case FLOAT: io::printfn("  %d: FLOAT: %f", i, entry.data.fval);
+            case STRING: io::printfn("  %d: STRING: %s", i, entry.data.sval);
+            case ENUM: io::printfn("  %d: ENUM: %s", i, entry.data.sval);
+            default: break;
         }
     }
 }
