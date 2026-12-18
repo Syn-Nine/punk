@@ -26,6 +26,11 @@ struct BasicTypeIds {
 }
 
 
+struct FunctionCheckFrame {
+    StmtId id;
+    sz next_callee;
+}
+
 struct Checker {
     Ast* ast;
     Diagnostics* diagnostics;
@@ -39,6 +44,7 @@ struct Checker {
     List{SymbolId} direct_object_loops;
     int return_shape;
     bool saw_return;
+    bool reachable;
     int loop_depth;
     bool inspecting_type;
     StmtId active_function;
@@ -97,27 +103,9 @@ fn void? Checker.check(Checker* self, Ast* ast, ProgramImage* image, StmtId glob
     }
 
     // check global block
+    self.reachable = true;
     self.check_stmt(global_block)!;
-
-    // Check function bodies before handlers so a handler can use return-shape facts
-    // even when the callee appears later in the source.
-    for (int s = 0; s < ast.statements.len(); s++) {
-        if (ast.statements[s].kind == FUNCTION) {
-            self.active_function = s;
-            self.return_shape = 0;
-            self.saw_return = false;
-            StmtFunction* function = &ast.statements[s].data.function_stmt;
-            foreach (param : function.params) {
-                if (param.default_value == EXPR_INVALID) continue;
-                TypeId expected = ast.expressions[param.type].type_id;
-                TypeId actual = self.check_expr(param.default_value, expected)!;
-                self.check_assignment_store(param.default_value, actual, expected)!;
-            }
-            self.check_stmt(function.body)!;
-            self.symbols.symbols[function.symbol].return_shape = self.return_shape;
-            self.active_function = STMT_INVALID;
-        }
-    }
+    self.check_function_bodies()!;
 
     foreach (s, stmt : ast.statements) {
         if (stmt.kind == HANDLER) self.check_handler((int)s)!;
@@ -142,8 +130,57 @@ fn void? Checker.check(Checker* self, Ast* ast, ProgramImage* image, StmtId glob
 
 
 //---------------------------------------------------------
+fn void? Checker.check_function_bodies(Checker* self) {
+    // Finish object-returning callees before checking their callers. Back edges
+    // keep an unknown return shape while a recursive function is being checked.
+    List{FunctionCheckFrame} pending;
+    defer pending.free();
+    bool[] scheduled = mem::new_array(bool, self.ast.statements.len());
+    defer mem::free(scheduled.ptr);
+    foreach (id, &stmt : self.ast.statements) {
+        if (stmt.kind != FUNCTION || scheduled[id]) continue;
+        scheduled[id] = true;
+        pending.push({ .id = (StmtId)id });
+        while (pending.len()) {
+            FunctionCheckFrame* frame = &pending[pending.len() - 1];
+            StmtFunction* function = &self.ast.statements[frame.id].data.function_stmt;
+            if (frame.next_callee < function.object_callees.len()) {
+                StmtId callee = function.object_callees[frame.next_callee++];
+                if (!scheduled[callee]) {
+                    scheduled[callee] = true;
+                    pending.push({ .id = callee });
+                }
+                continue;
+            }
+            self.check_function_body(frame.id, function)!;
+            pending.pop()!!;
+        }
+    }
+}
+
+
+//---------------------------------------------------------
+fn void? Checker.check_function_body(Checker* self, StmtId id, StmtFunction* function) {
+    self.active_function = id;
+    defer self.active_function = STMT_INVALID;
+    self.reachable = true;
+    self.return_shape = 0;
+    self.saw_return = false;
+    foreach (param : function.params) {
+        if (param.default_value == EXPR_INVALID) continue;
+        TypeId expected = self.ast.expressions[param.type].type_id;
+        TypeId actual = self.check_expr(param.default_value, expected)!;
+        self.check_assignment_store(param.default_value, actual, expected)!;
+    }
+    self.check_stmt(function.body)!;
+    self.symbols.symbols[function.symbol].return_shape = self.return_shape;
+}
+
+
+//---------------------------------------------------------
 fn void? Checker.check_handler(Checker* self, int idx) {
-    StmtHandler* stmt = &self.ast.statements[idx].data.handler_stmt;    
+    self.reachable = true;
+    StmtHandler* stmt = &self.ast.statements[idx].data.handler_stmt;
     self.check_stmt(stmt.body)!;
 }
 
@@ -156,30 +193,22 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
         case RETURN:
             self.check_return(stmt.span, stmt.data.return_expr)!;
             ExprId value = stmt.data.return_expr;
-            if (value != EXPR_INVALID && !self.loop_depth) {
-                int shape = self.ast.expressions[value].shape;
+            if (self.reachable && value != EXPR_INVALID) {
+                int shape = self.loop_depth ? 0 : self.ast.expressions[value].shape;
                 self.return_shape = self.saw_return ? self.merge_object_shapes(self.return_shape, shape) : shape;
                 self.saw_return = true;
-            } else if (value != EXPR_INVALID) {
-                self.return_shape = 0;
-                self.saw_return = true;
             }
+            self.reachable = false;
         case BLOCK: self.check_block(&stmt.data.block_stmt)!;
-        case IF:
-            StmtIf branch = stmt.data.if_stmt;
-            self.check_condition(branch.condition)!;
-            List{int} before = self.snapshot_object_shapes();
-            defer before.free();
-            self.check_stmt(branch.then_branch)!;
-            List{int} then_shapes = self.snapshot_object_shapes();
-            defer then_shapes.free();
-            self.restore_object_shapes(&before);
-            if (branch.else_branch != STMT_INVALID) self.check_stmt(branch.else_branch)!;
-            self.join_object_shapes(&then_shapes);
+        case IF: self.check_if(stmt.data.if_stmt)!;
         case WHILE:
             StmtWhile loop_stmt = stmt.data.while_stmt;
-            if (loop_stmt.condition != EXPR_INVALID) self.check_condition(loop_stmt.condition)!;
-            self.check_loop_body(loop_stmt.body)!;
+            bool can_enter = true;
+            if (loop_stmt.condition != EXPR_INVALID) {
+                self.check_condition(loop_stmt.condition)!;
+                can_enter = self.known_condition(loop_stmt.condition) ?? true;
+            }
+            self.check_loop_body(loop_stmt.body, can_enter)!;
         case FOR: self.check_for(stmt.data.for_stmt)!;
         case BREAK:
         case CONTINUE:
@@ -188,6 +217,7 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
                     ? "break requires an enclosing loop." : "continue requires an enclosing loop.");
                 return SRC_ERROR~;
             }
+            self.reachable = false;
         case CALL: self.check_call(
             stmt.span,
             stmt.data.call_stmt.id,
@@ -216,7 +246,63 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
 
 
 //---------------------------------------------------------
-fn void? Checker.check_loop_body(Checker* self, StmtId body) {
+fn bool? Checker.known_condition(Checker* self, ExprId id) {
+    Expression* expr = &self.ast.expressions[self.ast.ungroup(id)];
+    switch (expr.kind) {
+        case LITERAL:
+            TokenKind kind = expr.data.literal_expr.value.kind;
+            if (kind == TRUE || kind == FALSE) return kind == TRUE;
+        case VAR:
+            Symbol* symbol = &self.symbols.symbols[expr.data.var_expr.symbol_id];
+            if (symbol.kind == CONSTANT && symbol.type_id == self.basic_types.type_bool) {
+                return self.constants[symbol.location.const_id].data.bval;
+            }
+        case UNARY:
+            ExprUnary unary = expr.data.unary_expr;
+            if (unary.op.kind == BANG) return !self.known_condition(unary.rhs)!;
+        case LOGICAL:
+            ExprLogical logical = expr.data.logical_expr;
+            bool left = self.known_condition(logical.lhs)!;
+            if (logical.op.kind == AND ? !left : left) return left;
+            return self.known_condition(logical.rhs);
+        case BINARY: return self.ast.type_comparison(expr.data.binary_expr);
+        default: break;
+    }
+    return SRC_ERROR~;
+}
+
+
+//---------------------------------------------------------
+fn void? Checker.check_if(Checker* self, StmtIf branch) {
+    self.check_condition(branch.condition)!;
+    // Still type-check dead branches, but take shape facts only from live paths.
+    bool? known = self.known_condition(branch.condition);
+    bool entry = self.reachable;
+    List{int} before = self.snapshot_object_shapes();
+    defer before.free();
+    self.reachable = entry && (known ?? true);
+    self.check_stmt(branch.then_branch)!;
+    bool then_falls_through = self.reachable;
+    List{int} then_shapes = self.snapshot_object_shapes();
+    defer then_shapes.free();
+
+    self.restore_object_shapes(&before);
+    self.reachable = entry && !(known ?? false);
+    if (branch.else_branch != STMT_INVALID) self.check_stmt(branch.else_branch)!;
+    if (then_falls_through && !self.reachable) {
+        self.restore_object_shapes(&then_shapes);
+    } else if (then_falls_through || !self.reachable) {
+        self.join_object_shapes(&then_shapes);
+    }
+    self.reachable |= then_falls_through;
+}
+
+
+//---------------------------------------------------------
+fn void? Checker.check_loop_body(Checker* self, StmtId body, bool can_enter = true) {
+    bool entry = self.reachable;
+    self.reachable = entry && can_enter;
+    defer self.reachable = entry;
     self.loop_depth++;
     defer self.loop_depth--;
     List{int} before = self.snapshot_object_shapes();
@@ -224,7 +310,11 @@ fn void? Checker.check_loop_body(Checker* self, StmtId body) {
     // A loop body may run repeatedly. Shape-sensitive writes can change the next entry.
     self.forget_loop_writes(body);
     self.check_stmt(body)!;
-    self.join_object_shapes(&before);
+    if (can_enter) {
+        self.join_object_shapes(&before);
+    } else {
+        self.restore_object_shapes(&before);
+    }
 }
 
 

@@ -1,0 +1,12 @@
+fn wrapped() -> obj {
+    return make_unit()
+}
+
+fn make_unit() -> obj {
+    return { .hp = 5 }
+}
+
+@test "factories/forward-factory-field-type" {
+    obj unit = wrapped()
+    unit.hp = "healthy"
+}

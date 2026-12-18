@@ -1,0 +1,65 @@
+int review_events = 0
+int review_destination = 10
+list<int> review_empty = []
+obj review_roster = { .scout = 1 }
+
+fn review_mark(int digit) -> int {
+    review_events = review_events * 10 + digit
+    return digit
+}
+
+fn review_bad_default(int seed, int mode = review_mark(2), int x = review_empty[0], int later = review_mark(3)) -> obj {
+    review_mark(4)
+    return { .x = x }
+}
+
+@test "factories/default-fault" {
+    review_destination = review_bad_default(review_mark(1)).x
+}
+
+@test "factories/default-fault-recovery" {
+    expect_eq(review_events, 12)
+    expect_eq(review_destination, 10)
+    obj recovered = review_bad_default(1, mode = 2, x = 9)
+    expect_eq(recovered.x, 9)
+    expect_eq(review_events, 1234)
+}
+
+fn review_grow_roster() -> int {
+    review_roster.insert("heavy", 2)
+    return 2
+}
+
+fn review_factory_guard(int hp = review_grow_roster()) -> obj {
+    return { .hp = hp }
+}
+
+@test "factories/default-loop-guard-fault" {
+    for key, value in review_roster {
+        review_factory_guard()
+    }
+}
+
+@test "factories/default-loop-guard-recovery" {
+    expect_eq(review_roster.contains("heavy"), false)
+    expect_eq(review_factory_guard().hp, 2)
+    expect_eq(review_roster.heavy, 2)
+}
+
+fn review_use_typed_arg(int x, int hp = review_mark(5)) -> obj {
+    return { .x = x, .hp = hp }
+}
+
+fn review_call_with_dynamic_arg(var supplied) {
+    review_use_typed_arg(x = supplied)
+}
+
+@test "factories/argument-fault" {
+    review_call_with_dynamic_arg("bad")
+}
+
+@test "factories/argument-fault-recovery" {
+    expect_eq(review_events, 1234)
+    expect_eq(review_use_typed_arg(x = 8).hp, 5)
+    expect_eq(review_events, 12345)
+}

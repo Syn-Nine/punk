@@ -38,6 +38,19 @@ fn SuiteResult run_factories_suite() {
         "dynamic-numeric-mixed-precision",
         "inspect-default-call-without-evaluation",
         "explicit-argument-bypasses-faulting-default",
+        "review-snapshot-before-later-arg",
+        "review-explicit-falsy-values",
+        "review-loop-reuses-call-site",
+        "review-typed-empty-default",
+        "review-default-lexical-binding",
+        "review-default-control-flow",
+        "review-stack-growth-with-owned-arguments",
+        "review-default-shape-stays-conservative",
+        "review-forward-wrapper-keeps-shape",
+        "review-unreachable-return-keeps-shape",
+        "review-unreachable-loop-and-tail",
+        "review-exiting-branch-keeps-live-shape",
+        "review-live-alternatives-merge-conservatively",
     };
     RuntimeErrorSpec[*] runtime_errors = {
         { "runtime-duplicate-armor", "object key already exists." },
@@ -47,6 +60,8 @@ fn SuiteResult run_factories_suite() {
         { "runtime-incompatible-shield-arithmetic", "arithmetic requires numeric operands." },
         { "runtime-default-index-out-of-bounds", "list index is out of bounds." },
         { "runtime-default-type-mismatch", "value is incompatible with the destination type." },
+        { "review-dynamic-result-does-not-narrow", "value is incompatible with the destination type." },
+        { "review-argument-type-fault-precedes-defaults", "value is incompatible with the destination type." },
     };
     CompilerErrorSpec[*] compiler_errors = {
         { "incompatible-specialization", CHECKER, "assignment type is incompatible with target type `int`." },
@@ -64,6 +79,18 @@ fn SuiteResult run_factories_suite() {
         { "incompatible-factory-return", CHECKER, "return has type list<var> but the function requires obj." },
         { "non-object-in-formation", CHECKER, "assignment type is incompatible with target type `obj`." },
         { "defaulted-factory-retains-field-type", CHECKER, "assignment type is incompatible with target type `int`." },
+        { "forward-factory-field-type", CHECKER, "assignment type is incompatible with target type `int`." },
+        { "invalid-unreachable-return", CHECKER, "return has type int but the function requires obj." },
     };
-    return run_suite("factories", &cases, &runtime_errors, &compiler_errors);
+    SuiteResult result = run_suite("factories", &cases, &runtime_errors, &compiler_errors);
+    RuntimeErrorSpec[*] lifecycle = {
+        { "default-fault", "list index is out of bounds." },
+        { "default-fault-recovery", "" },
+        { "default-loop-guard-fault", "cannot structurally modify an object during its for loop." },
+        { "default-loop-guard-recovery", "" },
+        { "argument-fault", "value is incompatible with the destination type." },
+        { "argument-fault-recovery", "" },
+    };
+    run_lifecycle_cases(&result, "test/lang/factories-lifecycle.punk", &lifecycle);
+    return result;
 }

@@ -493,3 +493,194 @@ fn from_dynamic_default(var input, obj value = input) -> obj {
 @test "factories/runtime-default-type-mismatch" {
     from_dynamic_default(3)
 }
+
+obj review_template = { .items = [1] }
+int review_stamp = 0
+
+fn review_change_template() -> int {
+    review_template.items.push(2)
+    return 3
+}
+
+fn review_copy_template(obj source, int extra = 4) -> obj {
+    source.items.push(extra)
+    return source
+}
+
+@test "factories/review-snapshot-before-later-arg" {
+    obj made = review_copy_template(source = review_template, extra = review_change_template())
+    expect_eq(made.items, [1, 3])
+    expect_eq(review_template.items, [1, 2])
+}
+
+fn review_flag_default() -> bool {
+    review_stamp += 1
+    return true
+}
+
+fn review_flag_factory(bool active = review_flag_default(), int hp = 9, string label = "default") -> obj {
+    return { .active = active, .hp = hp, .label = label }
+}
+
+@test "factories/review-explicit-falsy-values" {
+    obj entity = review_flag_factory(label = "", active = false, hp = 0)
+    expect_eq(entity, { .active = false, .hp = 0, .label = "" })
+    expect_eq(review_stamp, 0)
+}
+
+@test "factories/review-loop-reuses-call-site" {
+    for i in 0..12 {
+        obj entity = review_flag_factory(hp = i)
+        expect_eq(entity.active, true)
+        expect_eq(entity.hp, i)
+    }
+    expect_eq(review_stamp, 12)
+}
+
+fn review_empty_default(list<int> items = []) -> obj {
+    items.push(3)
+    return { .items = items }
+}
+
+@test "factories/review-typed-empty-default" {
+    obj first = review_empty_default()
+    first.items.push(5)
+    obj second = review_empty_default()
+    expect_eq(typeof(second.items) == list<int>, true)
+    expect_eq(first.items, [3, 5])
+    expect_eq(second.items, [3])
+}
+
+int review_counter = 5
+
+fn review_lexically_bound(int hp = review_counter) -> obj {
+    return { .hp = hp }
+}
+
+@test "factories/review-default-lexical-binding" {
+    int review_counter = 99
+    obj unit = review_lexically_bound()
+    expect_eq(unit.hp, 5)
+    expect_eq(review_counter, 99)
+}
+
+fn review_branch_defaults(bool special, int hp = special ? 9 : 3, bool valid = special && hp > 8) -> obj {
+    return { .hp = hp, .valid = valid }
+}
+
+@test "factories/review-default-control-flow" {
+    expect_eq(review_branch_defaults(true), { .hp = 9, .valid = true })
+    expect_eq(review_branch_defaults(false), { .hp = 3, .valid = false })
+    expect_eq(review_branch_defaults(true, hp = 5), { .hp = 5, .valid = false })
+}
+
+fn review_make_deep(int depth, obj model = { .items = [1] }) -> obj {
+    if depth == 0 {
+        return model
+    }
+    obj result = review_make_deep(depth = depth - 1, model = model)
+    result.items.push(depth)
+    return result
+}
+
+@test "factories/review-stack-growth-with-owned-arguments" {
+    obj result = review_make_deep(160)
+    expect_eq(result.items[0], 1)
+    expect_eq(result.items[160], 160)
+    expect_eq(review_make_deep(0).items, [1])
+}
+
+fn review_forward_composition(obj engine = review_later_engine()) -> obj {
+    return { .engine = engine }
+}
+
+fn review_later_engine(int torque = 7) -> obj {
+    return { .torque = torque }
+}
+
+@test "factories/review-default-shape-stays-conservative" {
+    obj substitute = { .fuel = 8 }
+    expect_eq(review_forward_composition(engine = substitute).engine.fuel, 8)
+    expect_eq(review_forward_composition().engine.torque, 7)
+}
+
+fn review_factory_wrapper() -> obj {
+    return review_intermediate_factory()
+}
+
+fn review_intermediate_factory() -> obj {
+    return review_later_factory()
+}
+
+fn review_later_factory(int hp = 5) -> obj {
+    return { .hp = hp }
+}
+
+@test "factories/review-forward-wrapper-keeps-shape" {
+    expect_eq(typeof(review_factory_wrapper().hp) == int, true)
+}
+
+fn review_dead_branch_factory() -> obj {
+    if false {
+        return { .hp = "dead branch" }
+    }
+    return { .hp = 5 }
+}
+
+@test "factories/review-unreachable-return-keeps-shape" {
+    expect_eq(typeof(review_dead_branch_factory().hp) == int, true)
+}
+
+@test "factories/review-dynamic-result-does-not-narrow" {
+    add_shield_total({ .shield = 1.5 })
+}
+
+fn review_bad_argument(var value) {
+    configured_guard(x = value)
+}
+
+@test "factories/review-argument-type-fault-precedes-defaults" {
+    review_bad_argument("bad")
+}
+
+fn review_unreachable_loop_factory() -> obj {
+    const bool NEVER = false
+    while NEVER {
+        return { .hp = "unreachable loop" }
+    }
+    return { .hp = 5 }
+    return { .hp = "unreachable tail" }
+}
+
+@test "factories/review-unreachable-loop-and-tail" {
+    expect_eq(typeof(review_unreachable_loop_factory().hp) == int, true)
+}
+
+fn review_exiting_branch_factory(bool fallback) -> obj {
+    obj unit = { .hp = "spare" }
+    if fallback {
+        return { .hp = 2 }
+    } else {
+        unit = { .hp = 5 }
+    }
+    return unit
+}
+
+@test "factories/review-exiting-branch-keeps-live-shape" {
+    expect_eq(typeof(review_exiting_branch_factory(false).hp) == int, true)
+    expect_eq(review_exiting_branch_factory(false).hp, 5)
+    expect_eq(review_exiting_branch_factory(true).hp, 2)
+}
+
+fn review_live_alternatives(bool named) -> obj {
+    if named {
+        return { .hp = "unknown" }
+    }
+    return { .hp = 5 }
+}
+
+@test "factories/review-live-alternatives-merge-conservatively" {
+    expect_eq(typeof(review_live_alternatives(false).hp) == var, true)
+    expect_eq(review_live_alternatives(false).hp, 5)
+    expect_eq(review_live_alternatives(true).hp, "unknown")
+}

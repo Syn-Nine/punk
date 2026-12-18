@@ -108,6 +108,7 @@ struct FunctionParameter {
 struct StmtFunction {
     Token name;
     List{FunctionParameter} params;
+    StmtIdList object_callees;
     ExprId result;
     StmtId body;
     SymbolId symbol;

@@ -31,7 +31,14 @@ fn StmtId? Parser.function_stmt(Parser* p) {
     StmtId body = p.block_stmt()!;
     span.end = p.ast.statements[body].span.end;
     return p.push_stmt({ .kind = FUNCTION, .span = span,
-        .data.function_stmt = { name, params, result, body, SYMBOL_INVALID } });
+        .data.function_stmt = {
+        .name = name,
+        .params = params,
+        .result = result,
+        .body = body,
+        .symbol = SYMBOL_INVALID
+    }
+    });
 }
 
 

@@ -42,7 +42,9 @@ fn void Ast.destroy(Ast* ast) {
     foreach (&stmt : ast.statements) {
         switch (stmt.kind) {
             case CALL: stmt.data.call_stmt.args.free();
-            case FUNCTION: stmt.data.function_stmt.params.free();
+            case FUNCTION:
+                stmt.data.function_stmt.params.free();
+                stmt.data.function_stmt.object_callees.free();
             case BLOCK:
                 stmt.data.block_stmt.body.free();
             case ASSIGN:

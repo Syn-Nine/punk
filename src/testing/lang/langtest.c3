@@ -209,6 +209,42 @@ fn bool execute_case(TestSession* session, String name, String expected_error) {
     return false;
 }
 
+// Dispatch every case on the same VM so follow-up checks observe state after a fault.
+fn void run_lifecycle_cases(SuiteResult* result, String path, RuntimeErrorSpec[] cases) {
+    TestSession session;
+    defer session.diagnostics.destroy();
+    session.diagnostics.file_path = path;
+    session.platform.init_headless(&session.diagnostics);
+    defer if (session.cart.image != null) session.cart.destroy();
+    if (catch err = session.platform.load_cart(&session.cart, path)) {
+        session.diagnostics.report();
+        result.skipped += cases.len;
+        return;
+    }
+    defer session.platform.vm.destroy();
+    if (catch err = session.platform.vm.initialize_game()) {
+        session.diagnostics.report();
+        result.skipped += cases.len;
+        return;
+    }
+
+    foreach (test : cases) {
+        String name = string::tformat("%s/%s", result.name, test.name);
+        result.cases_run++;
+        fault observed = @catch(session.platform.vm.dispatch_test(name));
+        bool passed = test.message.len
+            ? observed == punk::VM_ERROR && has_expected_error(&session.diagnostics, VM, test.message)
+            : !observed && !session.diagnostics.has_errors;
+        if (!passed) {
+            result.failures++;
+            session.diagnostics.error(LANG_TEST, {}, string::format(mem, "lifecycle case %s failed.", name));
+            session.diagnostics.report();
+        }
+        session.diagnostics.clear();
+    }
+}
+
+
 // Startup fixtures are isolated because a failing initializer runs before any @test.
 enum StartupPhase {
     GLOBAL_INIT, START_HANDLER,

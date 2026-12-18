@@ -1,0 +1,6 @@
+fn make_unit() -> obj {
+    if false {
+        return 5
+    }
+    return { .hp = 5 }
+}

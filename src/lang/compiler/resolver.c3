@@ -152,7 +152,7 @@ fn void? Resolver.resolve_nested_block(Resolver* self, StmtBlock* stmt) {
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_call(Resolver* self, Token name, List{CallArgument} args, SymbolId* sym_id) {
+fn void? Resolver.resolve_call(Resolver* self, Token name, List{CallArgument} args, SymbolId* sym_id, bool uses_result = false) {
     // resolve symbol of function
     
     // does symbol exist
@@ -170,7 +170,15 @@ fn void? Resolver.resolve_call(Resolver* self, Token name, List{CallArgument} ar
     }
 
     *sym_id = id;
-    
+    Statement* caller = &self.ast.statements[self.storage_root];
+    if (uses_result && caller.kind == FUNCTION && sym.kind == FUNCTION) {
+        StmtId callee = sym.location.function_stmt;
+        ExprId result = self.ast.statements[callee].data.function_stmt.result;
+        if (result != EXPR_INVALID && self.ast.expressions[result].data.type_expr.family.kind == VAR_OBJ) {
+            caller.data.function_stmt.object_callees.push(callee);
+        }
+    }
+
     // resolve symbols in arguments
     foreach (arg : args) self.resolve_expr(arg.value)!;
 }
@@ -299,7 +307,7 @@ fn void? Resolver.resolve_expr(Resolver* self, ExprId idx) {
             return;
         case TERNARY: return self.resolve_expr_ternary(&expr.data.ternary_expr)!;
         case LOGICAL: return self.resolve_expr_logical(&expr.data.logical_expr)!;
-        case CALL: return self.resolve_call(expr.data.call_expr.id, expr.data.call_expr.args, &expr.data.call_expr.symbol_id)!;
+        case CALL: return self.resolve_call(expr.data.call_expr.id, expr.data.call_expr.args, &expr.data.call_expr.symbol_id, true)!;
         case CAST: return self.resolve_expr(expr.data.cast_expr.value)!;
         case TYPEOF: return self.resolve_expr(expr.data.type_inspection.subject);
         case TYPE_VALUE: return;
