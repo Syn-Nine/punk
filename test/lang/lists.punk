@@ -1,0 +1,297 @@
+//-----------------------------------------------------------------------------
+@test "lists/checkpoint-times" {
+    list times = [8, 15, 23]
+    expect_eq(times, [8, 15, 23])
+    expect_eq(times == [23, 15, 8], false)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/menu-options" {
+    list options = ["Start", "Options", "Exit"]
+    expect_eq(options, ["Start", "Options", "Exit"])
+    options = ["Resume", "Exit"]
+    expect_eq(options, ["Resume", "Exit"])
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/empty-inventory" {
+    list inventory = []
+    expect_eq(inventory, [])
+    inventory = [:KEY, :MAP]
+    expect_eq(inventory, [:KEY, :MAP])
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/clear-wave" {
+    list enemies
+    expect_eq(enemies, [])
+    enemies = [30, 40, 50]
+    expect_eq(enemies, [30, 40, 50])
+    enemies = []
+    expect_eq(enemies, [])
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/typed-health" {
+    list<int> health = [30, 40, 50]
+    expect_eq(health, [30, 40, 50])
+    health = [20, 25]
+    expect_eq(health, [20, 25])
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/typed-keys" {
+    list<enum> items = [:KEY, :LANTERN]
+    expect_eq(items, [:KEY, :LANTERN])
+    items = [:KEY, :LANTERN, :MAP]
+    expect_eq(items, [:KEY, :LANTERN, :MAP])
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/numeric-promotion" {
+    list<float> distances = [4, 1.5]
+    list<float> expected = [4.0, 1.5]
+    expect_eq(distances, expected)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/mixed-reward" {
+    list reward = [50, "Treasure", true]
+    expect_eq(reward, [50, "Treasure", true])
+    reward = [10, "Coins", false]
+    expect_eq(reward, [10, "Coins", false])
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/mixed-choice" {
+    list settings = [:HARD, 3, true]
+    expect_eq(settings, [:HARD, 3, true])
+    settings[0] = "HARD"
+    expect_eq(settings, ["HARD", 3, true])
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/read-spawn" {
+    list<int> spawn = [12, 4]
+    int x = spawn[0]
+    int y = spawn[1]
+    expect_eq(x, 12)
+    expect_eq(y, 4)
+    expect_eq(spawn, [12, 4])
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/select-menu-label" {
+    list<string> menu = ["Start", "Options", "Exit"]
+    int cursor = 0
+    expect_eq(menu[cursor], "Start")
+    cursor += 2
+    expect_eq(menu[cursor], "Exit")
+    expect_eq(menu, ["Start", "Options", "Exit"])
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/damage-enemy" {
+    list<int> health = [30, 40, 50]
+    health[1] = health[1] - 15
+    expect_eq(health, [30, 25, 50])
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/change-loadout" {
+    list<enum> loadout = [:SHIELD, :LANTERN, :MAP]
+    int slot = 1
+    loadout[slot] = :TORCH
+    expect_eq(loadout, [:SHIELD, :TORCH, :MAP])
+    slot = 0
+    loadout[slot] = :SWORD
+    expect_eq(loadout, [:SWORD, :TORCH, :MAP])
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/collect-item" {
+    list<enum> inventory = []
+    inventory.push(:KEY)
+    expect_eq(inventory, [:KEY])
+    inventory.push(:MAP)
+    expect_eq(inventory, [:KEY, :MAP])
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/append-score" {
+    list<float> lap_times = [8.5, 9.0]
+    float latest = 8.25
+    lap_times.push(latest)
+    expect_eq(lap_times[2], 8.25)
+    expect_eq(lap_times, [8.5, 9.0, 8.25])
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/capacity-check" {
+    list<enum> bag = [:MAP, :KEY, :FOOD]
+    int capacity = 4
+    expect_eq(capacity - len(bag), 1)
+    if len(bag) < capacity {
+        bag.push(:TORCH)
+    }
+    expect_eq(len(bag), 4)
+    if len(bag) < capacity {
+        bag.push(:GEM)
+    }
+    expect_eq(bag, [:MAP, :KEY, :FOOD, :TORCH])
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/replacement-length" {
+    list<int> times = [8, 11]
+    expect_eq(len(times), 2)
+    times[1] = 10
+    expect_eq(len(times), 2)
+    expect_eq(times, [8, 10])
+    times.push(9)
+    expect_eq(len(times), 3)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/gate-key" {
+    list<enum> inventory = [:MAP]
+    expect_eq(inventory.contains(:KEY), false)
+    inventory.push(:KEY)
+    expect_eq(inventory.contains(:KEY), true)
+    bool gate_open = false
+    if inventory.contains(:KEY) {
+        gate_open = true
+    }
+    expect_eq(gate_open, true)
+    expect_eq(inventory, [:MAP, :KEY])
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/duplicate-reward" {
+    list<enum> gems = [:RUBY, :SAPPHIRE, :RUBY]
+    expect_eq(gems.contains(:RUBY), true)
+    expect_eq(gems.contains(:SAPPHIRE), true)
+    expect_eq(!gems.contains(:EMERALD), true)
+    expect_eq(len(gems), 3)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/wave-complete" {
+    list<int> enemies = [20]
+    expect_eq(enemies.is_empty(), false)
+    enemies = []
+    expect_eq(enemies.is_empty(), true)
+    expect_eq(enemies.contains(20), false)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/zero-is-not-empty" {
+    list<int> history = []
+    expect_eq(history.is_empty(), true)
+    history.push(0)
+    expect_eq(history.is_empty(), false)
+    expect_eq(len(history), 1)
+    expect_eq(history[0], 0)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/practice-loadout" {
+    list<enum> permanent = [:SHIELD, :MAP]
+    list<enum> practice = permanent
+    practice[0] = :SWORD
+    practice.push(:TORCH)
+    expect_eq(practice, [:SWORD, :MAP, :TORCH])
+    expect_eq(permanent, [:SHIELD, :MAP])
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/snapshot-scores" {
+    list<int> active = [12, 18]
+    list<int> previous = []
+    previous = active
+    active = []
+    active.push(5)
+    expect_eq(active, [5])
+    expect_eq(previous, [12, 18])
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/independent-map" {
+    list<list<int>> original = [[0, 1], [2, 3]]
+    list<list<int>> preview = original
+    preview[0][1] = 9
+    expect_eq(preview, [[0, 9], [2, 3]])
+    expect_eq(original, [[0, 1], [2, 3]])
+}
+
+
+
+// compile time errors
+
+//-----------------------------------------------------------------------------
+// @test "lists/wrong-element-type" {
+//     list<int> health = [30, "40"]  // Expected compile-time error: string element incompatible with int.
+// }
+
+
+// //-----------------------------------------------------------------------------
+// @test "lists/incompatible-replacement" {
+//     list<int> health = [30, 40]
+//     health[0] = "Defeated"  // Expected compile-time error: string incompatible with int element.
+// }
+
+
+
+
+// runtime errors
+
+//-----------------------------------------------------------------------------
+@test "lists/past-end" {
+    list<string> menu = ["Start", "Options", "Exit"]
+    int cursor = 2
+    cursor += 1
+    string selected = menu[cursor]  // Expected runtime error: list index is out of bounds.
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/negative-index" {
+    list<int> rewards = [10, 20, 30]
+    int cursor = 0
+    cursor -= 1
+    int reward = rewards[cursor]  // Expected runtime error: negative list index.
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/append-by-index" {
+    list<int> scores = [10, 20]
+    int next_index = 1
+    next_index += 1
+    scores[next_index] = 30  // Expected runtime error: list index is out of bounds.
+}
+
+

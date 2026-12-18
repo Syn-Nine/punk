@@ -60,6 +60,7 @@ fn int run_lang_tests() {
     String decisions = "test/lang/decisions.punk";
     String strings = "test/lang/strings.punk";
     String enums = "test/lang/enums.punk";
+    String lists = "test/lang/lists.punk";
     
     // CaseSpec[*] cases = {
     //     // value_case("math/basic"),
@@ -310,23 +311,23 @@ fn int run_lang_tests() {
     // if (!expect_checker_error("strings", "constant-negative-index", "string has negative index value.")) return 1;
 
 
-    CaseSpec[*] cases = {
-        value_case("enums/starting-signal"),
-        value_case("enums/literal-versus-name"),
-        value_case("enums/palette-integer"),
-        value_case("enums/door-state"),
-        value_case("enums/saved-direction"),
-        value_case("enums/compare-equipment"),
-        value_case("enums/matching-destination"),
-        value_case("enums/start-race"),
-        value_case("enums/pause-simulation"),
-        value_case("enums/results-banner"),
-        value_case("enums/conditional-state"),
-        value_case("enums/compact-conditional"),
-        value_case("enums/constant-values"),
-        value_case("enums/global-value-copy"),
-    };
-    if (catch err = execute_cases(enums, &cases)) return 1;
+    // CaseSpec[*] cases = {
+    //     value_case("enums/starting-signal"),
+    //     value_case("enums/literal-versus-name"),
+    //     value_case("enums/palette-integer"),
+    //     value_case("enums/door-state"),
+    //     value_case("enums/saved-direction"),
+    //     value_case("enums/compare-equipment"),
+    //     value_case("enums/matching-destination"),
+    //     value_case("enums/start-race"),
+    //     value_case("enums/pause-simulation"),
+    //     value_case("enums/results-banner"),
+    //     value_case("enums/conditional-state"),
+    //     value_case("enums/compact-conditional"),
+    //     value_case("enums/constant-values"),
+    //     value_case("enums/global-value-copy"),
+    // };
+    // if (catch err = execute_cases(enums, &cases)) return 1;
 
     // if (!expect_checker_error("enums", "string-not-enum", "assignment type is incompatible with target type `enum`.")) return 1;
     // if (!expect_checker_error("enums", "ordering", "binary operation has incompatible types `enum` and `enum`.")) return 1;
@@ -334,6 +335,46 @@ fn int run_lang_tests() {
     // if (!expect_checker_error("enums", "numeric-cast", "cannot cast `enum` to `int`.")) return 1;
     // if (!expect_checker_error("enums", "missing-initializer", "enum declarations require an initializer.")) return 1;
     // if (!expect_checker_error("enums", "numeric-negation", "negation requires a numeric operand.")) return 1;
+
+
+    CaseSpec[*] cases = {
+        value_case("lists/checkpoint-times"),
+        value_case("lists/menu-options"),
+        value_case("lists/empty-inventory"),
+        value_case("lists/clear-wave"),
+        value_case("lists/typed-health"),
+        value_case("lists/typed-keys"),
+        value_case("lists/numeric-promotion"),
+        value_case("lists/mixed-reward"),
+        value_case("lists/mixed-choice"),
+        value_case("lists/read-spawn"),
+        value_case("lists/select-menu-label"),
+        value_case("lists/damage-enemy"),
+        value_case("lists/change-loadout"),
+        value_case("lists/collect-item"),
+        value_case("lists/append-score"),
+        value_case("lists/capacity-check"),
+        value_case("lists/replacement-length"),
+        value_case("lists/gate-key"),
+        value_case("lists/duplicate-reward"),
+        value_case("lists/wave-complete"),
+        value_case("lists/zero-is-not-empty"),
+        value_case("lists/practice-loadout"),
+        value_case("lists/snapshot-scores"),
+        value_case("lists/independent-map"),
+
+        // compile time errors
+
+        // value_case("lists/wrong-element-type"),
+        // value_case("lists/incompatible-replacement"),
+
+        // // runtime errors
+
+        // value_case("lists/past-end"),
+        // value_case("lists/negative-index"),
+        // value_case("lists/append-by-index"),
+    };
+    if (catch err = execute_cases(lists, &cases)) return 1;
 
     return 0;
 }
