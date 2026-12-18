@@ -1,0 +1,3 @@
+@test "inference/scalar-type-argument" {
+    print(typeof(1) == int<string>)
+}

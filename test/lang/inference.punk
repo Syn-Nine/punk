@@ -217,3 +217,22 @@ fn duration() -> float {
     auto reward = mixed[0]
     int score = reward
 }
+
+@test "inference/signed-integer-bounds-in-type-inspection" {
+    expect_eq(typeof(2147483647) == int, true)
+    expect_eq(typeof(-2147483648) == int, true)
+    expect_eq(typeof(-(2_147_483_648)) == int, true)
+    expect_eq(typeof([0, -2147483648]) == list<var>, true)
+}
+
+@test "inference/inferred-nested-list-coercion" {
+    var payload = [[1, 2]]
+    auto copy = payload
+    list<list<float>> target = copy
+    target[0].push(1.5)
+    expect_eq(typeof(target) == list<list<float>>, true)
+    expect_eq(is_float(target[0][0]), true)
+    expect_eq(is_int(payload[0][0]), true)
+    expect_eq(target, [[1.0, 2.0, 1.5]])
+    expect_eq(payload, [[1, 2]])
+}

@@ -1,0 +1,3 @@
+@test "inference/nested-scalar-type-argument" {
+    print(typeof([1]) == list<int<string>>)
+}

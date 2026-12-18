@@ -35,6 +35,7 @@ struct Checker {
     SignatureTable signatures;
     List{ConstValue} constants;
     int loop_depth;
+    bool inspecting_type;
     StmtId active_function;
     List{SymbolId} direct_for_sources;
 }
@@ -447,6 +448,8 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx, TypeId expected = TYPE_
         case UNARY: type_id = self.check_expr_unary(expr.data.unary_expr)!;
         case VAR: type_id = self.check_expr_var(expr.data.var_expr)!;
         case TYPEOF:
+            expr.data.type_inspection.inspected = self.inspect_expression(expr.data.type_inspection.subject)!;
+            type_id = self.basic_types.type_inspection;
         case TYPE_VALUE:
             expr.data.type_inspection.inspected = self.check_expr(expr.data.type_inspection.subject)!;
             type_id = self.basic_types.type_inspection;
@@ -675,13 +678,30 @@ fn TypeId? Checker.check_binary_types(Checker* self, SourceSpan span, TokenKind 
 
 
 //-----------------------------------------------------------------------------
+fn TypeId? Checker.inspect_expression(Checker* self, ExprId subject) {
+    bool previous = self.inspecting_type;
+    self.inspecting_type = true;
+    defer self.inspecting_type = previous;
+    return self.check_expr(subject);
+}
+
+
+//-----------------------------------------------------------------------------
 fn TypeId? Checker.check_expr_literal(Checker* self, ExprLiteral expr) {
     switch (expr.value.kind) {
         case FALSE: nextcase;
         case TRUE: return self.basic_types.type_bool;
         case ENUM: return self.basic_types.type_enum;
         case FLOAT: return self.basic_types.type_float;
-        case INTEGER: return self.basic_types.type_int;
+        case INTEGER:
+            // Type inspection skips lowering, where ordinary integer literals are validated.
+            if (self.inspecting_type) {
+                if (catch err = expr.value.text.to_int()) {
+                    self.diagnostics.error(COMPILER, expr.value.span, "integer literal is outside the range of int.");
+                    return SRC_ERROR~;
+                }
+            }
+            return self.basic_types.type_int;
         case STRING: return self.basic_types.type_string;
         default:
             self.diagnostics.report_checker_type_not_recognized(expr.value);
@@ -696,6 +716,9 @@ fn TypeId? Checker.check_expr_unary(Checker* self, ExprUnary expr) {
     if (expr.op.kind == BANG) {
         self.check_bool_operand(expr.rhs)!;
         return self.basic_types.type_bool;
+    }
+    if (self.inspecting_type && expr.op.kind == MINUS && self.ast.is_int_min_magnitude(expr.rhs)) {
+        return self.basic_types.type_int;
     }
     TypeId operand = self.check_expr(expr.rhs)!;
     TypeKind kind = self.table.types[operand].kind;
@@ -735,6 +758,10 @@ fn TypeId? Checker.check_expr_type(Checker* self, SourceSpan span, ExprType expr
     };
 
     if (expr.child != EXPR_INVALID) {
+        if (kind != LIST) {
+            self.diagnostics.error(CHECKER, span, "only list types accept an element type.");
+            return SRC_ERROR~;
+        }
         Expression* e = &self.ast.expressions[expr.child];
         if (e.kind != TYPE) {
             self.diagnostics.report_checker_expected_type_expression(e.span);

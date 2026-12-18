@@ -1,0 +1,3 @@
+@test "inference/out-of-range-integer-in-type-inspection" {
+    print(typeof(2147483648))
+}

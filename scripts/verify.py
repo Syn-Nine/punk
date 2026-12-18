@@ -105,6 +105,26 @@ fn smoke_static(int seed) -> int {
     expect_eq(smoke_static(10), 6)
     expect_eq(smoke_visits, 1)
 }''')
+    names.append('        "inference",')
+    cases.append('''int smoke_inference_calls = 0
+
+fn smoke_inference_source() -> list<int> {
+    smoke_inference_calls += 1
+    return [1, 2]
+}
+
+@test "smoke/inference" {
+    auto items = smoke_inference_source()
+    expect_eq(typeof(items) == list<int>, true)
+    expect_eq(typeof(smoke_inference_source()) == list<int>, true)
+    expect_eq(smoke_inference_calls, 1)
+    var enabled = is_list(items)
+    if enabled {
+        expect_eq(items, [1, 2])
+    } else {
+        expect_eq(false, true)
+    }
+}''')
     fixture.write_text("\n\n".join(cases) + "\n", encoding="utf-8")
     suite_dir = work / "src/testing/lang"
     (suite_dir / "smoke.c3").write_text(
@@ -179,7 +199,7 @@ def main():
     parser.add_argument("--c3c", default="c3c", help="C3 compiler command or path")
     parser.add_argument("--sdl-bindings", type=Path, default=ROOT / "lib/sdl3.c3l",
                         help="path to the unpacked SDL3 C3 binding directory")
-    parser.add_argument("--smoke", action="store_true", help="include deterministic range, function, and static smoke cases")
+    parser.add_argument("--smoke", action="store_true", help="run smoke cases")
     parser.add_argument("--verbose", action="store_true", help="print full command output")
     parser.add_argument("--log-dir", type=Path, help="also save full build and test logs")
     parser.add_argument("--timeout", type=int, default=120, help="seconds allowed per command")
