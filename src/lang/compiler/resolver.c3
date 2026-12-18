@@ -218,6 +218,10 @@ fn void? Resolver.resolve_stmt_var_decl_group(Resolver* self, SourceSpan span, S
     bool is_const = kind == CONST;
     bool is_static = kind == STATIC_DECL_GROUP;
     bool persistent = is_static || self.in_global;
+    if (stmt.reference && persistent) {
+        self.diagnostics.error(RESOLVER, span, "reference bindings are only allowed as locals and parameters.");
+        return SRC_ERROR~;
+    }
     // resolve initializers
     foreach (e : stmt.exprs) {
         self.resolve_expr(e)!;
@@ -244,6 +248,7 @@ fn void? Resolver.resolve_stmt_var_decl_group(Resolver* self, SourceSpan span, S
 
         if (result.success) {
             stmt.symbols[i] = result.id;
+            self.table.symbols[result.id].reference = stmt.reference;
         }
         else {
             switch (result.status) {

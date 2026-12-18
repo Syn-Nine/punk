@@ -13,7 +13,7 @@ import std::collections;
 alias IrOp = VmOp;
 
 enum IrValueKind {
-    BOOL, INT, FLOAT, STRING, ENUM, LIST, OBJ, DYNAMIC, TYPE_VALUE,
+    BOOL, INT, FLOAT, STRING, ENUM, LIST, OBJ, DYNAMIC, TYPE_VALUE, REFERENCE,
     INVALID,
 }
 
@@ -228,7 +228,7 @@ fn void IrBuilder.release_temps(IrBuilder* b, SourceSpan span, int first, int en
     IrFunction* func = b.get_fp();
     for (int reg = first; reg < end; reg++) {
         IrValueKind kind = func.values[reg].kind;
-        if (kind == LIST || kind == OBJ || kind == STRING || kind == DYNAMIC) {
+        if (kind == LIST || kind == OBJ || kind == STRING || kind == DYNAMIC || kind == REFERENCE) {
             b.get_bp().inst.push({ .op = RELEASE_TEMPS, .span = span, .src1 = reg, .src2 = end - reg });
             return;
         }

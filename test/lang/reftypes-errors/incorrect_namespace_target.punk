@@ -1,0 +1,4 @@
+@test "reftypes/incorrect_namespace_target" {
+    obj player = {}
+    list::push(&player, 5)
+}

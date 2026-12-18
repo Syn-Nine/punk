@@ -110,26 +110,22 @@ fn void? Vm.execute(Vm* vm) {
                 dst.replace_value({ .kind = INT, .data.ival = (int)list.items.len() });
 
             //---------------------------------------------
-            case CHECK_FOR_WRITE:
-                VmValue[] indices = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
-                defer foreach (&index : indices) index.clear_value();
-                vm.guard_for_write(inst.span, indices, inst.src1 != 0)!;
-
-            //---------------------------------------------
-            case ENTER_GLOBAL_FOR:
+            case ENTER_FOR_STORAGE:
                 VmValue[] path = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
                 defer foreach (&index : path) index.clear_value();
-                vm.enter_global_for(inst.dst, path, inst.src1 != 0);
+                vm.guard_storage(inst.span, inst.dst, path, inst.src1 != 0)!;
 
             //---------------------------------------------
-            case LEAVE_GLOBAL_FOR:
-                vm.leave_global_for();
+            case LEAVE_FOR_STORAGE:
+                vm.leave_for_storage();
 
             //---------------------------------------------
-            case CHECK_GLOBAL_FOR_WRITE:
-                VmValue[] path = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
-                defer foreach (&index : path) index.clear_value();
-                vm.check_global_for_write(inst.span, inst.dst, path, inst.src1 != 0)!;
+            case MAKE_REFERENCE:
+                VmValue[] operands = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
+                defer foreach (&operand : operands) operand.clear_value();
+                TypeId type = operands[operands.len - 1].data.ival;
+                VmValue reference = vm.capture_reference(inst.span, inst.src1, operands[:operands.len - 1], type)!;
+                vm.reg(inst.dst)!.replace_value(reference);
 
             //---------------------------------------------
             case OBJECT_NEW:
@@ -157,9 +153,8 @@ fn void? Vm.execute(Vm* vm) {
             case OBJECT_INSERT:
                 VmValue[] operands = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
                 defer foreach (&operand : operands) operand.clear_value();
-                VmValue* slot = inst.dst < 0 ? vm.global_at(~inst.dst)! : vm.reg(inst.dst)!;
                 VmValue* value = vm.reg(inst.src1)!;
-                vm.update_list_path(inst.span, slot, operands[:operands.len - 1], *value, false,
+                vm.write_storage(inst.span, inst.dst, operands[:operands.len - 1], *value, false,
                     operands[operands.len - 1].data.ival)!;
 
             //---------------------------------------------
@@ -187,12 +182,10 @@ fn void? Vm.execute(Vm* vm) {
             //---------------------------------------------
             case INDEX_STORE:
             case LIST_PUSH:
-                VmValue* slot = inst.dst < 0 ? vm.global_at(~inst.dst)! : vm.reg(inst.dst)!;
                 VmValue* source = vm.reg(inst.src1)!;
                 VmValue[] path = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
                 defer foreach (&operand : path) operand.clear_value();
-                if (vm.assignment_active) vm.backup_assignment_slot(slot);
-                vm.update_list_path(inst.span, slot, path, *source, inst.op == LIST_PUSH)!;
+                vm.write_storage(inst.span, inst.dst, path, *source, inst.op == LIST_PUSH)!;
 
             //---------------------------------------------
             case LIST_CONTAINS:
@@ -265,9 +258,7 @@ fn void? Vm.execute(Vm* vm) {
             //---------------------------------------------
             case STORE_GLOBAL:
                 VmValue* src = vm.reg(inst.src1)!;
-                VmValue* dst = vm.global_at(inst.dst)!;
-                if (vm.assignment_active) vm.backup_assignment_slot(dst);
-                dst.copy_value(*src);
+                vm.write_storage(inst.span, ~inst.dst, {}, *src, false)!;
             
             //---------------------------------------------
             case LOAD_FALSE:
@@ -407,12 +398,15 @@ fn void? Vm.execute(Vm* vm) {
                 vm.reg(inst.dst)!.replace_value({ .kind = BOOL, .data.bval = local.kind == INVALID });
 
             case LOAD_LOCAL:
-            case STORE_LOCAL:
-            case MOV:
-                VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;
-                if (vm.assignment_active && inst.op == STORE_LOCAL) vm.backup_assignment_slot(dst);
-                dst.copy_value(*src);
+                if (src.kind == REFERENCE) src = vm.resolve_reference(inst.span, src.data.reference)!;
+                vm.reg(inst.dst)!.copy_value(*src);
+
+            case STORE_LOCAL:
+                vm.write_storage(inst.span, inst.dst, {}, *vm.reg(inst.src1)!, false)!;
+
+            case MOV:
+                vm.reg(inst.dst)!.copy_value(*vm.reg(inst.src1)!);
 
             //---------------------------------------------
             case CALL_NATIVE:

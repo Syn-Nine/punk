@@ -1,0 +1,4 @@
+@test "reftypes/wrong_list_reference_type" {
+    list<int> scores = [5, 10]
+    list& mixed = &scores  // Expected compile-time error: reference target type must match exactly.
+}

@@ -1,0 +1,4 @@
+@test "reftypes/reference_to_string_character" {
+    string text = "test"
+    string& first = &text[0]
+}

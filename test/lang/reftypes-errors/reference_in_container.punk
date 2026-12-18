@@ -1,0 +1,4 @@
+@test "reftypes/reference_in_container" {
+    int value = 7
+    list storage = [&value]
+}

@@ -1,0 +1,1 @@
+fn adjust(int& value = 5) { value += 1 }

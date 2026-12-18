@@ -1,0 +1,3 @@
+@test "reftypes/literal_reference" {
+    int& hp = &20  // Expected compile-time error: literal is not writable addressable storage.
+}

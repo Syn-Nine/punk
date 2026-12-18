@@ -1,0 +1,3 @@
+@test "reftypes/uninitialized_reference" {
+    int& hp  // Expected compile-time error: reference requires an initializer.
+}

@@ -58,6 +58,7 @@ fn int run_lang_tests() {
         &run_conversion_suite,
         &run_objects_suite,
         &run_factories_suite,
+        &run_reftypes_suite,
     };
     SuiteResult[suites.len] results;
     foreach (i, suite : suites) {

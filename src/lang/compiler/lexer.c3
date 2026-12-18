@@ -330,8 +330,7 @@ fn Token? Lexer.scan_token(Lexer* lex) {
             if (lex.match('.')) return lex.new_token(lex.match('=') ? RANGE_INCLUSIVE : RANGE);
             return is_digit(lex.peek()) ? lex.decimal() : lex.new_token(DOT);
         case '&':
-            if (lex.match('&')) return lex.new_token(AND);
-            nextcase default;
+            return lex.new_token(lex.match('&') ? AND : AMPERSAND);
         case '|':
             if (lex.match('|')) return lex.new_token(OR);
             nextcase default;

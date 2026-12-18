@@ -1,0 +1,8 @@
+fn award(int& score) {
+    score += 5
+}
+
+@test "reftypes/missing_argument_marker" {
+    int score = 10
+    award(score)  // Expected compile-time error: reference parameter requires an explicit reference argument.
+}

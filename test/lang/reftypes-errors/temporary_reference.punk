@@ -1,0 +1,4 @@
+@test "reftypes/temporary_reference" {
+    int score = 10
+    int& total = &(score + 5)  // Expected compile-time error: temporary expression is not addressable.
+}

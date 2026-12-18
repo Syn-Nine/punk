@@ -140,11 +140,10 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
                 return IR_ERROR~;
             case CALL_NATIVE:
             case CALL_USER:
-            case ENTER_GLOBAL_FOR:
-            case CHECK_GLOBAL_FOR_WRITE:
-            case CHECK_FOR_WRITE:
+            case ENTER_FOR_STORAGE:
             case OBJECT_NEW:
             case OBJECT_INSERT:
+            case MAKE_REFERENCE:
             case LIST_NEW:
             case INDEX_STORE:
             case LIST_PUSH:

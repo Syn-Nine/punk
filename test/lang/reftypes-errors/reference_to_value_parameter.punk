@@ -1,0 +1,5 @@
+fn take(int value) {}
+@test "reftypes/reference_to_value_parameter" {
+    int value = 7
+    take(&value)
+}

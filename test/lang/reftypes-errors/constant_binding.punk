@@ -1,0 +1,4 @@
+@test "reftypes/constant_binding" {
+    int count = 1
+    const int& alias = &count
+}

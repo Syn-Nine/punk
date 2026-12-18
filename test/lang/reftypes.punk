@@ -1,0 +1,500 @@
+@test "reftypes/copy_and_alias" {
+    int hp = 50
+    int preview = hp
+    int& real_hp = &hp
+    preview -= 20
+    expect_eq(hp, 50)
+    real_hp -= 10
+    expect_eq(hp, 40)
+    expect_eq(real_hp, 40)
+    expect_eq(preview, 30)
+}
+
+@test "reftypes/nested_copy_vs_alias" {
+    obj player = { .items = [:KEY] }
+    obj preview = player
+    obj& current = &player
+    preview.items.push(:SHIELD)
+    current.items.push(:MAP)
+    expect_eq(player.items, [:KEY, :MAP])
+    expect_eq(current.items, [:KEY, :MAP])
+    expect_eq(preview.items, [:KEY, :SHIELD])
+}
+
+@test "reftypes/integer_reference" {
+    int lives = 3
+    int& remaining = &lives
+    expect_eq(remaining, 3)
+    remaining -= 1
+    expect_eq(lives, 2)
+    expect_eq(typeof(remaining) == int, true)
+}
+
+@test "reftypes/typed_list_reference" {
+    list<int> scores = [10, 20]
+    list<int>& current = &scores
+    current.push(30)
+    expect_eq(scores, [10, 20, 30])
+    expect_eq(current, scores)
+    expect_eq(typeof(current) == list<int>, true)
+}
+
+@test "reftypes/member_reference" {
+    obj player = { .hp = 30, .energy = 10 }
+    int& health = &player.hp
+    health += 5
+    expect_eq(player.hp, 35)
+    expect_eq(player.energy, 10)
+}
+
+@test "reftypes/element_reference" {
+    list<int> scores = [10, 20, 30]
+    int player_index = 1
+    int& selected = &scores[player_index]
+    selected += 7
+    expect_eq(scores, [10, 27, 30])
+    expect_eq(selected, 27)
+}
+
+@test "reftypes/observe_both_names" {
+    int shield = 8
+    int& charge = &shield
+    shield = 12
+    expect_eq(charge, 12)
+    charge -= 3
+    expect_eq(shield, 9)
+    expect_eq(charge, 9)
+}
+
+@test "reftypes/read_copy" {
+    int energy = 20
+    int& current = &energy
+    auto snapshot = current
+    current -= 5
+    expect_eq(energy, 15)
+    expect_eq(snapshot, 20)
+    expect_eq(typeof(snapshot) == int, true)
+}
+
+@test "reftypes/whole_variable_replacement" {
+    list<int> laps = [5, 6]
+    list<int>& tracker = &laps
+    laps = [8]
+    expect_eq(tracker, [8])
+    tracker.push(12)
+    expect_eq(laps, [8, 12])
+}
+
+@test "reftypes/two_aliases" {
+    int reserve = 10
+    int& spend = &reserve
+    int& refill = &reserve
+    spend -= 2
+    refill += 5
+    expect_eq(reserve, 13)
+    expect_eq(spend, 13)
+    expect_eq(refill, 13)
+}
+
+fn hit(int& hp, int amount) {
+    hp -= amount
+}
+
+@test "reftypes/damage_parameter" {
+    int hp = 20
+    int amount = 7
+    hit(&hp, amount)
+    expect_eq(hp, 13)
+    expect_eq(amount, 7)
+}
+
+fn predict_hit(int hp) -> int {
+    hp -= 5
+    return hp
+}
+
+fn commit_hit(int& hp) {
+    hp -= 5
+}
+
+@test "reftypes/value_parameter_contrast" {
+    int hp = 20
+    int preview = predict_hit(hp)
+    expect_eq(preview, 15)
+    expect_eq(hp, 20)
+    commit_hit(&hp)
+    expect_eq(hp, 15)
+}
+
+fn transfer(int& from_count, int& to_count, int amount) {
+    from_count -= amount
+    to_count += amount
+}
+
+@test "reftypes/multiple_reference_parameters" {
+    int purse = 10
+    int bank = 2
+    transfer(&purse, &bank, 3)
+    expect_eq(purse, 7)
+    expect_eq(bank, 5)
+    expect_eq(purse + bank, 12)
+}
+
+fn boost(int& a, int& b) {
+    a += 2
+    b += 3
+}
+
+@test "reftypes/alias_parameter_interaction" {
+    int score = 10
+    boost(&score, &score)
+    expect_eq(score, 15)
+}
+
+fn heal(int& hp, int amount) {
+    hp += amount
+}
+
+@test "reftypes/member_argument" {
+    obj player = { .hp = 20, .energy = 9 }
+    heal(&player.hp, 8)
+    expect_eq(player.hp, 28)
+    expect_eq(player.energy, 9)
+}
+
+fn award(int& score, int points) {
+    score += points
+}
+
+@test "reftypes/element_argument" {
+    list<int> scores = [5, 10]
+    award(&scores[1], 4)
+    expect_eq(scores, [5, 14])
+}
+
+fn hit_enemy(obj& enemy, int amount) {
+    enemy.hp -= amount
+    if enemy.hp <= 0 {
+        enemy.hp = 0
+        enemy.state = :DEFEATED
+    }
+}
+
+@test "reftypes/object_mutation" {
+    obj enemy = { .hp = 20, .state = :READY }
+    obj other = enemy
+    hit_enemy(&enemy, 7)
+    expect_eq(enemy.hp, 13)
+    expect_eq(enemy.state, :READY)
+    hit_enemy(&enemy, 15)
+    expect_eq(enemy.hp, 0)
+    expect_eq(enemy.state, :DEFEATED)
+    expect_eq(other.hp, 20)
+}
+
+fn buy(obj& player, enum item, int cost) {
+    if player.coins < cost {
+        return
+    }
+    player.coins -= cost
+    player.items.push(item)
+}
+
+@test "reftypes/nested_mutation" {
+    obj player = { .coins = 10, .items = [:KEY] }
+    buy(&player, :MAP, 4)
+    expect_eq(player.coins, 6)
+    expect_eq(player.items, [:KEY, :MAP])
+    buy(&player, :SHIELD, 7)
+    expect_eq(player.coins, 6)
+    expect_eq(player.items, [:KEY, :MAP])
+}
+
+fn equip_armor(obj& player, int amount) {
+    if player.contains("armor") {
+        player["armor"] = amount
+    } else {
+        player.insert("armor", amount)
+    }
+}
+
+@test "reftypes/shape_insert_reference" {
+    obj player = { .hp = 30 }
+    equip_armor(&player, 5)
+    expect_eq(player.contains("armor"), true)
+    expect_eq(player["armor"], 5)
+    equip_armor(&player, 8)
+    expect_eq(player["armor"], 8)
+    expect_eq(player.hp, 30)
+}
+
+fn edit(obj& target, string key, var value) {
+    target[key] = value  // Expected runtime error: incompatible stored field type.
+}
+
+@test "reftypes/reference_field_runtime_error" {
+    obj player = { .hp = 30 }
+    edit(&player, "hp", "full")
+}
+
+fn damage(obj& enemy, int amount) {
+    enemy.hp -= amount
+}
+
+@test "reftypes/mutate_collection_entity" {
+    list<obj> enemies = [{ .hp = 20 }, { .hp = 30 }]
+    damage(&enemies[1], 6)
+    expect_eq(enemies[0].hp, 20)
+    expect_eq(enemies[1].hp, 24)
+    expect_eq(len(enemies), 2)
+}
+
+@test "reftypes/list_receiver_equivalence" {
+    list first = [:KEY]
+    list second = first
+    first.push(:MAP)
+    list::push(&second, :MAP)
+    expect_eq(first, [:KEY, :MAP])
+    expect_eq(second, first)
+}
+
+@test "reftypes/list_receiver_equivalence" {
+    list first = [:KEY]
+    list second = first
+    first.push(:MAP)
+    list::push(&second, :MAP)
+    expect_eq(first, [:KEY, :MAP])
+    expect_eq(second, first)
+}
+
+@test "reftypes/object_receiver_equivalence" {
+    obj first = { .hp = 30 }
+    obj second = first
+    first.insert("armor", 4)
+    obj::insert(&second, "armor", 4)
+    expect_eq(first.armor, 4)
+    expect_eq(second["armor"], 4)
+    expect_eq(first, second)
+}
+
+@test "reftypes/read_receiver" {
+    list items = [:KEY]
+    expect_eq(items.contains(:KEY), true)
+    expect_eq(items.contains(:MAP), false)
+    expect_eq(items, [:KEY])
+}
+
+// Interactions with argument evaluation, copy-on-write, and type checking.
+
+int reference_index_calls = 0
+list<int> reference_scores = [10, 20]
+
+fn capture_index() -> int {
+    reference_index_calls += 1
+    return 1
+}
+
+fn replace_reference_scores() -> int {
+    reference_scores = [50, 60]
+    return 7
+}
+
+fn forward_award(int& score, int points = 3) {
+    award(points = points, score = &score)
+}
+
+@test "reftypes/named_forwarding_captures_index_once" {
+    int& score = &reference_scores[capture_index()]
+    forward_award(&score)
+    score += 2
+    expect_eq(reference_scores, [10, 25])
+    expect_eq(reference_index_calls, 1)
+}
+
+@test "reftypes/scalar_alias_observes_member_replacement" {
+    obj player = { .hp = 30, .energy = 4 }
+    int& hp = &player.hp
+    obj snapshot = player
+    player.energy += 1
+    player.hp = 18
+    hp += 2
+    expect_eq(player, { .hp = 20, .energy = 5 })
+    expect_eq(snapshot, { .hp = 30, .energy = 4 })
+}
+
+@test "reftypes/nested_copy_on_write_preserves_aliases" {
+    list<obj> team = [{ .stats = { .hp = 8, .observed = false } }]
+    list<obj> snapshot = team
+    obj& unit = &team[0]
+    int& hp = &unit.stats.hp
+    unit.stats.observed = true
+    hp += 4
+    expect_eq(team[0].stats, { .hp = 12, .observed = true })
+    expect_eq(snapshot[0].stats, { .hp = 8, .observed = false })
+}
+
+@test "reftypes/value_parameter_remains_independent" {
+    obj original = { .hp = 20 }
+    obj& live = &original
+    obj copy = live
+    damage(&live, 8)
+    expect_eq(copy.hp, 20)
+    expect_eq(live.hp, 12)
+}
+
+fn recursive_adjust(int& target, int steps) {
+    if steps == 0 {
+        return
+    }
+    target += 1
+    recursive_adjust(&target, steps - 1)
+}
+
+@test "reftypes/reference_survives_register_stack_growth" {
+    list<int> scores = [2]
+    recursive_adjust(&scores[0], 140)
+    expect_eq(scores[0], 142)
+}
+
+@test "reftypes/parallel_assignment_through_aliases" {
+    int left = 8
+    int right = 9
+    int& first = &left
+    int& second = &right
+    first, second = second, first
+    expect_eq(left, 9)
+    expect_eq(right, 8)
+    first, left = 5, 7
+    expect_eq(first, 7)
+}
+
+fn set_variant(var& target) {
+    target = "changed"
+}
+
+@test "reftypes/reference_to_declared_dynamic_storage" {
+    obj player = { var .badge = 7 }
+    set_variant(&player.badge)
+    expect_eq(player.badge, "changed")
+    expect_eq(typeof(player.badge) == var, true)
+}
+
+fn update_dynamic_member(obj& player, string key) {
+    award(&player[key], 5)
+}
+
+@test "reftypes/dynamic_member_checks_declared_integer_type" {
+    obj player = { .hp = 10 }
+    update_dynamic_member(&player, "hp")
+    expect_eq(player.hp, 15)
+}
+
+@test "reftypes/reference_return_is_value_copy" {
+    obj player = { .hp = 10 }
+    obj saved = ref_snapshot(&player)
+    player.hp = 2
+    expect_eq(saved.hp, 10)
+}
+
+fn ref_snapshot(obj& player) -> obj {
+    return player
+}
+
+@test "reftypes/outer_reference_can_replace_whole_container" {
+    obj actor = { .old = 7 }
+    obj& live = &actor
+    live = { .new = 9 }
+    expect_eq(actor.new, 9)
+    expect_eq(live.contains("old"), false)
+}
+
+@test "reftypes/reference_to_static_storage" {
+    static int count = 4
+    forward_award(&count, 2)
+    expect_eq(count, 6)
+}
+
+@test "reftypes/reference_allows_nonstructural_update_during_iteration" {
+    obj roster = { .hp = 6 }
+    obj& alias = &roster
+    for key, score in roster {
+        alias[key] = 8
+        expect_eq(score, 6)
+    }
+    expect_eq(roster.hp, 8)
+}
+
+// Faults when a binding or mutation cannot safely reach its target.
+
+@test "reftypes/index_out_of_bounds_at_binding" {
+    list<int> scores = [10]
+    int& slot = &scores[1]
+}
+
+@test "reftypes/negative_index_at_binding" {
+    list<int> scores = [10]
+    int& slot = &scores[-1]
+}
+
+@test "reftypes/missing_dynamic_member_at_binding" {
+    obj player = { .hp = 10 }
+    update_dynamic_member(&player, "missing")
+}
+
+@test "reftypes/dynamic_member_wrong_type" {
+    obj player = { .hp = 10.5 }
+    update_dynamic_member(&player, "hp")
+}
+
+@test "reftypes/dynamic_member_checks_contract_not_payload" {
+    obj player = { var .hp = 10 }
+    update_dynamic_member(&player, "hp")
+}
+
+@test "reftypes/nested_alias_invalidated_by_replacement" {
+    obj player = { .stats = { .hp = 7 } }
+    int& hp = &player.stats.hp
+    player.stats = { .hp = 9 }
+    hp += 1
+}
+
+@test "reftypes/object_member_invalidated_by_insertion" {
+    obj player = { .hp = 7 }
+    int& hp = &player.hp
+    player.insert("armor", 2)
+    hp += 1
+}
+
+@test "reftypes/list_element_invalidated_by_append" {
+    list<int> scores = [7]
+    int& first = &scores[0]
+    scores.push(8)
+    first += 1
+}
+
+@test "reftypes/call_revalidates_after_later_argument" {
+    award(&reference_scores[0], replace_reference_scores())
+}
+
+@test "reftypes/reference_preserves_iteration_guard" {
+    list<int> scores = [6]
+    list<int>& current = &scores
+    for score in scores {
+        list::push(&current, score)
+    }
+}
+
+obj reference_loadout = { .items = [1] }
+
+fn swap_loadout_items() -> int {
+    reference_loadout = { .items = [2] }
+    return 3
+}
+
+@test "reftypes/namespace_receiver_revalidates_after_argument" {
+    list::push(&reference_loadout.items, swap_loadout_items())
+}
+
+@test "reftypes/implicit_receiver_revalidates_after_argument" {
+    reference_loadout.items.push(swap_loadout_items())
+}

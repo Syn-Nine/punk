@@ -1,0 +1,4 @@
+@test "reftypes/static_binding" {
+    int count = 1
+    static int& alias = &count
+}

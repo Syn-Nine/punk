@@ -38,6 +38,7 @@ fn VmObject* VmObject.detach(VmObject* self, VmValue* slot) {
         member.value.copy_value(entry.value);
         copy.members.push(member);
     }
+    value.revision = slot.revision;
     slot.replace_value(value);
     return copy;
 }
@@ -98,6 +99,7 @@ fn void? Vm.insert_member(Vm* vm, SourceSpan span, VmValue* slot, VmValue key, V
     member.key.copy_value(key);
     object = object.detach(slot);
     object.members.push(member);
+    slot.revision++;
 }
 
 fn void? Vm.update_object_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[] path,
@@ -107,7 +109,7 @@ fn void? Vm.update_object_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[]
     object = object.detach(slot);
     VmMember* member = &object.members[index];
     if (path.len == 1 && !push) {
-        member.value.replace_value(vm.coerce_value(span, value, member.type_id)!);
+        member.value.store_value(vm.coerce_value(span, value, member.type_id)!);
         return;
     }
     return vm.update_list_path(span, &member.value, path[1:path.len - 1], value, push, insert_type);

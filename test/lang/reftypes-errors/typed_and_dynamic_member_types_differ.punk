@@ -1,0 +1,4 @@
+@test "reftypes/typed_and_dynamic_member_types_differ" {
+    obj player = { var .hp = 10 }
+    int& hp = &player.hp
+}

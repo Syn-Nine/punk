@@ -27,10 +27,9 @@ enum VmOp {
     OBJECT_NEW, OBJECT_INSERT, OBJECT_LENGTH, OBJECT_KEY,
     LIST_LENGTH,
     RANGE_LIST,
-    CHECK_FOR_WRITE,
-    ENTER_GLOBAL_FOR,
-    LEAVE_GLOBAL_FOR,
-    CHECK_GLOBAL_FOR_WRITE,
+    ENTER_FOR_STORAGE,
+    LEAVE_FOR_STORAGE,
+    MAKE_REFERENCE,
     INDEX_VALUE,
     INDEX_STORE,
     BEGIN_ASSIGNMENT, END_ASSIGNMENT,
@@ -83,7 +82,7 @@ enum VmOp {
 }
 
 enum VmValueKind {
-    BOOL, INT, FLOAT, STRING, ENUM, LIST, OBJ, TYPE_VALUE,
+    BOOL, INT, FLOAT, STRING, ENUM, LIST, OBJ, TYPE_VALUE, REFERENCE,
     INVALID,
 }
 
@@ -141,10 +140,12 @@ union VmValueData {
     VmEnum eval;
     VmList* list;
     VmObject* object;
+    VmReference* reference;
 }
 
 
 struct VmValue (Printable) {
+    ulong revision;
     VmValueKind kind;
     VmValueData data;
 }
@@ -165,7 +166,7 @@ struct VmFrame {
     int register_count;
     int return_ip;
     int return_register;
-    sz global_for_base;
+    sz for_storage_base;
     sz static_init_base;
 }
 
@@ -184,7 +185,7 @@ struct Vm {
     List{VmValue} globals;
     List{AssignmentBackup} assignment_backups;
     bool assignment_active;
-    List{GlobalForGuard} global_for_guards;
+    List{ForStorageGuard} for_storage_guards;
     List{int} static_initializers;
     bool restart_requested;
     char* string_scratch;
@@ -228,7 +229,7 @@ fn void Vm.destroy(Vm* self) {
     }
     self.globals.free();
     self.assignment_backups.free();
-    self.global_for_guards.free();
+    self.for_storage_guards.free();
     self.static_initializers.free();
     self.stack.destroy();
 }
@@ -301,7 +302,7 @@ fn void? Vm.push_frame(Vm* self, int func_idx, int dst, SourceSpan span) {
         .register_count = func.register_count,
         .return_ip = self.inst_ptr,
         .return_register = dst,
-        .global_for_base = self.global_for_guards.len(),
+        .for_storage_base = self.for_storage_guards.len(),
         .static_init_base = self.static_initializers.len(),
     };
     self.stack.count += func.register_count;
@@ -314,7 +315,7 @@ fn void? Vm.push_frame(Vm* self, int func_idx, int dst, SourceSpan span) {
 fn void Vm.pop_frame(Vm* self) {
     VmFrame frame = self.frames[self.frame_ptr--];
     while (self.static_initializers.len() > frame.static_init_base) self.static_initializers.pop()!!;
-    while (self.global_for_guards.len() > frame.global_for_base) self.leave_global_for();
+    while (self.for_storage_guards.len() > frame.for_storage_base) self.leave_for_storage();
     foreach (&value : self.stack.data[frame.register_base:frame.register_count]) {
         value.clear_value();
     }
@@ -332,7 +333,10 @@ fn void? Vm.call_user(Vm* self, VmInst inst) {
         self.diagnostics.error(VM, inst.span, "invalid function call target or argument count.");
         return VM_ERROR~;
     }
-    self.instruction_operands(inst.span, inst.src2, inst.src3)!;
+    VmValue[] operands = self.instruction_operands(inst.span, inst.src2, inst.src3)!;
+    foreach (arg : operands) {
+        if (arg.kind == REFERENCE) self.resolve_reference(inst.span, arg.data.reference)!;
+    }
     int args_base = self.current_frame().register_base + inst.src2;
     self.push_frame(inst.src1, inst.dst, inst.span)!;
     // Stack growth can move the allocation. Resolve offsets after the push.

@@ -59,6 +59,7 @@ struct StmtHandler {
 }
 
 struct StmtVarDeclGroup {
+    bool reference;
     ExprId type;
     List{Token} ids;
     List{SymbolId} symbols;
@@ -99,6 +100,7 @@ struct StmtFor {
 }
 
 struct FunctionParameter {
+    bool reference;
     Token name;
     ExprId type;
     ExprId default_value;

@@ -44,17 +44,17 @@ fn bool dump_shared_instruction(VmInst i) {
         case NOT:
             io::printfn("  %%%d = %s %%%d", i.dst, i.op, i.src1);
         case RANGE_LIST: io::printfn("  %%%d = RANGE_LIST %%%d, %%%d, type %d", i.dst, i.src1, i.src2, i.src3);
-        case CHECK_FOR_WRITE:
+        case MAKE_REFERENCE:
+            io::printfn("  %%%d = MAKE_REFERENCE slot %d, path %d, count %d", i.dst, i.src1, i.src2, i.src3);
         case OBJECT_NEW:
             io::printfn("  %s operands %d, count %d", i.op, i.src2, i.src3);
-        case ENTER_GLOBAL_FOR: io::printfn("  ENTER_GLOBAL_FOR global %d, path %d, count %d", i.dst, i.src2, i.src3);
-        case LEAVE_GLOBAL_FOR:
+        case ENTER_FOR_STORAGE: io::printfn("  ENTER_FOR_STORAGE slot %d, path %d, count %d", i.dst, i.src2, i.src3);
+        case LEAVE_FOR_STORAGE:
         case BEGIN_ASSIGNMENT:
         case END_ASSIGNMENT:
         case END_STATIC:
         case RET_VOID:
             io::printfn("  %s", i.op);
-        case CHECK_GLOBAL_FOR_WRITE: io::printfn("  CHECK_GLOBAL_FOR_WRITE global %d, push %d, path %d, count %d", i.dst, i.src1, i.src2, i.src3);
         case LIST_NEW: io::printfn("  %%%d = LIST_NEW type %d, operands %d, count %d", i.dst, i.src1, i.src2, i.src3);
         case OBJECT_INSERT: io::printfn("  OBJECT_INSERT slot %d, path %d, count %d", i.dst, i.src2, i.src3);
         case OBJECT_LENGTH:

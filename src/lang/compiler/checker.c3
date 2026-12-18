@@ -400,8 +400,9 @@ fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, Symb
     Signature sig = self.signatures.sigs[sym.sig_id];
     int count = (int)args.len();
 
+    StmtFunction* function = null;
     if (sym.kind == FUNCTION) {
-        StmtFunction* function = &self.ast.statements[sym.location.function_stmt].data.function_stmt;
+        function = &self.ast.statements[sym.location.function_stmt].data.function_stmt;
         self.bind_arguments(span, callee, function.params.array_view(), args.array_view())!;
     } else if (count < sig.param_count || (count > sig.param_count && !sig.has_varargs)) {
         self.diagnostics.report_checker_parameter_count_mismatch(span, callee);
@@ -419,13 +420,18 @@ fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, Symb
     TypeId result = numeric_result ? self.basic_types.type_int : sig.result_type;
 
     // check symbols in arguments
-    foreach (i, arg : args) {
+    foreach (i, &arg : args) {
         if (sym.kind == FUNCTION_NATIVE && arg.name.text.len) {
             self.diagnostics.error(CHECKER, arg.name.span, "native functions do not accept named arguments.");
             return SRC_ERROR~;
         }
         int parameter = sym.kind == FUNCTION ? arg.parameter : (int)i;
         TypeId expected = parameter < sig.param_count ? self.signatures.params[sig.param_start + (sz)parameter] : TYPE_INVALID;
+        if (function != null && function.params[parameter].reference) {
+            self.check_reference(arg.value, expected)!;
+            arg.reference_type = expected;
+            continue;
+        }
         TypeId found = self.check_expr(arg.value, expected)!;
         if (expected == TYPE_INVALID) continue;
         if (!self.can_coerce(found, expected)) {
@@ -486,8 +492,16 @@ fn void? Checker.check_stmt_assign(Checker* self, StmtAssign* stmt) {
     
     // check sources
     foreach (i, source : stmt.sources) {
-        TypeId expected = self.ast.expressions[stmt.targets[i]].type_id;
-        TypeId actual = self.check_expr(source, expected)!;
+        ExprId destination = stmt.targets[i];
+        Expression* target = &self.ast.expressions[self.ast.ungroup(destination)];
+        Expression* input = &self.ast.expressions[self.ast.ungroup(source)];
+        if (target.kind == VAR && self.symbols.symbols[target.data.var_expr.symbol_id].reference &&
+            input.kind == UNARY && input.data.unary_expr.op.kind == AMPERSAND) {
+            self.diagnostics.error(CHECKER, input.span, "reference bindings cannot be rebound.");
+            return SRC_ERROR~;
+        }
+        TypeId actual = self.check_expr(source, self.ast.expressions[destination].type_id)!;
+        TypeId expected = self.ast.expressions[destination].type_id;
         self.check_assignment_store(source, actual, expected)!;
     }
     foreach (i, target : stmt.targets) {
@@ -561,15 +575,19 @@ fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
     
     // get source types
     foreach (e : vdg.exprs) {
-        TypeId src = self.check_expr(e, tgt)!;
-        self.check_assignment_store(e, src, tgt)!;
+        if (vdg.reference) {
+            self.check_reference(e, tgt)!;
+        } else {
+            TypeId src = self.check_expr(e, tgt)!;
+            self.check_assignment_store(e, src, tgt)!;
+        }
     }
 
     // update targets
     for (int i = 0; i < vdg.symbols.len(); i++) {
         Symbol* sym = self.symbols.require_symbol(vdg.symbols[i], vdg.ids[i], self.diagnostics)!;
         sym.type_id = tgt;
-        if (kind == OBJ && stmt.kind != STATIC_DECL_GROUP) {
+        if (kind == OBJ && !vdg.reference && stmt.kind != STATIC_DECL_GROUP) {
             sym.object_shape = vdg.exprs.is_empty() ? self.save_object_shape({ .complete = true }) :
                 self.ast.expressions[vdg.exprs[i]].shape;
         }
@@ -629,7 +647,8 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx, TypeId expected = TYPE_
         case VAR:
             type_id = self.check_expr_var(expr.data.var_expr)!;
             Symbol* symbol = &self.symbols.symbols[expr.data.var_expr.symbol_id];
-            if (symbol.kind == LOCAL_VAR || symbol.kind == FUNCTION_PARAM) expr.shape = symbol.object_shape;
+            if ((symbol.kind == LOCAL_VAR || symbol.kind == FUNCTION_PARAM) &&
+                !symbol.reference && !symbol.aliased_shape) expr.shape = symbol.object_shape;
         case TYPEOF:
             expr.data.type_inspection.inspected = self.inspect_expression(expr.data.type_inspection.subject)!;
             type_id = self.basic_types.type_inspection;
@@ -722,6 +741,12 @@ fn TypeId? Checker.check_list_literal(Checker* self, ExprList expr, TypeId expec
 fn TypeId? Checker.check_list_method(Checker* self, ExprListMethod expr, bool value_required) {
     TypeId type = self.check_expr(expr.receiver)!;
     Type owner = self.table.types[type];
+    if ((expr.namespace_kind == VAR_LIST && owner.kind != LIST && owner.kind != VAR) ||
+        (expr.namespace_kind == VAR_OBJ && owner.kind != OBJ && owner.kind != VAR)) {
+        self.diagnostics.error(CHECKER, expr.name.span, "collection namespace does not match the reference target type.");
+        return SRC_ERROR~;
+    }
+    if (expr.namespace_kind == VAR_OBJ && owner.kind == VAR) return self.check_object_method(expr, value_required);
     if (owner.kind == OBJ || (owner.kind == VAR && expr.name.text == "insert")) {
         return self.check_object_method(expr, value_required);
     }
@@ -910,6 +935,10 @@ fn TypeId? Checker.check_expr_literal(Checker* self, ExprLiteral expr) {
 
 //---------------------------------------------------------
 fn TypeId? Checker.check_expr_unary(Checker* self, ExprUnary expr) {
+    if (expr.op.kind == AMPERSAND) {
+        self.diagnostics.error(CHECKER, expr.op.span, "a reference may only initialize a reference binding or supply a reference argument.");
+        return SRC_ERROR~;
+    }
     if (expr.op.kind == BANG) {
         self.check_bool_operand(expr.rhs)!;
         return self.basic_types.type_bool;

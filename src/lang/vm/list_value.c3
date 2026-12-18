@@ -32,6 +32,7 @@ fn VmList*? Vm.writable_list(Vm* vm, SourceSpan span, VmValue* slot) {
 
     // Detach only the list being written. Children retain their own value semantics.
     VmValue copy = new_list_value(list.type_id, list.items.array_view());
+    copy.revision = slot.revision;
     slot.replace_value(copy);
     return copy.data.list;
 }
@@ -99,6 +100,7 @@ fn void? Vm.update_list_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[] p
         defer (catch err) converted.clear_value();
         list = vm.writable_list(span, slot)!;
         list.items.push(converted);
+        slot.revision++;
         return;
     }
 
@@ -109,7 +111,7 @@ fn void? Vm.update_list_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[] p
             return VM_ERROR~;
         }
         VmValue replacement = vm.replace_string_scalar(span, slot.data.sval.text, index, value.data.sval.text)!;
-        slot.replace_value(replacement);
+        slot.store_value(replacement);
         return;
     }
 
@@ -119,7 +121,7 @@ fn void? Vm.update_list_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[] p
     VmValue* child = &list.items[index];
     if (path.len == 1 && !push) {
         TypeId type = vm.image.value_types[list.type_id].child_id;
-        child.replace_value(vm.coerce_value(span, value, type)!);
+        child.store_value(vm.coerce_value(span, value, type)!);
         return;
     }
     vm.update_list_path(span, child, path[1:path.len - 1], value, push, insert_type)!;

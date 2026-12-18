@@ -339,21 +339,3 @@ fn int? Compiler.codegen_object_literal(Compiler* self, SourceSpan span, ExprObj
     return b.emit_value(OBJ, { .op = OBJECT_NEW, .span = span,
         .src2 = b.pack_operands(operands.array_view()), .src3 = (int)operands.len() });
 }
-
-
-//---------------------------------------------------------
-fn void? Compiler.codegen_object_insert(Compiler* self, SourceSpan span, ExprListMethod expr) {
-    List{int} path;
-    defer path.free();
-    self.codegen_index_path(expr.receiver, &path, false)!;
-    int key = self.expr_codegen(expr.args[0])!;
-    int value = self.expr_codegen(expr.args[1])!;
-    ExprVar root = self.ast.expressions[self.ast.index_root(expr.receiver)].data.var_expr;
-    self.check_for_write(span, root.symbol_id, path.array_view(), true);
-    path.push(key);
-    path.push(self.ir_builder.make_int(span, self.ast.expressions[expr.args[1]].type_id));
-    int start = self.ir_builder.pack_operands(path.array_view());
-    return self.emit_path_write(OBJECT_INSERT, span, expr.receiver, {
-        .source = value, .path_start = start, .path_count = (int)path.len(),
-    });
-}

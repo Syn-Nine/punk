@@ -1,0 +1,4 @@
+@test "reftypes/namespace_missing_reference" {
+    list items = []
+    list::push(items, :KEY)  // Expected compile-time error: explicit reference argument required.
+}

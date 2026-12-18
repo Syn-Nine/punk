@@ -58,6 +58,8 @@ union SymbolLocation {
 }
 
 struct Symbol {
+    bool reference;
+    bool aliased_shape;
     int object_shape;
     int return_shape;
     String name;

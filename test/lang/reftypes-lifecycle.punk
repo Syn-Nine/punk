@@ -1,0 +1,38 @@
+int calls_entered = 0
+int reserve = 3
+obj target = { .hp = 11 }
+
+fn change_unit() -> int {
+    target = { .hp = 20 }
+    return 5
+}
+
+fn spend(int& hp, int amount) {
+    calls_entered += 1
+    hp -= amount
+}
+
+@test "reftypes/later-argument-invalidation" {
+    spend(&target.hp, change_unit())
+}
+
+@test "reftypes/no-callee-side-effects" {
+    expect_eq(calls_entered, 0)
+    expect_eq(target.hp, 20)
+    spend(&target.hp, 2)
+    expect_eq(calls_entered, 1)
+    expect_eq(target.hp, 18)
+}
+
+@test "reftypes/parallel-stale-reference" {
+    int& hp = &target.hp
+    reserve, target, hp = 9, { .hp = 40 }, 30
+}
+
+@test "reftypes/parallel-stores-rolled-back" {
+    expect_eq(reserve, 3)
+    expect_eq(target.hp, 18)
+    spend(&target.hp, 1)
+    expect_eq(target.hp, 17)
+    expect_eq(calls_entered, 2)
+}

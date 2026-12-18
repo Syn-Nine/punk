@@ -1,0 +1,4 @@
+@test "reftypes/constant_reference" {
+    const int MAX_LIVES = 3
+    int& lives = &MAX_LIVES  // Expected compile-time error: constant is not writable.
+}

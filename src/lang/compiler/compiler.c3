@@ -20,7 +20,6 @@ struct Compiler {
     Checker checker;
     int active_frame_root;
     LoopTargets loop_targets;
-    List{ForPath} for_paths;
 }
 
 
@@ -128,7 +127,6 @@ fn void Compiler.register_palette_constants(Compiler* self) {
 
 //---------------------------------------------------------
 fn void Compiler.destroy(Compiler* self) {
-    self.for_paths.free();
     self.ast.destroy();
     self.resolver.destroy();
     self.checker.destroy();
@@ -215,15 +213,13 @@ fn void? Compiler.stmt_codegen_expr(Compiler* self, SourceSpan span, Statement* 
     ExprId id = stmt.data.expr_stmt.expr;
     Expression* expr = &self.ast.expressions[id];
 
-    // todo - make this more generic
-    if (expr.kind == LIST_METHOD && expr.data.list_method_expr.name.text == "insert") {
-        return self.codegen_object_insert(span, expr.data.list_method_expr);
+    if (expr.kind == LIST_METHOD) {
+        ExprListMethod method = expr.data.list_method_expr;
+        if (method.name.text == "push" || method.name.text == "insert") {
+            return self.codegen_collection_mutation(span, method);
+        }
     }
-    if (expr.kind == LIST_METHOD && expr.data.list_method_expr.name.text == "push") {
-        self.codegen_list_push(span, expr.data.list_method_expr)!;
-    } else {
-        self.expr_codegen(id)!;
-    }
+    self.expr_codegen(id)!;
 }
 
 
@@ -296,8 +292,13 @@ fn void? Compiler.stmt_var_decl_group(Compiler* self, StmtVarDeclGroup stmt) {
             values.push(self.codegen_default_value(span, expected)!);
         } else {
             ExprId src = stmt.exprs[i];
-            int value = self.expr_codegen(src)!;
             Expression* expr = &self.ast.expressions[src];
+            if (stmt.reference) {
+                Expression* marker = &self.ast.expressions[self.ast.ungroup(src)];
+                values.push(self.codegen_reference(marker.data.unary_expr.rhs, marker.span, expected)!);
+                continue;
+            }
+            int value = self.expr_codegen(src)!;
             TypeId actual = expr.type_id;
             SourceSpan span = expr.span;
             values.push(self.codegen_store_coercion(span, value, actual, expected)!);
@@ -305,7 +306,13 @@ fn void? Compiler.stmt_var_decl_group(Compiler* self, StmtVarDeclGroup stmt) {
     }
 
     foreach (i, id : stmt.symbols) {
-        self.store_variable(stmt.ids[i], id, values[i])!;
+        if (stmt.reference) {
+            int slot = self.variable_storage(stmt.ids[i], id)!.slot;
+            self.ir_builder.emit_mov(stmt.ids[i].span, slot, values[i]);
+            self.ir_builder.release_temps(stmt.ids[i].span, values[i], values[i] + 1);
+        } else {
+            self.store_variable(stmt.ids[i], id, values[i])!;
+        }
     }
 }
 
@@ -326,17 +333,14 @@ fn void? Compiler.stmt_codegen_assign(Compiler* self, StmtAssign* stmt) {
 
     List{int} indices;
     defer indices.free();
-    bool protect_writes = false;
+    bool protect_writes = stmt.targets.len() > 1;
     foreach (i, id : stmt.targets) {
         indices.clear();
         Expression* target = &self.ast.expressions[self.ast.ungroup(id)];
         if (target.kind == INDEX) {
             bool parallel = stmt.targets.len() > 1;
             self.codegen_index_path(id, &indices, parallel)!;
-            protect_writes = parallel;
         }
-        ExprVar root = self.ast.expressions[self.ast.index_root(id)].data.var_expr;
-        self.check_for_write(target.span, root.symbol_id, indices.array_view(), false);
         registers[i].path_start = self.ir_builder.pack_operands(indices.array_view());
         registers[i].path_count = (int)indices.len();
     }
@@ -506,8 +510,13 @@ fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, Symbo
         for (int i = 0; i < signature.param_count; i++) values.push(unset);
     }
     foreach (i, arg : args) {
-        int value = self.expr_codegen(arg.value)!;
         int parameter = user_call ? arg.parameter : (int)i;
+        if (arg.reference_type != TYPE_INVALID) {
+            Expression* marker = &self.ast.expressions[self.ast.ungroup(arg.value)];
+            values[parameter] = self.codegen_reference(marker.data.unary_expr.rhs, marker.span, arg.reference_type)!;
+            continue;
+        }
+        int value = self.expr_codegen(arg.value)!;
         if (parameter < signature.param_count) {
             Expression* expr = &self.ast.expressions[arg.value];
             TypeId expected = self.checker.signatures.params[signature.param_start + (sz)parameter];
@@ -645,17 +654,32 @@ fn int? Compiler.codegen_list_method(Compiler* self, SourceSpan span, ExprListMe
 
 
 //---------------------------------------------------------
-fn void? Compiler.codegen_list_push(Compiler* self, SourceSpan span, ExprListMethod expr) {
-    List{int} indices;
-    defer indices.free();
-    self.codegen_index_path(expr.receiver, &indices, false)!;
-    int source = self.expr_codegen(expr.args[0])!;
-    ExprVar root = self.ast.expressions[self.ast.index_root(expr.receiver)].data.var_expr;
-    self.check_for_write(span, root.symbol_id, indices.array_view(), true);
-    int start = self.ir_builder.pack_operands(indices.array_view());
-    self.emit_path_write(LIST_PUSH, span, expr.receiver, {
-        .source = source, .path_start = start, .path_count = (int)indices.len(),
-    })!;
+fn void? Compiler.codegen_collection_mutation(Compiler* self, SourceSpan span, ExprListMethod expr) {
+    ExprId receiver = self.ast.ungroup(expr.receiver);
+    ExprId root = self.ast.index_root(receiver);
+    int address;
+    if (receiver == root) {
+        ExprVar variable = self.ast.expressions[root].data.var_expr;
+        StorageLocation loc = self.variable_storage(variable.id, variable.symbol_id)!;
+        address = loc.kind == GLOBAL_SLOT ? ~loc.slot : loc.slot;
+    } else {
+        // A receiver supplies a reference before the remaining arguments run.
+        address = self.codegen_reference(receiver, span, TYPE_INVALID)!;
+    }
+
+    IrBuilder* builder = &self.ir_builder;
+    if (expr.name.text == "push") {
+        int value = self.expr_codegen(expr.args[0])!;
+        builder.get_bp().inst.push({ .op = LIST_PUSH, .span = span, .dst = address, .src1 = value });
+        return;
+    }
+    int key = self.expr_codegen(expr.args[0])!;
+    int value = self.expr_codegen(expr.args[1])!;
+    int type = builder.make_int(span, self.ast.expressions[expr.args[1]].type_id);
+    builder.get_bp().inst.push({
+        .op = OBJECT_INSERT, .span = span, .dst = address, .src1 = value,
+        .src2 = builder.pack_operands({ key, type }), .src3 = 2,
+    });
 }
 
 

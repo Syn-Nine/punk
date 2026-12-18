@@ -1,0 +1,8 @@
+fn advance(float& x) {
+    x += 0.5
+}
+
+@test "reftypes/wrong_argument_type" {
+    int x = 5
+    advance(&x)  // Expected compile-time error: float reference requires float storage.
+}

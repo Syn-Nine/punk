@@ -1,0 +1,4 @@
+@test "reftypes/wrong_reference_type" {
+    int x = 4
+    float& position = &x  // Expected compile-time error: target must have exactly the reference’s value type.
+}

@@ -1,0 +1,61 @@
+module punk;
+import std::collections;
+
+
+//---------------------------------------------------------
+fn void? Checker.check_reference(Checker* self, ExprId marker, TypeId expected) {
+    Expression* expr = &self.ast.expressions[self.ast.ungroup(marker)];
+    if (expr.kind != UNARY || expr.data.unary_expr.op.kind != AMPERSAND) {
+        self.diagnostics.error(CHECKER, expr.span, "an explicit reference initializer or argument is required.");
+        return SRC_ERROR~;
+    }
+
+    ExprId target = expr.data.unary_expr.rhs;
+    Expression* base = &self.ast.expressions[self.ast.index_root(target)];
+    if (base.kind != VAR) {
+        self.diagnostics.error(CHECKER, expr.span, "reference target must be writable storage.");
+        return SRC_ERROR~;
+    }
+    TypeId actual = self.check_writable_target(target)!;
+    Expression* place = &self.ast.expressions[self.ast.ungroup(target)];
+    bool dynamic_member = false;
+    if (place.kind == INDEX) {
+        TypeId owner = self.ast.expressions[place.data.index_expr.base].type_id;
+        TypeKind kind = self.table.types[owner].kind;
+        if (kind == STRING) {
+            self.diagnostics.error(CHECKER, place.span, "a string character cannot be referenced.");
+            return SRC_ERROR~;
+        }
+        dynamic_member = actual == self.basic_types.type_var && (kind == OBJ || kind == VAR);
+        int shape = self.ast.expressions[place.data.index_expr.base].shape;
+        if (dynamic_member && shape) {
+            ObjectKeyFact? key = self.ast.literal_object_key(place.data.index_expr.index);
+            if (try key) dynamic_member = self.object_shapes[(sz)shape - 1].find(key) < 0;
+        }
+    }
+    if (actual != expected && !dynamic_member) {
+        self.diagnostics.error(CHECKER, place.span, "reference target must have exactly the declared value type.");
+        return SRC_ERROR~;
+    }
+    if (!self.inspecting_type && (expected == self.basic_types.type_obj || expected == self.basic_types.type_var)) {
+        // Any object reachable through this root can acquire a different shape
+        // through the alias. Ordinary value copies retain their own facts.
+        self.symbols.symbols[base.data.var_expr.symbol_id].aliased_shape = true;
+    }
+}
+
+
+//---------------------------------------------------------
+fn int? Compiler.codegen_reference(Compiler* self, ExprId target, SourceSpan span, TypeId type) {
+    List{int} path;
+    defer path.free();
+    self.codegen_index_path(target, &path, false)!;
+    ExprVar root = self.ast.expressions[self.ast.index_root(target)].data.var_expr;
+    StorageLocation loc = self.variable_storage(root.id, root.symbol_id)!;
+    IrBuilder* builder = &self.ir_builder;
+    path.push(builder.make_int(span, type));
+    return builder.emit_value(REFERENCE, {
+        .op = MAKE_REFERENCE, .span = span, .src1 = loc.kind == GLOBAL_SLOT ? ~loc.slot : loc.slot,
+        .src2 = builder.pack_operands(path.array_view()), .src3 = (int)path.len(),
+    });
+}

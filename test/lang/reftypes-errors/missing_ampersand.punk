@@ -1,0 +1,4 @@
+@test "reftypes/missing_ampersand" {
+    int hp = 20
+    int& health = hp  // Expected compile-time error: explicit reference initializer required.
+}

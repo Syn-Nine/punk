@@ -31,6 +31,7 @@ struct ExprBinary {
 }
 
 struct CallArgument {
+    TypeId reference_type;
     Token name;
     ExprId value;
     int parameter;
@@ -72,6 +73,7 @@ struct ExprList {
 }
 
 struct ExprListMethod {
+    TokenKind namespace_kind;
     ExprId receiver;
     Token name;
     ExprIdList args;

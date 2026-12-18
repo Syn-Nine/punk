@@ -1,0 +1,7 @@
+fn heal(int& hp) {
+    hp += 5
+}
+
+@test "reftypes/temporary_argument" {
+    heal(&10)  // Expected compile-time error: literal cannot supply a writable reference argument.
+}

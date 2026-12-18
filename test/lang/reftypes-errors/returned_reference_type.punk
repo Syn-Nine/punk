@@ -1,0 +1,1 @@
+fn escape(int& value) -> int& { return value }

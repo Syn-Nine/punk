@@ -21,13 +21,23 @@ fn StmtId? Parser.function_stmt(Parser* p) {
     if (!p.check(R_PAREN)) {
         do {
             ExprId type = p.function_type()!;
+            bool reference = p.match(AMPERSAND)!;
             Token param = p.consume(IDENTIFIER, "expected a parameter name after its type.")!;
             ExprId default_value = p.match(EQUAL)! ? p.expression()! : EXPR_INVALID;
-            params.push({ param, type, default_value, SYMBOL_INVALID });
+            if (reference && default_value != EXPR_INVALID) {
+                p.diagnostics.error(PARSER, param.span, "a reference parameter cannot have a default.");
+                return SRC_ERROR~;
+            }
+            params.push({ .reference = reference, .name = param, .type = type,
+                .default_value = default_value, .symbol = SYMBOL_INVALID });
         } while (p.match(COMMA)!);
     }
     p.consume(R_PAREN, "expected ')' after the function parameters.")!;
     ExprId result = p.match(ARROW)! ? p.function_type()! : EXPR_INVALID;
+    if (p.check(AMPERSAND)) {
+        p.diagnostics.error(PARSER, p.next.span, "a function cannot return a reference.");
+        return SRC_ERROR~;
+    }
     StmtId body = p.block_stmt()!;
     span.end = p.ast.statements[body].span.end;
     return p.push_stmt({ .kind = FUNCTION, .span = span,
@@ -85,6 +95,7 @@ fn void? Resolver.resolve_function(Resolver* self, StmtId id) {
             return SRC_ERROR~;
         }
         param.symbol = declared.id;
+        self.table.symbols[declared.id].reference = param.reference;
     }
     return self.resolve_block(&self.ast.statements[function.body].data.block_stmt);
 }
