@@ -8,10 +8,13 @@ struct LoopTargets {
 
 
 
+//---------------------------------------------------------
 fn void Compiler.jump_if_open(Compiler* self, SourceSpan span, int target) {
     if (self.ir_builder.get_bp().term.kind == OPEN) self.ir_builder.end_jump(span, target);
 }
 
+
+//---------------------------------------------------------
 fn void? Compiler.codegen_loop_body(Compiler* self, SourceSpan span, StmtId body, LoopTargets targets) {
     LoopTargets outer = self.loop_targets;
     self.loop_targets = targets;
@@ -20,6 +23,8 @@ fn void? Compiler.codegen_loop_body(Compiler* self, SourceSpan span, StmtId body
     self.jump_if_open(span, targets.next);
 }
 
+
+//---------------------------------------------------------
 fn void? Compiler.codegen_while(Compiler* self, SourceSpan span, StmtWhile stmt) {
     IrBuilder* b = &self.ir_builder;
     int check = b.make_basic_block(b.func_ptr);
@@ -44,22 +49,59 @@ fn void? Compiler.codegen_while(Compiler* self, SourceSpan span, StmtWhile stmt)
     b.set_block(exit);
 }
 
+
+//---------------------------------------------------------
 fn int? Compiler.codegen_range_bound(Compiler* self, ExprId id) {
     Expression* expr = &self.ast.expressions[id];
     int value = self.expr_codegen(id)!;
     return self.codegen_store_coercion(expr.span, value, expr.type_id, self.checker.basic_types.type_int);
 }
 
+
+//---------------------------------------------------------
 fn int? Compiler.codegen_range(Compiler* self, SourceSpan span, TypeId type, ExprRange range) {
     int lo = self.codegen_range_bound(range.lo)!;
     int hi = self.codegen_range_bound(range.hi)!;
-    return self.ir_builder.emit_value(LIST, {
-        .op = RANGE_LIST, .span = span, .src1 = lo, .src2 = hi,
-        // Complement the type ID to mark an inclusive upper endpoint.
-        .src3 = range.inclusive ? ~type : type,
+    int step = self.codegen_range_step(span, range.step)!;
+    IrBuilder* b = &self.ir_builder;
+    return b.emit_value(LIST, {
+        .op = RANGE_LIST, .span = span,
+        .src1 = range.inclusive ? ~type : type,
+        .src2 = b.pack_operands({ lo, hi, step }), .src3 = 3,
     });
 }
 
+
+//---------------------------------------------------------
+fn int? Compiler.codegen_range_step(Compiler* self, SourceSpan span, ExprId step) {
+    if (step == EXPR_INVALID) return self.ir_builder.make_int(span, 1);
+    return self.codegen_range_bound(step);
+}
+
+
+//---------------------------------------------------------
+fn int? Compiler.codegen_slice(Compiler* self, SourceSpan span, TypeId type, ExprSlice slice) {
+    IrBuilder* b = &self.ir_builder;
+    int first = b.get_fp().next_addr();
+    int base = self.expr_codegen(slice.base)!;
+    ExprRange range = slice.range;
+    // A register that is never written carries an omitted endpoint.
+    int omitted = -1;
+    if (range.lo == EXPR_INVALID || range.hi == EXPR_INVALID) omitted = b.reserve_value(INVALID);
+    int lo = range.lo == EXPR_INVALID ? omitted : self.codegen_range_bound(range.lo)!;
+    int hi = range.hi == EXPR_INVALID ? omitted : self.codegen_range_bound(range.hi)!;
+    int step = self.codegen_range_step(span, range.step)!;
+    IrValueKind kind = self.ir_value_kind(span, self.checker.table.types[type].kind)!;
+    int result = b.emit_value(kind, {
+        .op = SLICE_VALUE, .span = span, .src1 = (int)range.inclusive,
+        .src2 = b.pack_operands({ base, lo, hi, step }), .src3 = 4,
+    });
+    b.release_temps(span, first, result);
+    return result;
+}
+
+
+//---------------------------------------------------------
 fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
     IrBuilder* b = &self.ir_builder;
     int first = b.get_fp().next_addr();
@@ -68,6 +110,7 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
     bool is_range = source.kind == RANGE;
     bool inclusive = is_range && source.data.range_expr.inclusive;
     int cursor, end, list_register;
+    int step = -1;
 
     List{int} captured_path;
     defer captured_path.free();
@@ -76,6 +119,9 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
         // Direct range iteration captures both bounds without allocating a list.
         cursor = self.codegen_range_bound(source.data.range_expr.lo)!;
         end = self.codegen_range_bound(source.data.range_expr.hi)!;
+        if (source.data.range_expr.step != EXPR_INVALID) {
+            step = self.codegen_range_bound(source.data.range_expr.step)!;
+        }
     } else {
         int root = source_id;
         while (self.ast.expressions[root].kind == INDEX) {
@@ -101,7 +147,7 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
         }
     }
 
-    int one = b.make_int(span, 1);
+    int one = step < 0 ? b.make_int(span, 1) : -1;
     int check = b.make_basic_block(b.func_ptr);
     int body = b.make_basic_block(b.func_ptr);
     int advance = b.make_basic_block(b.func_ptr);
@@ -109,7 +155,10 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
     b.end_jump(span, check);
 
     b.set_block(check);
-    int condition = b.make_binary(span, inclusive ? CMP_LE : CMP_LT, cursor, end);
+    int condition = step < 0
+        ? b.make_binary(span, inclusive ? CMP_LE : CMP_LT, cursor, end)
+        : b.emit_value(BOOL, { .op = RANGE_TEST, .span = span, .src1 = cursor,
+            .src2 = end, .src3 = inclusive ? ~step : step });
     b.end_branch(span, condition, body, exit);
 
     b.set_block(body);
@@ -141,16 +190,22 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
     self.codegen_loop_body(span, stmt.body, { advance, exit })!;
 
     b.set_block(advance);
-    if (inclusive) {
-        // Exit before incrementing an inclusive endpoint at int::max.
-        int at_end = b.make_binary(span, CMP_EQ, cursor, end);
-        int increment = b.make_basic_block(b.func_ptr);
-        b.end_branch(span, at_end, exit, increment);
-        b.set_block(increment);
+    if (step >= 0) {
+        int more = b.emit_value(BOOL, { .op = RANGE_ADVANCE, .span = span, .src1 = cursor,
+            .src2 = end, .src3 = inclusive ? ~step : step });
+        b.end_branch(span, more, body, exit);
+    } else {
+        if (inclusive) {
+            // Exit before incrementing an inclusive endpoint at int::max.
+            int at_end = b.make_binary(span, CMP_EQ, cursor, end);
+            int increment = b.make_basic_block(b.func_ptr);
+            b.end_branch(span, at_end, exit, increment);
+            b.set_block(increment);
+        }
+        int next = b.make_binary(span, ADD, cursor, one);
+        b.emit_mov(span, cursor, next);
+        b.end_jump(span, check);
     }
-    int next = b.make_binary(span, ADD, cursor, one);
-    b.emit_mov(span, cursor, next);
-    b.end_jump(span, check);
 
     b.set_block(exit);
     if (guard_storage) b.get_bp().inst.push({ .op = LEAVE_FOR_STORAGE, .span = span });
@@ -163,6 +218,8 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
     b.release_temps(span, first, end + 1);
 }
 
+
+//---------------------------------------------------------
 fn int? Compiler.codegen_for_path(Compiler* self, ExprId id, List{int}* indices, bool capture_parents = false) {
     id = self.ast.ungroup(id);
     Expression* expr = &self.ast.expressions[id];

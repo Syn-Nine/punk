@@ -1,0 +1,4 @@
+@test "ranges_slices/object_slice_source" {
+    obj values = { .hp = 10 }
+    auto copy = values[..]
+}

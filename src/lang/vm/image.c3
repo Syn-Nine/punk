@@ -43,7 +43,12 @@ fn bool dump_shared_instruction(VmInst i) {
         case NEG:
         case NOT:
             io::printfn("  %%%d = %s %%%d", i.dst, i.op, i.src1);
-        case RANGE_LIST: io::printfn("  %%%d = RANGE_LIST %%%d, %%%d, type %d", i.dst, i.src1, i.src2, i.src3);
+        case RANGE_LIST:
+        case SLICE_VALUE:
+            io::printfn("  %%%d = %s mode %d, operands %d, count %d", i.dst, i.op, i.src1, i.src2, i.src3);
+        case RANGE_TEST:
+        case RANGE_ADVANCE:
+            io::printfn("  %%%d = %s %%%d, %%%d, step %d", i.dst, i.op, i.src1, i.src2, i.src3);
         case MAKE_REFERENCE:
             io::printfn("  %%%d = MAKE_REFERENCE slot %d, path %d, count %d", i.dst, i.src1, i.src2, i.src3);
         case OBJECT_NEW:

@@ -1,0 +1,5 @@
+@test "ranges_slices/list_is_not_index" {
+    list<int> health = [10, 20, 30]
+    auto indices = 0..2
+    int hp = health[indices]  // Expected compile-time error: scalar index must be an integer, not a list.
+}

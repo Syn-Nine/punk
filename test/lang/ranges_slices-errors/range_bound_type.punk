@@ -1,0 +1,3 @@
+@test "ranges_slices/range_bound_type" {
+    auto values = 1.5..4
+}

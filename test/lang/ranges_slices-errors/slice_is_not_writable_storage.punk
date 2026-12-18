@@ -1,0 +1,4 @@
+@test "ranges_slices/slice_is_not_writable_storage" {
+    list<int> values = [1, 2]
+    values[..1] = [3]
+}

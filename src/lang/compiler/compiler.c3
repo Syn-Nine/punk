@@ -550,6 +550,7 @@ fn int? Compiler.expr_codegen(Compiler* self, int idx) {
         case TYPE_VALUE: return self.expr_codegen_inspection(span, expr)!;
         case BINARY:  return self.expr_codegen_binary(span, expr.data.binary_expr)!;
         case RANGE:   return self.codegen_range(span, expr.type_id, expr.data.range_expr);
+        case SLICE:   return self.codegen_slice(span, expr.type_id, expr.data.slice_expr);
         case CALL:    return self.codegen_call(span, expr.data.call_expr.id, expr.data.call_expr.symbol_id, expr.data.call_expr.args, expr.type_id)!;
         case CAST:    return self.expr_codegen_cast(span, expr.data.cast_expr, expr.type_id)!;
         case INDEX:   return self.expr_codegen_index(span, expr.type_id, &expr.data.index_expr)!;

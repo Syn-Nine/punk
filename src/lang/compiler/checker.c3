@@ -611,7 +611,23 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx, TypeId expected = TYPE_
     
     switch (expr.kind) {
         case BINARY: type_id = self.check_expr_binary(span, expr.data.binary_expr)!;
-        case RANGE: type_id = self.check_range(expr.data.range_expr)!;
+        case RANGE:
+            ExprRange range = expr.data.range_expr;
+            if (range.lo == EXPR_INVALID || range.hi == EXPR_INVALID) {
+                self.diagnostics.report_checker_loop_error(span, "a standalone range requires both bounds.");
+                return SRC_ERROR~;
+            }
+            self.check_range_parts(range, false)!;
+            type_id = self.table.list_of(self.basic_types.type_int);
+        case SLICE:
+            ExprSlice slice = expr.data.slice_expr;
+            type_id = self.check_expr(slice.base)!;
+            TypeKind kind = self.table.types[type_id].kind;
+            if (kind != STRING && kind != LIST && kind != VAR) {
+                self.diagnostics.report_checker_list_error(span, "slice source must be a list or string.");
+                return SRC_ERROR~;
+            }
+            self.check_range_parts(slice.range, true)!;
         case TERNARY:
             ExprTernary branch = expr.data.ternary_expr;
             type_id = self.check_expr_ternary(span, branch, expected)!;
@@ -667,16 +683,19 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx, TypeId expected = TYPE_
 
 
 //---------------------------------------------------------
-fn TypeId? Checker.check_range(Checker* self, ExprRange range) {
+fn void? Checker.check_range_parts(Checker* self, ExprRange range, bool slice) {
     TypeId integer = self.basic_types.type_int;
-    foreach (bound : (ExprId[2]) { range.lo, range.hi }) {
-        TypeId found = self.check_expr(bound, integer)!;
+    foreach (i, part : (ExprId[3]) { range.lo, range.hi, range.step }) {
+        if (part == EXPR_INVALID) continue;
+        TypeId found = self.check_expr(part, integer)!;
         if (!self.can_coerce(found, integer)) {
-            self.diagnostics.report_checker_loop_error(self.ast.expressions[bound].span, "range bound must have type int.");
+            String message = slice
+                ? (i == 2 ? "slice step must have type int." : "slice bound must have type int.")
+                : (i == 2 ? "range step must have type int." : "range bound must have type int.");
+            self.diagnostics.report_checker_loop_error(self.ast.expressions[part].span, message);
             return SRC_ERROR~;
         }
     }
-    return self.table.list_of(integer);
 }
 
 

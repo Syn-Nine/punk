@@ -1,0 +1,4 @@
+@test "ranges_slices/slice_bound_type" {
+    list<int> values = [2, 3]
+    auto copy = values[1.5..]
+}

@@ -306,10 +306,10 @@ fn void? Resolver.resolve_expr(Resolver* self, ExprId idx) {
     
     switch (expr.kind) {
         case BINARY: return self.resolve_expr_binary(&expr.data.binary_expr)!;
-        case RANGE:
-            self.resolve_expr(expr.data.range_expr.lo)!;
-            self.resolve_expr(expr.data.range_expr.hi)!;
-            return;
+        case RANGE: return self.resolve_range(expr.data.range_expr);
+        case SLICE:
+            self.resolve_expr(expr.data.slice_expr.base)!;
+            return self.resolve_range(expr.data.slice_expr.range);
         case TERNARY: return self.resolve_expr_ternary(&expr.data.ternary_expr)!;
         case LOGICAL: return self.resolve_expr_logical(&expr.data.logical_expr)!;
         case CALL: return self.resolve_call(expr.data.call_expr.id, expr.data.call_expr.args, &expr.data.call_expr.symbol_id, true)!;
@@ -337,6 +337,14 @@ fn void? Resolver.resolve_expr(Resolver* self, ExprId idx) {
             break;
     }
     return IR_ERROR~;
+}
+
+
+//---------------------------------------------------------
+fn void? Resolver.resolve_range(Resolver* self, ExprRange range) {
+    foreach (id : (ExprId[3]) { range.lo, range.hi, range.step }) {
+        if (id != EXPR_INVALID) self.resolve_expr(id)!;
+    }
 }
 
 

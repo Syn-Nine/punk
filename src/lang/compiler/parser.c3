@@ -573,8 +573,8 @@ fn StmtId? Parser.expr_stmt(Parser* p) {
 
 
 //---------------------------------------------------------
-fn ExprId? Parser.expression(Parser* p) {
-    ExprId expr = p.ternary()!;
+fn ExprId? Parser.expression(Parser* p, bool slice_selector = false) {
+    ExprId expr = p.ternary(slice_selector)!;
     if (p.check(AMPERSAND)) {
         p.diagnostics.error(PARSER, p.next.span, "'&' marks a reference and cannot be used as a binary operator.");
         return SRC_ERROR~;
@@ -588,9 +588,9 @@ fn ExprId? Parser.expression(Parser* p) {
 
 
 //---------------------------------------------------------
-fn ExprId? Parser.ternary(Parser* p) {
+fn ExprId? Parser.ternary(Parser* p, bool slice_selector) {
     SourceSpan span = p.peek().span;
-    ExprId condition = p.infix()!;
+    ExprId condition = p.infix(slice_selector: slice_selector)!;
     if (!p.match(QUESTION)!) return condition;
 
     ExprId then_expr = p.ternary_arm()!;
@@ -637,7 +637,9 @@ fn int infix_precedence(TokenKind kind) {
     }
 }
 
-fn ExprId? Parser.infix(Parser* p, int min_precedence = 1) {
+
+//---------------------------------------------------------
+fn ExprId? Parser.infix(Parser* p, int min_precedence = 1, bool slice_selector = false) {
     SourceSpan span = p.next.span;
     ExprId lhs = p.cast()!;
     bool saw_range = false;
@@ -649,21 +651,47 @@ fn ExprId? Parser.infix(Parser* p, int min_precedence = 1) {
         if (is_range && saw_range) return lhs;
 
         Token op = p.advance()!;
+        if (is_range) {
+            lhs = p.range_tail(lhs, op, span, slice_selector)!;
+            saw_range = true;
+            continue;
+        }
+
         // Raise the minimum for the right operand so equal-precedence operators associate left.
         ExprId rhs = p.infix(precedence + 1)!;
         span.end = p.previous.span.end;
-        if (is_range) {
-            lhs = p.push_expr({
-                .kind = RANGE, .span = span,
-                .data.range_expr = { lhs, rhs, kind == RANGE_INCLUSIVE },
-            });
-            saw_range = true;
-        } else if (kind == OR || kind == AND) {
-            lhs = p.new_logical_expr(span, lhs, op, rhs);
-        } else {
-            lhs = p.new_binary_expr(span, lhs, op, rhs);
-        }
+        lhs = kind == OR || kind == AND
+            ? p.new_logical_expr(span, lhs, op, rhs)
+            : p.new_binary_expr(span, lhs, op, rhs);
     }
+}
+
+
+//---------------------------------------------------------
+fn bool Parser.check_range_step(Parser* p) {
+    return p.check(IDENTIFIER) && p.next.text == "by";
+}
+
+
+//---------------------------------------------------------
+fn ExprId? Parser.range_tail(Parser* p, ExprId lo, Token op, SourceSpan span, bool slice_selector) {
+    int min_precedence = infix_precedence(op.kind) + 1;
+    ExprId hi = EXPR_INVALID;
+    bool omitted = p.at_statement_end() || p.check_any(TokenKind.R_BRACKET, TokenKind.R_PAREN, TokenKind.COMMA);
+    // "by" can also be an identifier. A closing bracket after it makes it
+    // the explicit end bound, and standalone ranges always parse that bound.
+    if (slice_selector && p.check_range_step() && !p.check_next(R_BRACKET) && !p.check_next(PLUS)) omitted = true;
+    if (!omitted) hi = p.infix(min_precedence)!;
+    ExprId step = EXPR_INVALID;
+    if (p.check_range_step()) {
+        p.advance()!;
+        step = p.infix(min_precedence)!;
+    }
+    span.end = p.previous.span.end;
+    return p.push_expr({
+        .kind = RANGE, .span = span,
+        .data.range_expr = { .lo = lo, .hi = hi, .step = step, .inclusive = op.kind == RANGE_INCLUSIVE },
+    });
 }
 
 
@@ -717,10 +745,22 @@ fn ExprId? Parser.indexed(Parser* p) {
     ExprId expr = p.primary()!;
     while (true) {
         if (p.match(L_BRACKET)!) {
-            ExprId index = p.expression()!;
+            ExprId index;
+            if (p.check(RANGE) || p.check(RANGE_INCLUSIVE)) {
+                Token op = p.advance()!;
+                index = p.range_tail(EXPR_INVALID, op, op.span, true)!;
+            } else {
+                index = p.expression(slice_selector: true)!;
+            }
             Token end = p.consume(R_BRACKET, "expected ']' after index.")!;
             span.end = end.span.end;
-            expr = p.new_index_expr(span, expr, index);
+            Expression* selector = &p.ast.expressions[index];
+            if (selector.kind == RANGE) {
+                expr = p.push_expr({ .kind = SLICE, .span = span,
+                    .data.slice_expr = { .base = expr, .range = selector.data.range_expr } });
+            } else {
+                expr = p.new_index_expr(span, expr, index);
+            }
         } else if (p.match(DOT)!) {
             if (p.check_next(L_PAREN)) {
                 expr = p.list_method(span, expr)!;

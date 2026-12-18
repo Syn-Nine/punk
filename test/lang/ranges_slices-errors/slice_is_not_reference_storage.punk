@@ -1,0 +1,4 @@
+@test "ranges_slices/slice_is_not_reference_storage" {
+    list<int> values = [1, 2]
+    list<int>& alias = &values[..1]
+}

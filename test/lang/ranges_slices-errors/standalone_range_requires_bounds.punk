@@ -1,0 +1,3 @@
+@test "ranges_slices/standalone_range_requires_bounds" {
+    auto values = 0..
+}

@@ -1,0 +1,459 @@
+// Chapter 21 examples
+
+@test "ranges_slices/half_open_tiles" {
+    list<int> columns = 3..8
+    expect_eq(columns, [3, 4, 5, 6, 7])
+    expect_eq(len(columns), 5)
+}
+
+@test "ranges_slices/half_open_indices" {
+    list<int> laps = [12, 15, 18]
+    for i in 0..len(laps) {
+        laps[i] -= 1
+    }
+    expect_eq(laps, [11, 14, 17])
+}
+
+@test "ranges_slices/half_open_empty" {
+    list<int> targets = []
+    int score = 25
+    auto positions = 0..len(targets)
+    for i in positions {
+        score += 10
+    }
+    expect_eq(positions, [])
+    expect_eq(score, 25)
+}
+
+@test "ranges_slices/inclusive_floors" {
+    expect_eq(1..=4, [1, 2, 3, 4])
+    expect_eq(1..4, [1, 2, 3])
+}
+
+@test "ranges_slices/inclusive_singleton" {
+    int low = 6
+    int high = 6
+    auto tiers = low..=high
+    expect_eq(tiers, [6])
+    expect_eq(low..high, [])
+}
+
+@test "ranges_slices/inclusive_high_boundary" {
+    int high = 2_147_483_647
+    expect_eq(2_147_483_646..=high, [high - 1, high])
+}
+
+@test "ranges_slices/range_type" {
+    auto lanes = 0..3
+    expect_eq(typeof(lanes) == list<int>, true)
+    lanes[0] = 9
+    expect_eq(lanes, [9, 1, 2])
+}
+
+@test "ranges_slices/materialized_bounds" {
+    int count = 3
+    auto route = 0..count
+    count = 1
+    expect_eq(route, [0, 1, 2])
+    expect_eq(0..count, [0])
+}
+
+@test "ranges_slices/signed_offsets" {
+    auto offsets = -2..=2
+    expect_eq(offsets, [-2, -1, 0, 1, 2])
+    expect_eq(-2_147_483_648..-2_147_483_647, [-2_147_483_648])
+}
+
+@test "ranges_slices/step_spacing" {
+    expect_eq(1..10 by 3, [1, 4, 7])
+    expect_eq(1..=10 by 3, [1, 4, 7, 10])
+}
+
+@test "ranges_slices/step_unreachable_end" {
+    auto heights = 0..=10 by 4
+    expect_eq(heights, [0, 4, 8])
+    expect_eq(len(heights), 3)
+}
+
+@test "ranges_slices/runtime_step" {
+    list<int> health = [10, 20, 30, 40, 50]
+    int stride = 2
+    list<int> sample = []
+    for i in 0..len(health) by stride {
+        sample.push(health[i])
+    }
+    expect_eq(sample, [10, 30, 50])
+}
+
+@test "ranges_slices/zero_step" {
+    auto frames = 0..4 by 0  // Expected error (compile-time or runtime): range step cannot be zero.
+}
+
+@test "ranges_slices/countdown" {
+    expect_eq(3..0 by -1, [3, 2, 1])
+    expect_eq(3..=0 by -1, [3, 2, 1, 0])
+}
+
+@test "ranges_slices/descending_stride" {
+    expect_eq(5..0 by -2, [5, 3, 1])
+    expect_eq(5..=0 by -2, [5, 3, 1])
+}
+
+@test "ranges_slices/direction_and_equal_bounds" {
+    expect_eq(5..2, [])
+    expect_eq(2..5 by -1, [])
+    expect_eq(2..=2 by -1, [2])
+    expect_eq(2..2 by -1, [])
+}
+
+@test "ranges_slices/list_middle" {
+    list<int> frames = [10, 20, 30, 40, 50]
+    expect_eq(frames[1..3], [20, 30])
+    expect_eq(frames[1..=2], [20, 30])
+    expect_eq(len(frames), 5)
+}
+
+@test "ranges_slices/slice_clamp" {
+    list<int> scores = [90, 70, 50]
+    expect_eq(scores[0..10], [90, 70, 50])
+    expect_eq(scores[8..10], [])
+}
+
+@test "ranges_slices/slice_stride" {
+    list<int> times = [10, 20, 30, 40, 50, 60]
+    expect_eq(times[1..5 by 2], [20, 40])
+    expect_eq(times[1..=5 by 2], [20, 40, 60])
+}
+
+@test "ranges_slices/negative_list_bound" {
+    list<int> scores = [10, 20, 30]
+    auto last = scores[-2..]  // Expected error (compile-time or runtime): explicit slice bounds cannot be negative.
+}
+
+@test "ranges_slices/string_label" {
+    string label = "MAP-07"
+    expect_eq(label[0..3], "MAP")
+    expect_eq(label[4..6], "07")
+    expect_eq(typeof(label[0..3]) == string, true)
+}
+
+@test "ranges_slices/short_string" {
+    string name = "Jo"
+    expect_eq(name[0..6], "Jo")
+    expect_eq(name[1..1], "")
+}
+
+@test "ranges_slices/string_stride" {
+    string signal = "AxByCz"
+    expect_eq(signal[0..6 by 2], "ABC")
+    expect_eq(signal, "AxByCz")
+}
+
+@test "ranges_slices/prefix_suffix" {
+    list<int> course = [10, 20, 30, 40, 50]
+    auto first = course[..=2]
+    auto second = course[3..]
+    expect_eq(first, [10, 20, 30])
+    expect_eq(second, [40, 50])
+    expect_eq(len(first) + len(second), len(course))
+}
+
+@test "ranges_slices/full_bounds" {
+    list<int> tiles = [5, 6, 7]
+    expect_eq(tiles[..], tiles[0..len(tiles)])
+    expect_eq(tiles[..], [5, 6, 7])
+    list<int> empty = []
+    expect_eq(empty[..], [])
+}
+
+@test "ranges_slices/string_remove_by_slices" {
+    string title = "AB-CD"
+    string clean = title[..2] + title[3..]
+    expect_eq(clean, "ABCD")
+    expect_eq(title, "AB-CD")
+}
+
+@test "ranges_slices/reverse_path" {
+    list<int> outward = [2, 7, 9]
+    auto home = outward[.. by -1]
+    expect_eq(home, [9, 7, 2])
+    expect_eq(outward, [2, 7, 9])
+}
+
+@test "ranges_slices/reverse_explicit" {
+    list<int> frames = [10, 20, 30, 40, 50]
+    expect_eq(frames[4..=0 by -2], [50, 30, 10])
+    expect_eq(frames[4..0 by -2], [50, 30])
+}
+
+@test "ranges_slices/reverse_empty_and_text" {
+    string word = "level"
+    string other = "Punk"
+    string empty = ""
+    list<int> no_frames = []
+    expect_eq(word[.. by -1], "level")
+    expect_eq(other[.. by -1], "knuP")
+    expect_eq(empty[.. by -1], "")
+    expect_eq(no_frames[.. by -1], [])
+}
+
+@test "ranges_slices/reverse_negative_end" {
+    list<int> values = [1, 2, 3]
+    auto reversed = values[2..-1 by -1]  // Expected error (compile-time or runtime): explicit slice endpoint cannot be negative.
+}
+
+@test "ranges_slices/slice_independence" {
+    list<int> scores = [100, 80, 60]
+    auto shortlist = scores[..2]
+    shortlist[0] = 110
+    scores[1] = 85
+    expect_eq(shortlist, [110, 80])
+    expect_eq(scores, [100, 85, 60])
+}
+
+@test "ranges_slices/slice_nested" {
+    list<list<int>> groups = [[10, 20], [30], [40]]
+    auto picked = groups[..2]
+    picked[0][0] = 99
+    groups[1].push(31)
+    expect_eq(picked, [[99, 20], [30]])
+    expect_eq(groups, [[10, 20], [30, 31], [40]])
+}
+
+@test "ranges_slices/slice_string_copy" {
+    string name = "Mara"
+    string label = name[..3]
+    label[0] = "K"
+    name[1] = "o"
+    expect_eq(label, "Kar")
+    expect_eq(name, "Mora")
+}
+
+@test "ranges_slices/unicode_accent" {
+    string place = "Café"
+    expect_eq(len(place), 4)
+    expect_eq(place[2..4], "fé")
+    expect_eq(place[3..4], "é")
+    expect_eq(len(place[3..4]), 1)
+}
+
+@test "ranges_slices/unicode_supplementary" {
+    string badge = "A🌟B"
+    expect_eq(len(badge), 3)
+    expect_eq(badge[1..2], "🌟")
+    expect_eq(badge[.. by -1], "B🌟A")
+}
+
+@test "ranges_slices/unicode_combining" {
+    string decomposed = "é"
+    string precomposed = "é"
+    expect_eq(len(decomposed), 2)
+    expect_eq(len(precomposed), 1)
+    expect_eq(decomposed[..1], "e")
+    expect_eq(decomposed[..], decomposed)
+}
+
+// Stepping, evaluation order, and slice ownership interactions.
+
+@test "ranges_slices/stepped_loops_match_materialized_at_boundaries" {
+    list<int> collected = []
+    for i in -2_147_483_648..=2_147_483_647 by 2_147_483_647 {
+        collected.push(i)
+    }
+    expect_eq(collected, [-2_147_483_648, -1, 2_147_483_646])
+    expect_eq(collected, -2_147_483_648..=2_147_483_647 by 2_147_483_647)
+
+    list<int> descending = []
+    for i in 2_147_483_647..=-2_147_483_648 by -2_147_483_648 {
+        descending.push(i)
+    }
+    expect_eq(descending, [2_147_483_647, -1])
+    expect_eq(descending, 2_147_483_647..=-2_147_483_648 by -2_147_483_648)
+}
+
+@test "ranges_slices/descending_loop_emits_minimum_exactly_once" {
+    list<int> visited = []
+    for i in 0..=-2_147_483_648 by -2_147_483_648 {
+        visited.push(i)
+        continue
+    }
+    expect_eq(visited, [0, -2_147_483_648])
+    expect_eq(0..-2_147_483_648 by -2_147_483_648, [0])
+}
+
+@test "ranges_slices/direct_wide_range_does_not_materialize" {
+    int seen = 0
+    for i in -2_147_483_648..=2_147_483_647 by 1 {
+        expect_eq(i, -2_147_483_648)
+        seen += 1
+        break
+    }
+    expect_eq(seen, 1)
+}
+
+@test "ranges_slices/stepped_loop_captures_mutable_configuration" {
+    int first_value = 9
+    int end = 0
+    int stride = -2
+    list<int> visited = []
+    for i in first_value..end by stride {
+        first_value = 0
+        end = 20
+        stride = 1
+        if i == 5 {
+            continue
+        }
+        visited.push(i)
+    }
+    expect_eq(visited, [9, 7, 3, 1])
+}
+
+int ranges_trace = 0
+list<int> range_source = [10, 20, 30, 40]
+
+fn range_mark(int digit, int value) -> int {
+    ranges_trace = ranges_trace * 10 + digit
+    return value
+}
+
+fn mark_slice_source() -> list<int> {
+    ranges_trace = ranges_trace * 10 + 1
+    return range_source
+}
+
+fn mark_slice_start() -> int {
+    range_source = [90, 91]
+    return range_mark(2, 0)
+}
+
+@test "ranges_slices/slice_evaluates_source_then_bounds_and_step" {
+    list<int> sampled = mark_slice_source()[mark_slice_start()..range_mark(3, 4) by range_mark(4, 2)]
+    expect_eq(ranges_trace, 1234)
+    expect_eq(sampled, [10, 30])
+    expect_eq(range_source, [90, 91])
+}
+
+@test "ranges_slices/direct_range_evaluates_components_left_to_right" {
+    list<int> seen = []
+    for i in range_mark(1, 2)..range_mark(2, 8) by range_mark(3, 3) {
+        seen.push(i)
+    }
+    expect_eq(ranges_trace, 123)
+    expect_eq(seen, [2, 5])
+}
+
+@test "ranges_slices/type_inspection_does_not_evaluate_slice_or_step" {
+    expect_eq(typeof(mark_slice_source()[.. by range_mark(2, -1)]) == list<int>, true)
+    expect_eq(typeof(0..4 by range_mark(1, 0)) == list<int>, true)
+    expect_eq(ranges_trace, 0)
+}
+
+@test "ranges_slices/typed_and_dynamic_slice_retain_list_contract" {
+    var dynamic = range_source
+    list<int> subset = dynamic[1..=3 by 2]
+    subset.push(11)
+    expect_eq(typeof(subset) == list<int>, true)
+    expect_eq(subset, [20, 40, 11])
+    expect_eq(range_source, [10, 20, 30, 40])
+}
+
+@test "ranges_slices/negative_step_clamps_and_handles_omissions" {
+    list<int> values = [10, 20, 30, 40, 50]
+    expect_eq(values[2_147_483_647..1 by -2], [50, 30])
+    expect_eq(values[..=1 by -2], [50, 30])
+    expect_eq(values[3.. by -2], [40, 20])
+    expect_eq(values[1..4 by -1], [])
+    expect_eq(values[2..=2 by -1], [30])
+    expect_eq(values[.. by -2_147_483_648], [50])
+    expect_eq(values[..=2_147_483_647], values)
+}
+
+@test "ranges_slices/slice_of_objects_can_be_reordered_and_mutated" {
+    list<obj> source = [{ .inventory = [:A] }, { .inventory = [:B] }, { .inventory = [:C] }]
+    list<obj> copy = source[.. by -1]
+    copy.erase_at(1)
+    copy[0].inventory.push(:D)
+    source[0].inventory.push(:E)
+    expect_eq(copy[0].inventory, [:C, :D])
+    expect_eq(copy[1].inventory, [:A])
+    expect_eq(source[2].inventory, [:C])
+    expect_eq(source[0].inventory, [:A, :E])
+}
+
+@test "ranges_slices/loop_can_mutate_source_when_traversing_slice_value" {
+    list<int> original = [1, 2, 3]
+    list<int> seen = []
+    for i in original[.. by -1] {
+        seen.push(i)
+        original.pop()
+    }
+    expect_eq(seen, [3, 2, 1])
+    expect_eq(original, [])
+}
+
+@test "ranges_slices/unicode_mixed_width_slicing_and_replacement" {
+    string original = "éA🌟éB"
+    string reversed = original[.. by -1]
+    string spaced = original[.. by 2]
+    expect_eq(len(original), 6)
+    expect_eq(reversed, "B́e🌟Aé")
+    expect_eq(spaced, "é🌟́")
+    expect_eq(original[2..=2], "🌟")
+    expect_eq(original[3..5], "é")
+    spaced[1] = "ñ"
+    expect_eq(spaced, "éñ́")
+    expect_eq(original, "éA🌟éB")
+}
+
+@test "ranges_slices/dynamic_string_reverse_with_inclusive_oversized_start" {
+    var source = "Aé🌟B"
+    string selected = source[99..=1 by -2]
+    expect_eq(selected, "Bé")
+    expect_eq(source[99..100], "")
+}
+
+@test "ranges_slices/contextual_by_identifier" {
+    int by = 2
+    expect_eq(1..7 by by, [1, 3, 5])
+    expect_eq(0..by, [0, 1])
+    expect_eq(0..by - 1, [0])
+    expect_eq([10, 20, 30][..by], [10, 20])
+    expect_eq([10, 20, 30, 40][.. by by], [10, 30])
+}
+
+@test "ranges_slices/zero_step_in_direct_empty_range" {
+    int stride = 0
+    for i in 9..2 by stride {
+        expect_eq(i, 0)
+    }
+}
+
+@test "ranges_slices/zero_step_on_empty_slice" {
+    list<int> values = []
+    auto copy = values[.. by 0]
+}
+
+@test "ranges_slices/negative_unicode_bound" {
+    string title = "é🌟"
+    int index = -2_147_483_648
+    auto copy = title[..index by -1]
+}
+
+@test "ranges_slices/runtime_range_step_type" {
+    var stride = "two"
+    auto values = 1..5 by stride
+}
+
+@test "ranges_slices/runtime_slice_bound_type" {
+    var lower_bound = 1.5
+    auto value = "abcd"[lower_bound..]
+}
+
+@test "ranges_slices/runtime_slice_source_type" {
+    var source = { .x = 1 }
+    auto value = source[..]
+}
+
+@test "ranges_slices/oversized_stepped_range_is_rejected" {
+    auto values = 2_147_483_647..=-2_147_483_648 by -1
+}

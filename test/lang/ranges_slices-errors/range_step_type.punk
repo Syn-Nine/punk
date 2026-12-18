@@ -1,0 +1,3 @@
+@test "ranges_slices/range_step_type" {
+    auto values = 0..4 by "two"
+}

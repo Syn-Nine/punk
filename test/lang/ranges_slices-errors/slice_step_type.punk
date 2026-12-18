@@ -1,0 +1,3 @@
+@test "ranges_slices/slice_step_type" {
+    auto copy = "name"[.. by false]
+}

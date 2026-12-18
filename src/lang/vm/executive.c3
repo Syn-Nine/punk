@@ -96,12 +96,34 @@ fn void? Vm.execute(Vm* vm) {
 
             //---------------------------------------------
             case RANGE_LIST:
-                VmValue* dst = vm.reg(inst.dst)!;
-                int lo = vm.reg(inst.src1)!.data.ival;
-                int hi = vm.reg(inst.src2)!.data.ival;
+                VmValue[] parts = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
+                bool inclusive = inst.src1 < 0;
+                TypeId type_id = inclusive ? ~inst.src1 : inst.src1;
+                VmValue value = vm.make_range_list(inst.span, type_id,
+                    parts[0].data.ival, parts[1].data.ival, parts[2].data.ival, inclusive)!;
+                vm.reg(inst.dst)!.replace_value(value);
+
+            //---------------------------------------------
+            case RANGE_TEST:
+            case RANGE_ADVANCE:
                 bool inclusive = inst.src3 < 0;
-                TypeId type_id = inclusive ? ~inst.src3 : inst.src3;
-                dst.replace_value(vm.make_range_list(inst.span, type_id, lo, hi, inclusive)!);
+                int step = vm.reg(inclusive ? ~inst.src3 : inst.src3)!.data.ival;
+                vm.check_sequence_step(inst.span, step, false)!;
+                VmValue* cursor = vm.reg(inst.src1)!;
+                int end = vm.reg(inst.src2)!.data.ival;
+                bool advance = inst.op == RANGE_ADVANCE;
+                long candidate = (long)cursor.data.ival + (advance ? step : 0);
+                bool more = range_contains(candidate, end, step, inclusive);
+                if (advance && more) cursor.data.ival = (int)candidate;
+                vm.reg(inst.dst)!.replace_value({ .kind = BOOL, .data.bval = more });
+
+            //---------------------------------------------
+            case SLICE_VALUE:
+                VmValue[] parts = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
+                defer foreach (&part : parts) part.clear_value();
+                VmValue result = vm.slice_collection(inst.span, parts[0], parts[1], parts[2],
+                    parts[3].data.ival, inst.src1 != 0)!;
+                vm.reg(inst.dst)!.replace_value(result);
 
             //---------------------------------------------
             case LIST_LENGTH:
