@@ -42,3 +42,28 @@ fn request_restart() {
     expect_eq(marker, 0)
     expect_eq(initial_value(4), 3)
 }
+
+fn nested_inner(int divisor) -> int {
+    static int inner = 7 % divisor
+    return inner
+}
+
+fn nested_outer(int divisor) -> int {
+    static int outer = nested_inner(divisor) + 10
+    return outer
+}
+
+@test "scope_and_static/nested-initializer-fault" {
+    int result = nested_outer(0)
+}
+
+@test "scope_and_static/nested-initializer-retry" {
+    expect_eq(nested_outer(3), 11)
+    expect_eq(nested_outer(0), 11)
+    expect_eq(nested_inner(0), 1)
+}
+
+@test "scope_and_static/unexpected-restart" {
+    restart()
+    expect_eq(false, true)
+}

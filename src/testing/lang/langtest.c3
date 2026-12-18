@@ -183,10 +183,19 @@ fn void run_case(SuiteResult* result, TestSession* session, String name, String 
 
 //-----------------------------------------------------------------------------
 fn bool execute_case(TestSession* session, String name, String expected_error) {
-    if (catch err = session.platform.vm.initialize_game()) return false;
+    Vm* vm = &session.platform.vm;
+    if (catch err = vm.initialize_game()) return false;
     if (session.diagnostics.has_errors) return false;
+    if (vm.restart_requested) {
+        session.diagnostics.error(LANG_TEST, *vm.cursor_span, "restart interrupted test startup.");
+        return false;
+    }
 
-    fault result = @catch(session.platform.vm.dispatch_test(name));
+    fault result = @catch(vm.dispatch_test(name));
+    if (vm.restart_requested) {
+        session.diagnostics.error(LANG_TEST, *vm.cursor_span, "restart interrupted the test body.");
+        return false;
+    }
     if (!expected_error.len) return !result && !session.diagnostics.has_errors;
 
     // Native functions can report a VM diagnostic without returning a fault.

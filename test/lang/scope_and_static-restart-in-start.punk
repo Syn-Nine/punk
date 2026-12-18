@@ -1,0 +1,7 @@
+@start {
+    restart()
+}
+
+@test "scope_and_static/unexpected-restart" {
+    expect_eq(false, true)
+}

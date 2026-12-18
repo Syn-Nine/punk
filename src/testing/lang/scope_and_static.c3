@@ -45,6 +45,11 @@ fn SuiteResult run_scope_and_static_suite() {
     SuiteResult result = run_suite("scope_and_static", &cases, &runtime_errors, &compiler_errors);
     result.cases_run++;
     if (!verify_scope_lifecycle()) result.failures++;
+    result.cases_run += 2;
+    if (!verify_restart_interruption("test/lang/scope_and_static-lifecycle.punk",
+        "restart interrupted the test body.")) result.failures++;
+    if (!verify_restart_interruption("test/lang/scope_and_static-restart-in-start.punk",
+        "restart interrupted test startup.")) result.failures++;
     return result;
 }
 
@@ -76,9 +81,35 @@ fn void? check_scope_lifecycle(TestSession* session) {
         !has_expected_error(&session.diagnostics, VM, "runtime error modulus by zero.")) return punk::VM_ERROR~;
     session.diagnostics.clear();
 
+    result = @catch(vm.dispatch_test("scope_and_static/nested-initializer-fault"));
+    if (result != punk::VM_ERROR ||
+        !has_expected_error(&session.diagnostics, VM, "runtime error modulus by zero.")) return punk::VM_ERROR~;
+    session.diagnostics.clear();
+    vm.dispatch_test("scope_and_static/nested-initializer-retry")!;
+    if (session.diagnostics.has_errors) return punk::VM_ERROR~;
+
     vm.dispatch_test("scope_and_static/retry-and-request-restart")!;
     if (!vm.restart_requested || session.diagnostics.has_errors) return punk::VM_ERROR~;
     vm.initialize_game()!;
     vm.dispatch_test("scope_and_static/verify-restarted-state")!;
     if (vm.restart_requested || session.diagnostics.has_errors) return punk::VM_ERROR~;
+}
+
+fn bool verify_restart_interruption(String path, String expected) {
+    TestSession session;
+    defer session.diagnostics.destroy();
+    session.diagnostics.file_path = path;
+    session.platform.init_headless(&session.diagnostics);
+    defer if (session.cart.image != null) session.cart.destroy();
+    if (catch err = session.platform.load_cart(&session.cart, path)) {
+        session.diagnostics.report();
+        return false;
+    }
+    defer session.platform.vm.destroy();
+
+    bool passed = execute_case(&session, "scope_and_static/unexpected-restart", "");
+    if (!passed && has_expected_error(&session.diagnostics, LANG_TEST, expected)) return true;
+    io::printfn("Expected restart interruption in %s: %s", path, expected);
+    session.diagnostics.report();
+    return false;
 }

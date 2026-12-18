@@ -86,6 +86,25 @@ fn pick_smoke_item(list<int> items) -> int {
     expect_eq(pick_smoke_item(make_smoke_items()), 8)
     expect_eq(pick_smoke_item([]), -1)
 }''')
+    names.append('        "static-first-visit",')
+    cases.append('''int smoke_visits = 0
+
+fn smoke_capture(int seed) -> int {
+    smoke_visits += 1
+    return seed
+}
+
+fn smoke_static(int seed) -> int {
+    static int retained = smoke_capture(seed)
+    retained += 1
+    return retained
+}
+
+@test "smoke/static-first-visit" {
+    expect_eq(smoke_static(4), 5)
+    expect_eq(smoke_static(10), 6)
+    expect_eq(smoke_visits, 1)
+}''')
     fixture.write_text("\n\n".join(cases) + "\n", encoding="utf-8")
     suite_dir = work / "src/testing/lang"
     (suite_dir / "smoke.c3").write_text(
@@ -160,7 +179,7 @@ def main():
     parser.add_argument("--c3c", default="c3c", help="C3 compiler command or path")
     parser.add_argument("--sdl-bindings", type=Path, default=ROOT / "lib/sdl3.c3l",
                         help="path to the unpacked SDL3 C3 binding directory")
-    parser.add_argument("--smoke", action="store_true", help="include deterministic range and function smoke cases")
+    parser.add_argument("--smoke", action="store_true", help="include deterministic range, function, and static smoke cases")
     parser.add_argument("--verbose", action="store_true", help="print full command output")
     parser.add_argument("--log-dir", type=Path, help="also save full build and test logs")
     parser.add_argument("--timeout", type=int, default=120, help="seconds allowed per command")
