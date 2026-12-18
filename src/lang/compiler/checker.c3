@@ -437,7 +437,13 @@ fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, Symb
             continue;
         }
         TypeId found = self.check_expr(arg.value, expected)!;
-        if (parameter < sig.param_count && params[parameter].object_key) self.check_object_key(arg.value, found)!;
+        if (parameter < sig.param_count) {
+            switch (params[parameter].check) {
+                case OBJECT_KEY: self.check_object_key(arg.value, found)!;
+                case ORDERABLE_LIST: self.check_list_order(self.ast.expressions[arg.value].span, self.table.types[found])!;
+                default: break;
+            }
+        }
         if (expected == TYPE_INVALID) continue;
         if (!self.can_coerce(found, expected)) {
             self.diagnostics.report_checker_expected_argument_type(
@@ -822,13 +828,7 @@ fn TypeId? Checker.check_list_method(Checker* self, ExprListMethod* expr, bool v
             TypeId actual = self.check_expr(value, element)!;
             self.check_assignment_store(value, actual, element)!;
         }
-        if (operation == SORT && owner.kind == LIST) {
-            TypeKind element = self.table.types[owner.child_id].kind;
-            if (element != VAR && element != INT && element != FLOAT && element != STRING) {
-                self.diagnostics.report_checker_list_error(expr.name.span, "list sort requires numeric or string elements.");
-                return SRC_ERROR~;
-            }
-        }
+        if (operation == SORT) self.check_list_order(expr.name.span, owner)!;
         return TYPE_INVALID;
     }
     if (arity == 1) self.check_expr(expr.operands[0])!;

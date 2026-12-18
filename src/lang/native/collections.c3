@@ -20,14 +20,14 @@ fn void Compiler.register_collection_natives(Compiler* self) {
     self.register_named_builtin("obj::keys", { object }, types.type_list, &native_obj_keys);
     self.register_named_builtin("obj::values", { object }, types.type_list, &native_obj_values);
     self.register_named_builtin("obj::contains", {
-        object, { .type = types.type_var, .name = "key", .object_key = true },
+        object, { .type = types.type_var, .name = "key", .check = OBJECT_KEY },
     }, types.type_bool, &native_obj_contains);
     self.register_named_builtin("list::fill", {
         { .type = types.type_var, .name = "value" },
         { .type = types.type_int, .name = "count" },
     }, types.type_list, &native_list_fill);
     self.register_named_builtin("list::permsort", {
-        list,
+        { .type = types.type_list_input, .name = "xs", .check = ORDERABLE_LIST },
         { .type = types.type_bool, .name = "descending", .optional = true },
     }, indices, &native_list_permsort);
 }

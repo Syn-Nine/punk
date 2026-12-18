@@ -1,0 +1,4 @@
+@test "list_obj_utils/review_permutation_rejects_typed_bool_list" {
+    list<bool> flags = []
+    list::permsort(flags)
+}

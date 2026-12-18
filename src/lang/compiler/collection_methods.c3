@@ -100,3 +100,13 @@ fn void Checker.bind_native_collection_method(Checker* self, ExprListMethod* exp
     expr.native_symbol = id;
     expr.args.push_front({ .value = expr.receiver, .reference_type = TYPE_INVALID });
 }
+
+
+//---------------------------------------------------------
+fn void? Checker.check_list_order(Checker* self, SourceSpan span, Type list) {
+    if (list.kind != LIST) return;
+    TypeKind element = self.table.types[list.child_id].kind;
+    if (element == VAR || element == INT || element == FLOAT || element == STRING) return;
+    self.diagnostics.report_checker_list_error(span, "list sort requires numeric or string elements.");
+    return SRC_ERROR~;
+}

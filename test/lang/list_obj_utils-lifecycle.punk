@@ -1,0 +1,29 @@
+list pending_sort = [9, "missing", 3]
+list<int> active_route = [9, 1, 4]
+
+fn reorder_active_route(list<int>& values) {
+    list::sort(&values)
+}
+
+@test "list_obj_utils/review_faulting_sort_leaves_original_list" {
+    pending_sort.sort()
+}
+
+@test "list_obj_utils/review_invalid_sort_recovers_and_can_retry" {
+    expect_eq(pending_sort, [9, "missing", 3])
+    pending_sort[1] = 7
+    list::sort(&pending_sort)
+    expect_eq(pending_sort, [3, 7, 9])
+}
+
+@test "list_obj_utils/review_alias_sort_guard_unwinds" {
+    for tile in active_route {
+        reorder_active_route(&active_route)
+    }
+}
+
+@test "list_obj_utils/review_sort_can_retry_after_traversal_guard_fault" {
+    expect_eq(active_route, [9, 1, 4])
+    active_route.sort()
+    expect_eq(active_route, [1, 4, 9])
+}

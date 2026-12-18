@@ -1,0 +1,6 @@
+@test "list_obj_utils/review_qualified_reverse_during_traversal" {
+    list<int> xs = [1, 2]
+    for value in xs {
+        list::reverse(xs = &xs)
+    }
+}

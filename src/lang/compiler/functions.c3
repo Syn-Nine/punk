@@ -5,12 +5,18 @@ alias SignatureId = int;
 const SignatureId SIGNATURE_INVALID = -1;
 
 
+enum CallParameterCheck {
+    NONE,
+    OBJECT_KEY,
+    ORDERABLE_LIST,
+}
+
 struct CallParameter {
     TypeId type;
     String name;
     bool optional;
     bool reference;
-    bool object_key;
+    CallParameterCheck check;
 }
 
 struct Signature {

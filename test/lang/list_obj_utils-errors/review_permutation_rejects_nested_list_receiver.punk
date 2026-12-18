@@ -1,0 +1,4 @@
+@test "list_obj_utils/review_permutation_rejects_nested_list_receiver" {
+    list<list<int>> coords = [[1, 2]]
+    coords.permsort()
+}

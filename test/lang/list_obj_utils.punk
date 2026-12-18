@@ -697,3 +697,139 @@ fn reverse_utility_route(list<int>& route) {
     reverse_utility_route(&level.route)
     int old = waypoint
 }
+
+@test "list_obj_utils/review_set_laws_with_duplicates" {
+    list<int> left = [4, 2, 4, 9, 1, 2]
+    list<int> right = [2, 2, 1, 7]
+    list<int> shared = left.intersect(right)
+    list<int> remaining = left.difference(right)
+    expect_eq(shared, [2, 1])
+    expect_eq(remaining, [4, 9])
+    expect_eq(shared.intersect(remaining), [])
+    expect_eq(left.union(right), [4, 2, 9, 1, 7])
+    expect_eq(left.union(left), left.unique())
+    expect_eq(left, [4, 2, 4, 9, 1, 2])
+    expect_eq(right, [2, 2, 1, 7])
+}
+
+@test "list_obj_utils/review_set_preserves_structural_objects_from_both_inputs" {
+    obj harbor = { .name = "harbor", list<int> .bounds = [3, 7] }
+    obj replica = { list<int> .bounds = [3, 7], .name = "harbor" }
+    obj pier = { .name = "pier", list<int> .bounds = [8, 9] }
+    list<obj> primary = [harbor, harbor]
+    list<obj> secondary = [replica, pier]
+    list<obj> shared = primary.intersect(secondary)
+    expect_eq(len(shared), 1)
+    expect_eq(len(primary.difference(secondary)), 0)
+    list<obj> result = primary.union(secondary)
+    expect_eq(len(result), 2)
+    result[0].bounds[0] = 4
+    result[1].bounds.push(10)
+    expect_eq(shared[0].bounds, [3, 7])
+    expect_eq(primary[0].bounds, [3, 7])
+    expect_eq(secondary[1].bounds, [8, 9])
+}
+
+@test "list_obj_utils/review_signed_zero_search" {
+    list<var> values = [-0.0, 0, 0.0, 1]
+    expect_eq(values.find(0), 0)
+    expect_eq(values.find_all(-0.0), [0, 1, 2])
+    expect_eq(values.count(0.0), 3)
+    expect_eq(values.unique(), [-0.0, 1])
+    expect_eq(values.difference([0]), [1])
+}
+
+obj review_inventory = { .coin = false, .key = 1 }
+
+fn reset_review_inventory() -> string {
+    review_inventory = { .potion = 2 }
+    return "coin"
+}
+
+@test "list_obj_utils/review_object_membership_subject_evaluation_order" {
+    review_inventory = { .coin = false, .key = 1 }
+    expect_eq(review_inventory.contains(key = reset_review_inventory()), true)
+    expect_eq(review_inventory.contains("coin"), false)
+    review_inventory = { .coin = false, .key = 1 }
+    expect_eq(obj::contains(key = reset_review_inventory(), object = review_inventory), false)
+    expect_eq(obj::contains(review_inventory, "potion"), true)
+}
+
+@test "list_obj_utils/review_runtime_key_and_enum_spelling_across_set_queries" {
+    obj registry = {}
+    string key = "C" + "OIN"
+    registry.insert(key, "text")
+    registry.insert(7, "number")
+    registry.insert("7", "digits")
+    auto names = obj::keys(registry)
+    expect_eq(names.intersect(["COIN", 7, "7"]), names)
+    expect_eq(names.intersect([:COIN]), [])
+    expect_eq(registry.contains(:COIN), true)
+    expect_eq(names.count(7), 1)
+    expect_eq(names.count("7"), 1)
+}
+
+fn review_retained_values() -> list {
+    obj localized = { .entry = "", .empty = "" }
+    localized.entry = "é" + "🚀"
+    return localized.values()
+}
+
+@test "list_obj_utils/review_object_values_own_runtime_strings_after_return" {
+    auto values = review_retained_values()
+    expect_eq(values.count("é🚀"), 1)
+    expect_eq(values.count(""), 1)
+    list<string> strings = values
+    int selected = strings.find("é🚀")
+    strings[selected][1] = "X"
+    expect_eq(strings.contains("éX"), true)
+    expect_eq(values.contains("é🚀"), true)
+    expect_eq(values.contains("éX"), false)
+}
+
+@test "list_obj_utils/review_query_result_mutation_leaves_sources_and_alias_live" {
+    list<int> values = [3, 2, 3]
+    int& selected = &values[1]
+    list<int> order = values.permsort()
+    list<int> matches = values.find_all(3)
+    order.reverse()
+    matches.erase_at(0)
+    selected = 7
+    expect_eq(values, [3, 7, 3])
+    expect_eq(matches, [2])
+    expect_eq(order[2], 1)
+}
+
+@test "list_obj_utils/review_permutation_sorts_full_integer_range_exactly" {
+    list<int> values = [2147483647, -2147483647 - 1, 16777217, 16777216]
+    expect_eq(values.permsort(), [1, 3, 2, 0])
+    expect_eq(list::permsort(values, descending = true), [0, 2, 3, 1])
+    expect_eq(values[0], 2147483647)
+}
+
+@test "list_obj_utils/review_namespaced_sort_and_reverse_with_nested_ref" {
+    obj roster = { list<string> .members = ["nova", "Echo", "ash"] }
+    obj snapshot = roster
+    list::sort(xs = &roster.members)
+    expect_eq(roster.members, ["Echo", "ash", "nova"])
+    list::reverse(&roster.members)
+    expect_eq(roster.members, ["nova", "ash", "Echo"])
+    expect_eq(snapshot.members, ["nova", "Echo", "ash"])
+}
+
+@test "list_obj_utils/review_dynamic_fill_count_requires_int" {
+    var count = 2.5
+    list::fill(0, count)
+}
+
+@test "list_obj_utils/review_dynamic_invalid_key_is_rejected_for_receiver" {
+    var registry = { .coin = 1 }
+    var key = false
+    registry.contains(key)
+}
+
+@test "list_obj_utils/review_runtime_permutation_rejects_nan" {
+    float zero = 0.0
+    list<float> unordered = [1.0, zero / zero]
+    unordered.permsort()
+}

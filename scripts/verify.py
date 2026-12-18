@@ -335,6 +335,44 @@ fn abs(int x) -> int {
     expect_eq(str::try_as_float("-0e99999999999999999999", &delay), true)
     expect_eq(str::format_float(delay), "-0.00")
 }''')
+    names.extend((
+        '        "list-search-and-set-composition",',
+        '        "object-keys-values-and-membership",',
+        '        "list-permutation-and-qualified-sort",',
+        '        "list-set-nested-snapshot",',
+    ))
+    cases.append('''@test "smoke/list-search-and-set-composition" {
+    list<int> slots = list::fill(2, 3)
+    slots[1] = 4
+    expect_eq(slots.find_all(2), [0, 2])
+    expect_eq(list::count(slots, 4), 1)
+    expect_eq(list::union(slots, [1, 4]), [2, 4, 1])
+    expect_eq(list::difference(slots, [2]), [4])
+}
+
+@test "smoke/object-keys-values-and-membership" {
+    obj inventory = { .COIN = false, .count = 2 }
+    expect_eq(obj::contains(inventory, :COIN), true)
+    expect_eq(inventory.keys().intersect(["COIN"]), ["COIN"])
+    expect_eq(obj::values(inventory).count(false), 1)
+}
+
+@test "smoke/list-permutation-and-qualified-sort" {
+    list<int> scores = [10, 25, 12]
+    auto order = list::permsort(scores, descending = true)
+    expect_eq(order, [1, 2, 0])
+    list::sort(&scores)
+    expect_eq(scores, [10, 12, 25])
+    expect_eq(order, [1, 2, 0])
+}
+
+@test "smoke/list-set-nested-snapshot" {
+    list<list<int>> source = [[1, 2], [1, 2]]
+    list<list<int>> unique = list::unique(source)
+    unique[0][1] = 5
+    expect_eq(unique, [[1, 5]])
+    expect_eq(source, [[1, 2], [1, 2]])
+}''')
     fixture.write_text("\n\n".join(cases) + "\n", encoding="utf-8")
     suite_dir = work / "src/testing/lang"
     (suite_dir / "smoke.c3").write_text(

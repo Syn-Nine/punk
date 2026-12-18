@@ -1,0 +1,4 @@
+@test "list_obj_utils/review_fill_is_not_a_list_receiver_method" {
+    list<int> xs = []
+    xs.fill(3)
+}

@@ -62,6 +62,15 @@ fn SuiteResult run_list_obj_utils_suite() {
         "object_values_snapshot_and_guarded_queries",
         "dynamic_receivers_dispatch_to_collection_utilities",
         "typeof_and_short_circuit_skip_collection_utility_calls",
+        "review_set_laws_with_duplicates",
+        "review_set_preserves_structural_objects_from_both_inputs",
+        "review_signed_zero_search",
+        "review_object_membership_subject_evaluation_order",
+        "review_runtime_key_and_enum_spelling_across_set_queries",
+        "review_object_values_own_runtime_strings_after_return",
+        "review_query_result_mutation_leaves_sources_and_alias_live",
+        "review_permutation_sorts_full_integer_range_exactly",
+        "review_namespaced_sort_and_reverse_with_nested_ref",
     };
     RuntimeErrorSpec[*] runtime_errors = {
         { "find_invalid_index", "negative list index." },
@@ -75,6 +84,9 @@ fn SuiteResult run_list_obj_utils_suite() {
         { "runtime_wrong_object_receiver", "value is incompatible with the destination type." },
         { "runtime_permsort_rejects_heterogeneous_order", "list sort requires either all numbers without NaN or all strings." },
         { "runtime_reverse_invalidates_nested_reference", "reference target was invalidated by replacement or structural mutation." },
+        { "review_dynamic_fill_count_requires_int", "value is incompatible with the destination type." },
+        { "review_dynamic_invalid_key_is_rejected_for_receiver", "object keys must be int, string, or enum." },
+        { "review_runtime_permutation_rejects_nan", "list sort requires either all numbers without NaN or all strings." },
     };
     CompilerErrorSpec[*] compiler_errors = {
         { "sort_during_traversal", CHECKER, "cannot structurally modify a list during its for loop." },
@@ -85,6 +97,18 @@ fn SuiteResult run_list_obj_utils_suite() {
         { "object_values_wrong_arity", CHECKER, "parameter count mismatch for function `obj::values`." },
         { "read_only_search_rejects_reference", CHECKER, "a reference may only initialize a reference binding or supply a reference argument." },
         { "qualified_reverse_requires_reference", PARSER, "an explicit reference argument is required." },
+        { "review_permutation_rejects_typed_bool_list", CHECKER, "list sort requires numeric or string elements." },
+        { "review_permutation_rejects_nested_list_receiver", CHECKER, "list sort requires numeric or string elements." },
+        { "review_fill_is_not_a_list_receiver_method", CHECKER, "unknown list method." },
+        { "review_qualified_reverse_during_traversal", CHECKER, "cannot structurally modify a list during its for loop." },
     };
-    return run_suite("list_obj_utils", &cases, &runtime_errors, &compiler_errors);
+    SuiteResult result = run_suite("list_obj_utils", &cases, &runtime_errors, &compiler_errors);
+    RuntimeErrorSpec[*] lifecycle = {
+        { "review_faulting_sort_leaves_original_list", "list sort requires either all numbers without NaN or all strings." },
+        { "review_invalid_sort_recovers_and_can_retry", "" },
+        { "review_alias_sort_guard_unwinds", "cannot structurally modify a list during its for loop." },
+        { "review_sort_can_retry_after_traversal_guard_fault", "" },
+    };
+    run_lifecycle_cases(&result, "test/lang/list_obj_utils-lifecycle.punk", &lifecycle);
+    return result;
 }
