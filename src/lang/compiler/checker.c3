@@ -236,11 +236,7 @@ fn void? Checker.check_for(Checker* self, StmtFor stmt) {
             "for source must be a list or an integer range.");
         return SRC_ERROR~;
     }
-    Symbol*? binding = self.symbols.get_symbol_by_ref(stmt.symbol_id);
-    if (catch err = binding) {
-        self.diagnostics.report_symbol_failed_to_get_symbol_ref(stmt.binding);
-        return SRC_ERROR~;
-    }
+    Symbol* binding = self.symbols.require_symbol(stmt.symbol_id, stmt.binding, self.diagnostics)!;
     binding.type_id = source.kind == LIST ? source.child_id : self.basic_types.type_var;
     if (stmt.pair) self.symbols.symbols[stmt.value_symbol].type_id = self.basic_types.type_var;
 
@@ -292,11 +288,7 @@ fn void? Checker.check_block(Checker* self, StmtBlock* stmt) {
 fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, SymbolId callee_id, ExprIdList args, bool has_return) {
     
     // is it a function?
-    Symbol*? sym = self.symbols.get_symbol_by_ref(callee_id);
-    if (catch err = sym) {
-        self.diagnostics.report_symbol_failed_to_get_symbol_ref(callee);
-        return SRC_ERROR~;
-    }
+    Symbol* sym = self.symbols.require_symbol(callee_id, callee, self.diagnostics)!;
     if (sym.kind != FUNCTION && sym.kind != FUNCTION_NATIVE) {
         self.diagnostics.report_symbol_symbol_is_not_callable(callee);
         return SRC_ERROR~;
@@ -352,11 +344,7 @@ fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, Symb
 // check if target is a writable type
 //---------------------------------------------------------
 fn TypeId? Checker.writable_target_type(Checker* self, Token target, SymbolId id) {
-    Symbol*? sym = self.symbols.get_symbol_by_ref(id);
-    if (catch err = sym) {
-        self.diagnostics.report_symbol_failed_to_get_symbol_ref(target);
-        return SRC_ERROR~;
-    }
+    Symbol* sym = self.symbols.require_symbol(id, target, self.diagnostics)!;
 
     switch (sym.kind) {
         case GLOBAL_VAR:
@@ -472,11 +460,7 @@ fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
 
     // update targets
     for (int i = 0; i < vdg.symbols.len(); i++) {
-        Symbol*? sym = self.symbols.get_symbol_by_ref(vdg.symbols[i]);
-        if (catch err = sym) {
-            self.diagnostics.report_symbol_failed_to_get_symbol_ref(vdg.ids[i]);
-            return SRC_ERROR~;
-        }
+        Symbol* sym = self.symbols.require_symbol(vdg.symbols[i], vdg.ids[i], self.diagnostics)!;
         sym.type_id = tgt;
         if (kind == OBJ && stmt.kind != STATIC_DECL_GROUP) {
             sym.object_shape = vdg.exprs.is_empty() ? self.save_object_shape({ .complete = true }) :
@@ -870,11 +854,7 @@ fn TypeId? Checker.check_expr_type(Checker* self, SourceSpan span, ExprType expr
 
 //---------------------------------------------------------
 fn TypeId? Checker.check_expr_var(Checker* self, ExprVar expr) {
-    Symbol*? sym = self.symbols.get_symbol_by_ref(expr.symbol_id);
-    if (catch err = sym) {
-        self.diagnostics.report_symbol_failed_to_get_symbol_ref(expr.id);
-        return SRC_ERROR~;
-    }
+    Symbol* sym = self.symbols.require_symbol(expr.symbol_id, expr.id, self.diagnostics)!;
     // io::printfn("%s, %s", sym.name, self.table.types[sym.type_id].full_name);
     if (sym.kind == FUNCTION || sym.kind == FUNCTION_NATIVE) {
         self.diagnostics.error(CHECKER, expr.id.span, "a function name requires a call.");

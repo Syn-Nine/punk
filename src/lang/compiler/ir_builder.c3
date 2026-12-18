@@ -9,50 +9,8 @@ import std::collections;
 // ENUMERATIONS
 //---------------------------------------------------------
 
-enum IrOp {
-    LOAD_INT,
-    LOAD_FLOAT,
-    LOAD_STRING, LOAD_TYPE,
-    LOAD_ENUM,
-    CONCAT_STRING,
-    LIST_NEW,
-    OBJECT_NEW, OBJECT_INSERT, OBJECT_LENGTH, OBJECT_KEY,
-    LIST_LENGTH,
-    RANGE_LIST,
-    CHECK_FOR_WRITE,
-    ENTER_GLOBAL_FOR,
-    LEAVE_GLOBAL_FOR,
-    CHECK_GLOBAL_FOR_WRITE,
-    INDEX_VALUE,
-    INDEX_STORE,
-    BEGIN_ASSIGNMENT, END_ASSIGNMENT,
-    LIST_PUSH,
-    LIST_CONTAINS,
-    LIST_IS_EMPTY,
-    COERCE_VALUE,
-    RELEASE_TEMPS,
-
-    LOAD_GLOBAL, STORE_GLOBAL,
-    BEGIN_STATIC, END_STATIC,
-    LOAD_LOCAL, STORE_LOCAL,
-    LOAD_FALSE, LOAD_TRUE,
-
-    CAST_INT_TO_FLOAT, CAST_TO_INT, CAST_TO_STRING,
-
-    ADD, SUB, MUL, DIV, POW, MOD,
-
-    CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE,
-    MOV,
-
-    NEG, NOT,
-
-    STOP,
-
-    CALL,
-    CALL_NATIVE, CALL_USER,
-
-    RET, RET_VOID,
-}
+// Ordinary IR instructions use the bytecode opcode directly.
+alias IrOp = VmOp;
 
 enum IrValueKind {
     BOOL, INT, FLOAT, STRING, ENUM, LIST, OBJ, DYNAMIC, TYPE_VALUE,
@@ -68,14 +26,7 @@ enum IrTermKind {
 // STRUCTURES
 //---------------------------------------------------------
 
-struct IrInst {
-    SourceSpan span;
-    IrOp op;
-    int dst;
-    int src1;
-    int src2;
-    int src3;
-}
+alias IrInst = VmInst;
 
 union IrValueData {
     int ival;
@@ -173,11 +124,6 @@ fn int IrFunction.next_addr(IrFunction* fp) {
 }
 
 
-//---------------------------------------------------------
-fn int IrBuilder.next_static(IrBuilder* b) {
-    return (int)b.statics.len();
-}
-
 
 //---------------------------------------------------------
 fn int IrBuilder.make_basic_block(IrBuilder* b, int func_ptr = -1) {
@@ -245,16 +191,8 @@ fn int IrBuilder.make_comparison(IrBuilder* b, SourceSpan span, IrOp op, int lhs
         rhs_value = (double)right.data.ival;
     }
 
-    bool value;
-    switch (op) {
-        case CMP_EQ: value = lhs_value == rhs_value;
-        case CMP_NE: value = lhs_value != rhs_value;
-        case CMP_LT: value = lhs_value < rhs_value;
-        case CMP_LE: value = lhs_value <= rhs_value;
-        case CMP_GT: value = lhs_value > rhs_value;
-        case CMP_GE: value = lhs_value >= rhs_value;
-        default: return dst;
-    }
+    bool? value = compare_numbers(op, lhs_value, rhs_value);
+    if (catch err = value) return dst;
     function.values[dst].constant = true;
     function.values[dst].data.ival = (int)value;
     return dst;
@@ -310,40 +248,10 @@ fn int IrBuilder.make_call(IrBuilder* b, SourceSpan span, IrOp op, int id, List{
 }
 
 
-//---------------------------------------------------------
-fn int IrBuilder.make_empty_string(IrBuilder* b, SourceSpan span) {
-    IrFunction* fp = b.get_fp();
-    IrBlock* bp = b.get_bp();
-    
-    String value = string::format(mem, "");
-    IrValue sval = { .kind = STRING, .data = { .sval = value }, .constant = true };
-    int saddr = b.next_static();
-    b.statics.push(sval);
-    
-    IrValue v = { .kind = sval.kind };
-    int addr = fp.next_addr();
-    fp.values.push(v);
-
-    IrInst inst = { .op = LOAD_STRING, .dst = addr, .src1 = saddr, .span = span };
-    bp.inst.push(inst);
-    return addr;
-}
 
 //---------------------------------------------------------
 fn int IrBuilder.make_float(IrBuilder* b, SourceSpan span, float value) {
-    IrFunction* fp = b.get_fp();
-    IrBlock* bp = b.get_bp();
-    
-    IrValue sval = { .kind = FLOAT, .data = { .fval = value }, .constant = true };
-    int saddr = b.next_static();
-    b.statics.push(sval);
-    
-    int addr = fp.next_addr();
-    fp.values.push(sval);
-
-    IrInst inst = { .op = LOAD_FLOAT, .dst = addr, .src1 = saddr, .span = span };
-    bp.inst.push(inst);
-    return addr;
+    return b.load_static(span, LOAD_FLOAT, { .kind = FLOAT, .data.fval = value }, true);
 }
 
 
@@ -357,34 +265,24 @@ fn int IrBuilder.make_function(IrBuilder* b, SourceSpan span, String name) {
 
 //---------------------------------------------------------
 fn int IrBuilder.make_load_var(IrBuilder* b, IrOp op, IrValueKind kind, SourceSpan span, int slot) {
-    IrFunction* fp = b.get_fp();
-    IrBlock* bp = b.get_bp();
-
-    int addr = fp.next_addr();
-    fp.values.push({ .kind = kind });
-
-    IrInst inst = { .op = op, .dst = addr, .src1 = slot, .span = span };
-    bp.inst.push(inst);
-    return addr;
+    return b.emit_value(kind, { .op = op, .span = span, .src1 = slot });
 }
 
 
 //---------------------------------------------------------
 fn int IrBuilder.make_int(IrBuilder* b, SourceSpan span, int value) {
-    // io::printfn("make_int: %d", value);
-    IrFunction* fp = b.get_fp();
-    IrBlock* bp = b.get_bp();
-    
-    IrValue sval = { .kind = INT, .data = { .ival = value }, .constant = true };
-    int saddr = b.next_static();
-    b.statics.push(sval);
-    
-    int addr = fp.next_addr();
-    fp.values.push(sval);
+    return b.load_static(span, LOAD_INT, { .kind = INT, .data.ival = value }, true);
+}
 
-    IrInst inst = { .op = LOAD_INT, .dst = addr, .src1 = saddr, .span = span };
-    bp.inst.push(inst);
-    return addr;
+
+//---------------------------------------------------------
+fn int IrBuilder.load_static(IrBuilder* b, SourceSpan span, IrOp op, IrValue value, bool track_value = false) {
+    int slot = (int)b.statics.len();
+    value.constant = true;
+    b.statics.push(value);
+    int reg = b.emit_value(value.kind, { .op = op, .span = span, .src1 = slot });
+    if (track_value) b.get_fp().values[reg] = value;
+    return reg;
 }
 
 
@@ -481,28 +379,13 @@ fn void IrBuilder.make_ret_void(IrBuilder* b, SourceSpan span) {
 
 //---------------------------------------------------------
 fn int IrBuilder.make_enum(IrBuilder* b, SourceSpan span, String spelling) {
-    int slot = b.next_static();
-    b.statics.push({ .kind = ENUM, .data.sval = spelling, .constant = true });
-    return b.emit_value(ENUM, { .op = LOAD_ENUM, .span = span, .src1 = slot });
+    return b.load_static(span, LOAD_ENUM, { .kind = ENUM, .data.sval = spelling });
 }
 
 
 //---------------------------------------------------------
 fn int IrBuilder.make_static_string(IrBuilder* b, SourceSpan span, String value) {
-    IrFunction* fp = b.get_fp();
-    IrBlock* bp = b.get_bp();
-    
-    IrValue sval = { .kind = STRING, .data = { .sval = value }, .constant = true };
-    int saddr = b.next_static();
-    b.statics.push(sval);
-    
-    IrValue v = { .kind = sval.kind };
-    int addr = fp.next_addr();
-    fp.values.push(v);
-
-    IrInst inst = { .op = LOAD_STRING, .dst = addr, .src1 = saddr, .span = span };
-    bp.inst.push(inst);
-    return addr;
+    return b.load_static(span, LOAD_STRING, { .kind = STRING, .data.sval = value });
 }
 
 
@@ -613,72 +496,25 @@ fn void? IrBuilder.dump_block(IrBuilder* b, int ftn, int bidx) {
             case LOAD_FLOAT: io::printfn("  %%%d = LOAD_FLOAT %f", i.dst, b.statics[i.src1].data.fval);
             case LOAD_ENUM: io::printfn("  %%%d = LOAD_ENUM %s", i.dst, b.statics[i.src1].data.sval);
             case LOAD_STRING: io::printfn("  %%%d = LOAD_STRING \"%s\"", i.dst, b.statics[i.src1].data.sval);
-            case LOAD_TYPE: io::printfn("  LOAD_TYPE %d", i.src1);
             //
-            case CAST_INT_TO_FLOAT: io::printfn("  %%%d = CAST_INT_TO_FLOAT %%%d", i.dst, i.src1);
-            case CAST_TO_STRING: io::printfn("  %%%d = CAST_TO_STRING %%%d", i.dst, i.src1);
-            case CAST_TO_INT: io::printfn("  %%%d = CAST_TO_INT %%%d", i.dst, i.src1);
-            case RANGE_LIST: io::printfn("  %%%d = RANGE_LIST %%%d, %%%d, type %d", i.dst, i.src1, i.src2, i.src3);
-            case LIST_LENGTH: io::printfn("  %%%d = LIST_LENGTH %%%d", i.dst, i.src1);
-            case CHECK_FOR_WRITE: io::printfn("  CHECK_FOR_WRITE operands %d, count %d", i.src2, i.src3);
-            case ENTER_GLOBAL_FOR: io::printfn("  ENTER_GLOBAL_FOR global %d, path %d, count %d", i.dst, i.src2, i.src3);
-            case LEAVE_GLOBAL_FOR: io::printn("  LEAVE_GLOBAL_FOR");
-            case CHECK_GLOBAL_FOR_WRITE: io::printfn("  CHECK_GLOBAL_FOR_WRITE global %d, push %d, path %d, count %d", i.dst, i.src1, i.src2, i.src3);
-            case LIST_NEW: io::printfn("  %%%d = LIST_NEW type %d, operands %d, count %d", i.dst, i.src1, i.src2, i.src3);
-            case OBJECT_NEW: io::printfn("  OBJECT_NEW operands %d, count %d", i.src2, i.src3);
-            case OBJECT_INSERT: io::printfn("  OBJECT_INSERT slot %d, path %d, count %d", i.dst, i.src2, i.src3);
-            case OBJECT_LENGTH: io::printfn("  OBJECT_LENGTH %%%d", i.src1);
-            case OBJECT_KEY: io::printfn("  OBJECT_KEY %%%d, %%%d", i.src1, i.src2);
-            case INDEX_VALUE: io::printfn("  %%%d = INDEX_VALUE %%%d, %%%d", i.dst, i.src1, i.src2);
-            case INDEX_STORE: io::printfn("  INDEX_STORE slot %d, %%%d, path %d, count %d", i.dst, i.src1, i.src2, i.src3);
-            case BEGIN_ASSIGNMENT: io::printn("  BEGIN_ASSIGNMENT");
-            case END_ASSIGNMENT: io::printn("  END_ASSIGNMENT");
-            case LIST_PUSH: io::printfn("  LIST_PUSH slot %d, %%%d, path %d, count %d", i.dst, i.src1, i.src2, i.src3);
-            case LIST_CONTAINS: io::printfn("  %%%d = LIST_CONTAINS %%%d, %%%d", i.dst, i.src1, i.src2);
-            case LIST_IS_EMPTY: io::printfn("  %%%d = LIST_IS_EMPTY %%%d", i.dst, i.src1);
-            case RELEASE_TEMPS: io::printfn("  RELEASE_TEMPS first %d, count %d", i.src1, i.src2);
-            case COERCE_VALUE: io::printfn("  %%%d = COERCE_VALUE %%%d, type %d", i.dst, i.src1, i.src2);
             //
-            case LOAD_GLOBAL: io::printfn("  %%%d = LOAD_GLOBAL %d", i.dst, i.src1);
-            case STORE_GLOBAL: io::printfn("  STORE_GLOBAL %d, %%%d", i.dst, i.src1);
-            case BEGIN_STATIC: io::printfn("  BEGIN_STATIC global %d", i.src1);
-            case END_STATIC: io::printn("  END_STATIC");
             //
-            case LOAD_LOCAL: io::printfn("  %%%d = LOAD_LOCAL %d", i.dst, i.src1);
-            case STORE_LOCAL: io::printfn("  STORE_LOCAL %d, %%%d", i.dst, i.src1);
             //
-            case LOAD_FALSE: io::printfn("  %%%d = LOAD_FALSE", i.dst);
-            case LOAD_TRUE: io::printfn("  %%%d = LOAD_TRUE", i.dst);
             //
-            case CONCAT_STRING: io::printfn("  %%%d = CONCAT_STRING %%%d, %%%d", i.dst, i.src1, i.src2);
-            case ADD: io::printfn("  %%%d = ADD %%%d, %%%d", i.dst, i.src1, i.src2);
-            case SUB: io::printfn("  %%%d = SUB %%%d, %%%d", i.dst, i.src1, i.src2);
-            case MUL: io::printfn("  %%%d = MUL %%%d, %%%d", i.dst, i.src1, i.src2);
-            case DIV: io::printfn("  %%%d = DIV %%%d, %%%d", i.dst, i.src1, i.src2);
-            case POW: io::printfn("  %%%d = POW %%%d, %%%d", i.dst, i.src1, i.src2);
-            case MOD: io::printfn("  %%%d = MOD %%%d, %%%d", i.dst, i.src1, i.src2);
             //
-            case CMP_EQ: io::printfn("  %%%d = CMP_EQ %%%d, %%%d", i.dst, i.src1, i.src2);
-            case CMP_NE: io::printfn("  %%%d = CMP_NE %%%d, %%%d", i.dst, i.src1, i.src2);
-            case CMP_LT: io::printfn("  %%%d = CMP_LT %%%d, %%%d", i.dst, i.src1, i.src2);
-            case CMP_LE: io::printfn("  %%%d = CMP_LE %%%d, %%%d", i.dst, i.src1, i.src2);
-            case CMP_GT: io::printfn("  %%%d = CMP_GT %%%d, %%%d", i.dst, i.src1, i.src2);
-            case CMP_GE: io::printfn("  %%%d = CMP_GE %%%d, %%%d", i.dst, i.src1, i.src2);
             case MOV: io::printfn("  %%%d = MOV %%%d", i.dst, i.src1);
-            case NEG: io::printfn("  %%%d = NEG %%%d", i.dst, i.src1);
-            case NOT: io::printfn("  %%%d = NOT %%%d", i.dst, i.src1);
             //
             case STOP: io::printn("  STOP");
             //
             case CALL_NATIVE: io::printfn("  CALL_NATIVE %s, operand=%d, count=%d", b.image.native_funcs[i.src1].name, i.src2, i.src3);
             //
             case CALL_USER: io::printfn("  CALL_USER %d, operand=%d, count=%d", i.src1, i.src2, i.src3);
-            case RET: io::printfn("  RET %%%d", i.src1);
-            case RET_VOID: io::printn("  RET_VOID");
             //
             default:
-                b.diagnostics.report_irbuilder_dump_unknown_instruction(i);
-                return IR_ERROR~;
+                if (!dump_shared_instruction(i)) {
+                    b.diagnostics.report_irbuilder_dump_unknown_instruction(i);
+                    return IR_ERROR~;
+                }
         }
     }
 

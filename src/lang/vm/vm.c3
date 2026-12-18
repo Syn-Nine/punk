@@ -75,7 +75,7 @@ enum VmOp {
 
     STOP,
 
-    CALL_NATIVE, CALL_USER,
+    CALL, CALL_NATIVE, CALL_USER,
     MOV,
 
     RET,

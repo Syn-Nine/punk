@@ -421,11 +421,7 @@ fn void? Compiler.stmt_codegen_compound_assign(Compiler* self, StmtCompoundAssig
 
 //---------------------------------------------------------
 fn StorageLocation? Compiler.variable_storage(Compiler* self, Token target, SymbolId id) {
-    Symbol*? symbol = self.ir_builder.symbols.get_symbol_by_ref(id);
-    if (catch err = symbol) {
-        self.diagnostics.report_symbol_failed_to_get_symbol_ref(target);
-        return SRC_ERROR~;
-    }
+    Symbol* symbol = self.ir_builder.symbols.require_symbol(id, target, self.diagnostics)!;
     return self.checked_storage_location(target, symbol);
 }
 
@@ -463,7 +459,7 @@ fn int? Compiler.codegen_default_value(Compiler* self, SourceSpan span, TypeId t
         case BOOL:   return self.ir_builder.make_bool(span, false);
         case FLOAT:  return self.ir_builder.make_float(span, 0.0);
         case INT:    return self.ir_builder.make_int(span, 0);
-        case STRING: return self.ir_builder.make_empty_string(span);
+        case STRING: return self.ir_builder.make_static_string(span, "");
         case OBJ:    return self.codegen_object_literal(span, {});
         case LIST:   return self.ir_builder.emit_value(LIST, { .op = LIST_NEW, .span = span, .src1 = type });
         default:
@@ -497,11 +493,7 @@ fn int? Compiler.codegen_store_coercion(Compiler* self, SourceSpan span, int val
 
 //---------------------------------------------------------
 fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, SymbolId sym_id, ExprIdList args, TypeId result_type) {
-    Symbol*? callee = self.ir_builder.symbols.get_symbol_by_ref(sym_id);
-    if (catch err = callee) {
-        self.diagnostics.report_symbol_failed_to_get_symbol_ref(name);
-        return SRC_ERROR~;
-    }
+    Symbol* callee = self.ir_builder.symbols.require_symbol(sym_id, name, self.diagnostics)!;
     
     int first_temp = self.ir_builder.get_fp().next_addr();
     List{int} values;
@@ -601,9 +593,7 @@ fn int? Compiler.expr_codegen_inspection(Compiler* self, SourceSpan span, Expres
     TypeId inspected = expr.data.type_inspection.inspected;
     String name = string::format(mem, "%s", self.checker.table.types[inspected].full_name);
     self.image.folded_const_strings.push(name);
-    int slot = self.ir_builder.next_static();
-    self.ir_builder.statics.push({ .kind = TYPE_VALUE, .constant = true, .data.sval = name });
-    return self.ir_builder.emit_value(TYPE_VALUE, { .op = LOAD_TYPE, .span = span, .src1 = slot });
+    return self.ir_builder.load_static(span, LOAD_TYPE, { .kind = TYPE_VALUE, .data.sval = name });
 }
 
 
@@ -747,17 +737,27 @@ fn int? Compiler.codegen_binary_operation(Compiler* self, Token op, TypeId lhs_t
         case SLASH:   return self.ir_builder.make_binary(op.span, DIV, lhs, rhs);
         case HAT:     return self.ir_builder.make_binary(op.span, POW, lhs, rhs);
         case PERCENT: return self.ir_builder.make_binary(op.span, MOD, lhs, rhs);
-        case EQUAL_EQUAL: return self.ir_builder.make_comparison(op.span, CMP_EQ, lhs, rhs);
-        case BANG_EQUAL: return self.ir_builder.make_comparison(op.span, CMP_NE, lhs, rhs);
-        case LESS: return self.ir_builder.make_comparison(op.span, CMP_LT, lhs, rhs);
-        case LESS_EQUAL: return self.ir_builder.make_comparison(op.span, CMP_LE, lhs, rhs);
-        case GREATER: return self.ir_builder.make_comparison(op.span, CMP_GT, lhs, rhs);
-        case GREATER_EQUAL: return self.ir_builder.make_comparison(op.span, CMP_GE, lhs, rhs);
         default:
+            IrOp? comparison = comparison_opcode(op.kind);
+            if (try comparison) return self.ir_builder.make_comparison(op.span, comparison, lhs, rhs);
             self.diagnostics.report_compiler_unexpected_binary_kind(op);
             break;
     }
     return IR_ERROR~;
+}
+
+
+//---------------------------------------------------------
+fn IrOp? comparison_opcode(TokenKind op) {
+    switch (op) {
+        case EQUAL_EQUAL: return CMP_EQ;
+        case BANG_EQUAL: return CMP_NE;
+        case LESS: return CMP_LT;
+        case LESS_EQUAL: return CMP_LE;
+        case GREATER: return CMP_GT;
+        case GREATER_EQUAL: return CMP_GE;
+        default: return IR_ERROR~;
+    }
 }
 
 
@@ -810,11 +810,7 @@ fn int? Compiler.expr_codegen_unary(Compiler* self, SourceSpan span, ExprUnary e
 
 //---------------------------------------------------------
 fn int? Compiler.expr_codegen_var(Compiler* self, SourceSpan span, ExprVar expr) {
-    Symbol*? symbol = self.ir_builder.symbols.get_symbol_by_ref(expr.symbol_id);
-    if (catch err = symbol) {
-        self.diagnostics.report_symbol_failed_to_get_symbol_ref(expr.id);
-        return SRC_ERROR~;
-    }
+    Symbol* symbol = self.ir_builder.symbols.require_symbol(expr.symbol_id, expr.id, self.diagnostics)!;
 
     if (symbol.kind == CONSTANT) {
         ConstId id = symbol.location.const_id;

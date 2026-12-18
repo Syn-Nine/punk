@@ -141,11 +141,7 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
         self.store_variable(stmt.value_binding, stmt.value_symbol, value)!;
         b.release_temps(span, value, value + 1);
     } else if (!is_range) {
-        Symbol*? binding = self.resolver.table.get_symbol_by_ref(stmt.symbol_id);
-        if (catch err = binding) {
-            self.diagnostics.report_symbol_failed_to_get_symbol_ref(stmt.binding);
-            return SRC_ERROR~;
-        }
+        Symbol* binding = self.resolver.table.require_symbol(stmt.symbol_id, stmt.binding, self.diagnostics)!;
         IrValueKind kind = self.ir_value_kind(stmt.binding.span, self.checker.table.types[binding.type_id].kind)!;
         element = b.emit_value(kind, { .op = INDEX_VALUE, .span = span, .src1 = list_register, .src2 = cursor });
     }

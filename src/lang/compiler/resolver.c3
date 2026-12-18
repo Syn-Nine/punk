@@ -162,11 +162,7 @@ fn void? Resolver.resolve_call(Resolver* self, Token name, ExprIdList args, Symb
     }
 
     // is it a function?
-    Symbol*? sym = self.table.get_symbol_by_ref(id);
-    if (catch err = sym) {
-        self.diagnostics.report_symbol_failed_to_get_symbol_ref(name);
-        return SRC_ERROR~;
-    }
+    Symbol* sym = self.table.require_symbol(id, name, self.diagnostics)!;
     if (sym.kind != FUNCTION && sym.kind != FUNCTION_NATIVE) {
         self.diagnostics.report_symbol_symbol_is_not_callable(name);
         return SRC_ERROR~;

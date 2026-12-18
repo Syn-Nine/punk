@@ -174,34 +174,12 @@ fn SymbolDeclareResult SymbolTable.declare(
     SignatureId sig_id = SIGNATURE_INVALID,
     )
 {
-    bool redeclared = false;
-    
-    // check for shadowing const or function
     SymbolId prev = self.lookup(name);
-    if (SYMBOL_INVALID != prev) {        
-        Symbol*? const_sym = self.get_symbol_by_ref(prev);
-        if (catch err = const_sym) {
-            return {
-                .success = false,
-                .status = INVALID_SYMBOL_ID,
-                .id = prev,
-            };
-        }
-        if (const_sym.kind == CONSTANT) {
-            return {
-                .success = false,
-                .status = SHADOWS_CONSTANT,
-                .id = prev,
-            };
-        }
-        if (const_sym.kind == FUNCTION) {
-            return {
-                .success = false,
-                .status = SHADOWS_FUNCTION,
-                .id = prev,
-            };
-        }
-        redeclared = true;
+    if (prev != SYMBOL_INVALID) {
+        Symbol*? previous = self.get_symbol_by_ref(prev);
+        if (catch err = previous) return { .status = INVALID_SYMBOL_ID, .id = prev };
+        if (previous.kind == CONSTANT) return { .status = SHADOWS_CONSTANT, .id = prev };
+        if (previous.kind == FUNCTION) return { .status = SHADOWS_FUNCTION, .id = prev };
     }
 
     SymbolScope* scope = &self.scopes[self.current];
@@ -228,7 +206,7 @@ fn SymbolDeclareResult SymbolTable.declare(
 
     return {
         .success = true,
-        .status = redeclared ? REDECLARED : DECLARED,
+        .status = prev != SYMBOL_INVALID ? REDECLARED : DECLARED,
         .id = id,
     };
 }
@@ -242,9 +220,8 @@ fn SymbolId SymbolTable.lookup(SymbolTable* self, String name) {
     // recursive lookup
     while (scope != SCOPE_NONE) {
         SymbolScope* current_scope = &self.scopes[scope];
-        if (current_scope.declarations.has_key(name)) {
-            return current_scope.declarations.get(name)!!;
-        }
+        SymbolId? id = current_scope.declarations.get(name);
+        if (try id) return id;
         scope = current_scope.parent;
     }
     return SYMBOL_INVALID;
@@ -265,6 +242,18 @@ fn Symbol*? SymbolTable.get_symbol_by_ref(SymbolTable* self, SymbolId id) {
 // }
 
 
+//---------------------------------------------------------
+fn Symbol*? SymbolTable.require_symbol(SymbolTable* self, SymbolId id, Token token, Diagnostics* diagnostics) {
+    Symbol*? symbol = self.get_symbol_by_ref(id);
+    if (catch err = symbol) {
+        diagnostics.report_symbol_failed_to_get_symbol_ref(token);
+        return SRC_ERROR~;
+    }
+    return symbol;
+}
+
+
+//---------------------------------------------------------
 fn void SymbolTable.init_storage(SymbolTable* self, StmtId root) {
     // io::printfn("init storage: %d", root);
     self.storage.alloca_count.set(root, 0);

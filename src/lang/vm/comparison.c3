@@ -35,13 +35,24 @@ fn bool? Vm.compare_values(Vm* vm, VmInst* inst, VmValue* lhs, VmValue* rhs) {
         right = rhs.kind == INT ? (float)rhs.data.ival : rhs.data.fval;
     }
 
-    switch (inst.op) {
+    bool? result = compare_numbers(inst.op, left, right);
+    if (catch err = result) {
+        vm.diagnostics.report_vm_unrecognized_inst_in_executive(*inst);
+        return VM_ERROR~;
+    }
+    return result;
+}
+
+
+//---------------------------------------------------------
+fn bool? compare_numbers(VmOp op, double left, double right) {
+    switch (op) {
+        case CMP_EQ: return left == right;
+        case CMP_NE: return left != right;
         case CMP_LT: return left < right;
         case CMP_LE: return left <= right;
         case CMP_GT: return left > right;
         case CMP_GE: return left >= right;
-        default:
-            vm.diagnostics.report_vm_unrecognized_inst_in_executive(*inst);
-            return VM_ERROR~;
+        default: return VM_ERROR~;
     }
 }

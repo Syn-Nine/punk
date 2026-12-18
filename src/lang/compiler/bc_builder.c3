@@ -123,6 +123,7 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
 
     foreach (ir_inst : self.ir.blocks[bidx].inst) {
         VmInst vm_inst = {
+            .op = ir_inst.op,
             .dst = ir_inst.dst,
             .src1 = ir_inst.src1,
             .src2 = ir_inst.src2,
@@ -131,92 +132,24 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
         };
 
         switch (ir_inst.op) {
-            case LOAD_INT: vm_inst.op = LOAD_INT;
-            case LOAD_FLOAT: vm_inst.op = LOAD_FLOAT;
-            case LOAD_ENUM: vm_inst.op = LOAD_ENUM;
-            case LOAD_STRING: vm_inst.op = LOAD_STRING;
-            case LOAD_TYPE: vm_inst.op = LOAD_TYPE;
-            case CONCAT_STRING: vm_inst.op = CONCAT_STRING;
-            //
-            case CAST_INT_TO_FLOAT: vm_inst.op = CAST_INT_TO_FLOAT;
-            case INDEX_VALUE: vm_inst.op = INDEX_VALUE;
-            case LIST_CONTAINS: vm_inst.op = LIST_CONTAINS;
-            case LIST_IS_EMPTY: vm_inst.op = LIST_IS_EMPTY;
-            case COERCE_VALUE: vm_inst.op = COERCE_VALUE;
-            case RELEASE_TEMPS: vm_inst.op = RELEASE_TEMPS;
-            case CAST_TO_INT: vm_inst.op = CAST_TO_INT;
-            case CAST_TO_STRING: vm_inst.op = CAST_TO_STRING;
-            //
-            case LOAD_GLOBAL: vm_inst.op = LOAD_GLOBAL;
-            case STORE_GLOBAL: vm_inst.op = STORE_GLOBAL;
-            case BEGIN_STATIC: vm_inst.op = BEGIN_STATIC;
-            case END_STATIC: vm_inst.op = END_STATIC;
-            //
-            case LOAD_LOCAL: vm_inst.op = LOAD_LOCAL;
-            case STORE_LOCAL: vm_inst.op = STORE_LOCAL;
-            //
-            case LOAD_FALSE: vm_inst.op = LOAD_FALSE;
-            case LOAD_TRUE: vm_inst.op = LOAD_TRUE;
-            //
-            case ADD: vm_inst.op = ADD;
-            case SUB: vm_inst.op = SUB;
-            case MUL: vm_inst.op = MUL;
-            case DIV: vm_inst.op = DIV;
-            case POW: vm_inst.op = POW;
-            case MOD: vm_inst.op = MOD;
-            //
-            case CMP_EQ: vm_inst.op = CMP_EQ;
-            case CMP_NE: vm_inst.op = CMP_NE;
-            case CMP_LT: vm_inst.op = CMP_LT;
-            case CMP_LE: vm_inst.op = CMP_LE;
-            case CMP_GT: vm_inst.op = CMP_GT;
-            case CMP_GE: vm_inst.op = CMP_GE;
-            case MOV: vm_inst.op = MOV;
-            case NEG: vm_inst.op = NEG;
-            case NOT: vm_inst.op = NOT;
-            //
-            case STOP: vm_inst.op = STOP;
-            //
-            case CALL_NATIVE:
-            case CALL_USER:
-                vm_inst.op = ir_inst.op == CALL_USER ? CALL_USER : CALL_NATIVE;
-                vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
-            case RANGE_LIST: vm_inst.op = RANGE_LIST;
-            case LIST_LENGTH: vm_inst.op = LIST_LENGTH;
-        //
-            case LEAVE_GLOBAL_FOR: vm_inst.op = LEAVE_GLOBAL_FOR;
-            case ENTER_GLOBAL_FOR:
-            case CHECK_GLOBAL_FOR_WRITE:
-                vm_inst.op = ir_inst.op == ENTER_GLOBAL_FOR ? ENTER_GLOBAL_FOR : CHECK_GLOBAL_FOR_WRITE;
-                vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
-        //
-            case CHECK_FOR_WRITE:
-                vm_inst.op = CHECK_FOR_WRITE;
-                vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
-            case OBJECT_LENGTH: vm_inst.op = OBJECT_LENGTH;
-            case OBJECT_KEY: vm_inst.op = OBJECT_KEY;
-            case OBJECT_NEW:
-            case OBJECT_INSERT:
-                vm_inst.op = ir_inst.op == OBJECT_NEW ? OBJECT_NEW : OBJECT_INSERT;
-                vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
-            case LIST_NEW:
-                vm_inst.op = LIST_NEW;
-                vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
-            case BEGIN_ASSIGNMENT: vm_inst.op = BEGIN_ASSIGNMENT;
-            case END_ASSIGNMENT: vm_inst.op = END_ASSIGNMENT;
-            case INDEX_STORE:
-                vm_inst.op = INDEX_STORE;
-                vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
-            case LIST_PUSH:
-                vm_inst.op = LIST_PUSH;
-                vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
-
-            case RET: vm_inst.op = RET;
-            case RET_VOID: vm_inst.op = RET_VOID;
-            //
-            default:
+            case CALL:
+            case JUMP:
+            case BRANCH_BOOL:
+                // Branches are lowered from block terminators, never from IR instructions.
                 self.diagnostics.report_bcbuilder_unknown_instruction({}, ir_inst.op);
                 return IR_ERROR~;
+            case CALL_NATIVE:
+            case CALL_USER:
+            case ENTER_GLOBAL_FOR:
+            case CHECK_GLOBAL_FOR_WRITE:
+            case CHECK_FOR_WRITE:
+            case OBJECT_NEW:
+            case OBJECT_INSERT:
+            case LIST_NEW:
+            case INDEX_STORE:
+            case LIST_PUSH:
+                vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
+            default: break;
         }
 
         self.image.code.push(vm_inst);

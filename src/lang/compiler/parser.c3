@@ -569,7 +569,7 @@ fn ExprId? Parser.expression(Parser* p) {
 //---------------------------------------------------------
 fn ExprId? Parser.ternary(Parser* p) {
     SourceSpan span = p.peek().span;
-    ExprId condition = p.or()!;
+    ExprId condition = p.infix()!;
     if (!p.match(QUESTION)!) return condition;
 
     ExprId then_expr = p.ternary_arm()!;
@@ -595,101 +595,53 @@ fn ExprId? Parser.ternary_arm(Parser* p) {
 
 
 //---------------------------------------------------------
-fn ExprId? Parser.or(Parser* p) {
-    SourceSpan span = p.next.span;
-    ExprId expr = p.and()!;
-    while (p.check(TokenKind.OR)) {
-        Token op = p.advance()!;
-        ExprId rhs = p.and()!;
-        span.end = p.previous.span.end;
-        expr = p.new_logical_expr(span, expr, op, rhs);
-    }
-    return expr;
-}
-
-
-//---------------------------------------------------------
-fn ExprId? Parser.and(Parser* p) {
-    SourceSpan span = p.next.span;
-    ExprId expr = p.equality()!;
-    while (p.check(TokenKind.AND)) {
-        Token op = p.advance()!;
-        ExprId rhs = p.equality()!;
-        span.end = p.previous.span.end;
-        expr = p.new_logical_expr(span, expr, op, rhs);
-    }
-    return expr;
-}
-
-
-//---------------------------------------------------------
-fn ExprId? Parser.equality(Parser* p) {
-    SourceSpan span = p.next.span;
-    ExprId expr = p.comparison()!;
-    while (p.check_any(TokenKind.BANG_EQUAL, TokenKind.EQUAL_EQUAL)) {
-        Token op = p.advance()!;
-        ExprId rhs = p.comparison()!;
-        span.end = p.previous.span.end;
-        expr = p.new_binary_expr(span, expr, op, rhs);
-    }
-    return expr;
-}
-
-
-//---------------------------------------------------------
-fn ExprId? Parser.comparison(Parser* p) {
-    SourceSpan span = p.next.span;
-    ExprId expr = p.range()!;
-    while (p.check_any(TokenKind.GREATER, TokenKind.GREATER_EQUAL, TokenKind.LESS, TokenKind.LESS_EQUAL)) {
-        Token op = p.advance()!;
-        ExprId rhs = p.range()!;
-        span.end = p.previous.span.end;
-        expr = p.new_binary_expr(span, expr, op, rhs);
-    }
-    return expr;
-}
-
-
-//---------------------------------------------------------
-fn ExprId? Parser.range(Parser* p) {
-    SourceSpan span = p.peek().span;
-    ExprId lo = p.arithmetic()!;
-    if (!p.check_any(TokenKind.RANGE, TokenKind.RANGE_INCLUSIVE)) return lo;
-
-    Token op = p.advance()!;
-    ExprId hi = p.arithmetic()!;
-    span.end = p.previous.span.end;
-    return p.push_expr({
-        .kind = RANGE, .span = span,
-        .data.range_expr = { lo, hi, op.kind == RANGE_INCLUSIVE },
-    });
-}
-
-
-//---------------------------------------------------------
-fn int arithmetic_precedence(TokenKind kind) {
+fn int infix_precedence(TokenKind kind) {
     switch (kind) {
+        case OR: return 1;
+        case AND: return 2;
+        case BANG_EQUAL:
+        case EQUAL_EQUAL: return 3;
+        case GREATER:
+        case GREATER_EQUAL:
+        case LESS:
+        case LESS_EQUAL: return 4;
+        case RANGE:
+        case RANGE_INCLUSIVE: return 5;
         case PLUS:
-        case MINUS: return 1;
+        case MINUS: return 6;
         case STAR:
-        case SLASH: return 2;
-        case PERCENT: return 3;
+        case SLASH: return 7;
+        case PERCENT: return 8;
         default: return 0;
     }
 }
 
-fn ExprId? Parser.arithmetic(Parser* p, int min_precedence = 1) {
+fn ExprId? Parser.infix(Parser* p, int min_precedence = 1) {
     SourceSpan span = p.next.span;
-    ExprId expr = p.cast()!;
+    ExprId lhs = p.cast()!;
+    bool saw_range = false;
     while (true) {
-        int precedence = arithmetic_precedence(p.next.kind);
-        if (precedence < min_precedence) return expr;
+        TokenKind kind = p.next.kind;
+        int precedence = infix_precedence(kind);
+        if (precedence < min_precedence) return lhs;
+        bool is_range = kind == RANGE || kind == RANGE_INCLUSIVE;
+        if (is_range && saw_range) return lhs;
 
         Token op = p.advance()!;
-        // A higher minimum keeps operators of equal precedence left-associative.
-        ExprId rhs = p.arithmetic(precedence + 1)!;
+        // Raise the minimum for the right operand so equal-precedence operators associate left.
+        ExprId rhs = p.infix(precedence + 1)!;
         span.end = p.previous.span.end;
-        expr = p.new_binary_expr(span, expr, op, rhs);
+        if (is_range) {
+            lhs = p.push_expr({
+                .kind = RANGE, .span = span,
+                .data.range_expr = { lhs, rhs, kind == RANGE_INCLUSIVE },
+            });
+            saw_range = true;
+        } else if (kind == OR || kind == AND) {
+            lhs = p.new_logical_expr(span, lhs, op, rhs);
+        } else {
+            lhs = p.new_binary_expr(span, lhs, op, rhs);
+        }
     }
 }
 

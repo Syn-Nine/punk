@@ -79,11 +79,7 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
 
         case VAR:
             ExprVar var_expr = expr.data.var_expr;
-            Symbol*? symbol = self.symbols.get_symbol_by_ref(var_expr.symbol_id);
-            if (catch err = symbol) {
-                self.diagnostics.report_symbol_failed_to_get_symbol_ref(var_expr.id);
-                return SRC_ERROR~;
-            }
+            Symbol* symbol = self.symbols.require_symbol(var_expr.symbol_id, var_expr.id, self.diagnostics)!;
             if (symbol.kind != CONSTANT || symbol.location.const_id == CONST_INVALID) {
                 return self.const_error(expr.span, "constant initializer requires an earlier constant.");
             }
@@ -193,16 +189,8 @@ fn ConstValue? Checker.eval_constant_binary(Checker* self, Token op, TypeKind ki
             (left.kind == INT ? (float)left.data.ival : left.data.fval);
         double rhs = integers ? (double)right.data.ival :
             (right.kind == INT ? (float)right.data.ival : right.data.fval);
-        bool result;
-        switch (op.kind) {
-            case EQUAL_EQUAL: result = lhs == rhs;
-            case BANG_EQUAL: result = lhs != rhs;
-            case LESS: result = lhs < rhs;
-            case LESS_EQUAL: result = lhs <= rhs;
-            case GREATER: result = lhs > rhs;
-            case GREATER_EQUAL: result = lhs >= rhs;
-            default: return self.const_error(op.span, "unsupported constant operation.");
-        }
+        bool? result = compare_numbers(comparison_opcode(op.kind) ?? CALL, lhs, rhs);
+        if (catch err = result) return self.const_error(op.span, "unsupported constant operation.");
         return { .kind = BOOL, .data.bval = result };
     }
 
