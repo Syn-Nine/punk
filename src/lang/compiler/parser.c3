@@ -192,7 +192,11 @@ fn StmtId? Parser.statement(Parser* p) {
         TokenKind op = compound_binary_operator(p.next_next.kind);
         if (op != INVALID) return p.compound_assignment_stmt(op)!;
     }
-    if (p.check(CONST) || p.check(STATIC) || p.check_any_basic_type()) return p.var_declaration_stmt()!;
+    if (p.check(TYPE_KIND)) {
+        p.diagnostics.error(PARSER, p.next.span, "TypeKind is not a user-declarable type.");
+        return SRC_ERROR~;
+    }
+    if (p.check(CONST) || p.check(STATIC) || p.check(AUTO) || p.check_any_basic_type()) return p.var_declaration_stmt()!;
 
     return p.expr_stmt();
 }
@@ -394,12 +398,13 @@ fn StmtId? Parser.var_declaration_stmt(Parser* p) {
     
     bool is_const = p.match(CONST)!;
     bool is_static = !is_const && p.match(STATIC)!;
-    if (!p.check_any_basic_type()) {
+    bool inferred = !is_const && !is_static && p.match(AUTO)!;
+    if (!inferred && !p.check_any_basic_type()) {
         p.diagnostics.report_parser_consume_error(p.peek().span, is_static
             ? "expected an explicit static type." : "expected an explicit constant type.");
         return SRC_ERROR~;
     }
-    ExprId type = p.parse_type()!;
+    ExprId type = inferred ? EXPR_INVALID : p.parse_type()!;
 
     List{Token} ids;
     List{SymbolId} symbols;
@@ -420,6 +425,10 @@ fn StmtId? Parser.var_declaration_stmt(Parser* p) {
     }
 
     // get initializers
+    if (inferred && !p.check(EQUAL)) {
+        p.diagnostics.error(PARSER, span, "auto requires an initializer.");
+        return SRC_ERROR~;
+    }
     if (is_const && !p.check(EQUAL)) {
         p.diagnostics.report_parser_consume_error(p.peek().span, "expected a constant initializer.");
         return SRC_ERROR~;
@@ -747,6 +756,23 @@ fn ExprId? Parser.primary(Parser* p) {
         case L_BRACKET: return p.list_literal();
         case COLON: return p.enum_literal();
         case PI: return p.new_pi_expr(p.advance()!);
+        case TYPEOF:
+            SourceSpan span = p.advance()!.span;
+            p.consume(L_PAREN, "expected '(' after typeof.")!;
+            ExprId subject = p.expression()!;
+            span.end = p.consume(R_PAREN, "expected ')' after the inspected expression.")!.span.end;
+            return p.push_expr({ .kind = TYPEOF, .span = span, .data.type_inspection.subject = subject });
+        case VAR_BOOL:
+        case VAR_ENUM:
+        case VAR_FLOAT:
+        case VAR_INT:
+        case VAR_LIST:
+        case VAR_OBJ:
+        case VAR_STRING:
+        case VAR_VAR:
+            ExprId type = p.parse_type()!;
+            return p.push_expr({ .kind = TYPE_VALUE, .span = p.ast.expressions[type].span,
+                .data.type_inspection.subject = type });
         case L_PAREN:
             SourceSpan span = p.advance()!.span;
             ExprId expr = p.expression()!;

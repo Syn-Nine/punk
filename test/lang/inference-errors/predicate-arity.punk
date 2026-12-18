@@ -1,0 +1,1 @@
+@test "inference/predicate-arity" { bool result = is_list() }

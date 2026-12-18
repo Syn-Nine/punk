@@ -12,7 +12,7 @@ import std::collections;
 enum IrOp {
     LOAD_INT,
     LOAD_FLOAT,
-    LOAD_STRING,
+    LOAD_STRING, LOAD_TYPE,
     LOAD_ENUM,
     CONCAT_STRING,
     LIST_NEW,
@@ -53,7 +53,7 @@ enum IrOp {
 }
 
 enum IrValueKind {
-    BOOL, INT, FLOAT, STRING, ENUM, LIST, DYNAMIC,
+    BOOL, INT, FLOAT, STRING, ENUM, LIST, DYNAMIC, TYPE_VALUE,
     INVALID,
 }
 
@@ -570,7 +570,8 @@ fn void? IrBuilder.verify_func(IrBuilder* b, int ftn) {
                 return IR_ERROR~;
             }
             if (term.condition < 0 || term.condition >= b.funcs[ftn].values.len() ||
-                b.funcs[ftn].values[term.condition].kind != BOOL) {
+                (b.funcs[ftn].values[term.condition].kind != BOOL &&
+                 b.funcs[ftn].values[term.condition].kind != DYNAMIC)) {
                 b.diagnostics.report_irbuilder_func_failed_invalid_branch_condition(term.span);
                 return IR_ERROR~;
             }
@@ -610,6 +611,7 @@ fn void? IrBuilder.dump_block(IrBuilder* b, int ftn, int bidx) {
             case LOAD_FLOAT: io::printfn("  %%%d = LOAD_FLOAT %f", i.dst, b.statics[i.src1].data.fval);
             case LOAD_ENUM: io::printfn("  %%%d = LOAD_ENUM %s", i.dst, b.statics[i.src1].data.sval);
             case LOAD_STRING: io::printfn("  %%%d = LOAD_STRING \"%s\"", i.dst, b.statics[i.src1].data.sval);
+            case LOAD_TYPE: io::printfn("  LOAD_TYPE %d", i.src1);
             //
             case CAST_INT_TO_FLOAT: io::printfn("  %%%d = CAST_INT_TO_FLOAT %%%d", i.dst, i.src1);
             case CAST_TO_STRING: io::printfn("  %%%d = CAST_TO_STRING %%%d", i.dst, i.src1);

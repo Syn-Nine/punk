@@ -33,6 +33,7 @@ fn void? BcBuilder.codegen(BcBuilder* self) {
             case INT: value = { .kind = INT, .data.ival = src.data.ival };
             case FLOAT: value = { .kind = FLOAT, .data.fval = src.data.fval };
             case STRING: value = { .kind = STRING, .data.sval.text = src.data.sval };
+            case TYPE_VALUE: value = { .kind = TYPE_VALUE, .data.sval.text = src.data.sval };
             case ENUM:
                 String spelling = src.data.sval;
                 int id = enum_ids.get(spelling) ?? -1;
@@ -134,6 +135,7 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
             case LOAD_FLOAT: vm_inst.op = LOAD_FLOAT;
             case LOAD_ENUM: vm_inst.op = LOAD_ENUM;
             case LOAD_STRING: vm_inst.op = LOAD_STRING;
+            case LOAD_TYPE: vm_inst.op = LOAD_TYPE;
             case CONCAT_STRING: vm_inst.op = CONCAT_STRING;
             //
             case CAST_INT_TO_FLOAT: vm_inst.op = CAST_INT_TO_FLOAT;

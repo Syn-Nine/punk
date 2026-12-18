@@ -1,0 +1,4 @@
+@test "inference/reject-a-change-of-representation" {
+    int score = 50
+    score = "50"  // Expected compile-time error: string cannot be assigned to int.
+}

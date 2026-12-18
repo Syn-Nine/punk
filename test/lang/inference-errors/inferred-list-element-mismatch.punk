@@ -1,0 +1,5 @@
+@test "inference/inferred-list-element-mismatch" {
+    list<int> items = [1]
+    auto copy = items
+    copy.push("Key")
+}

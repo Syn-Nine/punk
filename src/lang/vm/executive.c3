@@ -38,6 +38,7 @@ fn void? Vm.execute(Vm* vm) {
             case LOAD_FLOAT:
             case LOAD_ENUM:
             case LOAD_STRING:
+            case LOAD_TYPE:
                 vm.reg(inst.dst)!.copy_value(vm.image.statics[inst.src1]);
 
             //---------------------------------------------

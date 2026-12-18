@@ -1,0 +1,4 @@
+@test "inference/reject-a-typekind-declaration" {
+    int score = 10
+    TypeKind kind = typeof(score)  // Expected compile-time error: TypeKind is not user-declarable.
+}

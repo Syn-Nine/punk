@@ -1,0 +1,1 @@
+@test "inference/dynamic-type-inspection" { var kind = typeof(1) }

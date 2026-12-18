@@ -54,6 +54,7 @@ fn int run_lang_tests() {
         &run_loops_suite,
         &run_functions_suite,
         &run_scope_and_static_suite,
+        &run_inference_suite,
     };
     SuiteResult[suites.len] results;
     foreach (i, suite : suites) {

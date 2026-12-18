@@ -292,6 +292,8 @@ fn void? Resolver.resolve_expr(Resolver* self, ExprId idx) {
         case LOGICAL: return self.resolve_expr_logical(&expr.data.logical_expr)!;
         case CALL: return self.resolve_call(expr.data.call_expr.id, expr.data.call_expr.args, &expr.data.call_expr.symbol_id)!;
         case CAST: return self.resolve_expr(expr.data.cast_expr.value)!;
+        case TYPEOF: return self.resolve_expr(expr.data.type_inspection.subject);
+        case TYPE_VALUE: return;
         case LIST_LITERAL:
             foreach (item : expr.data.list_expr.items) self.resolve_expr(item)!;
             return;

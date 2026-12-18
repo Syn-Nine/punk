@@ -518,6 +518,8 @@ fn int? Compiler.expr_codegen(Compiler* self, int idx) {
     // io::printn(span);
 
     switch (expr.kind) {
+        case TYPEOF:
+        case TYPE_VALUE: return self.expr_codegen_inspection(span, expr)!;
         case BINARY:  return self.expr_codegen_binary(span, expr.data.binary_expr)!;
         case RANGE:   return self.codegen_range(span, expr.type_id, expr.data.range_expr);
         case CALL:    return self.codegen_call(span, expr.data.call_expr.id, expr.data.call_expr.symbol_id, expr.data.call_expr.args, expr.type_id)!;
@@ -571,6 +573,17 @@ fn int? Compiler.expr_codegen_index(Compiler* self, SourceSpan span, TypeId type
     // The result owns its value, so the base and index temporaries can be released.
     b.release_temps(span, first_temp, result);
     return result;
+}
+
+
+//-----------------------------------------------------------------------------
+fn int? Compiler.expr_codegen_inspection(Compiler* self, SourceSpan span, Expression* expr) {
+    TypeId inspected = expr.data.type_inspection.inspected;
+    String name = string::format(mem, "%s", self.checker.table.types[inspected].full_name);
+    self.image.folded_const_strings.push(name);
+    int slot = self.ir_builder.next_static();
+    self.ir_builder.statics.push({ .kind = TYPE_VALUE, .constant = true, .data.sval = name });
+    return self.ir_builder.emit_value(TYPE_VALUE, { .op = LOAD_TYPE, .span = span, .src1 = slot });
 }
 
 
@@ -678,7 +691,8 @@ fn int? Compiler.expr_codegen_logical(Compiler* self, SourceSpan span, ExprLogic
 
 //-----------------------------------------------------------------------------
 fn int? Compiler.expr_codegen_binary(Compiler* self, SourceSpan span, ExprBinary expr) {
-    // io::printn("expr_codegen_binary");
+    bool? inspected = self.ast.type_comparison(expr);
+    if (try inspected) return self.ir_builder.make_bool(expr.op.span, inspected);
     int lhs = self.expr_codegen(expr.lhs)!;
     int rhs = self.expr_codegen(expr.rhs)!;
     TypeId lhs_type = self.ast.expressions[expr.lhs].type_id;
@@ -800,6 +814,7 @@ fn int? Compiler.expr_codegen_var(Compiler* self, SourceSpan span, ExprVar expr)
 //-----------------------------------------------------------------------------
 fn IrValueKind? Compiler.ir_value_kind(Compiler* self, SourceSpan span, TypeKind type_kind) {
     switch (type_kind) {
+        case TYPE_VALUE: return TYPE_VALUE;
         case BOOL: return BOOL;
         case INT: return INT;
         case FLOAT: return FLOAT;

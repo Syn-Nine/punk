@@ -15,7 +15,7 @@ const TypeId TYPE_INVALID = -1;
 
 enum TypeKind {
     BOOL, ENUM, FLOAT, INT, LIST, OBJ, STRING, VAR,
-    NUMERIC, SIZED,
+    NUMERIC, SIZED, TYPE_VALUE,
     INVALID,
 }
 

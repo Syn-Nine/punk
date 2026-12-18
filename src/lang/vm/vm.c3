@@ -20,7 +20,7 @@ const int MAX_STACK_SIZE = 64 * 1024 * 1024;
 enum VmOp {
     LOAD_INT,
     LOAD_FLOAT,
-    LOAD_STRING,
+    LOAD_STRING, LOAD_TYPE,
     LOAD_ENUM,
     CONCAT_STRING,
     LIST_NEW,
@@ -81,7 +81,7 @@ enum VmOp {
 }
 
 enum VmValueKind {
-    BOOL, INT, FLOAT, STRING, ENUM, LIST,
+    BOOL, INT, FLOAT, STRING, ENUM, LIST, TYPE_VALUE,
     INVALID,
 }
 
@@ -397,7 +397,8 @@ fn sz? VmValue.to_format(&self, Formatter* formatter) @dynamic {
         case BOOL: out.appendf(self.data.bval ? "true" : "false");
         case INT: out.appendf("%d", self.data.ival);
         case FLOAT: out.appendf("%.8f", self.data.fval);
-        case STRING: out.append(self.data.sval.text);
+        case STRING:
+        case TYPE_VALUE: out.append(self.data.sval.text);
         case ENUM: out.append(self.data.eval.spelling);
         case LIST:
             out.append("[");

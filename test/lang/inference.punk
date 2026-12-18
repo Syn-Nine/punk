@@ -1,0 +1,219 @@
+@test "inference/declare-the-units-of-a-game-rule" {
+    float seconds = 0.5
+    int laps = 3
+    expect_eq(typeof(seconds) == float, true)
+    expect_eq(typeof(laps) == int, true)
+}
+
+@test "inference/infer-a-checkpoint-count" {
+    auto checkpoints = 2 + 3
+    expect_eq(checkpoints, 5)
+    checkpoints = 6
+    expect_eq(typeof(checkpoints) == int, true)
+}
+
+@test "inference/infer-a-typed-inventory" {
+    list<string> items = ["Map"]
+    auto preview = items
+    preview.push("Key")
+    expect_eq(typeof(preview) == list<string>, true)
+    expect_eq(items, ["Map"])
+    expect_eq(preview, ["Map", "Key"])
+}
+
+@test "inference/represent-different-reward-kinds" {
+    var reward = 10
+    expect_eq(is_int(reward), true)
+    reward = "Shield"
+    expect_eq(is_string(reward), true)
+    expect_eq(is_int(reward), false)
+}
+
+@test "inference/store-heterogeneous-event-payloads" {
+    list events = [5, "Ready", true]
+    expect_eq(is_int(events[0]), true)
+    expect_eq(is_string(events[1]), true)
+    expect_eq(is_bool(events[2]), true)
+    events[0] = "Start"
+    expect_eq(is_string(events[0]), true)
+}
+
+@test "inference/infer-from-a-dynamic-source" {
+    var pickup = 10
+    auto next = pickup
+    next = "Shield"
+    expect_eq(typeof(next) == var, true)
+    expect_eq(is_string(next), true)
+    expect_eq(is_int(pickup), true)
+}
+
+@test "inference/compare-fixed-and-dynamic-storage" {
+    int fixed = 7
+    var flexible = 7
+    expect_eq(is_int(fixed), true)
+    expect_eq(is_int(flexible), true)
+    expect_eq(typeof(fixed) == int, true)
+    expect_eq(typeof(flexible) == var, true)
+    flexible = :READY
+    expect_eq(is_enum(flexible), true)
+    expect_eq(typeof(flexible) == var, true)
+}
+
+@test "inference/distinguish-typed-and-mixed-lists" {
+    list<int> counts = [1, 2]
+    list mixed = [1, "Key"]
+    expect_eq(typeof(counts) == list<int>, true)
+    expect_eq(typeof(counts) == list, false)
+    expect_eq(typeof(mixed) == list<var>, true)
+}
+
+@test "inference/print-a-type-during-debugging" {
+    int countdown = 3
+    print(typeof(countdown))
+    expect_eq(typeof(countdown) == int, true)
+}
+
+fn reward_label(var reward) -> string {
+    if is_int(reward) {
+        return "Points " + (reward as string)
+    }
+    if is_string(reward) {
+        return "Item " + (reward as string)
+    }
+    return "Unknown reward"
+}
+
+@test "inference/dispatch-a-reward-by-runtime-kind" {
+    expect_eq(reward_label(20), "Points 20")
+    expect_eq(reward_label("Key"), "Item Key")
+    expect_eq(reward_label(false), "Unknown reward")
+}
+
+@test "inference/recognize-numeric-and-collection-payloads" {
+    var payload = 0.5
+    expect_eq(is_float(payload), true)
+    expect_eq(is_int(payload), false)
+    payload = [1, 2]
+    expect_eq(is_list(payload), true)
+    expect_eq(is_float(payload), false)
+}
+
+@test "inference/reject-a-non-boolean-dynamic-condition" {
+    var ready = 1
+    if ready {  // Expected runtime error: condition requires bool.
+        expect_eq(true, true)
+    }
+}
+
+@test "inference/reject-incompatible-dynamic-assignment" {
+    var reward = "Key"
+    int score = 0
+    score = reward  // Expected runtime error: string payload is incompatible with int.
+}
+
+fn apply_reward(int score, var reward) -> int {
+    if is_int(reward) {
+        int points = reward
+        score += points
+    }
+    return score
+}
+
+@test "inference/guard-a-dynamic-score-update" {
+    expect_eq(apply_reward(5, 10), 15)
+    expect_eq(apply_reward(5, "Key"), 5)
+}
+
+int inspection_calls = 0
+
+fn observed_value() -> list<list<int>> {
+    inspection_calls += 1
+    return [[1, 2]]
+}
+
+auto initial_item_count = observed_value()
+
+@test "inference/nested-type-inspection-does-not-execute" {
+    expect_eq(inspection_calls, 1)
+    expect_eq(typeof(observed_value()) == list<list<int>>, true)
+    expect_eq(typeof(observed_value()[99]) == list<int>, true)
+    expect_eq(typeof(initial_item_count) != list<list<var>>, true)
+    expect_eq(inspection_calls, 1)
+    expect_eq(list<list<int>> == typeof(initial_item_count), true)
+
+    bool nested = len(initial_item_count) > 0
+    expect_eq((nested ? list<list<int>> : list) == typeof(initial_item_count), true)
+}
+
+@test "inference/grouped-inference-and-shadowing" {
+    int score = 4
+    {
+        auto score, message = score + 1, "Next"
+        expect_eq(typeof(score) == int, true)
+        expect_eq(typeof(message) == string, true)
+        expect_eq(score, 5)
+    }
+    expect_eq(score, 4)
+}
+
+fn duration() -> float {
+    return 1
+}
+
+@test "inference/function-and-conditional-types" {
+    auto timer = duration()
+    auto result = false ? 3 : 1.5
+    auto literal_list = [1, 2]
+    expect_eq(typeof(timer) == float, true)
+    expect_eq(typeof(result) == float, true)
+    expect_eq(typeof(literal_list) == list<var>, true)
+    expect_eq(is_float(timer), true)
+    expect_eq(is_float(result), true)
+}
+
+@test "inference/dynamic-predicates-and-conditions" {
+    var enabled = true
+    int count = 0
+    while enabled {
+        count += 1
+        enabled = false
+    }
+    if enabled {
+        count += 100
+    }
+    expect_eq(enabled ? 99 : count, 1)
+    expect_eq(is_mat(count), false)
+    expect_eq(is_obj([]), false)
+}
+
+@test "inference/inferred-dynamic-list-elements" {
+    list labels = [3]
+    auto label = labels[0]
+    label = :READY
+    expect_eq(typeof(label) == var, true)
+    expect_eq(is_enum(label), true)
+    expect_eq(is_int(labels[0]), true)
+}
+
+@test "inference/type-inspection-in-constant" {
+    const bool RULE = typeof([0]) == list<var>
+    expect_eq(RULE, true)
+}
+
+@test "inference/dynamic-while-condition" {
+    var next = "go"
+    while next {
+        break
+    }
+}
+
+@test "inference/dynamic-ternary-condition" {
+    var selected = [true]
+    int result = selected ? 1 : 0
+}
+
+@test "inference/inferred-dynamic-list-element-fault" {
+    list mixed = ["Shield"]
+    auto reward = mixed[0]
+    int score = reward
+}

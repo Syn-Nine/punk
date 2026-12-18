@@ -21,6 +21,7 @@ struct BasicTypeIds {
     TypeId type_numeric;
     TypeId type_list;
     TypeId type_sized;
+    TypeId type_inspection;
 }
 
 
@@ -69,6 +70,7 @@ fn void Checker.init(Checker* self, Diagnostics* diagnostics, SymbolTable* symbo
     self.basic_types.type_numeric = self.table.insert_leaf(NUMERIC, "numeric");
     self.basic_types.type_list = self.table.list_of(self.basic_types.type_var);
     self.basic_types.type_sized = self.table.insert_leaf(SIZED, "string or list");
+    self.basic_types.type_inspection = self.table.insert_leaf(TYPE_VALUE, "TypeKind");
 }
 
 
@@ -359,6 +361,20 @@ fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
     Statement* stmt = &self.ast.statements[idx];
     StmtVarDeclGroup vdg = stmt.data.var_decl_group_stmt;
 
+    if (vdg.type == EXPR_INVALID) {
+        foreach (i, id : vdg.exprs) {
+            TypeId type = self.check_expr(id)!;
+            if (type == self.basic_types.type_inspection) {
+                self.diagnostics.error(CHECKER, self.ast.expressions[id].span,
+                    "auto cannot store a type inspection result.");
+                return SRC_ERROR~;
+            }
+            Symbol* symbol = self.symbols.get_symbol_by_ref(vdg.symbols[i])!!;
+            symbol.type_id = type;
+        }
+        return;
+    }
+
     // get target type
     TypeId tgt = self.check_expr(vdg.type)!;
     TypeKind kind = self.table.types[tgt].kind;
@@ -430,6 +446,10 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx, TypeId expected = TYPE_
         case PI: type_id = self.basic_types.type_float;
         case UNARY: type_id = self.check_expr_unary(expr.data.unary_expr)!;
         case VAR: type_id = self.check_expr_var(expr.data.var_expr)!;
+        case TYPEOF:
+        case TYPE_VALUE:
+            expr.data.type_inspection.inspected = self.check_expr(expr.data.type_inspection.subject)!;
+            type_id = self.basic_types.type_inspection;
         case TYPE: type_id = self.check_expr_type(span, expr.data.type_expr)!;
         default:
             self.diagnostics.report_checker_unexpected_expression_kind(*expr);
@@ -458,7 +478,7 @@ fn TypeId? Checker.check_range(Checker* self, ExprRange range) {
 //-----------------------------------------------------------------------------
 fn void? Checker.check_condition(Checker* self, ExprId id) {
     TypeId type = self.check_expr(id)!;
-    if (type != self.basic_types.type_bool) {
+    if (type != self.basic_types.type_bool && type != self.basic_types.type_var) {
         self.diagnostics.report_checker_condition_not_bool(self.ast.expressions[id].span);
         return SRC_ERROR~;
     }
@@ -632,7 +652,7 @@ fn TypeId? Checker.check_binary_types(Checker* self, SourceSpan span, TokenKind 
         case EQUAL_EQUAL:
         case BANG_EQUAL:
             if (lhs.kind == rhs.kind &&
-                (lhs.kind == BOOL || lhs.kind == STRING || lhs.kind == ENUM || lhs.kind == LIST)) {
+                (lhs.kind == BOOL || lhs.kind == STRING || lhs.kind == ENUM || lhs.kind == LIST || lhs.kind == TYPE_VALUE)) {
                 return self.basic_types.type_bool;
             }
             nextcase;
@@ -755,6 +775,7 @@ fn bool Checker.can_coerce(Checker* self, TypeId src_id, TypeId dst_id) {
     Type* src = &self.table.types[src_id];
     Type* dst = &self.table.types[dst_id];
 
+    if (src.kind == TYPE_VALUE) return false;
     if (src.kind == INT && dst.kind == FLOAT) return true;
     if (dst.kind == NUMERIC) return src.kind == INT || src.kind == FLOAT || src.kind == VAR;
     if (dst.kind == VAR) return true;

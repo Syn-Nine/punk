@@ -1,0 +1,1 @@
+@test "inference/auto-type-inspection" { auto kind = typeof(1) }

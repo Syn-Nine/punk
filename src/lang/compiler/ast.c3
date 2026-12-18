@@ -89,3 +89,21 @@ fn ExprId Ast.index_root(Ast* self, ExprId id) {
     }
     return id;
 }
+
+
+//-----------------------------------------------------------------------------
+fn bool? Ast.type_comparison(Ast* self, ExprBinary expr) {
+   if (expr.op.kind != EQUAL_EQUAL && expr.op.kind != BANG_EQUAL) return IR_ERROR~;
+   TypeId lhs = self.inspected_type(expr.lhs);
+   TypeId rhs = self.inspected_type(expr.rhs);
+   if (lhs == TYPE_INVALID || rhs == TYPE_INVALID) return IR_ERROR~;
+   return expr.op.kind == EQUAL_EQUAL ? lhs == rhs : lhs != rhs;
+}
+
+
+//-----------------------------------------------------------------------------
+fn TypeId Ast.inspected_type(Ast* self, ExprId id) {
+   Expression* expr = &self.expressions[self.ungroup(id)];
+   if (expr.kind != TYPEOF && expr.kind != TYPE_VALUE) return TYPE_INVALID;
+   return expr.data.type_inspection.inspected;
+}

@@ -165,6 +165,8 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
 
         case BINARY:
             ExprBinary binary = expr.data.binary_expr;
+            bool? inspected = self.ast.type_comparison(binary);
+            if (try inspected) return { .kind = BOOL, .data.bval = inspected };
             ConstValue left = self.eval_constant(binary.lhs)!;
             ConstValue right = self.eval_constant(binary.rhs)!;
             return self.eval_constant_binary(binary.op, self.table.types[expr.type_id].kind, left, right);

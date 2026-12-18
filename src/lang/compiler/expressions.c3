@@ -14,7 +14,7 @@ alias ExprIdList = List{ExprId};
 
 enum ExprKind : int {
     BINARY, LOGICAL, LITERAL, UNARY, GROUP, VAR,
-    CALL, CAST, INDEX, LIST_LITERAL, LIST_METHOD, PI, RANGE, TERNARY, TYPE,
+    CALL, CAST, INDEX, LIST_LITERAL, LIST_METHOD, PI, RANGE, TERNARY, TYPE, TYPEOF, TYPE_VALUE,
     NOOP,
 }
 
@@ -98,7 +98,13 @@ struct ExprVar {
     SymbolId symbol_id;
 }
 
+struct ExprTypeInspection {
+    ExprId subject;
+    TypeId inspected;
+}
+
 union ExprData {
+    ExprTypeInspection type_inspection;
     ExprBinary binary_expr;
     ExprCall call_expr;
     ExprCast cast_expr;

@@ -157,7 +157,8 @@ fn bool VmValue.content_equals(VmValue left, VmValue right) {
         case INT: return left.data.ival == right.data.ival;
         case FLOAT: return left.data.fval == right.data.fval;
         case ENUM: return left.data.eval.id == right.data.eval.id;
-        case STRING: return left.data.sval.text == right.data.sval.text;
+        case STRING:
+        case TYPE_VALUE: return left.data.sval.text == right.data.sval.text;
         case LIST:
             VmList* a = left.data.list;
             VmList* b = right.data.list;

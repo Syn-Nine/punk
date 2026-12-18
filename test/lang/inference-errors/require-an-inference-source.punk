@@ -1,0 +1,3 @@
+@test "inference/require-an-inference-source" {
+    auto score  // Expected compile-time error: auto requires an initializer.
+}

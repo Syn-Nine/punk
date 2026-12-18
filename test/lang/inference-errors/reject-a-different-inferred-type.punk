@@ -1,0 +1,4 @@
+@test "inference/reject-a-different-inferred-type" {
+    auto level = "Cavern"
+    level = 2  // Expected compile-time error: int cannot be assigned to inferred string.
+}
