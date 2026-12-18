@@ -496,12 +496,17 @@ fn int? Compiler.expr_codegen_cast(Compiler* self, SourceSpan span, ExprCast exp
 
 //-----------------------------------------------------------------------------
 fn int? Compiler.expr_codegen_index(Compiler* self, SourceSpan span, TypeId type, ExprIndex* expr) {
+    IrBuilder* b = &self.ir_builder;
+    int first_temp = b.get_fp().next_addr();
     int base = self.expr_codegen(expr.base)!;
     int index = self.expr_codegen(expr.index)!;
     IrValueKind kind = self.ir_value_kind(span, self.checker.table.types[type].kind)!;
-    return self.ir_builder.emit_value(kind, {
+    int result = b.emit_value(kind, {
         .op = INDEX_VALUE, .span = span, .src1 = base, .src2 = index,
     });
+    // The result owns its value, so the base and index temporaries can be released.
+    b.release_temps(span, first_temp, result);
+    return result;
 }
 
 

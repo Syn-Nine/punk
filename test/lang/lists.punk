@@ -408,3 +408,21 @@
     list results = [2147483648.0]
     int score = results[0] as int
 }
+
+//-----------------------------------------------------------------------------
+@test "lists/index-read-before-push" {
+    list<int> inventory = [1]
+    inventory.push(inventory[0])
+    inventory.push(inventory[len(inventory) - 1])
+    expect_eq(inventory, [1, 1, 1])
+
+    list<int> snapshot = inventory
+    inventory.push(inventory[0])
+    expect_eq(snapshot, [1, 1, 1])
+    expect_eq(inventory, [1, 1, 1, 1])
+
+    list<list<int>> routes = [[7]]
+    routes.push(routes[0])
+    routes[0][0] = 9
+    expect_eq(routes, [[9], [7]])
+}
