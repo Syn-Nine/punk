@@ -1,0 +1,4 @@
+@test "constants/mutable-source" {
+    int reward = 10
+    const int BONUS = reward + 1
+}

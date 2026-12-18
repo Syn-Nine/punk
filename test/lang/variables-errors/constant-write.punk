@@ -1,0 +1,4 @@
+@test "variables/constant-write" {
+    const int STARTING_LIVES = 3
+    STARTING_LIVES = 2  // Expected compile-time error: cannot assign to a constant.
+}

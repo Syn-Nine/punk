@@ -1,0 +1,3 @@
+@test "constants/dynamic-type" {
+    const var REWARD = 10
+}

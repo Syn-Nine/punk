@@ -63,7 +63,6 @@
 }
 
 
-
 //-----------------------------------------------------------------------------
 @test "expressions/full-crates" {
     int potions = 23
@@ -81,7 +80,6 @@
     distance = -7
     expect_eq(div(distance, 3), -2)
 }
-
 
 
 //-----------------------------------------------------------------------------
@@ -115,7 +113,6 @@
     expect_eq(remainder, -1)
     expect_eq(div(offset, width) * width + remainder, -7)
 }
-
 
 
 //-----------------------------------------------------------------------------
@@ -238,8 +235,6 @@
 }
 
 
-
-
 //-----------------------------------------------------------------------------
 @test "expressions/reward-grouping" {
     int completion = 20
@@ -295,40 +290,37 @@
 }
 
 
-// compile time errors
-
-// //-----------------------------------------------------------------------------
-// @test "expressions/division-narrowing" {
-//     int fuel = 7
-//     int vehicles = 2
-//     int share = fuel / vehicles  // Expected compile-time error: cannot implicitly convert float to int.
-// }
-
-// //-----------------------------------------------------------------------------
-// @test "expressions/non-boolean-operand" {
-//     int lives = 3
-//     bool timer_active = true
-//     bool can_continue = lives && timer_active  // Expected compile-time error: && requires Boolean operands.
-// }
-
-
+//-----------------------------------------------------------------------------
+@test "expressions/logical-index-operands" {
+    list<string> queue = []
+    bool skip = len(queue) == 0 || queue[0] == "ready"
+    expect_eq(skip, true)
+    queue.push("ready")
+    expect_eq(len(queue) > 0 && queue[0] == "ready", true)
+}
 
 
 
 // runtime errors
 
 //-----------------------------------------------------------------------------
-// @test "expressions/zero-integer-divisor" {
-//     int group_size = 1
-//     group_size = 0
-//     int waves = div(12, group_size)  // Expected runtime error: integer division by zero.
-// }
+@test "expressions/zero-integer-divisor" {
+    int group_size = 1
+    group_size = 0
+    int waves = div(12, group_size)  // Expected runtime error: integer division by zero.
+}
 
 
-// //-----------------------------------------------------------------------------
-// @test "expressions/zero-remainder-divisor" {
-//     int frames = 4
-//     frames = 0
-//     int frame = 7 % frames  // Expected runtime error: integer remainder by zero.
-// }
+@test "expressions/zero-remainder-divisor" {
+    int frames = 4
+    frames = 0
+    int frame = 7 % frames  // Expected runtime error: integer remainder by zero.
+}
 
+
+//-----------------------------------------------------------------------------
+@test "expressions/taken-logical-index-fault" {
+    list<int> queue = []
+    bool needed = true
+    bool ready = needed && queue[0] == 1
+}

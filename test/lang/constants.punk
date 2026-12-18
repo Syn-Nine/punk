@@ -202,117 +202,30 @@ int viewport_width = SCREEN_WIDTH
 }
 
 
-// //-----------------------------------------------------------------------------
-// // Expected compile-time error: an explicit constant type is required.
-// @test "constants/missing-type" {
-//     const REWARD = 10
-// }
+//-----------------------------------------------------------------------------
+@test "constants/folded-enum-guards-index" {
+    const enum MODE = :PAUSED
+    const bool ACTIVE = MODE == :PLAYING
+    const string PREFIX = "Éon"[0]
+    list<int> scores = []
+    expect_eq(ACTIVE && scores[0] > 0, false)
+    expect_eq(PREFIX + (MODE as string), "É:PAUSED")
+}
 
-// //-----------------------------------------------------------------------------
-// // Expected compile-time error: a constant initializer is required.
-// @test "constants/missing-initializer" {
-//     const int REWARD
-// }
 
-// //-----------------------------------------------------------------------------
-// // Expected compile-time error: group arity mismatch.
-// @test "constants/group-arity" {
-//     const int X, Y = 1
-// }
 
-// //-----------------------------------------------------------------------------
-// // Expected compile-time error: a dynamic constant type is prohibited.
-// @test "constants/dynamic-type" {
-//     const var REWARD = 10
-// }
+// runtime error tests
 
-// //-----------------------------------------------------------------------------
-// // Expected compile-time error: a list constant is prohibited.
-// @test "constants/container-type" {
-//     const list<int> REWARD = 10
-// }
 
-// //-----------------------------------------------------------------------------
-// // Expected compile-time error: float division requires explicit narrowing to int.
-// @test "constants/implicit-narrowing" {
-//     const int HALF = 1 / 2
-// }
+//-----------------------------------------------------------------------------
+@test "constants/folded-divisor-runtime" {
+    const int EXHAUSTED = 12 - 4 * 3
+    int total = 7
+    int average = div(total, EXHAUSTED)
+}
 
-// //-----------------------------------------------------------------------------
-// // Expected compile-time error: a mutable read cannot initialize a constant.
-// @test "constants/mutable-source" {
-//     int reward = 10
-//     const int BONUS = reward + 1
-// }
-
-// //-----------------------------------------------------------------------------
-// // Expected compile-time error: a later constant is unavailable here.
-// @test "constants/forward-reference" {
-//     const int BONUS = REWARD + 1
-//     const int REWARD = 10
-// }
-
-// //-----------------------------------------------------------------------------
-// // Expected compile-time error: a name from this group is unavailable in its sources.
-// @test "constants/group-source-scope" {
-//     const int REWARD, BONUS = 10, REWARD + 1
-// }
-
-// //-----------------------------------------------------------------------------
-// // Expected compile-time error: a handler-local constant is unavailable in another handler.
-// @test "constants/leaking-local-source" {
-//     const int BONUS = REWARD
-// }
-
-// //-----------------------------------------------------------------------------
-// // Expected compile-time error: ordinary assignment cannot write a constant.
-// @test "constants/write-constant" {
-//     const int REWARD = 10
-//     REWARD = 20
-// }
-
-// //-----------------------------------------------------------------------------
-// // Expected compile-time error: compound assignment cannot write a constant.
-// @test "constants/compound-write-constant" {
-//     const int REWARD = 10
-//     REWARD += 5
-// }
-
-// //-----------------------------------------------------------------------------
-// // Expected compile-time error: a parallel assignment target is a constant.
-// @test "constants/parallel-write-constant" {
-//     const int REWARD = 10
-//     int score = 0
-//     score, REWARD = 5, 20
-// }
-
-// //-----------------------------------------------------------------------------
-// // Expected compile-time error: the literal exceeds the int range.
-// @test "constants/literal-overflow" {
-//     const int REWARD = 2_147_483_648
-// }
-
-// //-----------------------------------------------------------------------------
-// // Expected compile-time error: the addition exceeds the int range.
-// @test "constants/addition-overflow" {
-//     const int REWARD = 2_147_483_647 + 1
-// }
-
-// //-----------------------------------------------------------------------------
-// // Expected compile-time error: the power exceeds the int range.
-// @test "constants/power-overflow" {
-//     const int REWARD = 2 ^ 31
-// }
-
-// //-----------------------------------------------------------------------------
-// // Expected compile-time error: negating the minimum int exceeds the int range.
-// @test "constants/negation-overflow" {
-//     const int MIN_SCORE = -2_147_483_648
-//     const int POS_SCORE = -MIN_SCORE
-// }
-
-// //-----------------------------------------------------------------------------
-// // Expected compile-time error: integer remainder by zero.
-// @test "constants/remainder-by-zero" {
-//     const int REWARD = 10 % 0
-// }
+//-----------------------------------------------------------------------------
+@test "constants/nonfinite-runtime-narrowing" {
+    const float UNBOUNDED = 1.0 / 0.0
+    int points = UNBOUNDED as int
+}

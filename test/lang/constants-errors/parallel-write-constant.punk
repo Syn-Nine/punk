@@ -1,0 +1,5 @@
+@test "constants/parallel-write-constant" {
+    const int REWARD = 10
+    int score = 0
+    score, REWARD = 5, 20
+}

@@ -46,8 +46,6 @@ enum race_mode = :TITLE
 }
 
 
-
-
 //-----------------------------------------------------------------------------
 @test "enums/compare-equipment" {
     enum equipped = :SHIELD
@@ -189,10 +187,12 @@ enum race_mode = :TITLE
 }
 
 
-// compile time error
-
 //-----------------------------------------------------------------------------
-// @test "enums/string-not-enum" {
-//     enum state = :TITLE
-//     state = "Playing"  // Expected compile-time error: cannot assign a string to an enum.
-// }
+@test "enums/typed-inventory-selects-palette" {
+    list<enum> inventory = [:KEY]
+    enum key = inventory[0]
+    bool open = inventory.contains(key)
+    int color = open?RED:BLACK
+    expect_eq(color, 14)
+    expect_eq(key, :KEY)
+}

@@ -1,0 +1,4 @@
+@test "variables/invalid-flag" {
+    bool paused = false
+    paused = "Paused"  // Expected compile-time error: a bool cannot hold a string.
+}

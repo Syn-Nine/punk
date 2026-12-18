@@ -248,8 +248,6 @@
 }
 
 
-
-
 //-----------------------------------------------------------------------------
 @test "lists/nested-push-and-self-copy" {
     list<list<int>> routes = [[1], [2]]
@@ -275,38 +273,6 @@
 }
 
 
-//-----------------------------------------------------------------------------
-@test "lists/dynamic-elements-keep-type" {
-    list<int> scores = [10]
-    list mixed = [scores]
-    mixed[0][0] = "invalid"
-}
-
-
-//-----------------------------------------------------------------------------
-@test "lists/dynamic-copy-checks-type" {
-    list values = [10, "invalid"]
-    list<int> scores = values
-}
-
-
-
-
-// compile time errors
-
-//-----------------------------------------------------------------------------
-// @test "lists/wrong-element-type" {
-//     list<int> health = [30, "40"]  // Expected compile-time error: string element incompatible with int.
-// }
-
-
-// //-----------------------------------------------------------------------------
-// @test "lists/incompatible-replacement" {
-//     list<int> health = [30, 40]
-//     health[0] = "Defeated"  // Expected compile-time error: string incompatible with int element.
-// }
-
-
 
 //-----------------------------------------------------------------------------
 @test "lists/typed-copy-and-dynamic-read" {
@@ -320,36 +286,6 @@
     expect_eq(measurements, [4.0, 9.0, 12.0])
     expect_eq(lap_times, [4, 9])
 }
-
-
-// runtime errors
-
-//-----------------------------------------------------------------------------
-@test "lists/past-end" {
-    list<string> menu = ["Start", "Options", "Exit"]
-    int cursor = 2
-    cursor += 1
-    string selected = menu[cursor]  // Expected runtime error: list index is out of bounds.
-}
-
-
-//-----------------------------------------------------------------------------
-@test "lists/negative-index" {
-    list<int> rewards = [10, 20, 30]
-    int cursor = 0
-    cursor -= 1
-    int reward = rewards[cursor]  // Expected runtime error: negative list index.
-}
-
-
-//-----------------------------------------------------------------------------
-@test "lists/append-by-index" {
-    list<int> scores = [10, 20]
-    int next_index = 1
-    next_index += 1
-    scores[next_index] = 30  // Expected runtime error: list index is out of bounds.
-}
-
 
 
 //-----------------------------------------------------------------------------
@@ -396,18 +332,6 @@
 }
 
 
-//-----------------------------------------------------------------------------
-@test "lists/invalid-dynamic-cast" {
-    list results = ["3"]
-    int score = results[0] as int
-}
-
-
-//-----------------------------------------------------------------------------
-@test "lists/dynamic-cast-out-of-range" {
-    list results = [2147483648.0]
-    int score = results[0] as int
-}
 
 //-----------------------------------------------------------------------------
 @test "lists/index-read-before-push" {
@@ -439,4 +363,74 @@
     flags.push(flags.contains(false))
     expect_eq(snapshot, [true, true, false])
     expect_eq(flags, [true, true, false, true])
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/nested-ternary-and-promotion" {
+    bool use_defaults = false
+    list<list<float>> routes = use_defaults ? [[2]] : [[3, 4.5]]
+    list<list<float>> snapshot = routes
+    routes[0].push(5)
+    expect_eq(routes, [[3.0, 4.5, 5.0]])
+    expect_eq(snapshot, [[3.0, 4.5]])
+}
+
+
+
+// runtime errors
+
+//-----------------------------------------------------------------------------
+@test "lists/past-end" {
+    list<string> menu = ["Start", "Options", "Exit"]
+    int cursor = 2
+    cursor += 1
+    string selected = menu[cursor]  // Expected runtime error: list index is out of bounds.
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/negative-index" {
+    list<int> rewards = [10, 20, 30]
+    int cursor = 0
+    cursor -= 1
+    int reward = rewards[cursor]  // Expected runtime error: negative list index.
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/append-by-index" {
+    list<int> scores = [10, 20]
+    int next_index = 1
+    next_index += 1
+    scores[next_index] = 30  // Expected runtime error: list index is out of bounds.
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/dynamic-elements-keep-type" {
+    list<int> scores = [10]
+    list mixed = [scores]
+    mixed[0][0] = "invalid"
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/dynamic-copy-checks-type" {
+    list values = [10, "invalid"]
+    list<int> scores = values
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/invalid-dynamic-cast" {
+    list results = ["3"]
+    int score = results[0] as int
+}
+
+
+//-----------------------------------------------------------------------------
+@test "lists/dynamic-cast-out-of-range" {
+    list results = [2147483648.0]
+    int score = results[0] as int
 }

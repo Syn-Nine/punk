@@ -1,0 +1,5 @@
+@test "expressions/non-boolean-operand" {
+    int lives = 3
+    bool timer_active = true
+    bool can_continue = lives && timer_active  // Expected compile-time error: && requires Boolean operands.
+}

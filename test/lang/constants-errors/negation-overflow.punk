@@ -1,0 +1,4 @@
+@test "constants/negation-overflow" {
+    const int MIN_SCORE = -2_147_483_648
+    const int POS_SCORE = -MIN_SCORE
+}

@@ -57,3 +57,16 @@ string prefix = "カラス"
 }
 
 
+//-----------------------------------------------------------------------------
+list<list<int>> grid_state = [[4]]
+
+//-----------------------------------------------------------------------------
+@test "storage/mutate-global-nested-list" {
+    grid_state[0][0] = 9
+    expect_eq(grid_state, [[9]])
+}
+
+//-----------------------------------------------------------------------------
+@test "storage/global-list-reinitialized" {
+    expect_eq(grid_state, [[4]])
+}

@@ -280,27 +280,14 @@
 }
 
 
-
-// compile time error tests
-
 //-----------------------------------------------------------------------------
-// @test "strings/mixed-concatenation" {
-//     int score = 120
-//     string label = "Score " + score  // Expected compile-time error: concatenation requires two strings.
-// }
-
-
-//-----------------------------------------------------------------------------
-// @test "strings/constant-character-write" {
-//     const string TITLE = "Moon Rally"
-//     TITLE[0] = "S"  // Expected compile-time error: cannot modify a constant string.
-// }
-
-//-----------------------------------------------------------------------------
-// @test "strings/invalid-numeric-cast" {
-//     string entered = "120"
-//     int score = entered as int  // Expected compile-time error: numeric parsing is not supported by string casts.
-// }
+@test "strings/list-copy-and-unicode-swap" {
+    list<string> names = ["Éon", "🗺a"]
+    list<string> previous = names
+    names[0][0], names[1][0] = names[1][0], names[0][0]
+    expect_eq(names, ["🗺on", "Éa"])
+    expect_eq(previous, ["Éon", "🗺a"])
+}
 
 
 
@@ -354,3 +341,6 @@
     string name = "AB"
     name, name[1] = "X", "Z"
 }
+
+
+

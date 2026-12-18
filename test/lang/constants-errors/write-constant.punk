@@ -1,0 +1,4 @@
+@test "constants/write-constant" {
+    const int REWARD = 10
+    REWARD = 20
+}

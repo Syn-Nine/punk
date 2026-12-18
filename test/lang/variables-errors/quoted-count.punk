@@ -1,0 +1,3 @@
+@test "variables/quoted-count" {
+    int ammunition = "12"  // Expected compile-time error: a string cannot initialize an int.
+}

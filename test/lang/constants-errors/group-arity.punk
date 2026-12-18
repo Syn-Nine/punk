@@ -1,0 +1,3 @@
+@test "constants/group-arity" {
+    const int X, Y = 1
+}

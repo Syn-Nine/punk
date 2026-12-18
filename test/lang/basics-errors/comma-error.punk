@@ -1,0 +1,5 @@
+@test "basics/comma-error" {
+    int coins = 8
+    int gems = 2
+    expect_eq(coins, 8), expect_eq(gems, 2)  // Expected compile-time error: comma between statements.
+}

@@ -1,0 +1,4 @@
+@test "variables/unseen-room" {
+    int checkpoint_room = current_room  // Expected compile-time error: current_room is unknown here.
+    int current_room = 7
+}

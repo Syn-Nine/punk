@@ -1,0 +1,55 @@
+module punk::testing::lang;
+
+fn bool run_lists_suite() {
+    CaseSpec[*] cases = {
+        value_case("lists/checkpoint-times"),
+        value_case("lists/menu-options"),
+        value_case("lists/empty-inventory"),
+        value_case("lists/clear-wave"),
+        value_case("lists/typed-health"),
+        value_case("lists/typed-keys"),
+        value_case("lists/numeric-promotion"),
+        value_case("lists/mixed-reward"),
+        value_case("lists/mixed-choice"),
+        value_case("lists/read-spawn"),
+        value_case("lists/select-menu-label"),
+        value_case("lists/damage-enemy"),
+        value_case("lists/change-loadout"),
+        value_case("lists/collect-item"),
+        value_case("lists/append-score"),
+        value_case("lists/capacity-check"),
+        value_case("lists/replacement-length"),
+        value_case("lists/gate-key"),
+        value_case("lists/duplicate-reward"),
+        value_case("lists/wave-complete"),
+        value_case("lists/zero-is-not-empty"),
+        value_case("lists/practice-loadout"),
+        value_case("lists/snapshot-scores"),
+        value_case("lists/independent-map"),
+        value_case("lists/nested-push-and-self-copy"),
+        value_case("lists/parallel-index-replacement"),
+        value_case("lists/typed-copy-and-dynamic-read"),
+        value_case("lists/dynamic-element-casts"),
+        value_case("lists/mixed-numeric-comparison"),
+        value_case("lists/read-before-push"),
+        value_case("lists/index-read-before-push"),
+        value_case("lists/predicate-before-push"),
+        value_case("lists/nested-ternary-and-promotion"),
+
+        runtime_error_case("lists/past-end", "list index is out of bounds."),
+        runtime_error_case("lists/negative-index", "negative list index."),
+        runtime_error_case("lists/append-by-index", "list index is out of bounds."),
+        runtime_error_case("lists/dynamic-elements-keep-type", "value is incompatible with the destination type."),
+        runtime_error_case("lists/dynamic-copy-checks-type", "value is incompatible with the destination type."),
+        runtime_error_case("lists/invalid-dynamic-cast", "cannot convert value to int."),
+        runtime_error_case("lists/dynamic-cast-out-of-range", "float to int conversion out of range."),
+    };
+    CompilerErrorSpec[*] compiler_errors = {
+        { "wrong-element-type", CHECKER, "assignment type is incompatible with target type `int`." },
+        { "incompatible-replacement", CHECKER, "assignment type is incompatible with target type `int`." },
+        { "wrong-push-type", CHECKER, "assignment type is incompatible with target type `int`." },
+        { "noninteger-index", CHECKER, "index must have type int." },
+        { "nested-element-type", CHECKER, "assignment type is incompatible with target type `int`." },
+    };
+    return run_suite("lists", &cases, &compiler_errors);
+}

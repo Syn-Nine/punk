@@ -1,0 +1,3 @@
+@test "constants/implicit-narrowing" {
+    const int HALF = 1 / 2
+}

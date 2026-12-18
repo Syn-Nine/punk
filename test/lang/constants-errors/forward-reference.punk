@@ -1,0 +1,4 @@
+@test "constants/forward-reference" {
+    const int BONUS = REWARD + 1
+    const int REWARD = 10
+}

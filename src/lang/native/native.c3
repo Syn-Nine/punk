@@ -49,8 +49,6 @@ fn void Compiler.register_punk_natives(Compiler* self) {
     self.image.register_native("print", sig_id, &native_print);
     
 
-        // self.image.register_native("expect_eq", 2, &native_expect_eq, false);
-    // self.image.register_native("print", 0, &native_print, false);
     // self.image.register_native("abs", 1, &native_abs, true);
     // self.image.register_native("deg2rad", 1, &native_deg2rad, true);
     // self.image.register_native("rad2deg", 1, &native_rad2deg, true);

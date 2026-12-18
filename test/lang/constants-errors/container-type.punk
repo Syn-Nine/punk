@@ -1,0 +1,3 @@
+@test "constants/container-type" {
+    const list<int> REWARD = [10]
+}

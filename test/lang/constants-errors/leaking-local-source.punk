@@ -1,0 +1,7 @@
+@test "constants/local-owner" {
+    const int REWARD = 10
+}
+
+@test "constants/leaking-local-source" {
+    const int BONUS = REWARD
+}

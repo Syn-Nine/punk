@@ -1,0 +1,4 @@
+@test "constants/compound-write-constant" {
+    const int REWARD = 10
+    REWARD += 5
+}

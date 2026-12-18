@@ -22,7 +22,6 @@
 }
 
 
-
 //-----------------------------------------------------------------------------
 @test "basics/two-checks" {
     string pilot = "Nova"
@@ -106,6 +105,7 @@
 @test "basics/duplicate-score" {
     int score = 0
     int score = 10
+    expect_eq(score, 10)
 }
 
 
@@ -118,21 +118,26 @@
 
 
 
-// compile time error checks
+
+//-----------------------------------------------------------------------------
+@test "basics/comment-text-and-separators" {
+    string path = "A; // B"; /* separator */ int count = len(path)
+    expect_eq(path, "A; // B"); expect_eq(count, 7)
+}
+
+
+// runtime error tests
 
 
 //-----------------------------------------------------------------------------
-// @test "basics/comma-error" {
-//     int coins = 8
-//     int gems = 2
-//     expect_eq(coins, 8), expect_eq(gems, 2)  // Expected compile-time error: comma between statements.
-// }
+@test "basics/semicolon-divide-by-zero" {
+    int divisor = 1; divisor = 0  // this assignment must execute
+    int quotient = div(10, divisor)
+}
 
 
-// //-----------------------------------------------------------------------------
-// @test "basics/unknown-score" {
-//     int score = 500
-//     expect_eq(scroe, 500)  // Expected compile-time error: unknown name scroe.
-// }
-
-
+//-----------------------------------------------------------------------------
+@test "basics/separated-literal-index-fault" {
+    int index = 1_000  // decimal separator is part of the integer literal
+    string character = "A"[index]
+}

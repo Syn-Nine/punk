@@ -1,0 +1,3 @@
+@test "variables/missing-constant-type" {
+    const STAGE_BONUS = 500  // Expected compile-time error: a constant requires an explicit type.
+}

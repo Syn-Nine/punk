@@ -17,7 +17,6 @@
 }
 
 
-
 //-----------------------------------------------------------------------------
 @test "decisions/dash-cost" {
     int energy = 12
@@ -334,44 +333,17 @@
 }
 
 
-// compile time error checks
-
 
 //-----------------------------------------------------------------------------
-// @test "decisions/non-boolean-condition" {
-//     int passengers = 3
-//     int distance = 0
-//     if passengers {  // Expected compile-time error: an if condition must be bool.
-//         distance += 1
-//     }
-// }
-
-
-//-----------------------------------------------------------------------------
-// @test "decisions/missing-braces" {
-//     bool touched = true
-//     int score = 0
-//     if touched score += 1  // Expected compile-time error: an if body requires braces.
-// }
-
-
-//-----------------------------------------------------------------------------
-// @test "decisions/out-of-scope-damage" {
-//     int health = 100
-//     bool collided = true
-//     if collided {
-//         int damage = 10
-//     }
-//     health -= damage  // Expected compile-time error: damage is not visible outside its block.
-// }
-
-
-// -----------------------------------------------------------------------------
-// @test "decisions/ternary-assignment" {
-//     bool is_coin = true
-//     int score = 0
-//     int energy = 0
-//     int award = is_coin ? (score += 10) : (energy += 5)  // Expected compile-time error: a ternary branch cannot be an assignment statement.
-// }
-
-
+@test "decisions/branch-updates-only-selected-copy" {
+    list<string> original = ["Éon"]
+    list<string> preview = original
+    enum state = :READY
+    if state == :READY && preview.contains("Éon") {
+        preview[0][0] = "A"
+    } else if len(preview[2]) > 0 {
+        preview.push("unused")
+    }
+    expect_eq(preview, ["Aon"])
+    expect_eq(original, ["Éon"])
+}

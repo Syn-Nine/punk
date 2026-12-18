@@ -1,0 +1,3 @@
+@test "constants/power-overflow" {
+    const int REWARD = 2 ^ 31
+}

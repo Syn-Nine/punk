@@ -1,0 +1,3 @@
+@test "constants/group-source-scope" {
+    const int REWARD, BONUS = 10, REWARD + 1
+}

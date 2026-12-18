@@ -1,0 +1,3 @@
+@test "constants/remainder-by-zero" {
+    const int REWARD = 10 % 0
+}

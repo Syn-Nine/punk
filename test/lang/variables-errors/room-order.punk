@@ -1,0 +1,3 @@
+@test "variables/room-order" {
+    int start_room, checkpoint_room = 7, start_room  // Expected compile-time error: start_room is unknown here.
+}

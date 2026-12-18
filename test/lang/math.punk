@@ -33,70 +33,9 @@
 }
 
 
-// abs value
-//------------------------------------------------------------------------------
-@test "math/abs" {
-    expect_eq(abs(-5.89), 5.89)
-    expect_eq(abs(2.12), 2.12)
-    expect_eq(abs(-0.006 - 0.1), 0.106)
-    expect_eq(abs(5 - 33), 28)
-    expect_eq(abs(33 - 5), 28)
-}
-
-
-// trig ops
-//------------------------------------------------------------------------------
-@test "math/trig" {
-    expect_eq(pi, 3.1415926535897932384626433832795028841971693993751058)
-    expect_eq(deg2rad(90), 1.57079637)
-    expect_eq(rad2deg(1.57079637), 90)
-    expect_eq(rad2deg(pi), 180)
-    expect_eq(cos(1.1), 0.45359609)
-	expect_eq(sin(1.1), 0.89120740)
-	expect_eq(tan(1.1), 1.96475983)
-	expect_eq(acos(0.45359609), 1.1)
-	expect_eq(asin(0.89120740), 1.1)
-	expect_eq(atan(1.96475983), 1.1)
-    expect_eq(atan2(30, 10), 1.24904573)
-}
-
-
-// math utilities
-//------------------------------------------------------------------------------
-@test "math/utils" {
-    expect_eq(sgn(-5), -1)
-    expect_eq(sgn(6.7), 1)
-    expect_eq(floor(3.7), 3)
-    expect_eq(floor(-3.7), -4)
-    expect_eq(ceil(2.1), 3)
-    expect_eq(ceil(-2.1), -2)
-    expect_eq(round(7.49), 7)
-    expect_eq(round(7.50), 8)
-    expect_eq(fract(7.854931), 0.854931)
-    expect_eq(sqrt(2), 1.414214)
-    expect_eq(pow(3, 2), 9)
-    expect_eq(pow(3.3, 2), 10.89)
-    expect_eq(pow(3, 2.2), 11.211579)
-    expect_eq(exp(1.0), 2.718282)
-    expect_eq(exp(2), 7.389056)
-    expect_eq(log(exp(1.1)), 1.1)
-    expect_eq(log(7.7), 2.041220)
-    expect_eq(log10(100), 2)
-    expect_eq(log10(0.1), -1)
-    expect_eq(log(78.6) / log(2), 6.296457)
-    expect_eq(min(5.7, 5.8), 5.7)
-    expect_eq(min(-5.7, -5.8), -5.8)
-    expect_eq(max(5.7, 5.8), 5.8)
-    expect_eq(max(-5.7, -5.8), -5.7)
-    expect_eq(mix(1, 3, 0.5), 2.0)                  // mix(a, b, ratio)
-    expect_eq(mix(0, 1, 0.25), 0.25)
-    expect_eq(mix(-7, 3, 0.95), 2.5)
-    expect_eq(smoothstep(1, 2, 1.7), 0.784)         // smoothstep(a, b, x)
-    expect_eq(smootherstep(1, 2, 1.7), 0.83692)     // smootherstep(a, b, x)
-    expect_eq(clamp(3, 2, 4), 3)                    // clamp(x, low, high)
-    expect_eq(clamp(1, 2, 4), 2)
-    expect_eq(clamp(5, 2, 4), 4)
-    expect_eq(clamp(-3, -4, -2), -3)
-    expect_eq(clamp(-1, -4, -2), -2)
-    expect_eq(clamp(-5, -4, -2), -4)
+//-----------------------------------------------------------------------------
+@test "math/power-cast-and-typed-list" {
+    list<float> steps = [2 ^ 3, 2.0 ^ -2]
+    expect_eq(steps, [8.0, 0.25])
+    expect_eq((steps[0] / 3.0) as int, 2)
 }

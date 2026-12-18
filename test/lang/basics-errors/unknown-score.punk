@@ -1,0 +1,4 @@
+@test "basics/unknown-score" {
+    int score = 500
+    expect_eq(scroe, 500)  // Expected compile-time error: unknown name scroe.
+}

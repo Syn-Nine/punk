@@ -1,0 +1,3 @@
+@test "constants/missing-initializer" {
+    const int REWARD
+}

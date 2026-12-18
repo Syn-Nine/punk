@@ -1,0 +1,5 @@
+@test "expressions/division-narrowing" {
+    int fuel = 7
+    int vehicles = 2
+    int share = fuel / vehicles  // Expected compile-time error: cannot implicitly convert float to int.
+}
