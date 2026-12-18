@@ -1,17 +1,7 @@
 int score = 5 + 2
 int s = 5
-
 float foo = score
-
 int x, y = 1, 2
-
-
-// list<list<int>> l
-
-// obj o
-
-// list<float> lf
-
 int score = 40
 int bonus = 2
 float zero = 0.0
@@ -69,4 +59,93 @@ list<list<int>> grid_state = [[4]]
 //-----------------------------------------------------------------------------
 @test "storage/global-list-reinitialized" {
     expect_eq(grid_state, [[4]])
+}
+
+const int TILE_SIZE = 16
+int room_width = 8
+int original_room_pixels = room_width * TILE_SIZE
+int room_width = 10
+int current_room_pixels = room_width * TILE_SIZE
+
+@test "storage/global-initializer-order" {
+    expect_eq(original_room_pixels, 128)
+    expect_eq(current_room_pixels, 160)
+    expect_eq(room_width, 10)
+}
+
+int saved_score
+bool saved_ready
+float saved_timer
+string saved_label
+list<int> saved_items
+
+@test "storage/default-global-slots" {
+    expect_eq(saved_score, 0)
+    expect_eq(saved_ready, false)
+    expect_eq(saved_timer, 0.0)
+    expect_eq(saved_label, "")
+    expect_eq(saved_items, [])
+}
+
+@test "storage/update-global-slots" {
+    saved_score = original_room_pixels + 1
+    saved_ready = true
+    saved_timer = 0.25
+    saved_label = "Café " + "🐦"
+    saved_items.push(saved_score)
+    saved_items.push(current_room_pixels)
+    expect_eq(saved_score, 129)
+    expect_eq(saved_ready, true)
+    expect_eq(saved_timer, 0.25)
+    expect_eq(saved_label, "Café 🐦")
+    expect_eq(saved_items, [129, 160])
+}
+
+@test "storage/reset-global-slots" {
+    expect_eq(saved_score, 0)
+    expect_eq(saved_ready, false)
+    expect_eq(saved_timer, 0.0)
+    expect_eq(saved_label, "")
+    expect_eq(saved_items, [])
+}
+
+@test "storage/branch-locals-and-global-shadowing" {
+    int lives = 3
+    if lives > 0 {
+        string room_width = prefix + " west"
+        expect_eq(room_width, prefix + " west")
+        lives -= 1
+    }
+    if lives == 2 {
+        list<int> room_width = [lives, 4]
+        room_width[1] = lives + 1
+        expect_eq(room_width, [2, 3])
+    }
+    expect_eq(lives, 2)
+    expect_eq(room_width, 10)
+}
+
+@test "storage/owned-global-string-and-list-copies" {
+    saved_label = prefix + " east"
+    string snapshot = saved_label
+    saved_label[0] = "🐦"
+    expect_eq(snapshot, prefix + " east")
+    expect_eq(saved_label[0], "🐦")
+
+    list<list<int>> snapshot_grid = grid_state
+    grid_state[0][0] = 7
+    expect_eq(snapshot_grid, [[4]])
+    expect_eq(grid_state, [[7]])
+}
+
+@test "storage/invalid-global-write" {
+    saved_items.push(42)
+    var incoming = "invalid score"
+    saved_score = incoming
+}
+
+@test "storage/global-reset-after-error" {
+    expect_eq(saved_items, [])
+    expect_eq(saved_score, 0)
+    grid_state[1][0] = 9
 }

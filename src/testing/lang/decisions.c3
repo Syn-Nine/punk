@@ -1,26 +1,26 @@
 module punk::testing::lang;
 
-fn bool run_decisions_suite() {
-    CaseSpec[*] cases = {
-        value_case("decisions/key-gate"),
-        value_case("decisions/dash-cost"),
-        value_case("decisions/finish-message"),
-        value_case("decisions/target-result"),
-        value_case("decisions/medal-thresholds"),
-        value_case("decisions/independent-versus-exclusive"),
-        value_case("decisions/optional-fallback"),
-        value_case("decisions/chest-distance"),
-        value_case("decisions/scanner-messages"),
-        value_case("decisions/block-local-reward"),
-        value_case("decisions/separate-blocks"),
-        value_case("decisions/shadow-speed"),
-        value_case("decisions/update-outer-speed"),
-        value_case("decisions/pause-label"),
-        value_case("decisions/shield-damage-value"),
-        value_case("decisions/selected-branch"),
-        value_case("decisions/branch-continuation"),
-        value_case("decisions/nested-ternary"),
-        value_case("decisions/branch-updates-only-selected-copy"),
+fn SuiteResult run_decisions_suite() {
+    String[*] cases = {
+        "key-gate",
+        "dash-cost",
+        "finish-message",
+        "target-result",
+        "medal-thresholds",
+        "independent-versus-exclusive",
+        "optional-fallback",
+        "chest-distance",
+        "scanner-messages",
+        "block-local-reward",
+        "separate-blocks",
+        "shadow-speed",
+        "update-outer-speed",
+        "pause-label",
+        "shield-damage-value",
+        "selected-branch",
+        "branch-continuation",
+        "nested-ternary",
+        "branch-updates-only-selected-copy",
     };
     CompilerErrorSpec[*] compiler_errors = {
         { "non-boolean-condition", CHECKER, "condition must have type bool." },
@@ -28,5 +28,5 @@ fn bool run_decisions_suite() {
         { "out-of-scope-damage", RESOLVER, "failed to resolve identifier `damage`." },
         { "ternary-assignment", PARSER, "expected ')' after expression." },
     };
-    return run_suite("decisions", &cases, &compiler_errors);
+    return run_suite("decisions", &cases, {}, &compiler_errors);
 }

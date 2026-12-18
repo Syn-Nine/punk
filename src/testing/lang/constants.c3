@@ -1,28 +1,29 @@
 module punk::testing::lang;
 
-fn bool run_constants_suite() {
-    CaseSpec[*] cases = {
-        value_case("constants/scalar-literals"),
-        value_case("constants/earlier-constant-chain"),
-        value_case("constants/grouped-initializers"),
-        value_case("constants/integer-arithmetic"),
-        value_case("constants/signed-remainder"),
-        value_case("constants/integer-powers"),
-        value_case("constants/integer-bounds"),
-        value_case("constants/division-and-promotion"),
-        value_case("constants/float-arithmetic"),
-        value_case("constants/pi"),
-        value_case("constants/utf8-concatenation"),
-        value_case("constants/empty-concatenation"),
-        value_case("constants/mutable-copy"),
-        value_case("constants/local-name-first-handler"),
-        value_case("constants/local-name-second-handler"),
-        value_case("constants/logical-folding"),
-        value_case("constants/logical-short-circuit"),
-        value_case("constants/folded-enum-guards-index"),
-
-        runtime_error_case("constants/folded-divisor-runtime", "runtime error divide by zero."),
-        runtime_error_case("constants/nonfinite-runtime-narrowing", "float to int conversion out of range."),
+fn SuiteResult run_constants_suite() {
+    String[*] cases = {
+        "scalar-literals",
+        "earlier-constant-chain",
+        "grouped-initializers",
+        "integer-arithmetic",
+        "signed-remainder",
+        "integer-powers",
+        "integer-bounds",
+        "division-and-promotion",
+        "float-arithmetic",
+        "pi",
+        "utf8-concatenation",
+        "empty-concatenation",
+        "mutable-copy",
+        "local-name-first-handler",
+        "local-name-second-handler",
+        "logical-folding",
+        "logical-short-circuit",
+        "folded-enum-guards-index",
+    };
+    RuntimeErrorSpec[*] runtime_errors = {
+        { "folded-divisor-runtime", "runtime error divide by zero." },
+        { "nonfinite-runtime-narrowing", "float to int conversion out of range." },
     };
     CompilerErrorSpec[*] compiler_errors = {
         { "missing-type", PARSER, "expected an explicit constant type." },
@@ -44,5 +45,5 @@ fn bool run_constants_suite() {
         { "negation-overflow", CHECKER, "integer constant is outside the range of int." },
         { "remainder-by-zero", CHECKER, "integer remainder by zero in constant initializer." },
     };
-    return run_suite("constants", &cases, &compiler_errors);
+    return run_suite("constants", &cases, &runtime_errors, &compiler_errors);
 }

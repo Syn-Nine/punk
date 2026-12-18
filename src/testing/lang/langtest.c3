@@ -1,23 +1,16 @@
 //-----------------------------------------------------------------------------
- // language test entry point and fixture execution
+// language test entry point and fixture execution
 //-----------------------------------------------------------------------------
 module punk::testing::lang;
 import std::io;
 
 //-----------------------------------------------------------------------------
-// ENUMERATIONS
-//-----------------------------------------------------------------------------
-
-enum CaseKind { VALUE, RUNTIME_ERROR }
-
-//-----------------------------------------------------------------------------
 // STRUCTURES
 //-----------------------------------------------------------------------------
 
-struct CaseSpec {
+struct RuntimeErrorSpec {
     String name;
-    CaseKind kind;
-    String expected_error;
+    String message;
 }
 
 struct CompilerErrorSpec {
@@ -30,7 +23,14 @@ struct TestSession {
     inline Session session;
 }
 
-alias LanguageSuite = fn bool();
+struct SuiteResult {
+    String name;
+    usz cases_run;
+    usz failures;
+    usz skipped;
+}
+
+alias LanguageSuite = fn SuiteResult();
 
 
 //-----------------------------------------------------------------------------
@@ -40,7 +40,7 @@ alias LanguageSuite = fn bool();
 
 //-----------------------------------------------------------------------------
 fn int run_lang_tests() {
-    LanguageSuite[] suites = {
+    LanguageSuite[*] suites = {
         &run_basics_suite,
         &run_storage_suite,
         &run_variables_suite,
@@ -52,36 +52,47 @@ fn int run_lang_tests() {
         &run_enums_suite,
         &run_lists_suite,
     };
-    int failures = 0;
-    foreach (suite : suites) {
-        if (!suite()) failures++;
+    SuiteResult[suites.len] results;
+    foreach (i, suite : suites) {
+        results[i] = suite();
     }
-    if (failures) io::printfn("%d language suite(s) failed.", failures);
-    return failures ? 1 : 0;
+
+    io::printn("\nLanguage test summary");
+    io::printfn("%-14s %8s %8s %8s", "Suite", "Run", "Failed", "Skipped");
+    SuiteResult total = { .name = "Total" };
+    foreach (result : results) {
+        print_suite_result(result);
+        total.cases_run += result.cases_run;
+        total.failures += result.failures;
+        total.skipped += result.skipped;
+    }
+    print_suite_result(total);
+    return total.failures || total.skipped ? 1 : 0;
 }
 
 
 //-----------------------------------------------------------------------------
-fn bool run_suite(String suite, CaseSpec[] cases, CompilerErrorSpec[] compiler_errors = {}) {
-    String path = string::tformat("test/lang/%s.punk", suite);
-    bool success = true;
-    if (catch err = execute_cases(path, cases)) success = false;
+fn void print_suite_result(SuiteResult result) {
+    io::printfn("%-14s %8d %8d %8d", result.name, result.cases_run, result.failures, result.skipped);
+}
+
+
+//-----------------------------------------------------------------------------
+fn SuiteResult run_suite(String suite, String[] cases, RuntimeErrorSpec[] runtime_errors = {}, CompilerErrorSpec[] compiler_errors = {}) {
+    SuiteResult result = { .name = suite };
+    if (cases.len || runtime_errors.len) {
+        if (catch err = execute_cases(&result, cases, runtime_errors)) {
+            result.skipped = cases.len + runtime_errors.len;
+        }
+    }
+
     foreach (expected : compiler_errors) {
-        if (!expect_compiler_error(suite, expected)) success = false;
+        result.cases_run++;
+        if (!expect_compiler_error(suite, expected)) result.failures++;
     }
-    return success;
+    return result;
 }
 
-
-//-----------------------------------------------------------------------------
-fn CaseSpec value_case(String name) {
-    return { .name = name, .kind = VALUE };
-}
-
-//-----------------------------------------------------------------------------
-fn CaseSpec runtime_error_case(String name, String message) {
-    return { .name = name, .kind = RUNTIME_ERROR, .expected_error = message };
-}
 
 //-----------------------------------------------------------------------------
 fn bool has_expected_error(Diagnostics* diagnostics, DiagnosticComponent component, String message) {
@@ -94,6 +105,8 @@ fn bool has_expected_error(Diagnostics* diagnostics, DiagnosticComponent compone
     return matched;
 }
 
+
+//-----------------------------------------------------------------------------
 fn bool expect_compiler_error(String suite, CompilerErrorSpec expected) {
     String path = string::tformat("test/lang/%s-errors/%s.punk", suite, expected.name);
     Diagnostics diagnostics;
@@ -128,44 +141,57 @@ fn bool expect_compiler_error(String suite, CompilerErrorSpec expected) {
 
 
 //-----------------------------------------------------------------------------
-fn void? execute_cases(String path, CaseSpec[] cases) {
+fn void? execute_cases(SuiteResult* result, String[] cases, RuntimeErrorSpec[] runtime_errors) {
+    String path = string::tformat("test/lang/%s.punk", result.name);
     TestSession session;
     defer session.diagnostics.destroy();
-    session.platform.init_headless(&session.diagnostics)!;
     session.diagnostics.file_path = path;
-
     defer if (session.cart.image != null) session.cart.destroy();
+    if (catch err = session.platform.init_headless(&session.diagnostics)) {
+        session.diagnostics.report();
+        io::printfn("Could not initialize language suite `%s`.", result.name);
+        return err~;
+    }
     if (catch err = session.platform.load_cart(&session.cart, path)) {
         session.diagnostics.report();
-        return punk::TEST_ERROR~;
+        return err~;
     }
     defer session.platform.vm.destroy();
 
-    bool success = true;
-    foreach (test : cases) {
-        session.diagnostics.info(string::tformat("Running Case: %s", test.name));
-        if (!execute_case(&session, test)) {
-            success = false;
-            io::printfn("Failed Case: %s", test.name);
-            session.diagnostics.report();
-        }
-        session.diagnostics.clear();
+    foreach (name : cases) {
+        run_case(result, &session, name);
     }
-    if (!success) return punk::TEST_ERROR~;
+    foreach (expected : runtime_errors) {
+        run_case(result, &session, expected.name, expected.message);
+    }
+}
+
+
+//-----------------------------------------------------------------------------
+fn void run_case(SuiteResult* result, TestSession* session, String name, String expected_error = "") {
+    String full_name = string::tformat("%s/%s", result.name, name);
+    session.diagnostics.info(string::tformat("Running Case: %s", full_name));
+    result.cases_run++;
+    if (!execute_case(session, full_name, expected_error)) {
+        result.failures++;
+        io::printfn("Failed Case: %s", full_name);
+        session.diagnostics.report();
+    }
+    session.diagnostics.clear();
 }
 
 //-----------------------------------------------------------------------------
-fn bool execute_case(TestSession* session, CaseSpec test) {
+fn bool execute_case(TestSession* session, String name, String expected_error) {
     if (catch err = session.platform.vm.dispatch_global()) return false;
     if (catch err = session.platform.vm.dispatch_if_defined("start")) return false;
     if (session.diagnostics.has_errors) return false;
 
-    fault result = @catch(session.platform.vm.dispatch_test(test.name));
-    if (test.kind == VALUE) return !result && !session.diagnostics.has_errors;
+    fault result = @catch(session.platform.vm.dispatch_test(name));
+    if (!expected_error.len) return !result && !session.diagnostics.has_errors;
 
     // Native functions can report a VM diagnostic without returning a fault.
     if ((!result || result == punk::VM_ERROR) &&
-        has_expected_error(&session.diagnostics, VM, test.expected_error)) return true;
-    io::printfn("Expected runtime error in %s: %s", test.name, test.expected_error);
+        has_expected_error(&session.diagnostics, VM, expected_error)) return true;
+    io::printfn("Expected runtime error in %s: %s", name, expected_error);
     return false;
 }

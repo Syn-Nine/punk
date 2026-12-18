@@ -1,22 +1,22 @@
 module punk::testing::lang;
 
-fn bool run_enums_suite() {
-    CaseSpec[*] cases = {
-        value_case("enums/starting-signal"),
-        value_case("enums/literal-versus-name"),
-        value_case("enums/palette-integer"),
-        value_case("enums/door-state"),
-        value_case("enums/saved-direction"),
-        value_case("enums/compare-equipment"),
-        value_case("enums/matching-destination"),
-        value_case("enums/start-race"),
-        value_case("enums/pause-simulation"),
-        value_case("enums/results-banner"),
-        value_case("enums/conditional-state"),
-        value_case("enums/compact-conditional"),
-        value_case("enums/constant-values"),
-        value_case("enums/global-value-copy"),
-        value_case("enums/typed-inventory-selects-palette"),
+fn SuiteResult run_enums_suite() {
+    String[*] cases = {
+        "starting-signal",
+        "literal-versus-name",
+        "palette-integer",
+        "door-state",
+        "saved-direction",
+        "compare-equipment",
+        "matching-destination",
+        "start-race",
+        "pause-simulation",
+        "results-banner",
+        "conditional-state",
+        "compact-conditional",
+        "constant-values",
+        "global-value-copy",
+        "typed-inventory-selects-palette",
     };
     CompilerErrorSpec[*] compiler_errors = {
         { "string-not-enum", CHECKER, "assignment type is incompatible with target type `enum`." },
@@ -26,5 +26,5 @@ fn bool run_enums_suite() {
         { "missing-initializer", CHECKER, "enum declarations require an initializer." },
         { "numeric-negation", CHECKER, "negation requires a numeric operand." },
     };
-    return run_suite("enums", &cases, &compiler_errors);
+    return run_suite("enums", &cases, {}, &compiler_errors);
 }
