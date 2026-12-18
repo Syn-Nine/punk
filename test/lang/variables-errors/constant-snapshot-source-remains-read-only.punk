@@ -1,0 +1,6 @@
+@test "variables/constant-snapshot-source-remains-read-only" {
+    const string SAVED_TITLE = "Rally"
+    string copy = SAVED_TITLE
+    copy[0] = "T"
+    SAVED_TITLE[0] = "T"
+}

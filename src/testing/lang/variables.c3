@@ -2,6 +2,31 @@ module punk::testing::lang;
 
 fn SuiteResult run_variables_suite() {
     String[*] cases = {
+        "record-a-checkpoint",
+        "restore-a-saved-route",
+        "preview-a-difficulty-setting",
+        "preserve-a-previous-game-state",
+        "edit-a-player-name-preview",
+        "customize-a-fixed-title",
+        "try-an-alternate-loadout",
+        "clear-a-temporary-path",
+        "edit-a-copied-tile-map",
+        "copy-an-inventory-inside-an-object",
+        "spawn-two-independent-enemies",
+        "restore-a-checkpoint-twice",
+        "simulate-a-proposed-purchase",
+        "simulate-damage-on-a-nested-board",
+        "commit-an-upgraded-inventory",
+        "return-a-persistent-template-safely",
+        "parallel-captures-values-before-target-effects",
+        "parallel-nested-sibling-shapes",
+        "parallel-overlapping-parent-shape",
+        "parallel-swap-owning-nested-values",
+        "boolean-and-float-copies",
+        "unicode-string-value-parameter-and-return",
+        "global-object-return-is-a-snapshot",
+        "dynamic-copy-retains-nested-values",
+        "list-self-assignment-and-independent-replacements",
         "checkpoint-room",
         "explicit-zero",
         "ticket-count",
@@ -24,10 +49,15 @@ fn SuiteResult run_variables_suite() {
         "redeclared-list-snapshot",
     };
     RuntimeErrorSpec[*] runtime_errors = {
+        { "dynamic-replacement-checks-nested-fixed-type", "value is incompatible with the destination type." },
+        { "invalid-unicode-scalar-on-owned-copy", "invalid string replacement scalar." },
         { "dynamic-assignment-type-fault", "value is incompatible with the destination type." },
         { "redeclaration-feeds-runtime-index", "list index is out of bounds." },
     };
     CompilerErrorSpec[*] compiler_errors = {
+        { "constant-snapshot-source-remains-read-only", CHECKER, "cannot assign to constant `SAVED_TITLE`." },
+        { "copied-nested-list-retains-element-constraint", CHECKER, "assignment type is incompatible with target type `int`." },
+        { "replaced-sibling-shape-rejects-old-field", CHECKER, "object key does not exist." },
         { "quoted-count", CHECKER, "assignment type is incompatible with target type `int`." },
         { "unseen-room", RESOLVER, "failed to resolve identifier `current_room`." },
         { "invalid-flag", CHECKER, "assignment type is incompatible with target type `bool`." },

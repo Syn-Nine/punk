@@ -227,3 +227,289 @@
     list<int> slots = [10]
     int points = slots[slot]
 }
+
+@test "variables/record-a-checkpoint" {
+    int position = 8
+    int checkpoint = position
+    position += 1
+    expect_eq(position, 9)
+    expect_eq(checkpoint, 8)
+}
+
+@test "variables/restore-a-saved-route" {
+    list<int> saved = [2, 4, 6]
+    list<int> route = [1, 3]
+    route = saved
+    route[0] = 9
+    expect_eq(saved, [2, 4, 6])
+    expect_eq(route, [9, 4, 6])
+}
+
+@test "variables/preview-a-difficulty-setting" {
+    int difficulty = 2
+    int preview = difficulty
+    preview += 1
+    expect_eq(preview, 3)
+    expect_eq(difficulty, 2)
+}
+
+@test "variables/preserve-a-previous-game-state" {
+    enum state = :PLAYING
+    enum previous = state
+    state = :PAUSED
+    expect_eq(previous, :PLAYING)
+    expect_eq(state, :PAUSED)
+}
+
+@test "variables/edit-a-player-name-preview" {
+    string saved = "Nova"
+    string preview = saved
+    preview[0] = "R"
+    expect_eq(preview, "Rova")
+    expect_eq(saved, "Nova")
+}
+
+@test "variables/customize-a-fixed-title" {
+    const string TITLE = "Rally"
+    string banner = TITLE
+    banner[0] = "T"
+    expect_eq(banner, "Tally")
+    expect_eq(TITLE, "Rally")
+}
+
+@test "variables/try-an-alternate-loadout" {
+    list inventory = [:KEY, :MAP]
+    list preview = inventory
+    preview.push(:SHIELD)
+    expect_eq(preview, [:KEY, :MAP, :SHIELD])
+    expect_eq(inventory, [:KEY, :MAP])
+}
+
+@test "variables/clear-a-temporary-path" {
+    list<int> route = [1, 2, 3]
+    list<int> preview = route
+    preview = []
+    expect_eq(preview.is_empty(), true)
+    expect_eq(route, [1, 2, 3])
+}
+
+@test "variables/edit-a-copied-tile-map" {
+    list<list<int>> tiles = [[1, 2], [3, 4]]
+    list<list<int>> backup = tiles
+    tiles[0][1] = 9
+    expect_eq(tiles, [[1, 9], [3, 4]])
+    expect_eq(backup, [[1, 2], [3, 4]])
+}
+
+@test "variables/copy-an-inventory-inside-an-object" {
+    obj player = { .hp = 100, .loot = [:KEY] }
+    obj saved = player
+    player.hp -= 20
+    player.loot.push(:GOLD)
+    expect_eq(saved.hp, 100)
+    expect_eq(saved.loot, [:KEY])
+    expect_eq(player.loot, [:KEY, :GOLD])
+}
+
+@test "variables/spawn-two-independent-enemies" {
+    obj prototype = { .hp = 30, .loot = [] }
+    obj scout = prototype
+    obj guard = prototype
+    scout.hp -= 5
+    scout.loot.push(:GOLD)
+    expect_eq(guard.hp, 30)
+    expect_eq(guard.loot.is_empty(), true)
+    expect_eq(prototype.hp, 30)
+    expect_eq(prototype.loot.is_empty(), true)
+}
+
+@test "variables/restore-a-checkpoint-twice" {
+    list<list<int>> saved = [[0, 1], [1, 0]]
+    list<list<int>> board = saved
+    board[0][0] = 9
+    board = saved
+    board[1][1] = 8
+    board = saved
+    expect_eq(board, [[0, 1], [1, 0]])
+    expect_eq(saved, [[0, 1], [1, 0]])
+}
+
+fn preview_count(list items) -> int {
+    items.push(:SHIELD)
+    return len(items)
+}
+
+@test "variables/simulate-a-proposed-purchase" {
+    list items = [:KEY]
+    expect_eq(preview_count(items), 2)
+    expect_eq(items, [:KEY])
+}
+
+fn simulate(list<list<int>> board) -> int {
+    board[0][0] = 9
+    return board[0][0]
+}
+
+@test "variables/simulate-damage-on-a-nested-board" {
+    list<list<int>> board = [[1, 2], [3, 4]]
+    expect_eq(simulate(board), 9)
+    expect_eq(board, [[1, 2], [3, 4]])
+}
+
+fn upgrade(list items) -> list {
+    items.push(:SHIELD)
+    return items
+}
+
+@test "variables/commit-an-upgraded-inventory" {
+    list items = [:KEY]
+    list upgraded = upgrade(items)
+    expect_eq(items, [:KEY])
+    expect_eq(upgraded, [:KEY, :SHIELD])
+    items = upgraded
+    expect_eq(items, [:KEY, :SHIELD])
+}
+
+fn starting_route() -> list<int> {
+    static list<int> route = [2, 4]
+    return route
+}
+
+@test "variables/return-a-persistent-template-safely" {
+    list<int> first = starting_route()
+    first[0] = 9
+    list<int> second = starting_route()
+    expect_eq(first, [9, 4])
+    expect_eq(second, [2, 4])
+}
+
+int assignment_source = 5
+int assignment_trace = 0
+
+fn assignment_change_source() -> int {
+    assignment_source = 9
+    assignment_trace = assignment_trace * 10 + 1
+    return 7
+}
+
+fn assignment_target() -> int {
+    assignment_trace = assignment_trace * 10 + 2
+    return 0
+}
+
+@test "variables/parallel-captures-values-before-target-effects" {
+    int first = 0
+    list<int> second = [0]
+    first, second[assignment_target()] = assignment_source, assignment_change_source()
+    expect_eq(first, 5)
+    expect_eq(second, [7])
+    expect_eq(assignment_source, 9)
+    expect_eq(assignment_trace, 12)
+}
+
+@test "variables/parallel-nested-sibling-shapes" {
+    obj state = { .left = { .old = 1 }, .right = { .old = 2 } }
+    obj saved = state
+    state.left, state.right = { .fresh = 7 }, { .fresh = "Ready" }
+    expect_eq(typeof(state.left.fresh) == int, true)
+    expect_eq(typeof(state.right.fresh) == string, true)
+    expect_eq(state.left.fresh, 7)
+    expect_eq(state.right.fresh, "Ready")
+    expect_eq(saved.left.old, 1)
+    expect_eq(saved.right.old, 2)
+}
+
+@test "variables/parallel-overlapping-parent-shape" {
+    obj state = { .inner = { .before = 1 } }
+    state, state.inner = { .inner = { .intermediate = 2 }, .extra = true }, { .final_value = 3 }
+    expect_eq(typeof(state.inner.final_value) == int, true)
+    expect_eq(state.inner.final_value, 3)
+    expect_eq(state.extra, true)
+    expect_eq(state.inner.contains("intermediate"), false)
+}
+
+@test "variables/parallel-swap-owning-nested-values" {
+    list<obj> original = [{ .place = "North", .steps = [1] }, { .place = "South", .steps = [2] }]
+    auto swapped = original
+    swapped[0], swapped[1] = swapped[1], swapped[0]
+    swapped[0].steps.push(3)
+    expect_eq(swapped[0].place, "South")
+    expect_eq(swapped[0].steps, [2, 3])
+    expect_eq(swapped[1].steps, [1])
+    expect_eq(original[1].steps, [2])
+}
+
+@test "variables/boolean-and-float-copies" {
+    bool enabled = true
+    float distance = 4.5
+    bool previous_enabled = enabled
+    float previous_distance = distance
+    enabled = false
+    distance += 0.25
+    expect_eq(previous_enabled, true)
+    expect_eq(previous_distance, 4.5)
+    expect_eq(enabled, false)
+    expect_eq(distance, 4.75)
+}
+
+fn assignment_label_copy(string title) -> string {
+    title[0] = "🌙"
+    return title
+}
+
+@test "variables/unicode-string-value-parameter-and-return" {
+    string original = "Étoile"
+    string preview = assignment_label_copy(original)
+    expect_eq(preview, "🌙toile")
+    expect_eq(original, "Étoile")
+    preview[0] = "A"
+    expect_eq(preview, "Atoile")
+    expect_eq(original, "Étoile")
+}
+
+fn assignment_global_snapshot() -> obj {
+    return assignment_live_object
+}
+
+obj assignment_live_object = { .rows = [[1, 2]], .title = "Étage" }
+
+@test "variables/global-object-return-is-a-snapshot" {
+    obj saved = assignment_global_snapshot()
+    assignment_live_object.rows[0].push(3)
+    assignment_live_object.title[0] = "A"
+    expect_eq(saved.rows, [[1, 2]])
+    expect_eq(saved.title, "Étage")
+    expect_eq(assignment_live_object.rows, [[1, 2, 3]])
+}
+
+@test "variables/dynamic-copy-retains-nested-values" {
+    var live = { .board = [[1, 2]] }
+    auto saved = live
+    live.board[0][1] = 8
+    expect_eq(typeof(saved) == var, true)
+    expect_eq(saved.board, [[1, 2]])
+    expect_eq(live.board, [[1, 8]])
+}
+
+@test "variables/dynamic-replacement-checks-nested-fixed-type" {
+    list<list<int>> live = [[1]]
+    auto saved = live
+    var invalid = "wall"
+    live[0][0] = invalid
+}
+
+@test "variables/invalid-unicode-scalar-on-owned-copy" {
+    string title = "Étage"
+    string preview = title
+    preview[0] = "é"
+}
+
+@test "variables/list-self-assignment-and-independent-replacements" {
+    list<int> values = [1, 2]
+    auto saved = values
+    values = values
+    values[0] = 9
+    saved.push(3)
+    expect_eq(values, [9, 2])
+    expect_eq(saved, [1, 2, 3])
+}

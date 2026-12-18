@@ -1,0 +1,5 @@
+@test "variables/replaced-sibling-shape-rejects-old-field" {
+    obj state = { .left = { .old = 1 }, .right = { .old = 2 } }
+    state.left, state.right = { .fresh = 7 }, { .fresh = "Ready" }
+    int obsolete = state.left.old
+}

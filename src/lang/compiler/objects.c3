@@ -185,6 +185,25 @@ fn TypeId? Checker.check_object_index(Checker* self, Expression* expression, Typ
 
 
 //-----------------------------------------------------------------------------
+// Target expressions describe the values seen before the stores. Follow the
+// current binding when updating shape facts so earlier stores are preserved.
+fn int Checker.current_object_shape(Checker* self, ExprId id) {
+    Expression* expr = &self.ast.expressions[self.ast.ungroup(id)];
+    if (expr.kind == VAR) return self.symbols.symbols[expr.data.var_expr.symbol_id].object_shape;
+    if (expr.kind != INDEX) return 0;
+
+    ExprIndex index = expr.data.index_expr;
+    int parent = self.current_object_shape(index.base);
+    if (!parent) return 0;
+    ObjectKeyFact? key = self.ast.literal_object_key(index.index);
+    if (catch err = key) return 0;
+    ObjectShape* shape = &self.object_shapes[(sz)parent - 1];
+    int field = shape.find(key);
+    return field < 0 ? 0 : shape.fields[field].shape;
+}
+
+
+//-----------------------------------------------------------------------------
 fn void Checker.set_object_shape(Checker* self, ExprId id, int shape) {
     Expression* expr = &self.ast.expressions[self.ast.ungroup(id)];
     if (expr.kind == VAR) {
@@ -192,7 +211,7 @@ fn void Checker.set_object_shape(Checker* self, ExprId id, int shape) {
         return;
     }
     if (expr.kind != INDEX) return;
-    int parent = self.ast.expressions[expr.data.index_expr.base].shape;
+    int parent = self.current_object_shape(expr.data.index_expr.base);
     if (!parent) return;
     ObjectKeyFact? key = self.ast.literal_object_key(expr.data.index_expr.index);
     ObjectShape before = self.object_shapes[(sz)parent - 1];

@@ -1,0 +1,5 @@
+@test "variables/copied-nested-list-retains-element-constraint" {
+    list<list<int>> source = [[1]]
+    auto copy = source
+    copy[0][0] = "wall"
+}
