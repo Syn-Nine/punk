@@ -1,0 +1,6 @@
+@test "loops/boolean-loop-condition" {
+    int tickets = 3
+    while tickets {  // Expected compile-time error: while condition must be bool.
+        tickets -= 1
+    }
+}

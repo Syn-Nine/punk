@@ -1,0 +1,3 @@
+@test "loops/continue-outside-loop" {
+    continue
+}

@@ -88,6 +88,14 @@ fn void? Resolver.resolve_stmt(Resolver* self, StmtId idx) {
                 self.resolve_nested_block(&stmt.data.block_stmt)!;
             }
         case IF: self.resolve_stmt_if(&stmt.data.if_stmt)!;
+        case WHILE:
+            if (stmt.data.while_stmt.condition != EXPR_INVALID) {
+                self.resolve_expr(stmt.data.while_stmt.condition)!;
+            }
+            self.resolve_stmt(stmt.data.while_stmt.body)!;
+        case FOR: self.resolve_for(&stmt.data.for_stmt)!;
+        case BREAK:
+        case CONTINUE: return;
         case CALL: self.resolve_call(stmt.data.call_stmt.id, stmt.data.call_stmt.args, &stmt.data.call_stmt.symbol_id)!;
         case EXPRESSION: self.resolve_expr(stmt.data.expr_stmt.expr)!;
         case ASSIGN: self.resolve_stmt_assign(&stmt.data.assign_stmt)!;
@@ -228,11 +236,36 @@ fn void? Resolver.resolve_stmt_var_decl_group(Resolver* self, SourceSpan span, S
 
 
 //-----------------------------------------------------------------------------
+fn void? Resolver.resolve_for(Resolver* self, StmtFor* stmt) {
+    self.resolve_expr(stmt.source)!;
+    self.table.enter_scope();
+    defer self.table.leave_scope()!!;
+    StorageId slot = self.table.make_storage(FRAME_SLOT, self.storage_root);
+    SymbolDeclareResult result = self.table.declare(stmt.binding.text, LOCAL_VAR, stmt.binding.span, slot);
+    if (!result.success) {
+        switch (result.status) {
+            case SHADOWS_CONSTANT: self.diagnostics.report_resolver_attempted_to_shadow_constant(stmt.binding);
+            case SHADOWS_FUNCTION: self.diagnostics.report_resolver_attempted_to_shadow_function(stmt.binding);
+            default: self.diagnostics.report_resolver_failed_to_declare_var(stmt.binding);
+        }
+        return SRC_ERROR~;
+    }
+    stmt.symbol_id = result.id;
+    self.resolve_block(&self.ast.statements[stmt.body].data.block_stmt)!;
+}
+
+
+
+//-----------------------------------------------------------------------------
 fn void? Resolver.resolve_expr(Resolver* self, ExprId idx) {
     Expression* expr = &self.ast.expressions[idx];
     
     switch (expr.kind) {
         case BINARY: return self.resolve_expr_binary(&expr.data.binary_expr)!;
+        case RANGE:
+            self.resolve_expr(expr.data.range_expr.lo)!;
+            self.resolve_expr(expr.data.range_expr.hi)!;
+            return;
         case TERNARY: return self.resolve_expr_ternary(&expr.data.ternary_expr)!;
         case LOGICAL: return self.resolve_expr_logical(&expr.data.logical_expr)!;
         case CALL: return self.resolve_call(expr.data.call_expr.id, expr.data.call_expr.args, &expr.data.call_expr.symbol_id)!;

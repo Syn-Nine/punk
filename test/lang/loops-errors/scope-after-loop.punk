@@ -1,0 +1,4 @@
+@test "loops/scope-after-loop" {
+    for room in 0..3 {}
+    expect_eq(room, 3)
+}

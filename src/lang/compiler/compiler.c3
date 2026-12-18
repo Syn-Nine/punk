@@ -19,6 +19,8 @@ struct Compiler {
     Resolver resolver;
     Checker checker;
     int active_frame_root;
+    LoopTargets loop_targets;
+    List{ForPath} for_paths;
 }
 
 
@@ -112,6 +114,7 @@ fn void Compiler.register_palette_constants(Compiler* self) {
 
 //-----------------------------------------------------------------------------
 fn void Compiler.destroy(Compiler* self) {
+    self.for_paths.free();
     self.ast.destroy();
     self.resolver.destroy();
     self.checker.destroy();
@@ -172,6 +175,10 @@ fn void? Compiler.stmt_codegen(Compiler* self, int idx) {
     switch (stmt.kind) {
         case BLOCK:           return self.stmt_codegen_block(&stmt.data.block_stmt);
         case IF:              return self.stmt_codegen_if(span, stmt.data.if_stmt);
+        case WHILE:           return self.codegen_while(span, stmt.data.while_stmt);
+        case FOR:             return self.codegen_for(span, stmt.data.for_stmt);
+        case BREAK:           self.ir_builder.end_jump(span, self.loop_targets.exit); return;
+        case CONTINUE:        self.ir_builder.end_jump(span, self.loop_targets.next); return;
         case CALL:            self.codegen_call(span, stmt.data.call_stmt.id, stmt.data.call_stmt.symbol_id, stmt.data.call_stmt.args, TYPE_INVALID)!;
         case EXPRESSION:      self.stmt_codegen_expr(span, stmt)!;
         case ASSIGN:          self.stmt_codegen_assign(&stmt.data.assign_stmt)!;
@@ -219,11 +226,11 @@ fn void? Compiler.stmt_codegen_if(Compiler* self, SourceSpan span, StmtIf branch
 
     b.set_block(then_block);
     self.stmt_codegen(branch.then_branch)!;
-    b.end_jump(span, join_block);
+    self.jump_if_open(span, join_block);
     if (has_else) {
         b.set_block(else_block);
         self.stmt_codegen(branch.else_branch)!;
-        b.end_jump(span, join_block);
+        self.jump_if_open(span, join_block);
     }
     b.set_block(join_block);
 }
@@ -232,6 +239,7 @@ fn void? Compiler.stmt_codegen_if(Compiler* self, SourceSpan span, StmtIf branch
 //-----------------------------------------------------------------------------
 fn void? Compiler.stmt_codegen_block(Compiler* self, StmtBlock* stmt) {
     foreach (s : stmt.body) {
+        if (self.ir_builder.get_bp().term.kind != OPEN) break;
         self.stmt_codegen(s)!;
     }
 }
@@ -280,9 +288,11 @@ fn void? Compiler.stmt_codegen_assign(Compiler* self, StmtAssign* stmt) {
     List{int} indices;
     defer indices.free();
     foreach (i, id : stmt.targets) {
-        if (self.ast.expressions[id].kind != INDEX) continue;
         indices.clear();
-        self.codegen_index_path(id, &indices, stmt.targets.len() > 1)!;
+        Expression* target = &self.ast.expressions[id];
+        if (target.kind == INDEX) self.codegen_index_path(id, &indices, stmt.targets.len() > 1)!;
+        ExprVar root = self.ast.expressions[self.ast.index_root(id)].data.var_expr;
+        self.check_for_write(target.span, root.symbol_id, indices.array_view(), false);
         registers[i].path_start = self.ir_builder.pack_operands(indices.array_view());
         registers[i].path_count = (int)indices.len();
     }
@@ -457,6 +467,7 @@ fn int? Compiler.expr_codegen(Compiler* self, int idx) {
 
     switch (expr.kind) {
         case BINARY:  return self.expr_codegen_binary(span, expr.data.binary_expr)!;
+        case RANGE:   return self.codegen_range(span, expr.type_id, expr.data.range_expr);
         case CALL:    return self.codegen_call(span, expr.data.call_expr.id, expr.data.call_expr.symbol_id, expr.data.call_expr.args, expr.type_id)!;
         case CAST:    return self.expr_codegen_cast(span, expr.data.cast_expr, expr.type_id)!;
         case INDEX:   return self.expr_codegen_index(span, expr.type_id, &expr.data.index_expr)!;
@@ -551,6 +562,8 @@ fn void? Compiler.codegen_list_push(Compiler* self, SourceSpan span, ExprListMet
     defer indices.free();
     self.codegen_index_path(expr.receiver, &indices, false)!;
     int source = self.expr_codegen(expr.args[0])!;
+    ExprVar root = self.ast.expressions[self.ast.index_root(expr.receiver)].data.var_expr;
+    self.check_for_write(span, root.symbol_id, indices.array_view(), true);
     int start = self.ir_builder.pack_operands(indices.array_view());
     self.emit_path_write(LIST_PUSH, span, expr.receiver, {
         .source = source, .path_start = start, .path_count = (int)indices.len(),

@@ -103,6 +103,26 @@ fn void? Vm.execute(Vm* vm) {
                 dst.replace_value(value);
 
             //---------------------------------------------
+            case RANGE_LIST:
+                VmValue* dst = vm.reg(inst.dst)!;
+                int lo = vm.reg(inst.src1)!.data.ival;
+                int hi = vm.reg(inst.src2)!.data.ival;
+                bool inclusive = inst.src3 < 0;
+                TypeId type_id = inclusive ? ~inst.src3 : inst.src3;
+                dst.replace_value(vm.make_range_list(inst.span, type_id, lo, hi, inclusive)!);
+
+            //---------------------------------------------
+            case LIST_LENGTH:
+                VmValue* dst = vm.reg(inst.dst)!;
+                VmList* list = vm.require_list(inst.span, *vm.reg(inst.src1)!)!;
+                dst.replace_value({ .kind = INT, .data.ival = (int)list.items.len() });
+
+            //---------------------------------------------
+            case CHECK_FOR_WRITE:
+                VmValue[] indices = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
+                defer foreach (&index : indices) index.clear_value();
+                vm.guard_for_write(inst.span, indices)!;
+
             case LIST_NEW:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue[] items = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;

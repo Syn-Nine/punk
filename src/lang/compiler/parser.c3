@@ -164,6 +164,13 @@ fn StmtId? Parser.statement(Parser* p) {
 
     // io::printfn("statement: %s", p.peek().kind);
     if (p.check(IF)) return p.if_stmt()!;
+    if (p.check(WHILE) || p.check(LOOP)) return p.while_stmt()!;
+    if (p.check(FOR)) return p.for_stmt()!;
+    if (p.check(BREAK) || p.check(CONTINUE)) {
+        Token control = p.advance()!;
+        p.consume_eol()!;
+        return p.push_stmt({ .kind = control.kind == BREAK ? BREAK : CONTINUE, .span = control.span });
+    }
     if (p.check(L_BRACE)) return p.block_stmt()!;
     if (p.check(AT)) return p.handler_stmt()!;
     if (p.check(IDENTIFIER)) {
@@ -230,6 +237,32 @@ fn StmtId? Parser.if_stmt(Parser* p) {
         .kind = IF,
         .span = span,
         .data = { .if_stmt = { condition, then_branch, else_branch } },
+    });
+}
+
+
+//-----------------------------------------------------------------------------
+fn StmtId? Parser.while_stmt(Parser* p) {
+    Token keyword = p.advance()!;
+    ExprId condition = keyword.kind == WHILE ? p.expression()! : EXPR_INVALID;
+    StmtId body = p.block_stmt()!;
+    SourceSpan span = keyword.span;
+    span.end = p.ast.statements[body].span.end;
+    return p.push_stmt({ .kind = WHILE, .span = span, .data.while_stmt = { condition, body } });
+}
+
+
+//-----------------------------------------------------------------------------
+fn StmtId? Parser.for_stmt(Parser* p) {
+    SourceSpan span = p.advance()!.span;
+    Token binding = p.consume(IDENTIFIER, "expected a loop variable after 'for'.")!;
+    p.consume(IN, "expected 'in' after the loop variable.")!;
+    ExprId source = p.expression()!;
+    StmtId body = p.block_stmt()!;
+    span.end = p.ast.statements[body].span.end;
+    return p.push_stmt({
+        .kind = FOR, .span = span,
+        .data.for_stmt = { binding, SYMBOL_INVALID, source, body },
     });
 }
 
@@ -562,14 +595,30 @@ fn ExprId? Parser.equality(Parser* p) {
 //-----------------------------------------------------------------------------
 fn ExprId? Parser.comparison(Parser* p) {
     SourceSpan span = p.next.span;
-    ExprId expr = p.addition()!;
+    ExprId expr = p.range()!;
     while (p.check_any(TokenKind.GREATER, TokenKind.GREATER_EQUAL, TokenKind.LESS, TokenKind.LESS_EQUAL)) {
         Token op = p.advance()!;
-        ExprId rhs = p.addition()!;
+        ExprId rhs = p.range()!;
         span.end = p.previous.span.end;
         expr = p.new_binary_expr(span, expr, op, rhs);
     }
     return expr;
+}
+
+
+//-----------------------------------------------------------------------------
+fn ExprId? Parser.range(Parser* p) {
+    SourceSpan span = p.peek().span;
+    ExprId lo = p.addition()!;
+    if (!p.check_any(TokenKind.RANGE, TokenKind.RANGE_INCLUSIVE)) return lo;
+
+    Token op = p.advance()!;
+    ExprId hi = p.addition()!;
+    span.end = p.previous.span.end;
+    return p.push_expr({
+        .kind = RANGE, .span = span,
+        .data.range_expr = { lo, hi, op.kind == RANGE_INCLUSIVE },
+    });
 }
 
 

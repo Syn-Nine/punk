@@ -1,0 +1,4 @@
+@test "loops/push-during-traversal" {
+    list<int> crates = [3]
+    for crate in (crates) { crates.push(crate) }
+}

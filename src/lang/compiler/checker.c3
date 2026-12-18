@@ -33,6 +33,8 @@ struct Checker {
     BasicTypeIds basic_types;
     SignatureTable signatures;
     List{ConstValue} constants;
+    int loop_depth;
+    List{SymbolId} direct_for_sources;
 }
 
 
@@ -45,6 +47,7 @@ struct Checker {
 //-----------------------------------------------------------------------------
 fn void Checker.destroy(Checker* self) {
     self.constants.free();
+    self.direct_for_sources.free();
     self.table.destroy();
 }
 
@@ -183,6 +186,18 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
             self.check_condition(branch.condition)!;
             self.check_stmt(branch.then_branch)!;
             if (branch.else_branch != STMT_INVALID) self.check_stmt(branch.else_branch)!;
+        case WHILE:
+            StmtWhile loop_stmt = stmt.data.while_stmt;
+            if (loop_stmt.condition != EXPR_INVALID) self.check_condition(loop_stmt.condition)!;
+            self.check_loop_body(loop_stmt.body)!;
+        case FOR: self.check_for(stmt.data.for_stmt)!;
+        case BREAK:
+        case CONTINUE:
+            if (!self.loop_depth) {
+                self.diagnostics.report_checker_loop_error(stmt.span, stmt.kind == BREAK
+                    ? "break requires an enclosing loop." : "continue requires an enclosing loop.");
+                return SRC_ERROR~;
+            }
         case CALL: self.check_call(
             stmt.span,
             stmt.data.call_stmt.id,
@@ -205,6 +220,45 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
         default:
             self.diagnostics.report_checker_unexpected_statement_kind(*stmt);
             return IR_ERROR~;
+    }
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Checker.check_loop_body(Checker* self, StmtId body) {
+    self.loop_depth++;
+    defer self.loop_depth--;
+    self.check_stmt(body)!;
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Checker.check_for(Checker* self, StmtFor stmt) {
+    TypeId source_id = self.check_expr(stmt.source)!;
+    Type source = self.table.types[source_id];
+    if (source.kind != LIST && source.kind != VAR) {
+        self.diagnostics.report_checker_loop_error(self.ast.expressions[stmt.source].span,
+            "for source must be a list or an integer range.");
+        return SRC_ERROR~;
+    }
+    Symbol* binding = self.symbols.get_symbol_by_ref(stmt.symbol_id)!;
+    binding.type_id = source.kind == LIST ? source.child_id : self.basic_types.type_var;
+
+    Expression* iterable = &self.ast.expressions[self.ast.ungroup(stmt.source)];
+    if (iterable.kind == VAR) self.direct_for_sources.push(iterable.data.var_expr.symbol_id);
+    defer if (iterable.kind == VAR) self.direct_for_sources.pop()!!;
+    self.check_loop_body(stmt.body)!;
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Checker.check_structural_write(Checker* self, ExprId target) {
+    Expression* expr = &self.ast.expressions[self.ast.ungroup(target)];
+    if (expr.kind != VAR) return;
+    foreach (source : self.direct_for_sources) {
+        if (source != expr.data.var_expr.symbol_id) continue;
+        self.diagnostics.report_checker_loop_error(expr.span, "cannot structurally modify a list during its for loop.");
+        return SRC_ERROR~;
     }
 }
 
@@ -317,7 +371,10 @@ fn void? Checker.check_assignment_store(Checker* self, ExprId source, TypeId act
 //-----------------------------------------------------------------------------
 fn void? Checker.check_stmt_assign(Checker* self, StmtAssign* stmt) {
     // check targets
-    foreach (id : stmt.targets) self.check_writable_target(id)!;
+    foreach (id : stmt.targets) {
+        self.check_writable_target(id)!;
+        self.check_structural_write(id)!;
+    }
     
     // check sources
     foreach (i, source : stmt.sources) {
@@ -400,6 +457,7 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx, TypeId expected = TYPE_
     
     switch (expr.kind) {
         case BINARY: type_id = self.check_expr_binary(span, expr.data.binary_expr)!;
+        case RANGE: type_id = self.check_range(expr.data.range_expr)!;
         case TERNARY: type_id = self.check_expr_ternary(span, expr.data.ternary_expr, expected)!;
         case LOGICAL: type_id = self.check_expr_logical(span, expr.data.logical_expr)!;
         case CALL: type_id = self.check_call(
@@ -426,6 +484,20 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx, TypeId expected = TYPE_
     
     expr.type_id = type_id;
     return type_id;
+}
+
+
+//-----------------------------------------------------------------------------
+fn TypeId? Checker.check_range(Checker* self, ExprRange range) {
+    TypeId integer = self.basic_types.type_int;
+    foreach (bound : (ExprId[2]) { range.lo, range.hi }) {
+        TypeId found = self.check_expr(bound, integer)!;
+        if (!self.can_coerce(found, integer)) {
+            self.diagnostics.report_checker_loop_error(self.ast.expressions[bound].span, "range bound must have type int.");
+            return SRC_ERROR~;
+        }
+    }
+    return self.table.list_of(integer);
 }
 
 
@@ -513,6 +585,7 @@ fn TypeId? Checker.check_list_method(Checker* self, ExprListMethod expr, bool va
             return SRC_ERROR~;
         }
         self.check_writable_target(expr.receiver)!;
+        self.check_structural_write(expr.receiver)!;
         TypeId element = owner.kind == LIST ? owner.child_id : self.basic_types.type_var;
         TypeId actual = self.check_expr(expr.args[0], element)!;
         self.check_assignment_store(expr.args[0], actual, element)!;

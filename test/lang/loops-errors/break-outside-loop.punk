@@ -1,0 +1,3 @@
+@test "loops/break-outside-loop" {
+    if true { break }
+}

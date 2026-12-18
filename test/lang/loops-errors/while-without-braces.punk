@@ -1,0 +1,3 @@
+@test "loops/while-without-braces" {
+    while true break
+}

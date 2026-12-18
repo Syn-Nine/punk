@@ -1,0 +1,3 @@
+@test "loops/non-integer-upper-bound" {
+    for tile in 0..2.5 {}
+}

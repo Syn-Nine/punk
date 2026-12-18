@@ -59,6 +59,15 @@ fn void Ast.destroy(Ast* ast) {
 
 
 //-----------------------------------------------------------------------------
+fn ExprId Ast.ungroup(Ast* self, ExprId id) {
+    while (self.expressions[id].kind == GROUP) {
+        id = self.expressions[id].data.group_expr.expr;
+    }
+    return id;
+}
+
+
+//-----------------------------------------------------------------------------
 fn ExprId Ast.index_root(Ast* self, ExprId id) {
     while (self.expressions[id].kind == INDEX) {
         id = self.expressions[id].data.index_expr.base;

@@ -40,6 +40,9 @@ fn void? ProgramImage.dump(ProgramImage* image) {
         VmInst* i = &image.code[ii];
         io::printf("%d:", ii);
         switch (i.op) {
+            case RANGE_LIST: io::printfn("  %%%d = RANGE_LIST %%%d, %%%d, type %d", i.dst, i.src1, i.src2, i.src3);
+            case LIST_LENGTH: io::printfn("  %%%d = LIST_LENGTH %%%d", i.dst, i.src1);
+            case CHECK_FOR_WRITE: io::printfn("  CHECK_FOR_WRITE operands %d, count %d", i.src2, i.src3);
             case LOAD_INT:   io::printfn("  %%%d = LOAD_INT %d", i.dst, image.statics[i.src1].data.ival);
             case LOAD_FLOAT: io::printfn("  %%%d = LOAD_FLOAT %f", i.dst, image.statics[i.src1].data.fval);
             case LOAD_ENUM: io::printfn("  %%%d = LOAD_ENUM %s", i.dst, image.statics[i.src1].data.eval.spelling);

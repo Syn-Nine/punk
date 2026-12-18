@@ -1,0 +1,3 @@
+@test "loops/non-integer-lower-bound" {
+    list<int> rooms = false..4
+}

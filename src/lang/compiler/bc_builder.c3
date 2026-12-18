@@ -171,6 +171,11 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int ftn, int bidx) {
             case CALL_NATIVE:
                 vm_inst.op = CALL_NATIVE;
                 vm_inst.src2 = self.stage_operands(ftn, ir_inst);
+            case RANGE_LIST: vm_inst.op = RANGE_LIST;
+            case LIST_LENGTH: vm_inst.op = LIST_LENGTH;
+            case CHECK_FOR_WRITE:
+                vm_inst.op = CHECK_FOR_WRITE;
+                vm_inst.src2 = self.stage_operands(ftn, ir_inst);
             case LIST_NEW:
                 vm_inst.op = LIST_NEW;
                 vm_inst.src2 = self.stage_operands(ftn, ir_inst);

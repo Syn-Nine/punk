@@ -1,0 +1,3 @@
+@test "loops/missing-in" {
+    for tile 0..4 {}
+}

@@ -1,0 +1,3 @@
+@test "loops/source-cannot-see-binding" {
+    for room in 0..room {}
+}

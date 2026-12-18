@@ -17,6 +17,7 @@ enum StmtKind : int {
     CONST,
     CONTINUE,
     EXPRESSION,
+    FOR,
     FORMAT,
     FUNCTION,
     HANDLER,
@@ -91,11 +92,18 @@ struct StmtIf {
 
 struct StmtWhile {
     ExprId condition;
-    ExprId post;
+    StmtId body;
+}
+
+struct StmtFor {
+    Token binding;
+    SymbolId symbol_id;
+    ExprId source;
     StmtId body;
 }
 
 union StmtData {
+    StmtFor for_stmt;
     StmtAssign assign_stmt;
     StmtCompoundAssign compound_assign_stmt;
     StmtBlock block_stmt;

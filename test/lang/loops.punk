@@ -1,0 +1,532 @@
+@test "loops/checkpoint-indices" {
+    list<int> checkpoints = 0..4
+    expect_eq(checkpoints, [0, 1, 2, 3])
+    expect_eq(len(checkpoints), 4)
+}
+
+@test "loops/room-range" {
+    int start_room = 7
+    int end_room = 10
+    list<int> rooms = start_room..end_room
+    expect_eq(rooms, [7, 8, 9])
+    end_room += 1
+    rooms = start_room..end_room
+    expect_eq(rooms, [7, 8, 9, 10])
+}
+
+@test "loops/empty-range" {
+    int count = 0
+    list<int> positions = 0..count
+    expect_eq(positions.is_empty(), true)
+    count = 1
+    positions = 0..count
+    expect_eq(positions, [0])
+}
+
+@test "loops/signed-range" {
+    list<int> offsets = -2..3
+    expect_eq(offsets, [-2, -1, 0, 1, 2])
+    list<int> descending = 2..-2
+    expect_eq(descending, [])
+}
+
+@test "loops/puzzle-floors" {
+    list<int> floors = 1..=5
+    expect_eq(floors, [1, 2, 3, 4, 5])
+    expect_eq(1..5, [1, 2, 3, 4])
+}
+
+@test "loops/single-room" {
+    int first_room = 7
+    int last_room = 7
+    list<int> rooms = first_room..=last_room
+    expect_eq(rooms, [7])
+    expect_eq(first_room..last_room, [])
+}
+
+@test "loops/award-bonus" {
+    int score = 50
+    int targets = 4
+    for target in 0..targets {
+        score += 10
+    }
+    expect_eq(score, 90)
+}
+
+@test "loops/lamp-positions" {
+    list<int> positions = []
+    for lamp in 0..3 {
+        positions.push(8 + lamp * 6)
+    }
+    expect_eq(positions, [8, 14, 20])
+}
+
+@test "loops/skip-empty-source" {
+    int score = 50
+    int hits = 0
+    int target_count = 0
+    for target in 0..target_count {
+        score += 10
+        hits += 1
+    }
+    expect_eq(score, 50)
+    expect_eq(hits, 0)
+}
+
+@test "loops/bound-snapshot" {
+    int end = 3
+    list<int> visits = []
+    for index in 0..end {
+        visits.push(index)
+        end = 1
+    }
+    expect_eq(visits, [0, 1, 2])
+    expect_eq(end, 1)
+}
+
+@test "loops/total-lap-times" {
+    list<float> laps = [8.5, 9.0, 8.25]
+    float total = 0.0
+    for lap in laps {
+        total += lap
+    }
+    expect_eq(total, 25.75)
+    expect_eq(laps, [8.5, 9.0, 8.25])
+}
+
+@test "loops/copied-loop-value" {
+    list<int> health = [15, 25]
+    int remaining_total = 0
+    for hp in health {
+        hp -= 5
+        remaining_total += hp
+    }
+    expect_eq(remaining_total, 30)
+    expect_eq(health, [15, 25])
+}
+
+@test "loops/shockwave" {
+    list<int> health = [15, 25]
+    for index in 0..len(health) {
+        health[index] = health[index] - 5
+    }
+    expect_eq(health, [10, 20])
+    expect_eq(len(health), 2)
+}
+
+@test "loops/filter-enemies" {
+    list<int> health = [10, 0, 20, 0]
+    list<int> survivors = []
+    for hp in health {
+        if hp > 0 {
+            survivors.push(hp)
+        }
+    }
+    expect_eq(health, [10, 0, 20, 0])
+    expect_eq(survivors, [10, 20])
+    health = survivors
+    expect_eq(health, [10, 20])
+}
+
+@test "loops/replace-after-traversal" {
+    list<int> matches = [1, 3, 2]
+    bool add_player = false
+    for count in matches {
+        if count >= 3 {
+            add_player = true
+        }
+    }
+    expect_eq(matches, [1, 3, 2])
+    if add_player {
+        matches.push(0)
+    }
+    expect_eq(matches, [1, 3, 2, 0])
+}
+
+@test "loops/countdown" {
+    int seconds = 3
+    list<int> display = []
+    while seconds > 0 {
+        display.push(seconds)
+        seconds -= 1
+    }
+    expect_eq(seconds, 0)
+    expect_eq(display, [3, 2, 1])
+}
+
+@test "loops/already-full" {
+    int energy = 20
+    int refills = 0
+    while energy < 20 {
+        energy += 5
+        refills += 1
+    }
+    expect_eq(refills, 0)
+    expect_eq(energy, 20)
+
+    energy = 10
+    while energy < 20 {
+        energy += 5
+        refills += 1
+    }
+    expect_eq(refills, 2)
+    expect_eq(energy, 20)
+}
+
+@test "loops/grow-path" {
+    list<int> path = [0]
+    int index = 0
+    while index < len(path) {
+        if path[index] < 3 {
+            path.push(path[index] + 1)
+        }
+        index += 1
+    }
+    expect_eq(path, [0, 1, 2, 3])
+    expect_eq(index, 4)
+}
+
+@test "loops/stop-at-landmark" {
+    int position = 0
+    int steps = 0
+    while true {
+        position += 1
+        steps += 1
+        if position == 3 {
+            break
+        }
+    }
+    expect_eq(position, 3)
+    expect_eq(steps, 3)
+}
+
+@test "loops/empty-supply" {
+    int reserve = 0
+    int dispensed = 0
+    while true {
+        if reserve == 0 {
+            break
+        }
+        reserve -= 1
+        dispensed += 1
+    }
+    expect_eq(reserve, 0)
+    expect_eq(dispensed, 0)
+}
+
+@test "loops/build-grid" {
+    list<list<int>> cells = []
+    for y in 0..2 {
+        for x in 0..3 {
+            cells.push([x, y])
+        }
+    }
+    expect_eq(cells, [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]])
+}
+
+@test "loops/count-row-targets" {
+    list<list<int>> tiles = [[1, 0, 1], [0, 1, 0]]
+    list<int> counts = []
+    for y in 0..2 {
+        int targets = 0
+        for x in 0..3 {
+            targets += tiles[y][x]
+        }
+        counts.push(targets)
+    }
+    expect_eq(counts, [2, 1])
+}
+
+@test "loops/search-first-match" {
+    list<enum> items = [:MAP, :KEY, :LANTERN, :KEY]
+    int found = -1
+    for index in 0..len(items) {
+        if items[index] == :KEY {
+            found = index
+            break
+        }
+    }
+    expect_eq(found, 1)
+}
+
+@test "loops/skip-defeated" {
+    list<int> health = [10, 0, 15, 0]
+    int score = 0
+    for hp in health {
+        if hp <= 0 {
+            continue
+        }
+        score += 5
+    }
+    expect_eq(score, 10)
+}
+
+@test "loops/continue-progress" {
+    list<int> tiles = [0, 4, 0, 7]
+    list<int> visible = []
+    int index = 0
+    while index < len(tiles) {
+        int tile = tiles[index]
+        index += 1
+        if tile == 0 {
+            continue
+        }
+        visible.push(tile)
+    }
+    expect_eq(visible, [4, 7])
+    expect_eq(index, 4)
+}
+
+@test "loops/inner-break" {
+    list<list<int>> tiles = [[1, 0, 1], [2, 3, 0]]
+    list<int> accessible = []
+    for y in 0..2 {
+        int count = 0
+        for x in 0..3 {
+            if tiles[y][x] == 0 {
+                break
+            }
+            count += 1
+        }
+        accessible.push(count)
+    }
+    expect_eq(accessible, [1, 2])
+}
+
+@test "loops/loop-keyword" {
+    list<int> steps = []
+    int step = 0
+    loop {
+        step += 1
+        if step == 2 { continue }
+        if step == 4 { break }
+        steps.push(step)
+    }
+    expect_eq(steps, [1, 3])
+}
+
+@test "loops/inclusive-integer-limits" {
+    int top = 2_147_483_647
+    int bottom = -2_147_483_647 - 1
+    expect_eq((top - 1)..=top, [top - 1, top])
+    expect_eq(bottom..=(bottom + 1), [bottom, bottom + 1])
+    list<int> high = []
+    for n in (top - 1..=top) {
+        high.push(n)
+        continue
+    }
+    expect_eq(high, [top - 1, top])
+    int first = 0
+    for n in bottom..=top {
+        first = n
+        break
+    }
+    expect_eq(first, bottom)
+}
+
+@test "loops/bound-precedence-and-descending" {
+    expect_eq(1 + 2..=2 * 3, [3, 4, 5, 6])
+    expect_eq(4..=1, [])
+    int visits = 0
+    for n in 4..=1 { visits += 1 }
+    expect_eq(visits, 0)
+}
+
+@test "loops/for-binding-scope-and-rebinding" {
+    int tile = 3
+    list<int> seen = []
+    for tile in 0..tile {
+        seen.push(tile)
+        tile = 99
+    }
+    expect_eq(tile, 3)
+    expect_eq(seen, [0, 1, 2])
+}
+
+@test "loops/nested-mixed-control" {
+    list<int> visits = []
+    list<int> waves = [0, 1, 2]
+    for wave in waves {
+        if wave == 1 { continue }
+        int step = 0
+        while step < 4 {
+            step += 1
+            if step == 1 { continue }
+            if step == 3 { break }
+            visits.push(wave * 10 + step)
+        }
+        visits.push(wave)
+    }
+    expect_eq(visits, [2, 0, 22, 2])
+}
+
+@test "loops/copied-nested-loop-values" {
+    list<list<string>> squads = [["Scout"], ["Guard"]]
+    list<list<string>> tagged = []
+    for squad in squads {
+        squad[0][0] = "X"
+        squad.push("Ready")
+        tagged.push(squad)
+    }
+    expect_eq(squads, [["Scout"], ["Guard"]])
+    expect_eq(tagged, [["Xcout", "Ready"], ["Xuard", "Ready"]])
+}
+
+@test "loops/dynamic-iteration-and-empty-list" {
+    var drops = [10, "map", :KEY]
+    list copied = []
+    for drop in drops { copied.push(drop) }
+    expect_eq(copied, [10, "map", :KEY])
+    for drop in [] { copied.push(99) }
+    expect_eq(copied, [10, "map", :KEY])
+}
+
+@test "loops/conditional-source-evaluated-once" {
+    list<int> north = [1, 2]
+    list<int> south = [9]
+    bool choose_north = true
+    list<int> route = []
+    for tile in choose_north ? north : south {
+        route.push(tile)
+        choose_north = false
+    }
+    expect_eq(route, [1, 2])
+}
+
+@test "loops/list-sibling-writes-and-path-snapshot" {
+    list<list<int>> rooms = [[1, 2], [7]]
+    int current = 0
+    list<int> visited = []
+    for item in (rooms[current]) {
+        visited.push(item)
+        current = 1
+        rooms[current].push(item)
+    }
+    rooms[0].push(3)
+    expect_eq(visited, [1, 2])
+    expect_eq(rooms, [[1, 2, 3], [7, 1, 2]])
+}
+
+@test "loops/shadow-and-independent-list-writes" {
+    list<int> roster = [1, 2]
+    list<int> bench = roster
+    for player in roster {
+        list<int> roster = [player]
+        roster.push(99)
+        bench.push(roster[0])
+    }
+    expect_eq(roster, [1, 2])
+    expect_eq(bench, [1, 2, 1, 2])
+}
+
+@test "loops/break-releases-iterator" {
+    list<list<int>> arena = [[1, 2], [7]]
+    for tile in arena[0] {
+        expect_eq(tile, 1)
+        break
+    }
+    arena[0].push(3)
+    expect_eq(arena[0], [1, 2, 3])
+}
+
+@test "loops/condition-short-circuit" {
+    list<int> path = [7]
+    int index = 0
+    while index < len(path) && path[index] == 7 { index += 1 }
+    expect_eq(index, 1)
+}
+
+@test "loops/resize-through-indexed-for" {
+    list<int> wave = [8, 12]
+    for i in 0..len(wave) { wave.push(wave[i] + 1) }
+    expect_eq(wave, [8, 12, 9, 13])
+}
+
+@test "loops/while-shrinks-work-list" {
+    list<int> queue = [5, 8, 13]
+    int total = 0
+    while len(queue) > 0 {
+        total += queue[len(queue) - 1]
+        list<int> remaining = []
+        for i in 0..(len(queue) - 1) { remaining.push(queue[i]) }
+        queue = remaining
+    }
+    expect_eq(queue, [])
+    expect_eq(total, 26)
+}
+
+@test "loops/both-branches-exit-iteration" {
+    list<int> visited = []
+    for tile in 0..=3 {
+        visited.push(tile)
+        if tile < 2 {
+            continue
+        } else {
+            break
+        }
+        visited.push(99)
+    }
+    expect_eq(visited, [0, 1, 2])
+}
+
+list<list<int>> loop_global_waves = [[3, 7], [11]]
+
+@test "loops/indexed-global-source" {
+    list<int> score = []
+    for hp in loop_global_waves[0] {
+        score.push(hp)
+        loop_global_waves[1].push(hp)
+    }
+    expect_eq(score, [3, 7])
+    expect_eq(loop_global_waves, [[3, 7], [11, 3, 7]])
+}
+
+@test "loops/non-list-runtime-source" {
+    var crates = "closed"
+    for item in crates { expect_eq(item, 0) }
+}
+
+@test "loops/non-integer-runtime-bound" {
+    var count = 2.5
+    for tile in 0..count { expect_eq(tile, 0) }
+}
+
+@test "loops/oversized-materialized-range" {
+    int bottom = -2_147_483_647 - 1
+    list<int> tiles = bottom..=2_147_483_647
+    expect_eq(len(tiles), 0)
+}
+
+@test "loops/growing-same-nested-source" {
+    list<list<int>> trails = [[1], [2]]
+    int selected = 1
+    for tile in trails[selected] { trails[selected].push(tile) }
+}
+
+@test "loops/replacing-ancestor-of-nested-source" {
+    list<list<list<int>>> maze = [[[2]]]
+    int room = 0
+    for tile in maze[room][0] { maze[room] = [[tile + 1]] }
+}
+
+@test "loops/invalid-index-from-body" {
+    int index = 0
+    list<int> path = []
+    while index < 1 {
+        expect_eq(path[index], 0)
+        index += 1
+    }
+}
+
+@test "loops/invalid-index-in-source" {
+    list<list<int>> room = [[7]]
+    for item in room[1] { expect_eq(item, 7) }
+}
+
+@test "loops/parallel-write-replaces-active-path" {
+    list<list<int>> routes = [[1], [2]]
+    int route = 0
+    for tile in routes[route] {
+        routes[1], routes[route] = [7], [tile]
+    }
+}

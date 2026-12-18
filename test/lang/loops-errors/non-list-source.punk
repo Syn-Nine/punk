@@ -1,0 +1,3 @@
+@test "loops/non-list-source" {
+    for tile in 4 {}
+}

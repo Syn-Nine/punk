@@ -16,6 +16,9 @@ enum IrOp {
     LOAD_ENUM,
     CONCAT_STRING,
     LIST_NEW,
+    LIST_LENGTH,
+    RANGE_LIST,
+    CHECK_FOR_WRITE,
     INDEX_VALUE,
     INDEX_STORE,
     LIST_PUSH,
@@ -574,6 +577,9 @@ fn void? IrBuilder.dump_block(IrBuilder* b, int ftn, int bidx) {
             case CAST_INT_TO_FLOAT: io::printfn("  %%%d = CAST_INT_TO_FLOAT %%%d", i.dst, i.src1);
             case CAST_TO_STRING: io::printfn("  %%%d = CAST_TO_STRING %%%d", i.dst, i.src1);
             case CAST_TO_INT: io::printfn("  %%%d = CAST_TO_INT %%%d", i.dst, i.src1);
+            case RANGE_LIST: io::printfn("  %%%d = RANGE_LIST %%%d, %%%d, type %d", i.dst, i.src1, i.src2, i.src3);
+            case LIST_LENGTH: io::printfn("  %%%d = LIST_LENGTH %%%d", i.dst, i.src1);
+            case CHECK_FOR_WRITE: io::printfn("  CHECK_FOR_WRITE operands %d, count %d", i.src2, i.src3);
             case LIST_NEW: io::printfn("  %%%d = LIST_NEW type %d, operands %d, count %d", i.dst, i.src1, i.src2, i.src3);
             case INDEX_VALUE: io::printfn("  %%%d = INDEX_VALUE %%%d, %%%d", i.dst, i.src1, i.src2);
             case INDEX_STORE: io::printfn("  INDEX_STORE slot %d, %%%d, path %d, count %d", i.dst, i.src1, i.src2, i.src3);
