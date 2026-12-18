@@ -76,6 +76,7 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
     List{int} indices;
     defer indices.free();
     bool protect_path = false;
+    int global_slot = -1;
     if (is_range) {
         // Direct range iteration captures both bounds without allocating a list.
         cursor = self.codegen_range_bound(source.data.range_expr.lo)!;
@@ -87,17 +88,25 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
         }
         Expression* base = &self.ast.expressions[root];
         protect_path = source_id != root && base.kind == VAR;
+        if (base.kind == VAR) global_slot = self.global_for_slot(base.data.var_expr.symbol_id);
         if (protect_path) {
             list_register = self.codegen_for_path(source_id, &indices)!;
-            int start = b.pack_operands(indices.array_view());
-            self.for_paths.push({ base.data.var_expr.symbol_id, start, (int)indices.len() });
         } else {
             list_register = self.expr_codegen(source_id)!;
         }
         end = b.emit_value(INT, { .op = LIST_LENGTH, .span = span, .src1 = list_register });
         cursor = b.make_int(span, 0);
+        if (global_slot >= 0) {
+            b.get_bp().inst.push({
+                .op = ENTER_GLOBAL_FOR, .span = span, .dst = global_slot,
+                .src2 = b.pack_operands(indices.array_view()), .src3 = (int)indices.len(),
+            });
+        } else if (protect_path) {
+            int start = b.pack_operands(indices.array_view());
+            self.for_paths.push({ base.data.var_expr.symbol_id, start, (int)indices.len() });
+        }
     }
-    defer if (protect_path) self.for_paths.pop()!!;
+    defer if (protect_path && global_slot < 0) self.for_paths.pop()!!;
 
     int one = b.make_int(span, 1);
     int check = b.make_basic_block(b.func_ptr);
@@ -138,6 +147,7 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
     b.end_jump(span, check);
 
     b.set_block(exit);
+    if (global_slot >= 0) b.get_bp().inst.push({ .op = LEAVE_GLOBAL_FOR, .span = span });
     StorageLocation binding = self.variable_storage(stmt.binding, stmt.symbol_id)!;
     b.get_bp().inst.push({ .op = RELEASE_TEMPS, .span = span, .src1 = binding.slot, .src2 = 1 });
     b.release_temps(span, first, end + 1);
@@ -155,8 +165,22 @@ fn int? Compiler.codegen_for_path(Compiler* self, ExprId id, List{int}* indices)
     return self.ir_builder.emit_value(kind, { .op = INDEX_VALUE, .span = expr.span, .src1 = base, .src2 = index });
 }
 
+fn int Compiler.global_for_slot(Compiler* self, SymbolId id) {
+    Symbol* symbol = &self.resolver.table.symbols[id];
+    if (symbol.kind != GLOBAL_VAR) return -1;
+    return self.resolver.table.storage.locations[symbol.location.storage_id].slot;
+}
+
 fn void Compiler.check_for_write(Compiler* self, SourceSpan span, SymbolId root, int[] indices, bool push) {
     IrBuilder* b = &self.ir_builder;
+    int global_slot = self.global_for_slot(root);
+    if (global_slot >= 0) {
+        b.get_bp().inst.push({
+            .op = CHECK_GLOBAL_FOR_WRITE, .span = span, .dst = global_slot,
+            .src1 = (int)push, .src2 = b.pack_operands(indices), .src3 = (int)indices.len,
+        });
+        return;
+    }
     foreach (path : self.for_paths) {
         if (path.root != root) continue;
         // A push only changes the list at the exact path. Assignment can also

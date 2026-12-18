@@ -1,0 +1,6 @@
+int first = read_later()
+int later = 10
+
+fn read_later() -> int {
+    return later
+}

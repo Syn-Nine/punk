@@ -19,8 +19,14 @@ fn SuiteResult run_functions_suite() {
         "nested-list-value-semantics",
         "recursive-frame-growth",
         "evaluation-order-and-coercion",
+        "negated-constant-return-paths",
+        "callee-can-mutate-sibling-and-value-copy",
+        "guard-released-after-return-and-break",
     };
     RuntimeErrorSpec[*] runtime_errors = {
+        { "callee-mutates-active-global-list", "cannot structurally modify a list during its for loop." },
+        { "callee-mutates-active-global-path", "cannot structurally modify a list during its for loop." },
+        { "callee-replaces-active-global-ancestor", "cannot structurally modify a list during its for loop." },
         { "depth-limit", "call frame limit exceeded." },
         { "fault-inside-callee-loop", "runtime error modulus by zero." },
         { "runtime-argument-type", "value is incompatible with the destination type." },
@@ -43,7 +49,14 @@ fn SuiteResult run_functions_suite() {
         { "nested-function", PARSER, "functions must be declared at module scope." },
         { "possibly-empty-loop", CHECKER, "function `rule` can reach its end without returning int." },
         { "reachable-loop-break", CHECKER, "function `rule` can reach its end without returning int." },
+        { "negated-constant-false-return", CHECKER, "function `rule` can reach its end without returning int." },
         { "constant-false-return", CHECKER, "function `rule` can reach its end without returning int." },
     };
-    return run_suite("functions", &cases, &runtime_errors, &compiler_errors);
+    SuiteResult result = run_suite("functions", &cases, &runtime_errors, &compiler_errors,
+        "guard-released-after-return-and-break");
+    run_startup_error(&result, "test/lang/functions-startup/initialization.punk",
+        GLOBAL_INIT, "global variable was read before initialization.");
+    run_startup_error(&result, "test/lang/functions-startup/start-handler.punk",
+        START_HANDLER, "runtime error modulus by zero.");
+    return result;
 }

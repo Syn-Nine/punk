@@ -27,6 +27,9 @@ enum VmOp {
     LIST_LENGTH,
     RANGE_LIST,
     CHECK_FOR_WRITE,
+    ENTER_GLOBAL_FOR,
+    LEAVE_GLOBAL_FOR,
+    CHECK_GLOBAL_FOR_WRITE,
     INDEX_VALUE,
     INDEX_STORE,
     LIST_PUSH,
@@ -158,6 +161,7 @@ struct VmFrame {
     int register_count;
     int return_ip;
     int return_register;
+    sz global_for_base;
 }
 
 struct Handler {
@@ -173,6 +177,7 @@ struct Vm {
     HashMap{int,Handler} handler_lookup;
     SourceSpan* cursor_span;
     List{VmValue} globals;
+    List{GlobalForGuard} global_for_guards;
     char* string_scratch;
     int frame_ptr;
     int inst_ptr;
@@ -213,6 +218,7 @@ fn void Vm.destroy(Vm* self) {
         value.clear_value();
     }
     self.globals.free();
+    self.global_for_guards.free();
     self.stack.destroy();
 }
 
@@ -274,6 +280,7 @@ fn void? Vm.push_frame(Vm* self, int func_idx, int dst, SourceSpan span) {
         .register_count = func.register_count,
         .return_ip = self.inst_ptr,
         .return_register = dst,
+        .global_for_base = self.global_for_guards.len(),
     };
     self.stack.count += func.register_count;
     foreach (&value : self.stack.data[base:func.register_count]) {
@@ -284,6 +291,7 @@ fn void? Vm.push_frame(Vm* self, int func_idx, int dst, SourceSpan span) {
 
 fn void Vm.pop_frame(Vm* self) {
     VmFrame frame = self.frames[self.frame_ptr--];
+    while (self.global_for_guards.len() > frame.global_for_base) self.leave_global_for();
     foreach (&value : self.stack.data[frame.register_base:frame.register_count]) {
         value.clear_value();
     }

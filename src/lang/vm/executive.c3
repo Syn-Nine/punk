@@ -114,6 +114,22 @@ fn void? Vm.execute(Vm* vm) {
                 defer foreach (&index : indices) index.clear_value();
                 vm.guard_for_write(inst.span, indices)!;
 
+            //---------------------------------------------
+            case ENTER_GLOBAL_FOR:
+                VmValue[] path = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
+                defer foreach (&index : path) index.clear_value();
+                vm.enter_global_for(inst.dst, path);
+
+            //---------------------------------------------
+            case LEAVE_GLOBAL_FOR:
+                vm.leave_global_for();
+
+            //---------------------------------------------
+            case CHECK_GLOBAL_FOR_WRITE:
+                VmValue[] path = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
+                defer foreach (&index : path) index.clear_value();
+                vm.check_global_for_write(inst.span, inst.dst, path, inst.src1 != 0)!;
+
             case LIST_NEW:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue[] items = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;

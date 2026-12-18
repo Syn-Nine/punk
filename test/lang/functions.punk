@@ -293,3 +293,83 @@ fn checked_return(var value) -> int {
 @test "functions/runtime-return-type" {
     expect_eq(checked_return("3"), 3)
 }
+
+fn constant_condition() -> int {
+    if !false {
+        return 7
+    }
+}
+
+fn constant_loop() -> int {
+    while !!true {
+        return 8
+    }
+}
+
+@test "functions/negated-constant-return-paths" {
+    expect_eq(constant_condition(), 7)
+    expect_eq(constant_loop(), 8)
+}
+
+list<int> guarded_items = [1, 2]
+list<list<int>> guarded_rows = [[1], [2]]
+
+fn append_global() {
+    guarded_items.push(3)
+}
+
+fn change_row(int index) {
+    guarded_rows[index].push(9)
+}
+
+fn replace_rows() {
+    guarded_rows = [[0]]
+}
+
+fn first_global_item() -> int {
+    for item in guarded_items {
+        return item
+    }
+    return -1
+}
+
+@test "functions/callee-mutates-active-global-list" {
+    for item in guarded_items {
+        append_global()
+    }
+}
+
+@test "functions/callee-mutates-active-global-path" {
+    int index = 0
+    for item in guarded_rows[index] {
+        index = 1
+        change_row(0)
+    }
+}
+
+@test "functions/callee-replaces-active-global-ancestor" {
+    for item in guarded_rows[0] {
+        replace_rows()
+    }
+}
+
+@test "functions/callee-can-mutate-sibling-and-value-copy" {
+    list<list<int>> copy = guarded_rows
+    for item in guarded_rows[0] {
+        change_row(1)
+        copy[0].push(6)
+    }
+    expect_eq(guarded_rows, [[1], [2, 9]])
+    expect_eq(copy, [[1, 6], [2]])
+}
+
+@test "functions/guard-released-after-return-and-break" {
+    expect_eq(first_global_item(), 1)
+    append_global()
+    for item in guarded_rows[0] {
+        break
+    }
+    change_row(0)
+    expect_eq(guarded_items, [1, 2, 3])
+    expect_eq(guarded_rows, [[1, 9], [2]])
+}

@@ -179,6 +179,13 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
                 vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
             case RANGE_LIST: vm_inst.op = RANGE_LIST;
             case LIST_LENGTH: vm_inst.op = LIST_LENGTH;
+        //
+            case LEAVE_GLOBAL_FOR: vm_inst.op = LEAVE_GLOBAL_FOR;
+            case ENTER_GLOBAL_FOR:
+            case CHECK_GLOBAL_FOR_WRITE:
+                vm_inst.op = ir_inst.op == ENTER_GLOBAL_FOR ? ENTER_GLOBAL_FOR : CHECK_GLOBAL_FOR_WRITE;
+                vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
+        //
             case CHECK_FOR_WRITE:
                 vm_inst.op = CHECK_FOR_WRITE;
                 vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);

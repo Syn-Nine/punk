@@ -1,0 +1,3 @@
+fn rule() -> int {
+    if !true { return 7 }
+}

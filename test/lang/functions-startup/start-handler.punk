@@ -1,0 +1,7 @@
+fn remainder(int denominator) -> int {
+    return 7 % denominator
+}
+
+@start {
+    int answer = remainder(0)
+}

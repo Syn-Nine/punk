@@ -80,11 +80,12 @@ fn void print_suite_result(SuiteResult result) {
 
 
 //-----------------------------------------------------------------------------
-fn SuiteResult run_suite(String suite, String[] cases, RuntimeErrorSpec[] runtime_errors = {}, CompilerErrorSpec[] compiler_errors = {}) {
+fn SuiteResult run_suite(String suite, String[] cases, RuntimeErrorSpec[] runtime_errors = {}, CompilerErrorSpec[] compiler_errors = {}, String recovery_case = "") {
     SuiteResult result = { .name = suite };
     if (cases.len || runtime_errors.len) {
-        if (catch err = execute_cases(&result, cases, runtime_errors)) {
+        if (catch err = execute_cases(&result, cases, runtime_errors, recovery_case)) {
             result.skipped = cases.len + runtime_errors.len;
+            if (recovery_case.len) result.skipped += runtime_errors.len;
         }
     }
 
@@ -143,7 +144,7 @@ fn bool expect_compiler_error(String suite, CompilerErrorSpec expected) {
 
 
 //-----------------------------------------------------------------------------
-fn void? execute_cases(SuiteResult* result, String[] cases, RuntimeErrorSpec[] runtime_errors) {
+fn void? execute_cases(SuiteResult* result, String[] cases, RuntimeErrorSpec[] runtime_errors, String recovery_case) {
     String path = string::tformat("test/lang/%s.punk", result.name);
     TestSession session;
     defer session.diagnostics.destroy();
@@ -161,6 +162,7 @@ fn void? execute_cases(SuiteResult* result, String[] cases, RuntimeErrorSpec[] r
     }
     foreach (expected : runtime_errors) {
         run_case(result, &session, expected.name, expected.message);
+        if (recovery_case.len) run_case(result, &session, recovery_case);
     }
 }
 
@@ -191,5 +193,43 @@ fn bool execute_case(TestSession* session, String name, String expected_error) {
     if ((!result || result == punk::VM_ERROR) &&
         has_expected_error(&session.diagnostics, VM, expected_error)) return true;
     io::printfn("Expected runtime error in %s: %s", name, expected_error);
+    return false;
+}
+
+// Startup fixtures are isolated because a failing initializer runs before any @test.
+enum StartupPhase {
+    GLOBAL_INIT, START_HANDLER,
+}
+
+fn void run_startup_error(SuiteResult* result, String fixture, StartupPhase phase, String message) {
+    result.cases_run++;
+    if (!expect_startup_error(fixture, phase, message)) result.failures++;
+}
+
+fn bool expect_startup_error(String fixture, StartupPhase phase, String message) {
+    TestSession session;
+    defer session.diagnostics.destroy();
+    session.diagnostics.file_path = fixture;
+    defer if (session.cart.image != null) session.cart.destroy();
+    session.platform.init_headless(&session.diagnostics);
+    if (catch err = session.platform.load_cart(&session.cart, fixture)) {
+        session.diagnostics.report();
+        return false;
+    }
+    defer session.platform.vm.destroy();
+
+    fault observed = @catch(session.platform.vm.dispatch_global());
+    if (phase == START_HANDLER) {
+        if (observed || session.diagnostics.has_errors) {
+            session.diagnostics.report();
+            return false;
+        }
+        observed = @catch(session.platform.vm.dispatch_if_defined("start"));
+    }
+    if ((!observed || observed == punk::VM_ERROR) && has_expected_error(&session.diagnostics, VM, message)) {
+        return true;
+    }
+    io::printfn("Expected %s error in %s: %s", phase, fixture, message);
+    session.diagnostics.report();
     return false;
 }
