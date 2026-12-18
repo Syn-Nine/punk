@@ -2,6 +2,14 @@ module punk::testing::lang;
 
 fn SuiteResult run_objects_suite() {
     String[*] cases = {
+        "review_shape_join_keeps_common_type",
+        "review_copy_does_not_share_nested_shape",
+        "review_object_in_list_copy",
+        "review_cast_dynamic_object_value",
+        "review_empty_false_and_unicode_keys",
+        "review_integer_key_boundaries",
+        "review_traversal_snapshots_computed_key",
+        "review_equal_values_distinct_key_kinds",
         "character_literal",
         "different_shapes",
         "computed_initializer",
@@ -65,6 +73,8 @@ fn SuiteResult run_objects_suite() {
         "computed_replacement_keeps_known_field_types",
     };
     RuntimeErrorSpec[*] runtime_errors = {
+        { "review_missing_intermediate_path_fault", "object key does not exist." },
+        { "review_wrong_kind_dynamic_contains", "object keys must be int, string, or enum." },
         { "dynamic_fixed_field_mismatch", "value is incompatible with the destination type." },
         { "runtime_field_type_mismatch", "value is incompatible with the destination type." },
         { "missing_computed_key", "object key does not exist." },
@@ -75,6 +85,8 @@ fn SuiteResult run_objects_suite() {
         { "dynamic_key_kind_checked", "object keys must be int, string, or enum." },
     };
     CompilerErrorSpec[*] compiler_errors = {
+        { "review_compile_enum_alias_duplicate", CHECKER, "duplicate object key." },
+        { "review_compile_sibling_initializer", RESOLVER, "failed to resolve identifier `hp`." },
         { "reject_field_shorthand", PARSER, "expected an explicit object field name and initializer." },
         { "duplicate_literal", CHECKER, "duplicate object key." },
         { "inferred_field_mismatch", CHECKER, "assignment type is incompatible with target type `int`." },
@@ -94,5 +106,52 @@ fn SuiteResult run_objects_suite() {
         { "pair_rejects_list_source", CHECKER, "a two-variable for loop requires an object." },
         { "replace_during_iteration", CHECKER, "cannot structurally modify an object during its for loop." },
     };
-    return run_suite("objects", &cases, &runtime_errors, &compiler_errors);
+    SuiteResult result = run_suite("objects", &cases, &runtime_errors, &compiler_errors);
+    run_object_lifecycle_cases(&result);
+    return result;
+}
+
+fn void run_object_lifecycle_cases(SuiteResult* result) {
+    String path = "test/lang/objects-lifecycle.punk";
+    TestSession session;
+    defer session.diagnostics.destroy();
+    session.diagnostics.file_path = path;
+    session.platform.init_headless(&session.diagnostics);
+    defer if (session.cart.image != null) session.cart.destroy();
+    if (catch err = session.platform.load_cart(&session.cart, path)) {
+        session.diagnostics.report();
+        result.skipped += 6;
+        return;
+    }
+    defer session.platform.vm.destroy();
+    if (catch err = session.platform.vm.initialize_game()) {
+        session.diagnostics.report();
+        result.skipped += 6;
+        return;
+    }
+
+    run_object_lifecycle_case(result, &session, "review_global_enum_alias_guard",
+        "cannot structurally modify an object during its for loop.");
+    run_object_lifecycle_case(result, &session, "review_guard_cleanup");
+    run_object_lifecycle_case(result, &session, "review_parallel_type_fault",
+        "value is incompatible with the destination type.");
+    run_object_lifecycle_case(result, &session, "review_rollback_preserves_source_effects");
+    run_object_lifecycle_case(result, &session, "review_parallel_path_fault", "object key does not exist.");
+    run_object_lifecycle_case(result, &session, "review_rollback_and_continue");
+}
+
+// Inspect storage in the same VM after each error, without restarting the cart.
+fn void run_object_lifecycle_case(SuiteResult* result, TestSession* session, String name, String message = "") {
+    String test_name = string::tformat("objects/%s", name);
+    result.cases_run++;
+    fault observed = @catch(session.platform.vm.dispatch_test(test_name));
+    bool passed = message.len
+        ? observed == punk::VM_ERROR && has_expected_error(&session.diagnostics, VM, message)
+        : !observed && !session.diagnostics.has_errors;
+    if (!passed) {
+        result.failures++;
+        session.diagnostics.error(LANG_TEST, {}, string::format(mem, "lifecycle case %s failed.", test_name));
+        session.diagnostics.report();
+    }
+    session.diagnostics.clear();
 }

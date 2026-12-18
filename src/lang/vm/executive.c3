@@ -177,12 +177,21 @@ fn void? Vm.execute(Vm* vm) {
                 dst.replace_value(vm.read_index(inst.span, *base, *index)!);
 
             //---------------------------------------------
+            case BEGIN_ASSIGNMENT:
+                vm.assignment_active = true;
+
+            //---------------------------------------------
+            case END_ASSIGNMENT:
+                vm.finish_assignment(true);
+
+            //---------------------------------------------
             case INDEX_STORE:
             case LIST_PUSH:
                 VmValue* slot = inst.dst < 0 ? vm.global_at(~inst.dst)! : vm.reg(inst.dst)!;
                 VmValue* source = vm.reg(inst.src1)!;
                 VmValue[] path = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
                 defer foreach (&operand : path) operand.clear_value();
+                if (vm.assignment_active) vm.backup_assignment_slot(slot);
                 vm.update_list_path(inst.span, slot, path, *source, inst.op == LIST_PUSH)!;
 
             //---------------------------------------------
@@ -257,6 +266,7 @@ fn void? Vm.execute(Vm* vm) {
             case STORE_GLOBAL:
                 VmValue* src = vm.reg(inst.src1)!;
                 VmValue* dst = vm.global_at(inst.dst)!;
+                if (vm.assignment_active) vm.backup_assignment_slot(dst);
                 dst.copy_value(*src);
             
             //---------------------------------------------
@@ -397,6 +407,7 @@ fn void? Vm.execute(Vm* vm) {
             case MOV:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;
+                if (vm.assignment_active && inst.op == STORE_LOCAL) vm.backup_assignment_slot(dst);
                 dst.copy_value(*src);
 
             //---------------------------------------------

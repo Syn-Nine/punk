@@ -1,0 +1,47 @@
+obj review_guard_source = { .east = { .price = 2 } }
+fn review_guarded_insert() {
+    review_guard_source[:east].insert("new", 1)
+}
+@test "objects/review_global_enum_alias_guard" {
+    for key, value in review_guard_source["east"] {
+        review_guarded_insert()
+    }
+}
+@test "objects/review_guard_cleanup" {
+    review_guarded_insert()
+    expect_eq(review_guard_source.east.new, 1)
+}
+obj review_atomic = { .hp = 5, .energy = 7 }
+int review_side_effects = 0
+
+fn mark_source() -> int {
+    review_side_effects += 1
+    return 99
+}
+
+fn review_atomic_write(string key, var bad) {
+    review_atomic.hp, review_atomic[key] = mark_source(), bad
+}
+
+@test "objects/review_parallel_type_fault" {
+    review_atomic_write("energy", "no")
+}
+
+@test "objects/review_rollback_preserves_source_effects" {
+    expect_eq(review_atomic.hp, 5)
+    expect_eq(review_atomic.energy, 7)
+    expect_eq(review_side_effects, 1)
+}
+
+@test "objects/review_parallel_path_fault" {
+    review_atomic, review_atomic.energy = { .other = 10 }, 8
+}
+
+@test "objects/review_rollback_and_continue" {
+    expect_eq(review_atomic.hp, 5)
+    expect_eq(review_atomic.energy, 7)
+    expect_eq(review_atomic.contains("other"), false)
+    review_atomic, review_atomic.energy = { .energy = 9 }, 10
+    expect_eq(review_atomic.energy, 10)
+    expect_eq(review_atomic.contains("hp"), false)
+}

@@ -748,3 +748,99 @@ fn later_object_factory() -> obj {
     expect_eq(typeof(state.energy) == int, true)
     expect_eq(state.hp, 8)
 }
+
+fn review_joined_hp(bool armored) -> bool {
+    obj unit = {}
+    if armored {
+        unit = { .hp = 10, .armor = 4 }
+    } else {
+        unit = { .hp = 20, .spell = "Spark" }
+    }
+    return typeof(unit.hp) == int
+}
+@test "objects/review_shape_join_keeps_common_type" {
+    expect_eq(review_joined_hp(true), true)
+    expect_eq(review_joined_hp(false), true)
+}
+
+@test "objects/review_copy_does_not_share_nested_shape" {
+    obj first = { .inventory = { .keys = 1 } }
+    obj second = first
+    second.inventory.insert("maps", 3)
+    expect_eq(typeof(second.inventory.maps) == int, true)
+    expect_eq(first.inventory.contains("maps"), false)
+}
+
+@test "objects/review_object_in_list_copy" {
+    list<obj> first = [{ .stats = { .hp = 2 } }]
+    auto second = first
+    second[0].stats.hp = 7
+    expect_eq(first[0].stats.hp, 2)
+    expect_eq(second[0].stats.hp, 7)
+}
+
+@test "objects/review_cast_dynamic_object_value" {
+    var payload = { .title = "Start", .loot = ["Map"] }
+    auto copied = payload as obj
+    copied.loot.push("Key")
+    expect_eq(typeof(copied) == obj, true)
+    expect_eq(copied.loot, ["Map", "Key"])
+    expect_eq(payload.loot, ["Map"])
+}
+
+@test "objects/review_empty_false_and_unicode_keys" {
+    obj index = {}
+    index.insert("", false)
+    index.insert("Étage", [])
+    index.insert("étage", "Lower")
+    expect_eq(index.contains(""), true)
+    expect_eq(index[""], false)
+    expect_eq(index["Étage"].is_empty(), true)
+    expect_eq(index["étage"], "Lower")
+}
+
+@test "objects/review_integer_key_boundaries" {
+    obj values = {}
+    values.insert(-2147483648, 10)
+    values.insert(2147483647, 20)
+    values.insert("2147483647", 30)
+    expect_eq(typeof(values[-2147483648]) == int, true)
+    expect_eq(values[-2147483648], 10)
+    expect_eq(values[2147483647], 20)
+    expect_eq(values["2147483647"], 30)
+}
+
+@test "objects/review_traversal_snapshots_computed_key" {
+    obj rooms = { .east = { .price = 2 }, .west = { .price = 4 } }
+    string section = "east"
+    int sum = 0
+    for key, value in rooms[section] {
+        section = "west"
+        rooms[section].insert("safe", 6)
+        sum += value as int
+    }
+    expect_eq(sum, 2)
+    expect_eq(rooms.east.contains("safe"), false)
+    expect_eq(rooms.west.safe, 6)
+}
+
+@test "objects/review_equal_values_distinct_key_kinds" {
+    obj numeric = {}
+    obj textual = {}
+    numeric.insert(1, 7)
+    textual.insert("1", 7)
+    expect_eq(numeric == textual, false)
+}
+
+fn review_needs_room(obj state) {
+    state.room.hp = 4
+}
+@test "objects/review_missing_intermediate_path_fault" {
+    review_needs_room({})
+}
+
+@test "objects/review_wrong_kind_dynamic_contains" {
+    obj record = { .value = 2 }
+    var key = 0.5
+    expect_eq(record.contains(key), false)
+}

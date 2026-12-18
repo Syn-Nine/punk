@@ -1,0 +1,1 @@
+@test "objects/review_compile_sibling_initializer" { obj unit = { .hp = 1, .max_hp = hp } }

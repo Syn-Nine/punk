@@ -202,6 +202,8 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
             case LIST_NEW:
                 vm_inst.op = LIST_NEW;
                 vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
+            case BEGIN_ASSIGNMENT: vm_inst.op = BEGIN_ASSIGNMENT;
+            case END_ASSIGNMENT: vm_inst.op = END_ASSIGNMENT;
             case INDEX_STORE:
                 vm_inst.op = INDEX_STORE;
                 vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);

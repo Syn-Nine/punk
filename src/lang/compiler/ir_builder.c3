@@ -25,6 +25,7 @@ enum IrOp {
     CHECK_GLOBAL_FOR_WRITE,
     INDEX_VALUE,
     INDEX_STORE,
+    BEGIN_ASSIGNMENT, END_ASSIGNMENT,
     LIST_PUSH,
     LIST_CONTAINS,
     LIST_IS_EMPTY,
@@ -630,6 +631,8 @@ fn void? IrBuilder.dump_block(IrBuilder* b, int ftn, int bidx) {
             case OBJECT_KEY: io::printfn("  OBJECT_KEY %%%d, %%%d", i.src1, i.src2);
             case INDEX_VALUE: io::printfn("  %%%d = INDEX_VALUE %%%d, %%%d", i.dst, i.src1, i.src2);
             case INDEX_STORE: io::printfn("  INDEX_STORE slot %d, %%%d, path %d, count %d", i.dst, i.src1, i.src2, i.src3);
+            case BEGIN_ASSIGNMENT: io::printn("  BEGIN_ASSIGNMENT");
+            case END_ASSIGNMENT: io::printn("  END_ASSIGNMENT");
             case LIST_PUSH: io::printfn("  LIST_PUSH slot %d, %%%d, path %d, count %d", i.dst, i.src1, i.src2, i.src3);
             case LIST_CONTAINS: io::printfn("  %%%d = LIST_CONTAINS %%%d, %%%d", i.dst, i.src1, i.src2);
             case LIST_IS_EMPTY: io::printfn("  %%%d = LIST_IS_EMPTY %%%d", i.dst, i.src1);

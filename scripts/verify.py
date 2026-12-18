@@ -141,6 +141,25 @@ fn smoke_inference_source() -> list<int> {
     typed[0].push(0.5)
     expect_eq(source, [[2]])
 }''')
+    names.extend(('        "object-fields-copy",', '        "object-keyed-traversal",'))
+    cases.append('''@test "smoke/object-fields-copy" {
+    obj player = { float .hp = 6, list<int> .loot = [1] }
+    auto copy = player
+    copy.hp += 0.5
+    copy.loot.push(2)
+    expect_eq(typeof(copy.hp) == float, true)
+    expect_eq(copy.hp, 6.5)
+    expect_eq(player.loot, [1])
+}
+@test "smoke/object-keyed-traversal" {
+    obj source = { .hp = 4 }
+    source.insert(-1, 7)
+    obj copy = {}
+    for key, value in source { copy.insert(key, value) }
+    expect_eq(copy.contains(:hp), true)
+    expect_eq(copy[-1], 7)
+    expect_eq(copy == source, true)
+}''')
     fixture.write_text("\n\n".join(cases) + "\n", encoding="utf-8")
     suite_dir = work / "src/testing/lang"
     (suite_dir / "smoke.c3").write_text(

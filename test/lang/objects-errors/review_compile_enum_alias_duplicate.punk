@@ -1,0 +1,1 @@
+@test "objects/review_compile_enum_alias_duplicate" { obj state = { .hp = 1 }; state.insert(:hp, 2) }

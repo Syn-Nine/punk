@@ -33,6 +33,7 @@ enum VmOp {
     CHECK_GLOBAL_FOR_WRITE,
     INDEX_VALUE,
     INDEX_STORE,
+    BEGIN_ASSIGNMENT, END_ASSIGNMENT,
     LIST_PUSH,
     LIST_CONTAINS,
     LIST_IS_EMPTY,
@@ -181,6 +182,8 @@ struct Vm {
     HashMap{int,Handler} handler_lookup;
     SourceSpan* cursor_span;
     List{VmValue} globals;
+    List{AssignmentBackup} assignment_backups;
+    bool assignment_active;
     List{GlobalForGuard} global_for_guards;
     List{int} static_initializers;
     bool restart_requested;
@@ -224,6 +227,7 @@ fn void Vm.destroy(Vm* self) {
         value.clear_value();
     }
     self.globals.free();
+    self.assignment_backups.free();
     self.global_for_guards.free();
     self.static_initializers.free();
     self.stack.destroy();
@@ -271,7 +275,10 @@ fn void? Vm.dispatch_test(Vm* self, String name) {
 //-----------------------------------------------------------------------------
 fn void? Vm.run_root(Vm* self, int func_idx) {
     self.push_frame(func_idx, -1, {})!;
-    defer self.unwind_frames();
+    defer {
+        if (self.assignment_active) self.finish_assignment(false);
+        self.unwind_frames();
+    }
     return self.execute();
 }
 

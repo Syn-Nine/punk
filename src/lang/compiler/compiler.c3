@@ -326,16 +326,26 @@ fn void? Compiler.stmt_codegen_assign(Compiler* self, StmtAssign* stmt) {
 
     List{int} indices;
     defer indices.free();
+    bool protect_writes = false;
     foreach (i, id : stmt.targets) {
         indices.clear();
         Expression* target = &self.ast.expressions[self.ast.ungroup(id)];
-        if (target.kind == INDEX) self.codegen_index_path(id, &indices, stmt.targets.len() > 1)!;
+        if (target.kind == INDEX) {
+            bool parallel = stmt.targets.len() > 1;
+            self.codegen_index_path(id, &indices, parallel)!;
+            protect_writes = parallel;
+        }
         ExprVar root = self.ast.expressions[self.ast.index_root(id)].data.var_expr;
         self.check_for_write(target.span, root.symbol_id, indices.array_view(), false);
         registers[i].path_start = self.ir_builder.pack_operands(indices.array_view());
         registers[i].path_count = (int)indices.len();
     }
 
+    // Address and source expressions have already run. Only the destination
+    // writes belong to this transaction.
+    IrBuilder* builder = &self.ir_builder;
+    SourceSpan span = self.ast.expressions[stmt.targets[0]].span;
+    if (protect_writes) builder.get_bp().inst.push({ .op = BEGIN_ASSIGNMENT, .span = span });
     foreach (i, id : stmt.targets) {
         AssignmentRegisters captured = registers[i];
         Expression* target = &self.ast.expressions[self.ast.ungroup(id)];
@@ -346,6 +356,7 @@ fn void? Compiler.stmt_codegen_assign(Compiler* self, StmtAssign* stmt) {
             self.emit_path_write(INDEX_STORE, target.span, id, captured)!;
         }
     }
+    if (protect_writes) builder.get_bp().inst.push({ .op = END_ASSIGNMENT, .span = span });
 }
 
 
