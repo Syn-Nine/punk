@@ -1,0 +1,5 @@
+draw {
+    for i in 0..65536 {
+        pixel([0, 0], WHITE)
+    }
+}

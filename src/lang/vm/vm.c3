@@ -178,6 +178,7 @@ struct Handler {
 
 struct Vm {
     ProgramImage* image;
+    Game* game;
     Diagnostics* diagnostics;
     RegisterStack stack;
     VmFrame[MAX_FRAME_DEPTH] frames;

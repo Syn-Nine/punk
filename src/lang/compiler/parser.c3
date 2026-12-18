@@ -186,7 +186,7 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
                 return SRC_ERROR~;
             }
             game_declared = true;
-            p.advance()!;
+            p.image.game_title = p.advance()!.text;
             p.consume_eol()!;
             continue;
         }

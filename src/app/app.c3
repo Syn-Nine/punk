@@ -16,6 +16,9 @@ struct Session {
     Platform platform;
     Diagnostics diagnostics;
     bool initialized;
+    SdlGamepad* gamepad;
+    SdlJoystickID gamepad_id;
+    Vec2 gamepad_axis;
 }
 
 
@@ -26,7 +29,15 @@ struct Session {
 // desktop SDL entry
 //---------------------------------------------------------
 fn int main(String[] argv) {
-    if (argv.len > 1 && argv[1] == "run") return run_headless_cli(argv[2..]);
+    if (argv.len > 1 && argv[1] == "run") {
+        foreach (arg : argv[2..]) {
+            if (arg == "--headless") return run_headless_cli(argv[2..]);
+        }
+        if (argv.len != 3) {
+            io::fprintfn(io::stderr(), "usage: punk run FILE, or punk run FILE --headless --ticks N.");
+            return 2;
+        }
+    }
 
     if (2 == argv.len) {
         if (argv[1] == "test-lang") {
@@ -37,7 +48,11 @@ fn int main(String[] argv) {
         }
     }
 
-    return sdl3::enterAppMainCallbacks(argv.len, (ZString*)argv, &sdl_app_init, &sdl_app_iter, &sdl_app_evt, &sdl_app_quit);
+    ZString[] native_args = mem::new_array(ZString, argv.len + 1);
+    defer free(native_args.ptr);
+    foreach (index, arg : argv) native_args[index] = arg.zstr_copy(mem);
+    defer foreach (arg : native_args[:argv.len]) free((void*)arg);
+    return sdl3::enterAppMainCallbacks(argv.len, native_args.ptr, &sdl_app_init, &sdl_app_iter, &sdl_app_evt, &sdl_app_quit);
 }
 
 
@@ -83,7 +98,59 @@ fn SdlAppResult sdl_app_evt(void* appstate, SdlEvent* event) {
     switch (event.type) {
         case QUIT: return SUCCESS;
         case WINDOW_FOCUS_LOST:
+            session.gamepad_axis = {};
             input.push({ .kind = FOCUS_LOST });
+
+        case MOUSE_MOTION:
+            session.queue_pointer(event.motion.x, event.motion.y);
+        case WINDOW_MOUSE_LEAVE:
+            input.push({ .kind = POINTER, .position = { -1, -1 } });
+        case MOUSE_BUTTON_DOWN:
+        case MOUSE_BUTTON_UP:
+            session.queue_pointer(event.button.x, event.button.y);
+            InputAction button = event.button.button == 1 ? MOUSE_LEFT : event.button.button == 3 ? MOUSE_RIGHT : INVALID;
+            if (button != INVALID) input.push({ .kind = ACTION, .action = button, .source = MOUSE,
+                .down = event.type == MOUSE_BUTTON_DOWN });
+        case GAMEPAD_ADDED:
+            if (session.gamepad == null) {
+                session.gamepad = sdl3::openGamepad(event.gdevice.which);
+                if (session.gamepad != null) {
+                    session.gamepad_id = event.gdevice.which;
+                    input.push({ .kind = PAD_CONNECTION, .down = true });
+                }
+            }
+        case GAMEPAD_REMOVED:
+            if (session.gamepad != null && session.gamepad_id == event.gdevice.which) {
+                sdl3::closeGamepad(session.gamepad);
+                session.gamepad = null;
+                session.gamepad_axis = {};
+                input.push({ .kind = PAD_CONNECTION });
+            }
+        case GAMEPAD_AXIS_MOTION:
+            if (session.gamepad == null || session.gamepad_id != event.gaxis.which) break;
+            short raw = event.gaxis.value;
+            float value = raw < 0 ? raw / 32768.0f : raw / 32767.0f;
+            switch ((SdlGamepadAxis)event.gaxis.axis) {
+                case LEFTX: session.gamepad_axis.x = value;
+                case LEFTY: session.gamepad_axis.y = value;
+                default: break;
+            }
+            input.push({ .kind = PAD_AXIS, .position = session.gamepad_axis });
+        case GAMEPAD_BUTTON_DOWN:
+        case GAMEPAD_BUTTON_UP:
+            if (session.gamepad == null || session.gamepad_id != event.gbutton.which) break;
+            InputAction action = INVALID;
+            switch ((SdlGamepadButton)event.gbutton.button) {
+                case DPAD_UP: action = UP;
+                case DPAD_DOWN: action = DOWN;
+                case DPAD_LEFT: action = LEFT;
+                case DPAD_RIGHT: action = RIGHT;
+                case SOUTH: action = FIRE;
+                case START: action = START;
+                default: break;
+            }
+            if (action != INVALID) input.push({ .kind = ACTION, .action = action, .source = GAMEPAD,
+                .down = event.type == GAMEPAD_BUTTON_DOWN });
 
         case KEY_DOWN:
             if (event.key.scancode == ESCAPE) return SUCCESS;
@@ -117,12 +184,22 @@ fn SdlAppResult sdl_app_evt(void* appstate, SdlEvent* event) {
 }
 
 
+fn void Session.queue_pointer(Session* self, float x, float y) {
+    Vec2 logical = { -1, -1 };
+    if (!sdl3::renderCoordinatesFromWindow(self.platform.renderer, x, y, &logical.x, &logical.y)) {
+        logical = { -1, -1 };
+    }
+    self.game.input.push({ .kind = POINTER, .position = logical });
+}
+
+
 // SDL quit callback
 //---------------------------------------------------------
 fn void sdl_app_quit(void* appstate, SdlAppResult result) {
     if (appstate != null) {
         Session* session = appstate;
         session.shutdown();
+        free(session);
     }
 }
 
@@ -135,8 +212,14 @@ fn void? Session.init(Session* self, int argc, ZString* argv) {
     self.platform.init(&self.diagnostics)!;
 
     String path = "./examples/game.punk";
+    if (argc > 1) {
+        String first = argv[1].str_view();
+        int index = first == "run" ? 2 : 1;
+        if (argc > index) path = argv[index].str_view();
+    }
     self.diagnostics.file_path = path;
     self.platform.load_cart(&self.cart, path)!;
+    if (self.cart.image.game_title.len) sdl3::setWindowTitle(self.platform.window, self.cart.image.game_title);
 
     self.game.launch(&self.cart, &self.platform)!;
 }
@@ -147,6 +230,7 @@ fn void? Session.init(Session* self, int argc, ZString* argv) {
 fn void Session.shutdown(Session* self) {
     self.diagnostics.info("Shutting Down Punk Desktop");
 
+    if (self.gamepad != null) sdl3::closeGamepad(self.gamepad);
     if (self.platform.diagnostics != null) self.platform.shutdown();
     if (self.initialized) self.game.shutdown();
 

@@ -1,0 +1,28 @@
+game "Sprite Walk"
+int atlas = sprite_load("walk.png", 8, 12)
+float x = 160.0
+int facing = 1
+int walk_ticks = 0
+int frame = 0
+
+update {
+    auto dir = direction()
+    if dir[0] != 0 {
+        facing = dir[0]
+        walk_ticks += 1
+        frame = 1 + math::div(walk_ticks, 6) % 3
+        x = math::clamp(x + (facing as float) * 40.0 * dt, 4.0, 316.0)
+    } else {
+        walk_ticks = 0
+        frame = 0
+    }
+}
+
+draw {
+    clear(NAVY)
+    text("SPRITE WALK", 160, 16, WHITE, align = :CENTER)
+    text("LEFT AND RIGHT TO MOVE", 160, 36, PALE_BLUE, align = :CENTER)
+    rect([0, 120], [320, 60], DARK_TEAL)
+    line([0, 120], [319, 120], MINT)
+    sprite(atlas, frame, [x - 4.0, 108.0], flip_x = facing < 0)
+}

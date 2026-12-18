@@ -1,0 +1,3 @@
+draw {
+    text(str::repeat("x", 65537), 0, 0, WHITE)
+}

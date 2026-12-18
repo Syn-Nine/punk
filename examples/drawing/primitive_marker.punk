@@ -1,0 +1,6 @@
+game "Primitive Marker"
+
+draw {
+    clear(BLACK)
+    rect([20, 30], [8, 8], RED)
+}

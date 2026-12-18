@@ -1,0 +1,15 @@
+game "Input and Drawing"
+int x = 20
+
+start {
+    x = 20
+}
+
+on pressed(:START) {
+    x = x == 20 ? 80 : 20
+}
+
+draw {
+    clear(BLACK)
+    rect([x, 40], [8, 8], RED)
+}

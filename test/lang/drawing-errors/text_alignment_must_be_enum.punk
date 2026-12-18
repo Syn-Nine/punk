@@ -1,0 +1,3 @@
+draw {
+    text("hello", 0, 0, WHITE, align = "right")
+}

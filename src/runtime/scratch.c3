@@ -14,9 +14,9 @@ struct Scratch {
 
 
 //---------------------------------------------------------
-fn int Scratch.clone_text(Scratch* self, String text) {
+fn int? Scratch.clone_text(Scratch* self, String text) {
     int length = text.len;
-    if (self.cursor >= MAX_SCRATCH_BYTES - length) self.cursor = 0;
+    if (length > self.bytes.len - self.cursor) return RSC_ERROR~;
     int addr = self.cursor;
     for (int i = 0; i < length; i++) {
         self.bytes[addr + i] = text[i];

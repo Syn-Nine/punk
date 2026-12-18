@@ -1,0 +1,208 @@
+fn on_screen(int x, int y) -> bool {
+    return x >= 0 && x < 320 && y >= 0 && y < 180
+}
+
+@test "drawing/screen_bounds" {
+    expect_eq(on_screen(0, 0), true)
+    expect_eq(on_screen(319, 179), true)
+    expect_eq(on_screen(320, 179), false)
+    expect_eq(on_screen(319, 180), false)
+    expect_eq(on_screen(-1, 0), false)
+}
+
+fn tile_origin(int column, int row) -> list<int> {
+    return [column * 8, 16 + row * 8]
+}
+
+@test "drawing/screen_tile_origin" {
+    expect_eq(tile_origin(0, 0), [0, 16])
+    expect_eq(tile_origin(3, 2), [24, 32])
+    expect_eq(tile_origin(4, 2), [32, 32])
+}
+
+fn screen_position(int x, int y, int camera_x, int camera_y) -> list<int> {
+    return [x - camera_x, y - camera_y]
+}
+
+@test "drawing/screen_camera_translation" {
+    expect_eq(screen_position(120, 80, 100, 64), [20, 16])
+    expect_eq(screen_position(120, 80, 104, 64), [16, 16])
+    expect_eq(screen_position(90, 64, 100, 64), [-10, 0])
+}
+
+fn clamp_player(int x, int y) -> list<int> {
+    return [math::clamp(x, 0, 312), math::clamp(y, 0, 172)]
+}
+
+@test "drawing/screen_region_clamp" {
+    expect_eq(clamp_player(400, 200), [312, 172])
+    expect_eq(clamp_player(-5, -2), [0, 0])
+    expect_eq(clamp_player(160, 90), [160, 90])
+}
+
+@test "drawing/palette_red" {
+    int warning_color = RED
+    expect_eq(warning_color, 14)
+    expect_eq(typeof(warning_color) == int, true)
+}
+
+fn hazard_color(bool active) -> int {
+    return active ? RED : BLACK
+}
+
+@test "drawing/palette_conditional" {
+    expect_eq(hazard_color(true), RED)
+    expect_eq(hazard_color(false), BLACK)
+}
+
+@test "drawing/palette_blank" {
+    int shadow = BLACK
+    int transparent = BLANK
+    expect_eq(typeof(shadow) == int, true)
+    expect_eq(typeof(transparent) == int, true)
+    expect_eq(shadow == transparent, false)
+}
+
+fn indicator_end(int x, int y, int reserve) -> list<int> {
+    return [x + reserve * 5, y]
+}
+
+@test "drawing/primitive_line_geometry" {
+    expect_eq(indicator_end(10, 8, 4), [30, 8])
+    expect_eq(indicator_end(10, 8, 0), [10, 8])
+}
+
+fn in_circle(int x, int y, int cx, int cy, int radius) -> bool {
+    int dx = x - cx
+    int dy = y - cy
+    return dx * dx + dy * dy <= radius * radius
+}
+
+@test "drawing/primitive_circle_geometry" {
+    expect_eq(in_circle(10, 10, 10, 10, 5), true)
+    expect_eq(in_circle(13, 14, 10, 10, 5), true)
+    expect_eq(in_circle(14, 14, 10, 10, 5), false)
+}
+
+fn contains_point(int x, int y, int w, int h, int px, int py) -> bool {
+    return px >= x && px < x + w && py >= y && py < y + h
+}
+
+@test "drawing/rect_hit_edges" {
+    expect_eq(contains_point(10, 20, 8, 6, 10, 20), true)
+    expect_eq(contains_point(10, 20, 8, 6, 17, 25), true)
+    expect_eq(contains_point(10, 20, 8, 6, 18, 25), false)
+    expect_eq(contains_point(10, 20, 8, 6, 17, 26), false)
+}
+
+fn overlap(int ax, int ay, int aw, int ah, int bx, int by, int bw, int bh) -> bool {
+    return ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah
+}
+
+@test "drawing/rect_overlap" {
+    expect_eq(overlap(0, 0, 8, 8, 7, 7, 8, 8), true)
+    expect_eq(overlap(0, 0, 8, 8, 8, 0, 8, 8), false)
+    expect_eq(overlap(0, 0, 8, 8, 2, 9, 8, 8), false)
+}
+
+@test "drawing/text_score" {
+    int score = 75
+    string before = "SCORE " + (score as string)
+    score += 5
+    string after = "SCORE " + (score as string)
+    expect_eq(before, "SCORE 75")
+    expect_eq(after, "SCORE 80")
+    expect_eq(score, 80)
+}
+
+fn status_label(enum state) -> string {
+    if state == :WIN {
+        return "YOU WIN"
+    }
+    if state == :LOSE {
+        return "GAME OVER"
+    }
+    return ""
+}
+
+@test "drawing/text_message" {
+    expect_eq(status_label(:WIN), "YOU WIN")
+    expect_eq(status_label(:LOSE), "GAME OVER")
+    expect_eq(status_label(:PLAYING), "")
+}
+
+fn walk_frame(int ticks) -> int {
+    return math::div(ticks, 6) % 4
+}
+
+@test "drawing/sprite_frame_ticks" {
+    expect_eq(walk_frame(0), 0)
+    expect_eq(walk_frame(5), 0)
+    expect_eq(walk_frame(6), 1)
+    expect_eq(walk_frame(23), 3)
+    expect_eq(walk_frame(24), 0)
+}
+
+fn sprite_frame(bool moving, int ticks) -> int {
+    if !moving {
+        return 0
+    }
+    return 1 + math::div(ticks, 4) % 3
+}
+
+@test "drawing/sprite_idle_animation" {
+    expect_eq(sprite_frame(false, 18), 0)
+    expect_eq(sprite_frame(true, 0), 1)
+    expect_eq(sprite_frame(true, 4), 2)
+    expect_eq(sprite_frame(true, 12), 1)
+}
+
+fn sprite_origin(int foot_x, int foot_y) -> list<int> {
+    return [foot_x - 4, foot_y - 12]
+}
+
+@test "drawing/sprite_anchor" {
+    expect_eq(sprite_origin(40, 60), [36, 48])
+    expect_eq(sprite_origin(41, 60), [37, 48])
+}
+
+fn face_direction(int previous, int move) -> int {
+    if move == 0 {
+        return previous
+    }
+    return move
+}
+
+@test "drawing/sprite_facing" {
+    expect_eq(face_direction(1, 0), 1)
+    expect_eq(face_direction(-1, 0), -1)
+    expect_eq(face_direction(1, -1), -1)
+    expect_eq(face_direction(-1, 1), 1)
+}
+
+@test "drawing/draw_layer_sequence" {
+    list layers = [:BACKGROUND, :WORLD, :EFFECTS, :HUD]
+    expect_eq(layers[0], :BACKGROUND)
+    expect_eq(layers[3], :HUD)
+    expect_eq(layers.find(:WORLD) < layers.find(:EFFECTS), true)
+    expect_eq(len(layers), 4)
+}
+
+@test "drawing/draw_depth_order" {
+    list<int> ys = [70, 20, 40]
+    auto order = list::permsort(ys)
+    expect_eq(order, [1, 2, 0])
+    expect_eq(ys, [70, 20, 40])
+}
+
+@test "drawing/clear_requires_draw_handler" {
+    clear(BLACK)
+}
+
+@test "drawing/rect_requires_draw_handler" {
+    rect([0, 0], [8, 8], RED)
+}
+
+@test "drawing/sprite_loading_requires_game" {
+    sprite_load("walk.png", 8, 12)
+}

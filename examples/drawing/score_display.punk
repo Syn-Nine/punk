@@ -1,0 +1,8 @@
+game "Score Display"
+int score = 120
+
+draw {
+    clear(BLACK)
+    text("SCORE " + (score as string), 4, 4, WHITE)
+    text("YOU WIN", 160, 72, RED, align = :CENTER)
+}

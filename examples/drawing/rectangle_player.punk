@@ -1,0 +1,7 @@
+game "Rectangle Player"
+list<int> pos = [30, 40]
+list<int> size = [8, 6]
+
+draw {
+    rect(pos, size, RED)
+}

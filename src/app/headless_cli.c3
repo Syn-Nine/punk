@@ -10,19 +10,42 @@ struct HeadlessOptions {
     int ticks;
     int seed;
     long instructions;
+    bool draw;
     List{TimedInput} inputs;
     List{String} inspect;
 }
 
 fn TimedInput? parse_timed_input(String text) {
     sz first = text.index_of_char(':')!;
+    int tick = ((String)text[:first]).to_int()!;
     String tail = (String)text[first + 1..];
     sz second = tail.index_of_char(':')!;
-    int tick = ((String)text[:first]).to_int()!;
-    InputAction action = input_action((String)tail[:second]);
-    String edge = (String)tail[second + 1..];
-    if (action == INVALID || (edge != "down" && edge != "up")) return HEADLESS_OPTIONS~;
-    return { .tick = tick, .action = action, .down = edge == "down" };
+    String subject = (String)tail[:second];
+    String data = (String)tail[second + 1..];
+    if (subject == "POINTER" || subject == "AXIS") {
+        sz separator = data.index_of_char(':')!;
+        float x = ((String)data[:separator]).to_float()!;
+        float y = ((String)data[separator + 1..]).to_float()!;
+        if (!finite_coordinate(x) || !finite_coordinate(y)) return HEADLESS_OPTIONS~;
+        if (subject == "AXIS" && (x < -1 || x > 1 || y < -1 || y > 1)) return HEADLESS_OPTIONS~;
+        return { .tick = tick, .kind = subject == "POINTER" ? POINTER : PAD_AXIS, .position = { x, y } };
+    }
+    if (subject == "PAD") {
+        if (data == "connect" || data == "disconnect") {
+            return { .tick = tick, .kind = PAD_CONNECTION, .down = data == "connect" };
+        }
+        sz separator = data.index_of_char(':')!;
+        InputAction action = input_action((String)data[:separator]);
+        String edge = (String)data[separator + 1..];
+        if (action == INVALID || action == MOUSE_LEFT || action == MOUSE_RIGHT ||
+            (edge != "down" && edge != "up")) return HEADLESS_OPTIONS~;
+        return { .tick = tick, .action = action, .source = GAMEPAD, .down = edge == "down" };
+    }
+    if (subject == "FOCUS" && data == "lost") return { .tick = tick, .kind = FOCUS_LOST };
+    InputAction action = input_action(subject);
+    if (action == INVALID || (data != "down" && data != "up")) return HEADLESS_OPTIONS~;
+    InputSource source = action == MOUSE_LEFT || action == MOUSE_RIGHT ? MOUSE : KEYBOARD;
+    return { .tick = tick, .action = action, .source = source, .down = data == "down" };
 }
 
 fn void? parse_headless_options(HeadlessOptions* options, String[] args) {
@@ -33,6 +56,10 @@ fn void? parse_headless_options(HeadlessOptions* options, String[] args) {
         String option = args[i];
         if (option == "--headless") {
             headless = true;
+            continue;
+        }
+        if (option == "--draw") {
+            options.draw = true;
             continue;
         }
         if (++i >= args.len) return HEADLESS_OPTIONS~;
@@ -55,7 +82,7 @@ fn int run_headless_cli(String[] args) {
     defer options.inputs.free();
     defer options.inspect.free();
     if (!args.len || @catch(parse_headless_options(&options, args[1..]))) {
-        io::fprintfn(io::stderr(), "usage: punk run FILE --headless --ticks N [--seed N] [--input TICK:ACTION:down|up] [--inspect GLOBAL] [--max-instructions N]");
+        io::fprintfn(io::stderr(), "usage: punk run FILE --headless --ticks N [--seed N] [--input TICK:ACTION:down|up] [--inspect GLOBAL] [--draw] [--max-instructions N]");
         return 2;
     }
 
@@ -67,6 +94,9 @@ fn int run_headless_cli(String[] args) {
     defer snapshot.free();
     if (catch err = session.launch_headless(args[0], options.seed, options.instructions)) return 1;
     if (catch err = session.game.run_headless(options.ticks, options.inputs.array_view())) return 1;
+    if (options.draw && !session.platform.vm.restart_requested) {
+        if (catch err = session.game.build_draw_frame()) return 1;
+    }
     if (catch err = build_headless_snapshot(&session.platform.vm, &snapshot, &options)) {
         if (err == HEADLESS_SNAPSHOT_SIZE) io::fprintfn(io::stderr(), "headless snapshot exceeds its size or nesting limit.");
         return 1;
@@ -81,8 +111,19 @@ fn void? build_headless_snapshot(Vm* vm, DString* out, HeadlessOptions* options)
     foreach (index, event : options.inputs) {
         if (out.len() >= HEADLESS_SNAPSHOT_LIMIT) return HEADLESS_SNAPSHOT_SIZE~;
         if (index) out.append_char(',');
-        out.appendf("{\"tick\":%d,\"action\":\"%s\",\"down\":%s}", event.tick,
-            InputAction::names[event.action], event.down ? "true" : "false");
+        out.appendf("{\"tick\":%d,", event.tick);
+        switch (event.kind) {
+            case ACTION:
+                out.appendf("\"action\":\"%s\",\"down\":%s", InputAction::names[event.action], event.down ? "true" : "false");
+                if (event.source != KEYBOARD) out.appendf(",\"source\":\"%s\"", InputSource::names[event.source]);
+            case POINTER:
+            case PAD_AXIS:
+                out.appendf("\"kind\":\"%s\",\"x\":%.9g,\"y\":%.9g", InputEventKind::names[event.kind], event.position.x, event.position.y);
+            case PAD_CONNECTION:
+                out.appendf("\"kind\":\"PAD_CONNECTION\",\"connected\":%s", event.down ? "true" : "false");
+            case FOCUS_LOST: out.append("\"kind\":\"FOCUS_LOST\"");
+        }
+        out.append_char('}');
     }
     out.append("],\"state\":{");
     foreach (index, name : options.inspect) {
@@ -92,7 +133,12 @@ fn void? build_headless_snapshot(Vm* vm, DString* out, HeadlessOptions* options)
         out.append_char(':');
         write_snapshot_value(out, *value, 0)!;
     }
-    out.append("}}");
+    out.append_char('}');
+    if (options.draw) {
+        out.append(",\"draw\":");
+        write_draw_trace(out, vm.game)!;
+    }
+    out.append_char('}');
 }
 
 fn void? write_snapshot_string(DString* out, String value) {

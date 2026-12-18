@@ -1,0 +1,3 @@
+@test "input/action_must_be_enum" {
+    held("LEFT")
+}

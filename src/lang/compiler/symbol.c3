@@ -178,11 +178,13 @@ fn SymbolDeclareResult SymbolTable.declare(
     )
 {
     SymbolId prev = self.lookup(name);
+    bool new_local_binding = false;
     if (prev != SYMBOL_INVALID) {
         Symbol*? previous = self.get_symbol_by_ref(prev);
         if (catch err = previous) return { .status = INVALID_SYMBOL_ID, .id = prev };
         if (previous.kind == CONSTANT) return { .status = SHADOWS_CONSTANT, .id = prev };
         if (previous.kind == FUNCTION) return { .status = SHADOWS_FUNCTION, .id = prev };
+        new_local_binding = previous.kind == FUNCTION_NATIVE && previous.scope != self.current;
     }
 
     SymbolScope* scope = &self.scopes[self.current];
@@ -209,7 +211,7 @@ fn SymbolDeclareResult SymbolTable.declare(
 
     return {
         .success = true,
-        .status = prev != SYMBOL_INVALID ? REDECLARED : DECLARED,
+        .status = prev != SYMBOL_INVALID && !new_local_binding ? REDECLARED : DECLARED,
         .id = id,
     };
 }

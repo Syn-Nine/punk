@@ -1,0 +1,3 @@
+draw {
+    sprite(0, 0, [0, 0], flip_x = :LEFT)
+}

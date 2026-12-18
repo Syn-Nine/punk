@@ -25,3 +25,20 @@ punk run game.punk --headless --ticks 600 --seed 42 --input 8:START:down --input
 Input ticks are 1-based and must be in ascending order. The runner validates the replay before initialization. If startup requests another restart during a replay tick, that tick still updates held input state and its press and release edges expire before the next tick.
 
 The final JSON snapshot includes each requested global once. Objects with integer keys or a literal `$entries` key use a `$entries` array of key-value records. This keeps integer keys distinct from strings and makes the reserved representation unambiguous.
+
+## Example demos
+
+Example demos can be run from the repository root after building the desktop binary with SDL3. For example:
+
+```sh
+build/punk run examples/input/directional_movement.punk
+build/punk run examples/input/pointer_and_pad.punk
+build/punk run examples/drawing/primitive_gallery.punk
+build/punk run examples/drawing/sprite_walk.punk
+```
+
+Add `--draw` to a headless run to collect the final frame’s ordered draw commands in JSON. Input replay accepts logical mouse positions (`T:POINTER:X:Y`), mouse buttons (`T:MOUSE_LEFT:down`), controller connections (`T:PAD:connect`, `T:PAD:disconnect`), controller buttons (`T:PAD:START:down`), left-stick pairs (`T:AXIS:X:Y`), and focus loss (`T:FOCUS:lost`).
+
+```sh
+build/punk run examples/input/directional_movement.punk --headless --ticks 4 --input 1:RIGHT:down --inspect x --draw
+```

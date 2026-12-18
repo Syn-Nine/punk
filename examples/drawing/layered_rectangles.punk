@@ -1,0 +1,7 @@
+game "Layered Rectangles"
+
+draw {
+    clear(BLACK)
+    rect([20, 20], [30, 20], WHITE)
+    rect([25, 25], [10, 8], RED)
+}

@@ -1,0 +1,14 @@
+game "Directional Movement"
+float x = 40.0
+float y = 40.0
+
+update {
+    auto dir = direction()
+    x += (dir[0] as int) * 60.0 * dt
+    y += (dir[1] as int) * 60.0 * dt
+}
+
+draw {
+    clear(BLACK)
+    rect([x as int, y as int], [8, 8], RED)
+}

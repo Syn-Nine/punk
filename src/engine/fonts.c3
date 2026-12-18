@@ -134,7 +134,7 @@ fn bool Fonts.draw_text(Fonts* self, Scratch* scratch, int addr, int length, flo
 
 
 //---------------------------------------------------------
-fn bool Fonts.draw_text_rgba(Fonts* self, Scratch* scratch, int addr, int length, float x, float y, char r, char g, char b, char a)
+fn bool Fonts.draw_text_rgba(Fonts* self, Scratch* scratch, int addr, int length, float x, float y, char r, char g, char b, char a, TextAlign align = LEFT)
 {
     if (self.texture == null ||
         !sdl3::setTextureColorMod(self.texture, r, g, b) ||
@@ -144,11 +144,12 @@ fn bool Fonts.draw_text_rgba(Fonts* self, Scratch* scratch, int addr, int length
     }
 
     float start_x = x;
+    x = self.aligned_x(scratch.bytes[addr:length], start_x, align);
 
     for (int i = 0; i < length; i++) {
         char ch = scratch.bytes[addr + i];
         if (ch == '\n') {
-            x = start_x;
+            x = self.aligned_x(scratch.bytes[addr + i + 1:length - i - 1], start_x, align);
             y += (float)self.height;
             continue;
         }
@@ -169,4 +170,16 @@ fn bool Fonts.draw_text_rgba(Fonts* self, Scratch* scratch, int addr, int length
     }
 
     return true;
+}
+
+
+//---------------------------------------------------------
+fn float Fonts.aligned_x(Fonts* self, char[] line, float anchor, TextAlign align) {
+    if (align == LEFT) return anchor;
+    int width = 0;
+    foreach (ch : line) {
+        if (ch == '\n') break;
+        width += self.glyphs[ch].advance;
+    }
+    return anchor - (align == CENTER ? width / 2.0f : (float)width);
 }

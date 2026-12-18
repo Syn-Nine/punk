@@ -1,0 +1,4 @@
+draw {
+    text("ONE\nTWO", 160, 10, WHITE, align = :RIGHT)
+    text("NEXT", 160, 44, RED, align = :CENTER)
+}

@@ -1,0 +1,40 @@
+game "Pointer and Pad"
+int clicks = 0
+int confirmations = 0
+int releases = 0
+float cursor_x = 160.0
+bool hover = false
+
+on pressed(:START) {
+    confirmations += 1
+}
+
+on released(:START) {
+    releases += 1
+}
+
+update {
+    auto point = mouse_position()
+    hover = mouse_inside() && point[0] >= 40 && point[0] < 90 && point[1] >= 20 && point[1] < 32
+    if hover && pressed(:MOUSE_LEFT) {
+        clicks += 1
+    }
+    float stick = gamepad_axis(:X)
+    if math::abs(stick) > 0.25 {
+        cursor_x = math::clamp(cursor_x + stick * 60.0 * dt, 0.0, 312.0)
+    }
+}
+
+draw {
+    clear(INK)
+    rect([40, 20], [50, 12], hover ? MINT : DENIM)
+    text("BUY", 64, 19, WHITE, align = :CENTER)
+    text("CLICKS " + (clicks as string), 4, 44, WHITE)
+    text("CONFIRMS " + (confirmations as string), 4, 64, WHITE)
+    text("RELEASES " + (releases as string), 4, 84, WHITE)
+    text("MOVE THE LEFT PAD STICK", 4, 120, PALE_BLUE)
+    rect([cursor_x, 148], [8, 8], gamepad_connected() ? MINT : GRAY)
+    if mouse_inside() {
+        pixel(mouse_position(), GOLD)
+    }
+}

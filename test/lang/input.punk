@@ -1,0 +1,206 @@
+fn horizontal(bool left, bool right) -> int {
+    int dx = 0
+    if left {
+        dx -= 1
+    }
+    if right {
+        dx += 1
+    }
+    return dx
+}
+
+@test "input/keyboard_horizontal" {
+    expect_eq(horizontal(false, false), 0)
+    expect_eq(horizontal(true, false), -1)
+    expect_eq(horizontal(false, true), 1)
+    expect_eq(horizontal(true, true), 0)
+}
+
+@test "input/keyboard_held_movement" {
+    list<int> directions = [1, 1, 0, -1, -1]
+    float x = 12.0
+    for direction in directions {
+        x += (direction as int) * 4.0 * 0.25
+    }
+    expect_eq(x, 12.0)
+}
+
+fn move_selection(int selected, int direction, int count) -> int {
+    int next = selected + direction
+    if next < 0 {
+        return 0
+    }
+    if next >= count {
+        return count - 1
+    }
+    return next
+}
+
+@test "input/keyboard_menu" {
+    expect_eq(move_selection(0, -1, 3), 0)
+    expect_eq(move_selection(1, 1, 3), 2)
+    expect_eq(move_selection(2, 1, 3), 2)
+}
+
+fn in_button(int x, int y) -> bool {
+    return x >= 40 && x < 90 && y >= 20 && y < 32
+}
+
+@test "input/mouse_button_edges" {
+    expect_eq(in_button(40, 20), true)
+    expect_eq(in_button(89, 31), true)
+    expect_eq(in_button(90, 31), false)
+    expect_eq(in_button(89, 32), false)
+    expect_eq(in_button(39, 20), false)
+}
+
+fn map_pointer(int window_x, int window_y) -> list<int> {
+    return [math::div(window_x - 16, 2), math::div(window_y - 24, 2)]
+}
+
+@test "input/mouse_viewport_mapping" {
+    expect_eq(map_pointer(36, 44), [10, 10])
+    expect_eq(map_pointer(16, 24), [0, 0])
+    expect_eq(map_pointer(655, 383), [319, 179])
+}
+
+fn inside_viewport(int x, int y) -> bool {
+    return x >= 16 && x < 656 && y >= 24 && y < 384
+}
+
+@test "input/mouse_viewport_guard" {
+    expect_eq(inside_viewport(16, 24), true)
+    expect_eq(inside_viewport(655, 383), true)
+    expect_eq(inside_viewport(656, 24), false)
+    expect_eq(inside_viewport(16, 384), false)
+    expect_eq(inside_viewport(15, 24), false)
+}
+
+fn click_buy(int x, int y, bool just_pressed) -> bool {
+    return just_pressed && x >= 40 && x < 90 && y >= 20 && y < 32
+}
+
+@test "input/mouse_click_policy" {
+    expect_eq(click_buy(45, 25, false), false)
+    expect_eq(click_buy(20, 25, true), false)
+    expect_eq(click_buy(45, 25, true), true)
+    expect_eq(click_buy(90, 25, true), false)
+}
+
+fn axis_direction(float axis) -> int {
+    if axis < -0.25 {
+        return -1
+    }
+    if axis > 0.25 {
+        return 1
+    }
+    return 0
+}
+
+@test "input/gamepad_deadzone" {
+    expect_eq(axis_direction(-0.75), -1)
+    expect_eq(axis_direction(-0.25), 0)
+    expect_eq(axis_direction(0.125), 0)
+    expect_eq(axis_direction(0.25), 0)
+    expect_eq(axis_direction(0.75), 1)
+}
+
+fn axis_distance(float axis, float maximum_speed, float step) -> float {
+    return axis * maximum_speed * step
+}
+
+@test "input/gamepad_analog_speed" {
+    expect_eq(axis_distance(1.0, 16.0, 0.25), 4.0)
+    expect_eq(axis_distance(0.5, 16.0, 0.25), 2.0)
+    expect_eq(axis_distance(-0.5, 16.0, 0.25), -2.0)
+    expect_eq(axis_distance(0.0, 16.0, 0.25), 0.0)
+}
+
+fn confirm_action(bool keyboard_press, bool controller_press) -> bool {
+    return keyboard_press || controller_press
+}
+
+@test "input/gamepad_shared_action" {
+    expect_eq(confirm_action(false, false), false)
+    expect_eq(confirm_action(true, false), true)
+    expect_eq(confirm_action(false, true), true)
+    expect_eq(confirm_action(true, true), true)
+}
+
+fn safe_axis(bool connected, float axis) -> float {
+    return connected ? axis : 0.0
+}
+
+@test "input/gamepad_disconnect" {
+    expect_eq(safe_axis(true, 0.75), 0.75)
+    expect_eq(safe_axis(false, 0.75), 0.0)
+    expect_eq(safe_axis(false, -1.0), 0.0)
+}
+
+@test "input/input_rising_edges" {
+    list<bool> samples = [false, true, true, false, true]
+    list<bool> edges = []
+    bool previous = false
+    for held in samples {
+        edges.push(!previous && held)
+        previous = held
+    }
+    expect_eq(edges, [false, true, false, false, true])
+}
+
+fn released_edge(bool previous, bool current) -> bool {
+    return previous && !current
+}
+
+@test "input/input_release_edges" {
+    expect_eq(released_edge(false, false), false)
+    expect_eq(released_edge(false, true), false)
+    expect_eq(released_edge(true, true), false)
+    expect_eq(released_edge(true, false), true)
+}
+
+@test "input/input_pending_direction" {
+    int direction = 1
+    int pending = -1
+    int x = 8
+    expect_eq(direction, 1)
+    direction = pending
+    x += direction
+    expect_eq(direction, -1)
+    expect_eq(x, 7)
+}
+
+@test "input/native_queries_are_neutral_outside_a_running_game" {
+    expect_eq(typeof(direction()) == list<int>, true)
+    expect_eq(direction(), [0, 0])
+    expect_eq(pressed(:START), false)
+    expect_eq(held(:RIGHT), false)
+    expect_eq(released(:FIRE), false)
+    expect_eq(mouse_position(), [-1, -1])
+    expect_eq(mouse_inside(), false)
+    expect_eq(gamepad_connected(), false)
+    expect_eq(gamepad_axis(:X), 0.0)
+    expect_eq(gamepad_axis(:Y), 0.0)
+}
+
+@test "input/game_rules_can_reuse_native_names_as_local_bindings" {
+    int direction = -1
+    bool pressed = true
+    expect_eq(direction, -1)
+    expect_eq(pressed, true)
+}
+
+@test "input/unknown_action_at_runtime" {
+    enum action = :NOT_A_BUTTON
+    held(action)
+}
+
+@test "input/unknown_gamepad_axis_at_runtime" {
+    enum axis = :Z
+    gamepad_axis(axis)
+}
+
+@test "input/action_type_check_for_dynamic_values" {
+    var action = "START"
+    pressed(action)
+}

@@ -4,6 +4,7 @@
 module punk;
 import std::io;
 import sdl3;
+import std::math;
 
 
 //---------------------------------------------------------
@@ -32,6 +33,8 @@ struct RscTexture {
     SdlTexture* ptr;
     int width;
     int height;
+    int frame_width;
+    int frame_height;
 }
 
 union RscData {
@@ -48,6 +51,9 @@ struct Resources {
     int count;
 }
 
+alias SpriteTextureLoader = fn void?(Platform*, String, RscTexture*, SourceSpan);
+alias SpriteTextureReleaser = fn void(RscTexture*);
+
 struct Platform {
     SdlWindow* window;
     SdlRenderer* renderer;
@@ -58,6 +64,8 @@ struct Platform {
     Fonts fonts;
     long prev_ticks;
     bool headless;
+    SpriteTextureLoader load_sprite_texture;
+    SpriteTextureReleaser release_sprite_texture;
 }
 
 
@@ -126,22 +134,25 @@ fn void Platform.draw(Platform* self, Graphics* graphics, Scratch* scratch) {
                 SdlFRect rect = { data.bounds.x, data.bounds.y, data.bounds.w, data.bounds.h };
                 sdl3::renderFillRect(renderer, &rect);
 
+            case CLEAR:
+                ClearCmd clear = cmd.data.clear;
+                self.set_draw_color(clear.color, clear.opacity);
+                sdl3::renderClear(renderer);
+            case CIRCLE:
+                self.draw_circle(cmd.data.circle);
             case SPRITE:
-                SpriteCmd* data = &cmd.data.sprite;
-                if (data.texture < 0 || data.texture >= MAX_RESOURCE_COUNT) continue;
-                Palette pal = (Palette)(data.color % 64);
-                char alpha = pal.a;
-                if (data.opacity < 255) alpha = data.opacity;
-                Resource* rsc = &self.resources.db[(int)data.texture];
-                if (rsc.kind != TEXTURE) continue;
-                self.draw_sprite_simple(&rsc.data.texture, data.dst.x, data.dst.y, pal.r, pal.g, pal.b, alpha);
+                SpriteCmd data = cmd.data.sprite;
+                RscTexture* texture = &self.resources.db[data.texture].data.texture;
+                SdlFRect src = { data.src.x, data.src.y, data.src.w, data.src.h };
+                SdlFRect dst = { data.dst.x, data.dst.y, data.dst.w, data.dst.h };
+                sdl3::renderTextureRotated(renderer, texture.ptr, &src, &dst, 0.0, null, { .horizontal = data.flip_x });
 
             case TEXT:
                 TextCmd* data = &cmd.data.text;
                 Palette pal = (Palette)(data.color % 64);
                 char alpha = pal.a;
                 if (data.opacity < 255) alpha = data.opacity;
-                self.fonts.draw_text_rgba(scratch, data.addr, data.length, data.pos.x, data.pos.y, pal.r, pal.g, pal.b, alpha);
+                self.fonts.draw_text_rgba(scratch, data.addr, data.length, data.pos.x, data.pos.y, pal.r, pal.g, pal.b, alpha, data.align);
 
             default: break;
         }
@@ -149,18 +160,20 @@ fn void Platform.draw(Platform* self, Graphics* graphics, Scratch* scratch) {
 }
 
 
-// sprite drawing helper
 //---------------------------------------------------------
-fn void Platform.draw_sprite_simple(Platform* self, RscTexture* tex, float x, float y, char r, char g, char b, char a) {
-    if (tex.ptr == null ||
-        !sdl3::setTextureColorMod(tex.ptr, r, g, b) ||
-        !sdl3::setTextureAlphaMod(tex.ptr, a))
-    {
-        return;
+fn void Platform.draw_circle(Platform* self, CircleCmd circle) {
+    double radius = (double)circle.radius;
+    double top = math::max(0.0, math::ceil((double)circle.center.y - radius));
+    double bottom = math::min((double)SCREEN_HEIGHT - 1.0, math::floor((double)circle.center.y + radius));
+    if (top > bottom) return;
+    self.set_draw_color(circle.color, 255);
+    for (int y = (int)top; y <= (int)bottom; y++) {
+        double dy = (double)y - circle.center.y;
+        double offset = math::sqrt(math::max(0.0, radius * radius - dy * dy));
+        double left = math::max(0.0, math::ceil((double)circle.center.x - offset));
+        double right = math::min((double)SCREEN_WIDTH - 1.0, math::floor((double)circle.center.x + offset));
+        if (left <= right) sdl3::renderLine(self.renderer, (float)left, (float)y, (float)right, (float)y);
     }
-
-    SdlFRect dst = { x, y, tex.width, tex.height };
-    sdl3::renderTexture(self.renderer, tex.ptr, null, &dst);
 }
 
 
@@ -176,16 +189,18 @@ fn void Platform.first_frame(Platform* self) {
 fn void? Platform.init(Platform* self, Diagnostics* diagnostics) {
     self.diagnostics = diagnostics;
     self.diagnostics.info("Initializing Desktop Platform");
+    self.load_sprite_texture = &load_desktop_sprite;
+    self.release_sprite_texture = &release_desktop_sprite;
     
-    if (!sdl3::init({ .video = true })) {
+    if (!sdl3::init({ .video = true, .gamepad = true })) {
         self.diagnostics.report_platform_failed_to_init_sdl(sdl3::getError());
         return SDL_ERROR~;
     }
 
     if (!sdl3::createWindowAndRenderer(
         "Punk Engine Demo",
-        320 * 4,
-        180 * 4,
+        SCREEN_WIDTH * 4,
+        SCREEN_HEIGHT * 4,
         { .resizable = true },
         &self.window,
         &self.renderer
@@ -195,11 +210,12 @@ fn void? Platform.init(Platform* self, Diagnostics* diagnostics) {
     }
 
     sdl3::setWindowPosition(self.window, (int)sdl3::windowpos_centered(), (int)sdl3::windowpos_centered());
-    sdl3::setRenderLogicalPresentation(self.renderer, 320, 180, LETTERBOX);
+    sdl3::setRenderLogicalPresentation(self.renderer, SCREEN_WIDTH, SCREEN_HEIGHT, LETTERBOX);
     sdl3::setRenderVSync(self.renderer, (SdlRendererVSync)1);
 
-    self.framebuffer = sdl3::createTexture(self.renderer, RGBA8888, TARGET, 320, 180);
-    if (self.framebuffer == null || !sdl3::setTextureScaleMode(self.framebuffer, NEAREST)) {
+    self.framebuffer = sdl3::createTexture(self.renderer, RGBA8888, TARGET, SCREEN_WIDTH, SCREEN_HEIGHT);
+    if (self.framebuffer == null || !sdl3::setTextureScaleMode(self.framebuffer, NEAREST) ||
+        !sdl3::setTextureBlendMode(self.framebuffer, BLEND)) {
         self.diagnostics.report_platform_sdl_error("initialize the framebuffer", sdl3::getError());
         return SDL_ERROR~;
     }
@@ -233,42 +249,42 @@ fn void? Platform.load_cart(Platform* self, Cart* cart, String path) {
 }
 
 
-// load image
 //---------------------------------------------------------
-fn int? Platform.load_png(Platform* self, String path) {
-    self.diagnostics.info(string::tformat("Loading PNG: \"%s\"", path));
-    
-    SdlSurface* surf = sdl3::loadPNG(path);
-    if (surf == null) {
-        self.diagnostics.report_platform_sdl_error(string::tformat("load PNG `%s`", path), sdl3::getError());
-        return IO_ERROR~;
+fn void? load_desktop_sprite(Platform* self, String path, RscTexture* texture, SourceSpan span) {
+    SdlSurface* surface = sdl3::loadPNG(path);
+    if (surface == null) {
+        self.diagnostics.error(VM, span, "could not decode sprite atlas PNG.");
+        return VM_ERROR~;
     }
-    defer sdl3::destroySurface(surf);
-
-    SdlTexture* tex = sdl3::createTextureFromSurface(self.renderer, surf);
-    if (tex == null) {
-        self.diagnostics.report_platform_sdl_error(string::tformat("create a texture for `%s`", path), sdl3::getError());
-        return SDL_ERROR~;
+    defer sdl3::destroySurface(surface);
+    SdlTexture* handle = sdl3::createTextureFromSurface(self.renderer, surface);
+    if (handle == null) {
+        self.diagnostics.error(VM, span, "could not create the sprite texture.");
+        return VM_ERROR~;
     }
-    defer (catch err) sdl3::destroyTexture(tex);
+    if (!sdl3::setTextureScaleMode(handle, NEAREST) || !sdl3::setTextureBlendMode(handle, BLEND)) {
+        sdl3::destroyTexture(handle);
+        self.diagnostics.error(VM, span, "could not configure the sprite texture.");
+        return VM_ERROR~;
+    }
+    texture.ptr = handle;
+}
 
-    Resource rsc = {
-        .kind = TEXTURE,
-        .data = {
-            .texture = {
-                .ptr = tex,
-                .width = surf.w,
-                .height = surf.h
-            }
+
+//---------------------------------------------------------
+fn void release_desktop_sprite(RscTexture* texture) {
+    if (texture.ptr != null) sdl3::destroyTexture(texture.ptr);
+}
+
+
+//---------------------------------------------------------
+fn void Platform.clear_sprite_resources(Platform* self) {
+    if (self.release_sprite_texture != null) {
+        foreach (&resource : self.resources.db[:self.resources.count]) {
+            self.release_sprite_texture(&resource.data.texture);
         }
-    };
-    
-    int? id = self.resources.push(rsc);
-    if (catch err = id) {
-        self.diagnostics.error(PLATFORM, {}, string::format(mem, "resource limit reached while loading `%s`.", path));
-        return RSC_ERROR~;
     }
-    return id;
+    self.resources.count = 0;
 }
 
 
@@ -278,7 +294,9 @@ fn void Platform.present(Platform* self) {
     SdlRenderer* renderer = self.renderer;
     sdl3::setRenderTarget(renderer, null);
     sdl3::setRenderDrawBlendMode(renderer, NONE);
-    SdlFRect rect = { 0, 0, 320, 180 };
+    sdl3::setRenderDrawColor(renderer, 0, 0, 0, 255);
+    sdl3::renderClear(renderer);
+    SdlFRect rect = { 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT };
     sdl3::renderTexture(renderer, self.framebuffer, null, &rect);
     sdl3::renderPresent(renderer);
 }
@@ -329,7 +347,7 @@ fn void? Platform.read_file(Platform* self, String path, ByteBuffer* output) {
 // set SDL drawing color to mapped punk palette color
 //---------------------------------------------------------
 fn void Platform.set_draw_color(Platform* self, Color color, char opacity) {
-    Palette pal = (Palette)(color % 64);
+    Palette pal = (Palette)color;
     if (opacity < 255) {
         sdl3::setRenderDrawColor(self.renderer, pal.r, pal.g, pal.b, opacity);
     } else {
@@ -345,20 +363,8 @@ fn void Platform.shutdown(Platform* self) {
 
     self.fonts.shutdown();
 
-    for (int i = 0; i < self.resources.count; i++) {
-        Resource* rsc = &self.resources.db[i];
-        switch (rsc.kind) {
-            case TEXTURE:
-                if (rsc.data.texture.ptr != null) {
-                    sdl3::destroyTexture(rsc.data.texture.ptr);
-                    rsc.data.texture.ptr = null;
-                }
-            
-            default: break;
-        }
-    }
-
-    free(self.resources.db);
+    self.clear_sprite_resources();
+    free(self.resources.db.ptr);
     if (self.renderer != null) sdl3::destroyRenderer(self.renderer);
     if (self.window != null) sdl3::destroyWindow(self.window);
     

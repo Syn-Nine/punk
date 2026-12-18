@@ -12,6 +12,8 @@ alias Color = char; // punk palette color index
 // CONSTANTS
 //---------------------------------------------------------
 
+const int SCREEN_WIDTH = 320;
+const int SCREEN_HEIGHT = 180;
 const MAX_DRAW_QUEUE_SIZE = 64 * 1024;
 
 
@@ -20,7 +22,7 @@ const MAX_DRAW_QUEUE_SIZE = 64 * 1024;
 //---------------------------------------------------------
 
 enum DrawKind : char {
-    BEGIN_PASS, END_PASS, CLEAR, SPRITE, TEXT, LINE, RECT, PIXEL
+    BEGIN_PASS, END_PASS, CLEAR, SPRITE, TEXT, LINE, RECT, PIXEL, CIRCLE
 }
 
 enum LoadOp : char {
@@ -48,13 +50,15 @@ struct ClearCmd {
     char opacity;
 }
 
+enum TextAlign { LEFT, CENTER, RIGHT }
+
+struct CircleCmd { Vec2 center; int radius; Color color; }
+
 struct SpriteCmd {
     TextureId texture;
     Rect src;
     Rect dst;
-    Color color;
-    char opacity;
-    bool simple;
+    bool flip_x;
 }
 
 struct TextCmd {
@@ -64,6 +68,7 @@ struct TextCmd {
     char opacity;
     int addr;
     int length;
+    TextAlign align;
 }
 
 struct LineCmd {
@@ -94,6 +99,7 @@ union DrawData {
     LineCmd line;
     PixelCmd pixel;
     RectCmd rect;
+    CircleCmd circle;
 }
 
 struct DrawCmd {
@@ -129,7 +135,7 @@ fn void DrawQueue.draw(DrawQueue* q, DrawCmd cmd) {
 //---------------------------------------------------------
 fn bool DrawQueue.push(DrawQueue* q, DrawCmd cmd) {
     if (q.failed) return false;
-    if (q.length >= MAX_DRAW_QUEUE_SIZE) {
+    if (q.length >= q.commands.len) {
         q.failed = true;
         return false;
     }
@@ -233,7 +239,7 @@ fn void Graphics.draw_rect(Graphics* self, float x, float y, float w, float h, C
 
 // command text drawing
 //---------------------------------------------------------
-fn void Graphics.draw_text(Graphics* self, int addr, int length, float x, float y, Color color = 7, char opacity = 255) {
+fn void Graphics.draw_text(Graphics* self, int addr, int length, float x, float y, Color color = 7, char opacity = 255, TextAlign align = LEFT) {
     DrawQueue* q = &self.queue;
     DrawCmd cmd = {
         .kind = TEXT,
@@ -244,7 +250,8 @@ fn void Graphics.draw_text(Graphics* self, int addr, int length, float x, float 
                 .length = length,
                 .pos = { x, y },
                 .color = color,
-                .opacity = opacity
+                .opacity = opacity,
+                .align = align,
             }
         }
     };
@@ -254,19 +261,8 @@ fn void Graphics.draw_text(Graphics* self, int addr, int length, float x, float 
 
 // command sprite drawing
 //---------------------------------------------------------
-fn void Graphics.draw_sprite(Graphics* self, TextureId texture, float x, float y, Color color = 7, char opacity = 255) {
-    DrawQueue* q = &self.queue;
-    DrawCmd cmd = {
-        .kind = SPRITE,
-        .data = {
-            .sprite = {
-                .simple = true,
-                .dst = { .x = x, .y = y },
-                .texture = texture,
-                .color = color,
-                .opacity = opacity
-            }
-        }
-    };
-    q.draw(cmd);
+fn void Graphics.draw_sprite(Graphics* self, TextureId texture, Rect src, Rect dst, bool flip_x) {
+    self.queue.draw({ .kind = SPRITE, .data.sprite = {
+        .src = src, .dst = dst, .texture = texture, .flip_x = flip_x,
+    } });
 }

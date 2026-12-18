@@ -1,0 +1,21 @@
+game "Start Action"
+enum state = :TITLE
+
+start {
+    state = :TITLE
+}
+
+on pressed(:START) {
+    if state == :TITLE {
+        state = :PLAYING
+    }
+}
+
+draw {
+    clear(INK)
+    if state == :TITLE {
+        text("PRESS ENTER OR PAD START", 160, 72, WHITE, align = :CENTER)
+    } else {
+        text("PLAYING", 160, 72, MINT, align = :CENTER)
+    }
+}

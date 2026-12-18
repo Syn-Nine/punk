@@ -22,6 +22,7 @@ struct ProgramImage {
     HashMap{String,int} native_lookup;
     Diagnostics* diagnostics;
     SymbolTable* symbols;
+    String game_title;
     int global_count;
     HashMap{String,int} global_names;
     List{TimerHandler} timers;

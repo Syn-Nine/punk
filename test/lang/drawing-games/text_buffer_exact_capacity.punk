@@ -1,0 +1,4 @@
+draw {
+    text("A", 0, 0, WHITE)
+    text(str::repeat("B", 65535), 0, 16, WHITE)
+}

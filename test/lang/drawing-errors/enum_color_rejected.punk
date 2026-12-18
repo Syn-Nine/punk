@@ -1,0 +1,3 @@
+@test "drawing/enum_color_rejected" {
+    int color = :RED  // Expected compile-time error: enum is not an integer palette value.
+}

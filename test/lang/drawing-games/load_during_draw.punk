@@ -1,0 +1,3 @@
+draw {
+    sprite_load("missing.png", 8, 12)
+}

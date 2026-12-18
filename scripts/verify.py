@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def stage(root, work, bindings):
     shutil.copy2(root / "project.json", work)
-    for name in ("src", "test"):
+    for name in ("src", "test", "examples"):
         shutil.copytree(root / name, work / name)
     library = work / "lib" / "sdl3.c3l"
     shutil.copytree(bindings, library)
@@ -599,6 +599,152 @@ def check_headless_cli(executable, work, timeout):
     return 0
 
 
+
+def check_input_drawing_cli(executable, work, timeout):
+    print("== input-drawing-cli ==", flush=True)
+
+    def run_game(path, ticks=0, *args, draw=False):
+        command = [executable, "run", f"{path}.punk", "--headless", "--ticks", str(ticks), *args]
+        if draw:
+            command.append("--draw")
+        return subprocess.run(command, cwd=work, capture_output=True, text=True, timeout=timeout)
+
+    def snapshot(path, ticks=0, *args, draw=False):
+        result = run_game(path, ticks, *args, draw=draw)
+        if result.returncode:
+            raise ValueError(result.stderr or f"{path} failed without a diagnostic")
+        return json.loads(result.stdout)
+
+    def require(condition, message):
+        if not condition:
+            raise ValueError(message)
+
+    def visible(frame):
+        require(frame["draw"][0] == {"op": "clear", "color": 0, "implicit": True}, "missing frame reset")
+        return frame["draw"][1:]
+
+    def rectangle(x, y, w, h, color):
+        return {"op": "rect", "pos": [x, y], "size": [w, h], "color": color}
+
+    def label(value, x, y, color, align="LEFT"):
+        return {"op": "text", "pos": [x, y], "color": color, "align": align, "label": value}
+
+    try:
+        title = snapshot("examples/input/start_action", 1, "--inspect", "state")
+        play = snapshot("examples/input/start_action", 1, "--inspect", "state", "--input", "1:START:down")
+        require(title["state"] == {"state": ":TITLE"} and play["state"] == {"state": ":PLAYING"},
+                f"start action produced {title} and {play}")
+
+        pause = snapshot("examples/input/pause", 6, "--inspect", "steps", "--inspect", "state",
+                         "--input", "2:START:down", "--input", "3:START:up", "--input", "5:START:down")
+        require(pause["state"] == {"steps": 3, "state": ":PLAYING"}, f"pause replay produced {pause}")
+
+        movement = snapshot("examples/input/directional_movement", 4, "--inspect", "x", "--inspect", "y",
+                            "--input", "1:RIGHT:down", "--input", "3:RIGHT:up",
+                            "--input", "3:UP:down", "--input", "4:UP:up", draw=True)
+        require(movement["state"] == {"x": 42, "y": 39}
+                and visible(movement)[-1] == rectangle(42, 39, 8, 8, 14), f"movement produced {movement}")
+
+        focus = snapshot("test/lang/input-games/focus_and_edges", 5,
+                         "--inspect", "directions", "--inspect", "presses", "--inspect", "releases",
+                         "--input", "1:RIGHT:down", "--input", "1:LEFT:down", "--input", "2:LEFT:up",
+                         "--input", "3:FOCUS:lost", "--input", "4:RIGHT:down", "--input", "4:UP:down",
+                         "--input", "5:RIGHT:up")
+        require(focus["state"] == {"directions": [[0, 0], [1, 0], [0, 0], [1, 0], [0, -1]],
+                                    "presses": 2, "releases": 1}, f"focus and key arbitration produced {focus}")
+
+        devices = snapshot("examples/input/pointer_and_pad", 4, "--inspect", "clicks", "--inspect", "confirmations",
+                           "--inspect", "releases", "--inspect", "cursor_x", "--inspect", "hover",
+                           "--input", "1:POINTER:40:20", "--input", "1:MOUSE_LEFT:down",
+                           "--input", "1:PAD:connect", "--input", "1:AXIS:0.5:0",
+                           "--input", "1:START:down", "--input", "2:MOUSE_LEFT:up",
+                           "--input", "2:PAD:START:down", "--input", "3:POINTER:320:20",
+                           "--input", "3:MOUSE_LEFT:down", "--input", "3:START:up",
+                           "--input", "4:PAD:disconnect", draw=True)
+        require(devices["state"] == {"clicks": 1, "confirmations": 1, "releases": 1,
+                                     "cursor_x": 161.5, "hover": False}, f"mixed device replay produced {devices}")
+        require(devices["inputs"][0] == {"tick": 1, "kind": "POINTER", "x": 40, "y": 20}
+                and not any(cmd["op"] == "pixel" for cmd in visible(devices)),
+                f"pointer coordinates or letterbox rejection were lost: {devices}")
+
+        clear = {"op": "clear", "color": 0}
+        require(visible(snapshot("examples/drawing/primitive_marker", draw=True)) ==
+                [clear, rectangle(20, 30, 8, 8, 14)], "primitive marker commands differed")
+        require(visible(snapshot("examples/drawing/rectangle_player", draw=True)) ==
+                [rectangle(30, 40, 8, 6, 14)], "rectangle position or extent differed")
+        require(visible(snapshot("examples/drawing/hazard_map", draw=True)) ==
+                [clear, *(rectangle(x, 32, 6, 6, 14) for x in (16, 40, 64))], "hazard traversal order differed")
+        require(visible(snapshot("examples/drawing/layered_rectangles", draw=True)) ==
+                [clear, rectangle(20, 20, 30, 20, 7), rectangle(25, 25, 10, 8, 14)], "layer order differed")
+        score = snapshot("examples/drawing/score_display", 0, "--inspect", "score", draw=True)
+        require(score["state"] == {"score": 120} and visible(score) ==
+                [clear, label("SCORE 120", 4, 4, 7), label("YOU WIN", 160, 72, 14, "CENTER")],
+                f"score or alignment differed: {score}")
+        require(visible(snapshot("test/lang/drawing-games/multiline_text", draw=True)) ==
+                [label("ONE\nTWO", 160, 10, 7, "RIGHT"), label("NEXT", 160, 44, 14, "CENTER")],
+                "multiline text or text alignment differed")
+
+        toggled = snapshot("examples/drawing/input_and_drawing", 1, "--input", "1:START:down", "--inspect", "x", draw=True)
+        no_draw = snapshot("examples/drawing/input_and_drawing", 1, "--input", "1:START:down", "--inspect", "x")
+        require(toggled["state"] == no_draw["state"] == {"x": 80}
+                and visible(toggled)[-1] == rectangle(80, 40, 8, 8, 14), "draw changed input-driven state")
+
+        walking = snapshot("examples/drawing/sprite_walk", 7, "--input", "1:RIGHT:down",
+                           "--inspect", "frame", "--inspect", "facing", draw=True)
+        idle = snapshot("examples/drawing/sprite_walk", 3, "--input", "1:LEFT:down", "--input", "2:LEFT:up",
+                        "--inspect", "frame", "--inspect", "facing", draw=True)
+        require(walking["state"] == {"frame": 2, "facing": 1} and visible(walking)[-1]["src"] == [16, 0, 8, 12]
+                and not visible(walking)[-1]["flip_x"], f"walking sprite used the wrong frame: {walking}")
+        require(idle["state"] == {"frame": 0, "facing": -1} and visible(idle)[-1]["src"] == [0, 0, 8, 12]
+                and visible(idle)[-1]["flip_x"], f"idle sprite lost its facing: {idle}")
+
+        commands = visible(snapshot("examples/drawing/primitive_gallery", draw=True))
+        require([cmd["op"] for cmd in commands] ==
+                ["clear", "text", "text", "line", "rect", "circle", "pixel", "text", "text", "text"],
+                f"primitive gallery commands differed: {commands}")
+        blank = visible(snapshot("test/lang/drawing-games/transparent_and_zero_extent", draw=True))
+        require(blank == [{"op": "clear", "color": 63}, {"op": "circle", "pos": [3, 3], "radius": 0, "color": 14}],
+                f"transparent or zero-area commands differed: {blank}")
+        exact = visible(snapshot("test/lang/drawing-games/text_buffer_exact_capacity", draw=True))
+        require([cmd["label"] for cmd in exact] == ["A", "B" * 65535],
+                "text exactly filling the draw buffer overwrote an earlier label")
+
+        no_frame = snapshot("test/lang/drawing-games/invalid_color")
+        require("draw" not in no_frame, "headless execution drew without an explicit draw request")
+        cases = {
+            "negative_rect": "rectangle extents cannot be negative.",
+            "invalid_color": "palette color is out of range.",
+            "invalid_pair": "drawing coordinates must be a pair of finite numbers.",
+            "nonfinite_pair": "drawing coordinates must be a pair of finite numbers.",
+            "negative_radius": "circle radius cannot be negative.",
+            "invalid_align": "text alignment must be :LEFT, :CENTER, or :RIGHT.",
+            "missing_sprite": "could not open sprite atlas.",
+            "malformed_sprite": "sprite atlas PNG has an invalid size.",
+            "misaligned_atlas": "sprite frame dimensions must divide the atlas dimensions.",
+            "bad_frame": "sprite frame index is out of range.",
+            "bad_atlas_handle": "sprite atlas handle is not loaded.",
+            "load_during_draw": "sprite loading requires a game and may not run during draw.",
+            "text_limit": "draw text buffer is full.",
+            "queue_limit": "draw command queue is full.",
+        }
+        for game, diagnostic in cases.items():
+            failed = run_game(f"test/lang/drawing-games/{game}", draw=True)
+            require(failed.returncode == 1 and not failed.stdout and diagnostic in failed.stderr,
+                    f"{game}: expected {diagnostic!r}, got {failed.returncode}: {failed.stderr}")
+        outside = run_game("test/lang/drawing-games/outside_draw", 1)
+        require(outside.returncode == 1 and not outside.stdout
+                and "drawing commands may only run during draw." in outside.stderr,
+                "drawing during a simulation update was accepted")
+
+        invalid = run_game("examples/input/pointer_and_pad", 1, "--input", "1:AXIS:1.01:0")
+        require(invalid.returncode == 2 and not invalid.stdout, "out-of-range replay axis was accepted")
+    except (ValueError, KeyError, IndexError, TypeError, subprocess.TimeoutExpired) as error:
+        print(f"Input/drawing CLI verification failed: {error}", file=sys.stderr)
+        return 1
+    print("Input and drawing CLI tests passed.")
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--c3c", default="c3c", help="C3 compiler command or path")
@@ -638,7 +784,8 @@ def main():
             language = run("test-lang", [executable, "test-lang"], work, options)
             symbols = run("test-symbols", [executable, "test-symbols"], work, options)
             headless = check_headless_cli(executable, work, options.timeout)
-            return language or symbols or headless
+            input_drawing = check_input_drawing_cli(executable, work, options.timeout)
+            return language or symbols or headless or input_drawing
         except (OSError, ValueError) as error:
             print(f"Headless verification failed: {error}", file=sys.stderr)
             return 1

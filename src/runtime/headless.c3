@@ -7,6 +7,9 @@ struct TimedInput {
     int tick;
     InputAction action;
     bool down;
+    InputEventKind kind;
+    InputSource source;
+    Vec2 position;
 }
 
 
@@ -29,6 +32,8 @@ fn void? Session.launch_headless(Session* self, String path, int seed = 0, long 
 fn void Session.close_headless(Session* self) {
     if (self.initialized) {
         self.game.shutdown();
+        self.platform.clear_sprite_resources();
+        free(self.platform.resources.db.ptr);
         self.platform.vm.destroy();
     }
     self.cart.destroy();
@@ -45,7 +50,7 @@ fn void? validate_headless_inputs(Diagnostics* diagnostics, int ticks, TimedInpu
         return VM_ERROR~;
     }
     foreach (event : events) {
-        if (event.tick < 1 || event.tick < previous_tick || event.tick > ticks || event.action == INVALID) {
+        if (event.tick < 1 || event.tick < previous_tick || event.tick > ticks || (event.kind == ACTION && event.action == INVALID)) {
             diagnostics.error(PLATFORM, {}, "headless inputs must use valid actions and ordered ticks within the run.");
             return VM_ERROR~;
         }
@@ -67,7 +72,8 @@ fn void? Game.run_headless(Game* self, int ticks, TimedInput[] events = {}) {
         if (self.platform.vm.restart_requested) self.begin_simulation()!;
         while (next_event < events.len && events[next_event].tick == tick) {
             TimedInput event = events[next_event++];
-            self.input.push({ .kind = ACTION, .action = event.action, .down = event.down });
+            self.input.push({ .kind = event.kind, .action = event.action, .down = event.down,
+                .source = event.source, .position = event.position });
         }
         self.step_simulation()!;
     }

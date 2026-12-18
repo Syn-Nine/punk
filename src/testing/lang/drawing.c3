@@ -1,0 +1,37 @@
+module punk::testing::lang;
+
+fn SuiteResult run_drawing_suite() {
+    String[*] cases = {
+        "screen_bounds",
+        "screen_tile_origin",
+        "screen_camera_translation",
+        "screen_region_clamp",
+        "palette_red",
+        "palette_conditional",
+        "palette_blank",
+        "primitive_line_geometry",
+        "primitive_circle_geometry",
+        "rect_hit_edges",
+        "rect_overlap",
+        "text_score",
+        "text_message",
+        "sprite_frame_ticks",
+        "sprite_idle_animation",
+        "sprite_anchor",
+        "sprite_facing",
+        "draw_layer_sequence",
+        "draw_depth_order",
+    };
+    RuntimeErrorSpec[*] runtime_errors = {
+        { "clear_requires_draw_handler", "drawing commands may only run during draw." },
+        { "rect_requires_draw_handler", "drawing commands may only run during draw." },
+        { "sprite_loading_requires_game", "sprite loading requires a game and may not run during draw." },
+    };
+    CompilerErrorSpec[*] errors = {
+        { "enum_color_rejected", CHECKER, "assignment type is incompatible with target type `int`." },
+        { "rectangle_position_must_be_list", CHECKER, "expected argument type `list`." },
+        { "text_alignment_must_be_enum", CHECKER, "expected argument type `enum`." },
+        { "sprite_flip_must_be_bool", CHECKER, "expected argument type `bool`." },
+    };
+    return run_suite("drawing", &cases, &runtime_errors, &errors);
+}

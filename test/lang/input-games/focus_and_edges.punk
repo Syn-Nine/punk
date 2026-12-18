@@ -1,0 +1,14 @@
+game "Focus and Edges"
+list<list<int>> directions = []
+int presses = 0
+int releases = 0
+
+update {
+    directions.push(direction())
+    if pressed(:RIGHT) {
+        presses += 1
+    }
+    if released(:RIGHT) {
+        releases += 1
+    }
+}

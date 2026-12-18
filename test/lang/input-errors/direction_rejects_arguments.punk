@@ -1,0 +1,3 @@
+@test "input/direction_rejects_arguments" {
+    direction(:LEFT)
+}
