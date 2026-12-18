@@ -42,30 +42,31 @@ struct BeginPassCmd {
     TargetId target;
     LoadOp load;
     Color color;
-    char opacity;
+    float alpha;
 }
 
 struct ClearCmd {
     Color color;
-    char opacity;
+    float alpha;
 }
 
 enum TextAlign { LEFT, CENTER, RIGHT }
 
-struct CircleCmd { Vec2 center; int radius; Color color; }
+struct CircleCmd { Vec2 center; int radius; Color color; float alpha; }
 
 struct SpriteCmd {
     TextureId texture;
     Rect src;
     Rect dst;
     bool flip_x;
+    float alpha;
 }
 
 struct TextCmd {
     FontId font;
     Vec2 pos;
     Color color;
-    char opacity;
+    float alpha;
     int addr;
     int length;
     TextAlign align;
@@ -76,19 +77,19 @@ struct LineCmd {
     Vec2 to;
     float width;
     Color color;
-    char opacity;
+    float alpha;
 }
 
 struct PixelCmd {
     Vec2 pos;
     Color color;
-    char opacity;
+    float alpha;
 }
 
 struct RectCmd {
     Rect bounds;
     Color color;
-    char opacity;
+    float alpha;
 }
 
 union DrawData {
@@ -155,7 +156,7 @@ fn void Graphics.begin_frame(Graphics* self) {
 
 // start a render target pass
 //---------------------------------------------------------
-fn bool Graphics.begin_pass(Graphics* self, TargetId target, LoadOp load, Color color, char opacity = 255) {
+fn bool Graphics.begin_pass(Graphics* self, TargetId target, LoadOp load, Color color, float alpha = 1.0f) {
     DrawQueue* q = &self.queue;
     if (q.pass_open) q.failed = true;
     if (q.failed) return false;
@@ -163,7 +164,7 @@ fn bool Graphics.begin_pass(Graphics* self, TargetId target, LoadOp load, Color 
     DrawCmd cmd = {
         .kind = BEGIN_PASS,
         .data = {
-            .pass = { target, load, color, opacity }
+            .pass = { target, load, color, alpha }
         }
     };
     if (!q.push(cmd)) return false;
@@ -183,7 +184,7 @@ fn void Graphics.end_pass(Graphics* self) {
 
 // command a line
 //---------------------------------------------------------
-fn void Graphics.draw_line(Graphics* self, float x0, float y0, float x1, float y1, Color color, char opacity = 255) {
+fn void Graphics.draw_line(Graphics* self, float x0, float y0, float x1, float y1, Color color, float alpha = 1.0f) {
     DrawQueue* q = &self.queue;
     DrawCmd cmd = {
         .kind = LINE,
@@ -193,7 +194,7 @@ fn void Graphics.draw_line(Graphics* self, float x0, float y0, float x1, float y
                 .to = { x1, y1 },
                 .width = 1.0,
                 .color = color,
-                .opacity = opacity
+                .alpha = alpha
             }
         }
     };
@@ -203,7 +204,7 @@ fn void Graphics.draw_line(Graphics* self, float x0, float y0, float x1, float y
 
 // command a pixel
 //---------------------------------------------------------
-fn void Graphics.draw_pixel(Graphics* self, float x, float y, Color color, char opacity = 255) {
+fn void Graphics.draw_pixel(Graphics* self, float x, float y, Color color, float alpha = 1.0f) {
     DrawQueue* q = &self.queue;
     DrawCmd cmd = {
         .kind = PIXEL,
@@ -211,7 +212,7 @@ fn void Graphics.draw_pixel(Graphics* self, float x, float y, Color color, char 
             .pixel = {
                 .pos = { x, y },
                 .color = color,
-                .opacity = opacity
+                .alpha = alpha
             }
         }
     };
@@ -221,7 +222,7 @@ fn void Graphics.draw_pixel(Graphics* self, float x, float y, Color color, char 
 
 // command a pixel
 //---------------------------------------------------------
-fn void Graphics.draw_rect(Graphics* self, float x, float y, float w, float h, Color color, char opacity = 255) {
+fn void Graphics.draw_rect(Graphics* self, float x, float y, float w, float h, Color color, float alpha = 1.0f) {
     DrawQueue* q = &self.queue;
     DrawCmd cmd = {
         .kind = RECT,
@@ -229,7 +230,7 @@ fn void Graphics.draw_rect(Graphics* self, float x, float y, float w, float h, C
             .rect = {
                 .bounds = { x, y, w, h },
                 .color = color,
-                .opacity = opacity
+                .alpha = alpha
             }
         }
     };
@@ -239,7 +240,7 @@ fn void Graphics.draw_rect(Graphics* self, float x, float y, float w, float h, C
 
 // command text drawing
 //---------------------------------------------------------
-fn void Graphics.draw_text(Graphics* self, int addr, int length, float x, float y, Color color = 7, char opacity = 255, TextAlign align = LEFT) {
+fn void Graphics.draw_text(Graphics* self, int addr, int length, float x, float y, Color color = 7, float alpha = 1.0f, TextAlign align = LEFT) {
     DrawQueue* q = &self.queue;
     DrawCmd cmd = {
         .kind = TEXT,
@@ -250,7 +251,7 @@ fn void Graphics.draw_text(Graphics* self, int addr, int length, float x, float 
                 .length = length,
                 .pos = { x, y },
                 .color = color,
-                .opacity = opacity,
+                .alpha = alpha,
                 .align = align,
             }
         }
@@ -261,8 +262,8 @@ fn void Graphics.draw_text(Graphics* self, int addr, int length, float x, float 
 
 // command sprite drawing
 //---------------------------------------------------------
-fn void Graphics.draw_sprite(Graphics* self, TextureId texture, Rect src, Rect dst, bool flip_x) {
+fn void Graphics.draw_sprite(Graphics* self, TextureId texture, Rect src, Rect dst, bool flip_x, float alpha) {
     self.queue.draw({ .kind = SPRITE, .data.sprite = {
-        .src = src, .dst = dst, .texture = texture, .flip_x = flip_x,
+        .src = src, .dst = dst, .texture = texture, .flip_x = flip_x, .alpha = alpha,
     } });
 }

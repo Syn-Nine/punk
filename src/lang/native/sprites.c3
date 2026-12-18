@@ -98,9 +98,12 @@ fn VmValue native_sprite(Vm* vm, VmValue[]* args) {
     Vec2? pos = vm.drawing_point((*args)[2]);
     if (catch err = pos) return {};
     bool flip = (*args)[3].kind == BOOL && (*args)[3].data.bval;
+    float? alpha = vm.drawing_alpha((*args)[4]);
+    if (catch err = alpha) return {};
+    if (alpha == 0) return {};
     vm.game.graphics.draw_sprite(handle,
         { (float)(frame % columns * texture.frame_width), (float)(frame / columns * texture.frame_height),
           (float)texture.frame_width, (float)texture.frame_height },
-        { pos.x, pos.y, (float)texture.frame_width, (float)texture.frame_height }, flip);
+        { pos.x, pos.y, (float)texture.frame_width, (float)texture.frame_height }, flip, alpha);
     return {};
 }

@@ -31,7 +31,6 @@ const int MAX_RESOURCE_COUNT = 1024;
 
 struct RscTexture {
     SdlTexture* ptr;
-    SdlTexture* mirrored;
     int width;
     int height;
     int frame_width;
@@ -114,30 +113,30 @@ fn void Platform.draw(Platform* self, Graphics* graphics, Scratch* scratch) {
                     sdl3::setRenderDrawBlendMode(renderer, BLEND);
 
                     if (cmd.data.pass.load == CLEAR) {
-                        self.set_draw_color(cmd.data.pass.color, cmd.data.pass.opacity);
+                        self.set_draw_color(cmd.data.pass.color, cmd.data.pass.alpha);
                         sdl3::setRenderDrawColor(self.renderer, 0, 0, 0, 255);
                         sdl3::renderClear(renderer);
                     }
                 }
             case LINE:
                 LineCmd* data = &cmd.data.line;
-                self.set_draw_color(data.color, data.opacity);
+                self.set_draw_color(data.color, data.alpha);
                 sdl3::renderLine(renderer, data.from.x, data.from.y, data.to.x, data.to.y);
 
             case PIXEL:
                 PixelCmd* data = &cmd.data.pixel;
-                self.set_draw_color(data.color, data.opacity);
+                self.set_draw_color(data.color, data.alpha);
                 sdl3::renderPoint(renderer, data.pos.x, data.pos.y);
 
             case RECT:
                 RectCmd* data = &cmd.data.rect;
-                self.set_draw_color(data.color, data.opacity);
+                self.set_draw_color(data.color, data.alpha);
                 SdlFRect rect = { data.bounds.x, data.bounds.y, data.bounds.w, data.bounds.h };
                 sdl3::renderFillRect(renderer, &rect);
 
             case CLEAR:
                 ClearCmd clear = cmd.data.clear;
-                self.set_draw_color(clear.color, clear.opacity);
+                self.set_draw_color(clear.color, clear.alpha);
                 sdl3::renderClear(renderer);
             case CIRCLE:
                 self.draw_circle(cmd.data.circle);
@@ -146,15 +145,17 @@ fn void Platform.draw(Platform* self, Graphics* graphics, Scratch* scratch) {
                 RscTexture* texture = &self.resources.db[data.texture].data.texture;
                 SdlFRect src = { data.src.x, data.src.y, data.src.w, data.src.h };
                 SdlFRect dst = { data.dst.x, data.dst.y, data.dst.w, data.dst.h };
-                // A mirrored atlas also reverses frame order horizontally.
-                if (data.flip_x) src.x = (float)texture.width - src.x - src.w;
-                sdl3::renderTexture(renderer, data.flip_x ? texture.mirrored : texture.ptr, &src, &dst);
+                sdl3::setTextureAlphaMod(texture.ptr, (char)math::round(data.alpha * 255.0f));
+                if (data.flip_x) {
+                    sdl3::renderTextureRotated(renderer, texture.ptr, &src, &dst, 0.0, null, { .horizontal = true });
+                } else {
+                    sdl3::renderTexture(renderer, texture.ptr, &src, &dst);
+                }
 
             case TEXT:
                 TextCmd* data = &cmd.data.text;
                 Palette pal = (Palette)(data.color % 64);
-                char alpha = pal.a;
-                if (data.opacity < 255) alpha = data.opacity;
+                char alpha = (char)math::round(data.alpha * pal.a);
                 self.fonts.draw_text_rgba(scratch, data.addr, data.length, data.pos.x, data.pos.y, pal.r, pal.g, pal.b, alpha, data.align);
 
             default: break;
@@ -165,16 +166,28 @@ fn void Platform.draw(Platform* self, Graphics* graphics, Scratch* scratch) {
 
 //---------------------------------------------------------
 fn void Platform.draw_circle(Platform* self, CircleCmd circle) {
+    self.set_draw_color(circle.color, circle.alpha);
+    if (!circle.radius) {
+        if (circle.center.x < 0 || circle.center.x >= SCREEN_WIDTH ||
+            circle.center.y < 0 || circle.center.y >= SCREEN_HEIGHT) return;
+        sdl3::renderPoint(self.renderer, circle.center.x, circle.center.y);
+        return;
+    }
+
+    // Test pixel centers and trim tangent tips so each cardinal edge is flat.
     double radius = (double)circle.radius;
-    double top = math::max(0.0, math::ceil((double)circle.center.y - radius));
-    double bottom = math::min((double)SCREEN_HEIGHT - 1.0, math::floor((double)circle.center.y + radius));
+    double radius_squared = radius * radius;
+    double edge = radius > 1.0 ? math::sqrt(radius_squared - 1.0) : radius;
+    double cx = (double)circle.center.x - 0.5;
+    double cy = (double)circle.center.y - 0.5;
+    double top = math::max(0.0, math::ceil(cy - edge));
+    double bottom = math::min((double)SCREEN_HEIGHT - 1.0, math::floor(cy + edge));
     if (top > bottom) return;
-    self.set_draw_color(circle.color, 255);
     for (int y = (int)top; y <= (int)bottom; y++) {
-        double dy = (double)y - circle.center.y;
-        double offset = math::sqrt(math::max(0.0, radius * radius - dy * dy));
-        double left = math::max(0.0, math::ceil((double)circle.center.x - offset));
-        double right = math::min((double)SCREEN_WIDTH - 1.0, math::floor((double)circle.center.x + offset));
+        double dy = (double)y - cy;
+        double width = math::min(edge, math::sqrt(math::max(0.0, radius_squared - dy * dy)));
+        double left = math::max(0.0, math::ceil(cx - width));
+        double right = math::min((double)SCREEN_WIDTH - 1.0, math::floor(cx + width));
         if (left <= right) {
             SdlFRect span = { (float)left, (float)y, (float)(right - left + 1), 1.0f };
             sdl3::renderFillRect(self.renderer, &span);
@@ -276,18 +289,6 @@ fn void? load_desktop_sprite(Platform* self, String path, RscTexture* texture, S
         return VM_ERROR~;
     }
     defer sdl3::destroySurface(surface);
-    texture.ptr = self.create_sprite_texture(surface, span)!;
-    defer (catch err) release_desktop_sprite(texture);
-    if (!sdl3::flipSurface(surface, { .horizontal = true })) {
-        self.diagnostics.error(VM, span, "could not mirror the sprite atlas.");
-        return VM_ERROR~;
-    }
-    texture.mirrored = self.create_sprite_texture(surface, span)!;
-}
-
-
-//---------------------------------------------------------
-fn SdlTexture*? Platform.create_sprite_texture(Platform* self, SdlSurface* surface, SourceSpan span) {
     SdlTexture* handle = sdl3::createTextureFromSurface(self.renderer, surface);
     if (handle == null) {
         self.diagnostics.error(VM, span, "could not create the sprite texture.");
@@ -298,16 +299,14 @@ fn SdlTexture*? Platform.create_sprite_texture(Platform* self, SdlSurface* surfa
         self.diagnostics.error(VM, span, "could not configure the sprite texture.");
         return VM_ERROR~;
     }
-    return handle;
+    texture.ptr = handle;
 }
 
 
 //---------------------------------------------------------
 fn void release_desktop_sprite(RscTexture* texture) {
     if (texture.ptr != null) sdl3::destroyTexture(texture.ptr);
-    if (texture.mirrored != null) sdl3::destroyTexture(texture.mirrored);
     texture.ptr = null;
-    texture.mirrored = null;
 }
 
 
@@ -380,13 +379,9 @@ fn void? Platform.read_file(Platform* self, String path, ByteBuffer* output) {
 
 // set SDL drawing color to mapped punk palette color
 //---------------------------------------------------------
-fn void Platform.set_draw_color(Platform* self, Color color, char opacity) {
+fn void Platform.set_draw_color(Platform* self, Color color, float alpha) {
     Palette pal = (Palette)color;
-    if (opacity < 255) {
-        sdl3::setRenderDrawColor(self.renderer, pal.r, pal.g, pal.b, opacity);
-    } else {
-        sdl3::setRenderDrawColor(self.renderer, pal.r, pal.g, pal.b, pal.a);
-    }
+    sdl3::setRenderDrawColor(self.renderer, pal.r, pal.g, pal.b, (char)math::round(alpha * pal.a));
 }
 
 

@@ -623,8 +623,8 @@ def check_input_drawing_cli(executable, work, timeout):
         require(frame["draw"][0] == {"op": "clear", "color": 0, "implicit": True}, "missing frame reset")
         return frame["draw"][1:]
 
-    def rectangle(x, y, w, h, color):
-        return {"op": "rect", "pos": [x, y], "size": [w, h], "color": color}
+    def rectangle(x, y, w, h, color, **options):
+        return {"op": "rect", "pos": [x, y], "size": [w, h], "color": color, **options}
 
     def label(value, x, y, color, align="LEFT"):
         return {"op": "text", "pos": [x, y], "color": color, "align": align, "label": value}
@@ -676,8 +676,10 @@ def check_input_drawing_cli(executable, work, timeout):
                 [clear, *(rectangle(x, 32, 6, 6, 14) for x in (16, 40, 64)),
                  label("ONE RECTANGLE PER HAZARD", 160, 145, 7, "CENTER")], "hazard traversal order differed")
         require(visible(snapshot("examples/drawing/layered_rectangles", draw=True)) ==
-                [clear, rectangle(20, 20, 30, 20, 7), rectangle(25, 25, 10, 8, 14),
-                 label("RED DRAWS OVER WHITE", 160, 145, 7, "CENTER")], "layer order differed")
+                [clear, rectangle(20, 20, 30, 20, 7), rectangle(25, 25, 10, 30, 14),
+                 label("RED DRAWS OVER WHITE", 160, 145, 7, "CENTER"),
+                 rectangle(25, 25, 30, 10, 52, alpha=0.5),
+                 label("50% BLUE OVER RED, WHITE, AND BLACK", 160, 160, 7, "CENTER")], "layer order differed")
         score = snapshot("examples/drawing/score_display", 0, "--inspect", "score", draw=True)
         require(score["state"] == {"score": 120} and visible(score) ==
                 [clear, label("SCORE 120", 4, 4, 7), label("YOU WIN", 160, 72, 14, "CENTER")],
@@ -691,14 +693,36 @@ def check_input_drawing_cli(executable, work, timeout):
         require(toggled["state"] == no_draw["state"] == {"x": 80}
                 and rectangle(80, 40, 8, 8, 14) in visible(toggled), "draw changed input-driven state")
 
-        walking = snapshot("examples/drawing/sprite_walk", 7, "--input", "1:RIGHT:down",
-                           "--inspect", "frame", "--inspect", "facing", draw=True)
-        idle = snapshot("examples/drawing/sprite_walk", 3, "--input", "1:LEFT:down", "--input", "2:LEFT:up",
-                        "--inspect", "frame", "--inspect", "facing", draw=True)
-        require(walking["state"] == {"frame": 2, "facing": 1} and visible(walking)[-1]["src"] == [16, 0, 8, 12]
-                and not visible(walking)[-1]["flip_x"], f"walking sprite used the wrong frame: {walking}")
-        require(idle["state"] == {"frame": 0, "facing": -1} and visible(idle)[-1]["src"] == [0, 0, 8, 12]
-                and visible(idle)[-1]["flip_x"], f"idle sprite lost its facing: {idle}")
+        motion_cases = [
+            (0, (), 0, 1, 0, 0),
+            (7, ("1:RIGHT:down",), 2, 1, 16, 0),
+            (7, ("1:LEFT:down",), 2, -1, 16, 12),
+            (3, ("1:LEFT:down", "2:LEFT:up"), 0, -1, 0, 12),
+            (4, ("1:LEFT:down", "3:LEFT:up", "3:RIGHT:down"), 1, 1, 8, 0),
+            (18, ("1:LEFT:down",), 1, -1, 8, 12),
+        ]
+        for ticks, inputs, frame, facing, src_x, src_y in motion_cases:
+            replay = [value for event in inputs for value in ("--input", event)]
+            walk = snapshot("examples/drawing/sprite_walk", ticks, "--inspect", "frame",
+                            "--inspect", "facing", *replay, draw=True)
+            sprite = visible(walk)[-1]
+            require(walk["state"] == {"frame": frame, "facing": facing}
+                    and sprite["src"] == [src_x, src_y, 8, 12] and not sprite["flip_x"],
+                    f"walking sprite used the wrong frame: {walk}")
+
+        alpha = visible(snapshot("test/lang/drawing-games/alpha_and_circle_smoke", draw=True))
+        require([(cmd["op"], cmd.get("alpha")) for cmd in alpha] ==
+                [("clear", None), ("pixel", 0.5), ("line", 0.25), ("rect", None),
+                 ("circle", 0.5), ("circle", None), ("circle", None), ("circle", None),
+                 ("circle", None), ("text", 0.5), ("text", None), ("sprite", 0.5), ("sprite", None)],
+                f"opacity defaults, transparent no-ops, or alpha modifiers differed: {alpha}")
+        require(alpha[9]["align"] == "LEFT" and alpha[11]["src"] == [16, 0, 8, 12],
+                f"opacity disturbed optional alignment or sprite frame binding: {alpha}")
+
+        atlas = visible(snapshot("test/lang/drawing-games/sprite_atlas_rows_smoke", draw=True))
+        require([cmd["src"] for cmd in atlas[1:]] ==
+                [[x, y, 8, 12] for y in (0, 12) for x in (0, 8, 16, 24)],
+                f"sprite frames must traverse both atlas rows in order: {atlas}")
 
         commands = visible(snapshot("examples/drawing/primitive_gallery", draw=True))
         require([cmd["op"] for cmd in commands] ==
@@ -733,6 +757,23 @@ def check_input_drawing_cli(executable, work, timeout):
             failed = run_game(f"test/lang/drawing-games/{game}", draw=True)
             require(failed.returncode == 1 and not failed.stdout and diagnostic in failed.stderr,
                     f"{game}: expected {diagnostic!r}, got {failed.returncode}: {failed.stderr}")
+        alpha_errors = [
+            ("pixel([0, 0], WHITE, alpha = -0.01)", "drawing alpha must be a finite number between 0 and 1."),
+            ("rect([0, 0], [4, 4], WHITE, alpha = 255)", "drawing alpha must be a finite number between 0 and 1."),
+            ("line([0, 0], [4, 4], WHITE, alpha = 1.0 / zero)", "drawing alpha must be a finite number between 0 and 1."),
+            ("circle([0, 0], 4, WHITE, alpha = zero / zero)", "drawing alpha must be a finite number between 0 and 1."),
+            ('text("A", 0, 0, WHITE, alpha = "half")', "expected argument type `float`."),
+            ("pixel([0, 0], WHITE, alpha = true)", "expected argument type `float`."),
+            ("rect([0, 0], [4, 4], WHITE, alpha = 1, alpha = 0)",
+             "parameter `alpha` of function `rect` already has an argument."),
+            ("pixel([0, 0], WHITE, opacity = 0.5)", "function `pixel` has no parameter named `opacity`."),
+        ]
+        invalid_alpha = work / "invalid_alpha.punk"
+        for expression, diagnostic in alpha_errors:
+            invalid_alpha.write_text(f"float zero = 0.0\ndraw {{\n    {expression}\n}}\n", encoding="utf-8")
+            failed = run_game("invalid_alpha", draw=True)
+            require(failed.returncode == 1 and not failed.stdout and diagnostic in failed.stderr,
+                    f"{expression}: expected {diagnostic!r}, got {failed.returncode}: {failed.stderr}")
         outside = run_game("test/lang/drawing-games/outside_draw", 1)
         require(outside.returncode == 1 and not outside.stdout
                 and "drawing commands may only run during draw." in outside.stderr,

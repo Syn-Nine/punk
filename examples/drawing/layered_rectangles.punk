@@ -1,4 +1,4 @@
-// Draw a red foreground rectangle over a white background rectangle.
+// Blend a half-opacity blue rectangle over red, white, and black.
 // Controls: No input is needed.
 
 game "Layered Rectangles"
@@ -9,5 +9,5 @@ draw {
     rect([25, 25], [10, 30], RED)
     text("RED DRAWS OVER WHITE", 160, 145, WHITE, align = :CENTER)
     rect([25, 25], [30, 10], BLUE, alpha = 0.5)
-    text("TRANSPARENT BLUE DRAWS OVER BOTH", 160, 160, WHITE, align = :CENTER)
+    text("50% BLUE OVER RED, WHITE, AND BLACK", 160, 160, WHITE, align = :CENTER)
 }

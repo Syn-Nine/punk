@@ -16,9 +16,15 @@ def main():
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     games = sorted((root / "examples").rglob("*.punk"))
-    games.extend(root / "test/lang/drawing-games" / name for name in
-                 ("draw_pool_lifetime_smoke.punk", "mirrored_sprite_smoke.punk", "quoted_title_smoke.punk"))
-    pixel_cases = {"hazard_map": "hazards", "primitive_gallery": "circle", "mirrored_sprite_smoke": "mirror"}
+    games.extend(sorted((root / "test/lang/drawing-games").glob("*_smoke.punk")))
+    pixel_cases = {
+        "hazard_map": "hazards",
+        "primitive_gallery": "circle",
+        "layered_rectangles": "layers",
+        "alpha_and_circle_smoke": "alpha-and-circle",
+        "sprite_atlas_rows_smoke": "atlas-rows",
+        "mirrored_sprite_smoke": "mirror",
+    }
     with tempfile.TemporaryDirectory(prefix="punk-desktop-test-") as temporary:
         probe = Path(temporary) / "probe.so"
         subprocess.run(["cc", "-shared", "-fPIC", "-I", str(args.sdl_include),

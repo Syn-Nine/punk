@@ -1,4 +1,4 @@
 int atlas = sprite_load("../../../examples/drawing/walk.png", 8, 12)
 draw {
-    sprite(atlas, 4, [0, 0])
+    sprite(atlas, 8, [0, 0])
 }

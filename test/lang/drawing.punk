@@ -73,15 +73,18 @@ fn indicator_end(int x, int y, int reserve) -> list<int> {
 }
 
 fn in_circle(int x, int y, int cx, int cy, int radius) -> bool {
-    int dx = x - cx
-    int dy = y - cy
-    return dx * dx + dy * dy <= radius * radius
+    int dx = 2 * (x - cx) + 1
+    int dy = 2 * (y - cy) + 1
+    return dx * dx + dy * dy <= 4 * radius * radius
 }
 
 @test "drawing/primitive_circle_geometry" {
     expect_eq(in_circle(10, 10, 10, 10, 5), true)
-    expect_eq(in_circle(13, 14, 10, 10, 5), true)
-    expect_eq(in_circle(14, 14, 10, 10, 5), false)
+    expect_eq(in_circle(10, 5, 10, 10, 5), true)
+    expect_eq(in_circle(9, 5, 10, 10, 5), true)
+    expect_eq(in_circle(10, 4, 10, 10, 5), false)
+    expect_eq(in_circle(13, 14, 10, 10, 5), false)
+    expect_eq(in_circle(12, 13, 10, 10, 5), true)
 }
 
 fn contains_point(int x, int y, int w, int h, int px, int py) -> bool {

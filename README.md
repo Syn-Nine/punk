@@ -42,6 +42,7 @@ Example demos can be run from the repository root after building the desktop bin
 build/punk run examples/input/directional_movement.punk
 build/punk run examples/input/pointer_and_pad.punk
 build/punk run examples/drawing/primitive_gallery.punk
+build/punk run examples/drawing/layered_rectangles.punk
 build/punk run examples/drawing/sprite_walk.punk
 ```
 

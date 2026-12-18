@@ -1,5 +1,10 @@
 module punk;
 
+fn void end_draw_trace_command(DString* out, float alpha) {
+    if (alpha != 1.0f) out.appendf(",\"alpha\":%.9g", alpha);
+    out.append_char('}');
+}
+
 fn void? write_draw_trace(DString* out, Game* game) {
     out.append_char('[');
     DrawQueue* queue = &game.graphics.queue;
@@ -16,30 +21,35 @@ fn void? write_draw_trace(DString* out, Game* game) {
                 out.appendf("{\"op\":\"clear\",\"color\":%d}", (int)cmd.data.clear.color);
             case PIXEL:
                 PixelCmd pixel = cmd.data.pixel;
-                out.appendf("{\"op\":\"pixel\",\"pos\":[%.9g,%.9g],\"color\":%d}", pixel.pos.x, pixel.pos.y, (int)pixel.color);
+                out.appendf("{\"op\":\"pixel\",\"pos\":[%.9g,%.9g],\"color\":%d", pixel.pos.x, pixel.pos.y, (int)pixel.color);
+                end_draw_trace_command(out, pixel.alpha);
             case LINE:
                 LineCmd line = cmd.data.line;
-                out.appendf("{\"op\":\"line\",\"from\":[%.9g,%.9g],\"to\":[%.9g,%.9g],\"color\":%d}",
+                out.appendf("{\"op\":\"line\",\"from\":[%.9g,%.9g],\"to\":[%.9g,%.9g],\"color\":%d",
                     line.from.x, line.from.y, line.to.x, line.to.y, (int)line.color);
+                end_draw_trace_command(out, line.alpha);
             case RECT:
                 RectCmd rect = cmd.data.rect;
-                out.appendf("{\"op\":\"rect\",\"pos\":[%.9g,%.9g],\"size\":[%.9g,%.9g],\"color\":%d}",
+                out.appendf("{\"op\":\"rect\",\"pos\":[%.9g,%.9g],\"size\":[%.9g,%.9g],\"color\":%d",
                     rect.bounds.x, rect.bounds.y, rect.bounds.w, rect.bounds.h, (int)rect.color);
+                end_draw_trace_command(out, rect.alpha);
             case CIRCLE:
                 CircleCmd circle = cmd.data.circle;
-                out.appendf("{\"op\":\"circle\",\"pos\":[%.9g,%.9g],\"radius\":%d,\"color\":%d}",
+                out.appendf("{\"op\":\"circle\",\"pos\":[%.9g,%.9g],\"radius\":%d,\"color\":%d",
                     circle.center.x, circle.center.y, circle.radius, (int)circle.color);
+                end_draw_trace_command(out, circle.alpha);
             case TEXT:
                 TextCmd text = cmd.data.text;
                 out.appendf("{\"op\":\"text\",\"pos\":[%.9g,%.9g],\"color\":%d,\"align\":\"%s\",\"label\":",
                     text.pos.x, text.pos.y, (int)text.color, TextAlign::names[text.align]);
                 write_snapshot_string(out, (String)game.scratch.bytes[text.addr:text.length])!;
-                out.append_char('}');
+                end_draw_trace_command(out, text.alpha);
             case SPRITE:
                 SpriteCmd sprite = cmd.data.sprite;
-                out.appendf("{\"op\":\"sprite\",\"atlas\":%d,\"src\":[%.9g,%.9g,%.9g,%.9g],\"pos\":[%.9g,%.9g],\"flip_x\":%s}",
+                out.appendf("{\"op\":\"sprite\",\"atlas\":%d,\"src\":[%.9g,%.9g,%.9g,%.9g],\"pos\":[%.9g,%.9g],\"flip_x\":%s",
                     sprite.texture, sprite.src.x, sprite.src.y, sprite.src.w, sprite.src.h,
                     sprite.dst.x, sprite.dst.y, sprite.flip_x ? "true" : "false");
+                end_draw_trace_command(out, sprite.alpha);
             default: unreachable("unknown drawing command");
         }
     }

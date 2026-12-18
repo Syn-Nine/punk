@@ -1,4 +1,4 @@
-// Animate an atlas sprite and mirror the same frame when walking left.
+// Animate an atlas using separate rows for right and left movement.
 // Controls: Hold Left or Right and release it to see the idle frame.
 
 game "Sprite Walk"
@@ -27,5 +27,6 @@ draw {
     text("LEFT AND RIGHT TO MOVE", 160, 36, PALE_BLUE, align = :CENTER)
     rect([0, 120], [320, 60], DARK_TEAL)
     line([0, 120], [319, 120], MINT)
-    sprite(atlas, frame, [x - 4.0, 108.0], flip_x = facing < 0)
+    int row = facing < 0 ? 4 : 0
+    sprite(atlas, row + frame, [x - 4.0, 108.0])
 }
