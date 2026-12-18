@@ -1,0 +1,3 @@
+@test "list_obj_utils/qualified_find_all_wrong_list_type" {
+    list::find_all("A", "A")
+}

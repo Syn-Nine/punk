@@ -1,0 +1,4 @@
+@test "list_obj_utils/read_only_search_rejects_reference" {
+    list<int> items = [1]
+    list::count(&items, 1)
+}

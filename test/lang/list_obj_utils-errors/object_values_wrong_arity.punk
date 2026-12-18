@@ -1,0 +1,4 @@
+@test "list_obj_utils/object_values_wrong_arity" {
+    obj source = { .one = 1 }
+    source.values(1)
+}

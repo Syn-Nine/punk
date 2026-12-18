@@ -1,0 +1,3 @@
+@test "list_obj_utils/set_named_duplicate_operand" {
+    list::intersect([1], xs = [2], ys = [1])
+}

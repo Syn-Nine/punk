@@ -80,6 +80,10 @@ fn int VmObject.find(VmObject* self, VmValue key) {
     return -1;
 }
 
+fn bool? Vm.object_contains(Vm* vm, SourceSpan span, VmObject* object, VmValue key) {
+    return object.find(vm.object_key(span, key)!) >= 0;
+}
+
 fn int? Vm.object_member(Vm* vm, SourceSpan span, VmObject* object, VmValue key) {
     key = vm.object_key(span, key)!;
     int index = object.find(key);

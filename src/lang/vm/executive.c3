@@ -227,20 +227,12 @@ fn void? Vm.execute(Vm* vm) {
                 VmValue* base = vm.reg(inst.src1)!;
                 VmValue* needle = vm.reg(inst.src2)!;
                 if (base.kind == OBJ) {
-                    VmValue key = vm.object_key(inst.span, *needle)!;
-                    bool found = base.data.object.find(key) >= 0;
+                    bool found = vm.object_contains(inst.span, base.data.object, *needle)!;
                     dst.replace_value({ .kind = BOOL, .data.bval = found });
                     break;
                 }
                 VmList* list = vm.require_list(inst.span, *base)!;
-                bool found = false;
-                foreach (item : list.items) {
-                    if (VmValue.content_equals(item, *needle)) {
-                        found = true;
-                        break;
-                    }
-                }
-                dst.replace_value({ .kind = BOOL, .data.bval = found });
+                dst.replace_value({ .kind = BOOL, .data.bval = list.find_value(*needle) >= 0 });
 
             //---------------------------------------------
             case LIST_IS_EMPTY:

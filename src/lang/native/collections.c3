@@ -5,18 +5,31 @@ import std::sort;
 fn void Compiler.register_collection_natives(Compiler* self) {
     BasicTypeIds types = self.checker.basic_types;
     self.register_builtin("len", { types.type_sized }, types.type_int, &native_len);
-    self.register_named_builtin("list::find", {
-        { .type = types.type_list_input, .name = "xs" },
-        { .type = types.type_var, .name = "value" },
-    }, types.type_int, &native_list_find);
+    CallParameter list = { .type = types.type_list_input, .name = "xs" };
+    CallParameter value = { .type = types.type_var, .name = "value" };
+    CallParameter object = { .type = types.type_obj, .name = "object" };
+    TypeId indices = self.checker.table.list_of(types.type_int);
+    self.register_named_builtin("list::find", { list, value }, types.type_int, &native_list_find);
+    self.register_named_builtin("list::find_all", { list, value }, indices, &native_list_find_all);
+    self.register_named_builtin("list::count", { list, value }, types.type_int, &native_list_count);
+    self.register_named_builtin("list::unique", { list }, types.type_list, &native_list_unique);
+    CallParameter[*] operands = { list, { .type = types.type_list_input, .name = "ys" } };
+    self.register_named_builtin("list::union", &operands, types.type_list, &native_list_union);
+    self.register_named_builtin("list::intersect", &operands, types.type_list, &native_list_intersect);
+    self.register_named_builtin("list::difference", &operands, types.type_list, &native_list_difference);
+    self.register_named_builtin("obj::keys", { object }, types.type_list, &native_obj_keys);
+    self.register_named_builtin("obj::values", { object }, types.type_list, &native_obj_values);
+    self.register_named_builtin("obj::contains", {
+        object, { .type = types.type_var, .name = "key", .object_key = true },
+    }, types.type_bool, &native_obj_contains);
     self.register_named_builtin("list::fill", {
         { .type = types.type_var, .name = "value" },
         { .type = types.type_int, .name = "count" },
     }, types.type_list, &native_list_fill);
     self.register_named_builtin("list::permsort", {
-        { .type = types.type_list_input, .name = "xs" },
+        list,
         { .type = types.type_bool, .name = "descending", .optional = true },
-    }, self.checker.table.list_of(types.type_int), &native_list_permsort);
+    }, indices, &native_list_permsort);
 }
 
 
@@ -38,11 +51,33 @@ fn VmValue native_len(Vm* vm, VmValue[]* args) {
 fn VmValue native_list_find(Vm* vm, VmValue[]* args) {
     VmList*? source = vm.require_list(*vm.cursor_span, (*args)[0]);
     if (catch err = source) return { .kind = INVALID };
+    return { .kind = INT, .data.ival = source.find_value((*args)[1]) };
+}
+
+
+//---------------------------------------------------------
+fn VmValue native_list_find_all(Vm* vm, VmValue[]* args) {
+    VmList*? source = vm.require_list(*vm.cursor_span, (*args)[0]);
+    if (catch err = source) return { .kind = INVALID };
     VmValue needle = (*args)[1];
+    VmValue result = new_list_value(vm.image.list_result_type(INT), {});
     foreach (i, item : source.items) {
-        if (VmValue.content_equals(item, needle)) return { .kind = INT, .data.ival = (int)i };
+        if (VmValue.content_equals(item, needle)) result.data.list.items.push({ .kind = INT, .data.ival = (int)i });
     }
-    return { .kind = INT, .data.ival = -1 };
+    return result;
+}
+
+
+//---------------------------------------------------------
+fn VmValue native_list_count(Vm* vm, VmValue[]* args) {
+    VmList*? source = vm.require_list(*vm.cursor_span, (*args)[0]);
+    if (catch err = source) return { .kind = INVALID };
+    VmValue needle = (*args)[1];
+    int count = 0;
+    foreach (item : source.items) {
+        if (VmValue.content_equals(item, needle)) count++;
+    }
+    return { .kind = INT, .data.ival = count };
 }
 
 
@@ -60,6 +95,10 @@ fn VmValue native_list_fill(Vm* vm, VmValue[]* args) {
     int count = (*args)[1].data.ival;
     if (count < 0) {
         vm.diagnostics.report_vm_list_error(*vm.cursor_span, "list fill count cannot be negative.");
+        return { .kind = INVALID };
+    }
+    if ((usz)count > (usz)int::max / VmValue::size) {
+        vm.diagnostics.report_vm_list_error(*vm.cursor_span, "filled list exceeds the maximum supported allocation size.");
         return { .kind = INVALID };
     }
     TypeId type = vm.image.list_result_type(VAR);

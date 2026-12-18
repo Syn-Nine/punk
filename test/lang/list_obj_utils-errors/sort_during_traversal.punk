@@ -1,0 +1,6 @@
+@test "list_obj_utils/sort_during_traversal" {
+    list results = [30, 10, 20]
+    for result in results {
+        results.sort()  // Expected error (compile-time or runtime): structural reordering of the traversed list.
+    }
+}

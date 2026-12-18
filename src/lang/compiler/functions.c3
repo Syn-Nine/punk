@@ -10,6 +10,7 @@ struct CallParameter {
     String name;
     bool optional;
     bool reference;
+    bool object_key;
 }
 
 struct Signature {

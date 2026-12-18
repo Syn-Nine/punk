@@ -1,0 +1,4 @@
+@test "list_obj_utils/qualified_reverse_requires_reference" {
+    list<int> items = [1, 2]
+    list::reverse(items)
+}

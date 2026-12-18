@@ -62,3 +62,41 @@ fn void? Checker.bind_collection_arguments(Checker* self, ExprListMethod* expr, 
         expr.operands[arg.parameter - (int)qualified] = arg.value;
     }
 }
+
+
+//---------------------------------------------------------
+fn void Checker.bind_native_collection_method(Checker* self, ExprListMethod* expr, TypeKind owner) {
+    if (expr.native_symbol != SYMBOL_INVALID) return;
+    String family;
+    TypeId receiver_type;
+    switch (owner) {
+        case STRING:
+            family = "str";
+            receiver_type = self.basic_types.type_string;
+        case OBJ:
+        case VAR:
+            if (owner == OBJ || expr.name.text == "keys" || expr.name.text == "values") {
+                family = "obj";
+                receiver_type = self.basic_types.type_obj;
+                break;
+            }
+            nextcase LIST;
+        case LIST:
+            family = "list";
+            receiver_type = self.basic_types.type_list_input;
+        default:
+            return;
+    }
+    String qualified = string::tformat("%s::%s", family, expr.name.text);
+    SymbolId id = self.symbols.lookup(qualified);
+    if (id == SYMBOL_INVALID) return;
+    Symbol symbol = self.symbols.symbols[id];
+    if (symbol.kind != FUNCTION_NATIVE) return;
+    Signature signature = self.signatures.sigs[symbol.sig_id];
+    if (!signature.param_count) return;
+    TypeId first_type = self.signatures.params[signature.param_start].type;
+    // String method diagnostics already use the registered native signature.
+    if (owner != STRING && first_type != receiver_type) return;
+    expr.native_symbol = id;
+    expr.args.push_front({ .value = expr.receiver, .reference_type = TYPE_INVALID });
+}

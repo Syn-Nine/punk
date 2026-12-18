@@ -1,0 +1,4 @@
+@test "list_obj_utils/retired_object_membership" {
+    obj bag = { .key = 1 }
+    bool present = "key" in bag  // Expected compile-time error: in is not a membership expression.
+}

@@ -63,6 +63,7 @@ fn int run_lang_tests() {
         &run_ranges_slices_suite,
         &run_namespaces_suite,
         &run_str_utils_suite,
+        &run_list_obj_utils_suite,
     };
     SuiteResult[suites.len] results;
     foreach (i, suite : suites) {

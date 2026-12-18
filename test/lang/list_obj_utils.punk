@@ -1,0 +1,699 @@
+// Chapter 24 examples. Compile-time errors are separate fixtures.
+
+@test "list_obj_utils/fill_row" {
+    list<int> tiles = list::fill(0, 6)
+    expect_eq(tiles, [0, 0, 0, 0, 0, 0])
+    tiles[2] = 1
+    expect_eq(tiles, [0, 0, 1, 0, 0, 0])
+    expect_eq(len(tiles), 6)
+}
+
+@test "list_obj_utils/fill_flags" {
+    list<bool> active = list::fill(false, 3)
+    list<bool> empty = list::fill(false, 0)
+    expect_eq(active, [false, false, false])
+    expect_eq(empty.is_empty(), true)
+    expect_eq(len(empty), 0)
+}
+
+@test "list_obj_utils/fill_independent_rows" {
+    list<int> row = [0, 0, 0]
+    list rows = list::fill(row, 2)
+    rows[0][1] = 7
+    rows[0].push(2)
+    expect_eq(rows[0], [0, 7, 0, 2])
+    expect_eq(rows[1], [0, 0, 0])
+    expect_eq(row, [0, 0, 0])
+}
+
+@test "list_obj_utils/fill_enemy_prototype" {
+    obj prototype = { .hp = 30, .loot = [] }
+    list enemies = list::fill(prototype, 2)
+    enemies[0].hp -= 5
+    enemies[0].loot.push(:COIN)
+    expect_eq(enemies[0].hp, 25)
+    expect_eq(enemies[0].loot, [:COIN])
+    expect_eq(enemies[1].hp, 30)
+    expect_eq(enemies[1].loot, [])
+    expect_eq(prototype.hp, 30)
+    expect_eq(prototype.loot, [])
+}
+
+@test "list_obj_utils/find_first" {
+    list items = [:COIN, :KEY, :MAP, :KEY]
+    expect_eq(list::find(items, :KEY), 1)
+    expect_eq(items.find(:KEY), 1)
+    expect_eq(items, [:COIN, :KEY, :MAP, :KEY])
+}
+
+@test "list_obj_utils/find_zero_and_missing" {
+    list<string> stages = ["dock", "canal", "tower"]
+    expect_eq(stages.find("dock"), 0)
+    expect_eq(stages.find("forest"), -1)
+    expect_eq(stages.contains("dock"), true)
+    expect_eq(stages.contains("forest"), false)
+}
+
+fn complete_objective(list& objectives, enum target) -> bool {
+    int i = objectives.find(target)
+    if i == -1 {
+        return false
+    }
+    objectives[i] = :DONE
+    return true
+}
+
+@test "list_obj_utils/find_guarded_update" {
+    list objectives = [:BRIDGE, :TOWER, :DOCK]
+    expect_eq(complete_objective(&objectives, :TOWER), true)
+    expect_eq(objectives, [:BRIDGE, :DONE, :DOCK])
+    expect_eq(complete_objective(&objectives, :CAVE), false)
+    expect_eq(objectives, [:BRIDGE, :DONE, :DOCK])
+}
+
+@test "list_obj_utils/find_structural" {
+    list<list<int>> occupied = [[0, 0], [3, 2], [4, 1]]
+    expect_eq(occupied.find([3, 2]), 1)
+    expect_eq(occupied.find([2, 3]), -1)
+}
+
+fn read_loot(list items, enum target) -> var {
+    int i = items.find(target)
+    return items[i]  // Expected runtime error: search result -1 is not a legal scalar index.
+}
+
+@test "list_obj_utils/find_invalid_index" {
+    var value = read_loot([:KEY, :COIN], :MAP)
+}
+
+@test "list_obj_utils/find_all_defeated" {
+    list<int> hp = [20, 0, 5, 0, 0, -3]
+    auto positions = list::find_all(hp, 0)
+    expect_eq(positions, [1, 3, 4])
+    expect_eq(len(positions), 3)
+    expect_eq(hp, [20, 0, 5, 0, 0, -3])
+}
+
+@test "list_obj_utils/find_all_empty" {
+    list items = [:KEY, :MAP]
+    expect_eq(items.find_all(:POTION), [])
+    expect_eq(items.find(:POTION), -1)
+    list empty = []
+    expect_eq(empty.find_all(:KEY), [])
+}
+
+@test "list_obj_utils/find_all_replace" {
+    list tiles = [:EXHAUSTED, :LOCKED, :EXHAUSTED, :READY]
+    auto spent = tiles.find_all(:EXHAUSTED)
+    for i in spent {
+        tiles[i] = :READY
+    }
+    expect_eq(tiles, [:READY, :LOCKED, :READY, :READY])
+    expect_eq(spent, [0, 2])
+}
+
+@test "list_obj_utils/find_all_erase_backwards" {
+    list<int> hp = [0, 8, 0, 12, 0]
+    auto dead = hp.find_all(0)
+    for i in dead[.. by -1] {
+        hp.erase_at(i)
+    }
+    expect_eq(hp, [8, 12])
+    expect_eq(dead, [0, 2, 4])
+}
+
+@test "list_obj_utils/count_inventory" {
+    list items = [:COIN, :KEY, :COIN, :COIN, :KEY]
+    expect_eq(list::count(items, :COIN), 3)
+    expect_eq(items.count(:KEY), 2)
+    expect_eq(len(items), 5)
+    expect_eq(items, [:COIN, :KEY, :COIN, :COIN, :KEY])
+}
+
+@test "list_obj_utils/count_relationships" {
+    list medals = [:GOLD, :BRONZE, :GOLD]
+    expect_eq(medals.count(:GOLD), len(medals.find_all(:GOLD)))
+    expect_eq(medals.contains(:GOLD), true)
+    expect_eq(medals.count(:SILVER), 0)
+    expect_eq(medals.contains(:SILVER), false)
+}
+
+@test "list_obj_utils/count_wave_states" {
+    list cleared = [:CLEARED, :CLEARED]
+    list fighting = [:CLEARED, :ACTIVE]
+    list empty = []
+    expect_eq(cleared.count(:ACTIVE), 0)
+    expect_eq(fighting.count(:ACTIVE), 1)
+    expect_eq(empty.count(:ACTIVE), 0)
+    expect_eq(len(empty), 0)
+}
+
+@test "list_obj_utils/sort_numeric" {
+    list times = [18, 8, 12]
+    times.sort()
+    expect_eq(times, [8, 12, 18])
+    expect_eq(len(times), 3)
+}
+
+@test "list_obj_utils/sort_copy" {
+    list recording = [8, 15, 8, 5]
+    list ordered = recording
+    list::sort(&ordered)
+    expect_eq(ordered, [5, 8, 8, 15])
+    expect_eq(recording, [8, 15, 8, 5])
+}
+
+@test "list_obj_utils/sort_trivial" {
+    list empty = []
+    list single = [17]
+    empty.sort()
+    single.sort()
+    expect_eq(empty, [])
+    expect_eq(single, [17])
+}
+
+fn reorder_scores(list<int>& scores) {
+    scores.sort()
+}
+
+@test "list_obj_utils/sort_invalidates_reference" {
+    list<int> scores = [30, 10, 20]
+    int& selected = &scores[0]
+    reorder_scores(&scores)
+    int value = selected  // Expected runtime error: invalidated list element reference.
+}
+
+@test "list_obj_utils/permsort_descending" {
+    list scores = [10, 30, 20]
+    auto order = list::permsort(scores, descending = true)
+    expect_eq(order, [1, 2, 0])
+    expect_eq(typeof(order) == list<int>, true)
+    expect_eq(scores, [10, 30, 20])
+}
+
+@test "list_obj_utils/permsort_parallel_lists" {
+    list<string> names = ["Ash", "Nova", "Echo"]
+    list<int> scores = [40, 90, 60]
+    auto order = list::permsort(scores, descending = true)
+    list<string> ranked_names = []
+    list<int> ranked_scores = []
+    for i in order {
+        ranked_names.push(names[i])
+        ranked_scores.push(scores[i])
+    }
+    expect_eq(ranked_names, ["Nova", "Echo", "Ash"])
+    expect_eq(ranked_scores, [90, 60, 40])
+    expect_eq(names, ["Ash", "Nova", "Echo"])
+    expect_eq(scores, [40, 90, 60])
+}
+
+@test "list_obj_utils/permsort_ties" {
+    list scores = [20, 10, 20]
+    auto order = list::permsort(scores)
+    expect_eq(len(order), 3)
+    expect_eq(order.count(0), 1)
+    expect_eq(order.count(1), 1)
+    expect_eq(order.count(2), 1)
+    list<int> ranked = []
+    for i in order {
+        ranked.push(scores[i] as int)
+    }
+    expect_eq(ranked, [10, 20, 20])
+}
+
+@test "list_obj_utils/permsort_recompute" {
+    list scores = [30, 10]
+    auto before = list::permsort(scores, descending = true)
+    scores[1] = 40
+    auto after = list::permsort(scores, descending = true)
+    expect_eq(before, [0, 1])
+    expect_eq(after, [1, 0])
+    expect_eq(scores, [30, 40])
+}
+
+@test "list_obj_utils/reverse_route" {
+    list route = [7, 2, 9]
+    route.reverse()
+    expect_eq(route, [9, 2, 7])
+    list::reverse(&route)
+    expect_eq(route, [7, 2, 9])
+}
+
+@test "list_obj_utils/reverse_vs_sort" {
+    list prize_log = [7, 3, 9]
+    list recent = prize_log[.. by -1]
+    list ranked = prize_log
+    ranked.sort()
+    ranked.reverse()
+    expect_eq(recent, [9, 3, 7])
+    expect_eq(ranked, [9, 7, 3])
+    expect_eq(prize_log, [7, 3, 9])
+}
+
+@test "list_obj_utils/reverse_nested_copy" {
+    list<list<int>> route = [[0, 1], [2, 3], [4, 5]]
+    auto preview = route[.. by -1]
+    preview[0][0] = 9
+    expect_eq(preview, [[9, 5], [2, 3], [0, 1]])
+    expect_eq(route, [[0, 1], [2, 3], [4, 5]])
+}
+
+@test "list_obj_utils/unique_inventory" {
+    list pickups = [:COIN, :KEY, :COIN, :MAP, :KEY]
+    auto categories = list::unique(pickups)
+    expect_eq(categories, [:COIN, :KEY, :MAP])
+    expect_eq(pickups, [:COIN, :KEY, :COIN, :MAP, :KEY])
+}
+
+@test "list_obj_utils/unique_order_and_idempotence" {
+    list<int> visits = [5, 2, 5, 1, 2]
+    auto distinct = list::unique(visits)
+    expect_eq(distinct, [5, 2, 1])
+    expect_eq(list::unique(distinct), distinct)
+    expect_eq(list::unique([]), [])
+}
+
+@test "list_obj_utils/unique_nested" {
+    list<list<int>> cells = [[2, 3], [0, 0], [2, 3]]
+    auto picked = list::unique(cells)
+    expect_eq(picked, [[2, 3], [0, 0]])
+    picked[0][0] = 9
+    expect_eq(cells, [[2, 3], [0, 0], [2, 3]])
+}
+
+@test "list_obj_utils/union_abilities" {
+    list path_a = [:DASH, :SHIELD]
+    list path_b = [:SHIELD, :HEAL, :HEAL]
+    auto available = list::union(path_a, path_b)
+    expect_eq(available, [:DASH, :SHIELD, :HEAL])
+    expect_eq(path_a, [:DASH, :SHIELD])
+    expect_eq(path_b, [:SHIELD, :HEAL, :HEAL])
+}
+
+@test "list_obj_utils/union_operand_order" {
+    list<int> a = [3, 1, 3]
+    list<int> b = [2, 1]
+    auto ab = list::union(a, b)
+    auto ba = list::union(b, a)
+    expect_eq(ab, [3, 1, 2])
+    expect_eq(ba, [2, 1, 3])
+    expect_eq(len(ab), len(ba))
+    for value in ab {
+        expect_eq(ba.contains(value), true)
+    }
+}
+
+@test "list_obj_utils/union_empty" {
+    list base = [:ARCADE, :ARCADE, :PRACTICE]
+    list extra = []
+    expect_eq(list::union(base, extra), [:ARCADE, :PRACTICE])
+    expect_eq(list::union(extra, base), [:ARCADE, :PRACTICE])
+    expect_eq(list::union(extra, extra), [])
+}
+
+@test "list_obj_utils/intersect_equipment" {
+    list unlocked = [:SHIELD, :SWORD, :BOW, :SHIELD]
+    list supported = [:BOW, :STAFF, :SHIELD]
+    auto choices = list::intersect(unlocked, supported)
+    expect_eq(choices, [:SHIELD, :BOW])
+    expect_eq(unlocked, [:SHIELD, :SWORD, :BOW, :SHIELD])
+    expect_eq(supported, [:BOW, :STAFF, :SHIELD])
+}
+
+@test "list_obj_utils/intersect_empty" {
+    list<string> first = ["dock", "tower"]
+    list<string> second = ["desert"]
+    list<string> none = []
+    expect_eq(list::intersect(first, second), [])
+    expect_eq(list::intersect(first, none), [])
+    expect_eq(list::intersect(none, first), [])
+}
+
+@test "list_obj_utils/intersect_operand_order" {
+    list<int> a = [5, 3, 7, 5]
+    list<int> b = [3, 5, 3, 1]
+    expect_eq(list::intersect(a, b), [5, 3])
+    expect_eq(list::intersect(b, a), [3, 5])
+}
+
+@test "list_obj_utils/difference_missions" {
+    list assigned = [:DOCK, :TOWER, :DOCK, :CANAL]
+    list completed = [:DOCK, :FOREST]
+    auto remaining = list::difference(assigned, completed)
+    expect_eq(remaining, [:TOWER, :CANAL])
+    expect_eq(assigned, [:DOCK, :TOWER, :DOCK, :CANAL])
+}
+
+@test "list_obj_utils/difference_directions" {
+    list previous = [:COIN, :KEY]
+    list current = [:COIN, :SHIELD]
+    expect_eq(list::difference(previous, current), [:KEY])
+    expect_eq(list::difference(current, previous), [:SHIELD])
+}
+
+@test "list_obj_utils/difference_not_multiset" {
+    list stock = [:POTION, :KEY, :POTION, :KEY]
+    list banned = [:POTION]
+    expect_eq(list::difference(stock, banned), [:KEY])
+    expect_eq(list::difference(stock, stock), [])
+    expect_eq(list::difference(stock, []), [:POTION, :KEY])
+}
+
+@test "list_obj_utils/object_keys_basic" {
+    obj vehicle = { .health = 40, .speed = 3 }
+    auto names = obj::keys(vehicle)
+    expect_eq(len(names), 2)
+    expect_eq(names.contains("health"), true)
+    expect_eq(names.contains("speed"), true)
+    expect_eq(names.contains("armor"), false)
+}
+
+@test "list_obj_utils/object_keys_mixed" {
+    obj registry = {}
+    registry.insert(1, "integer")
+    registry.insert("1", "string")
+    registry.insert(:KEY, 5)
+    auto names = registry.keys()
+    expect_eq(len(names), 3)
+    expect_eq(names.contains(1), true)
+    expect_eq(names.contains("1"), true)
+    expect_eq(names.contains("KEY"), true)
+    expect_eq(registry[1], "integer")
+    expect_eq(registry["1"], "string")
+    expect_eq(registry[:KEY], 5)
+}
+
+@test "list_obj_utils/object_keys_snapshot" {
+    obj loot = { .coins = 4 }
+    auto before = loot.keys()
+    loot.insert("gems", 2)
+    auto after = loot.keys()
+    expect_eq(len(before), 1)
+    expect_eq(before.contains("gems"), false)
+    expect_eq(len(after), 2)
+    expect_eq(after.contains("coins"), true)
+    expect_eq(after.contains("gems"), true)
+}
+
+@test "list_obj_utils/object_keys_empty" {
+    obj learned = {}
+    expect_eq(learned.is_empty(), true)
+    expect_eq(len(learned.keys()), 0)
+    learned.insert("dash", true)
+    expect_eq(len(learned.keys()), 1)
+    expect_eq(learned.is_empty(), false)
+}
+
+@test "list_obj_utils/object_values_sum" {
+    obj inventory = { .keys = 2, .coins = 5, .maps = 3 }
+    auto amounts = obj::values(inventory)
+    int total = 0
+    for amount in amounts {
+        total += amount as int
+    }
+    expect_eq(len(amounts), 3)
+    expect_eq(total, 10)
+}
+
+@test "list_obj_utils/object_values_duplicates" {
+    obj nodes = { .north = 5, .south = 5, .east = 8 }
+    auto amounts = nodes.values()
+    expect_eq(len(amounts), 3)
+    expect_eq(amounts.count(5), 2)
+    expect_eq(amounts.count(8), 1)
+}
+
+@test "list_obj_utils/object_values_copy" {
+    obj route = { .points = [10, 20] }
+    auto extracted = route.values()
+    extracted[0][0] = 90
+    expect_eq(extracted[0], [90, 20])
+    expect_eq(route.points, [10, 20])
+}
+
+@test "list_obj_utils/object_key_value_pairs" {
+    obj prices = { .sword = 10, .shield = 20 }
+    int total = 0
+    int shield_price = 0
+    for key, value in prices {
+        total += value as int
+        if (key as string) == "shield" {
+            shield_price = value as int
+        }
+    }
+    expect_eq(total, 30)
+    expect_eq(shield_price, 20)
+}
+
+@test "list_obj_utils/object_contains_false_values" {
+    obj config = { .enabled = false, .label = "", .quantity = 0 }
+    expect_eq(config.contains("enabled"), true)
+    expect_eq(config.contains("label"), true)
+    expect_eq(config.contains("quantity"), true)
+    expect_eq(config.contains("armor"), false)
+    expect_eq(config.enabled, false)
+}
+
+@test "list_obj_utils/object_vs_list_contains" {
+    obj inventory = { .coins = 3 }
+    list pickups = [:COIN, :KEY]
+    expect_eq(inventory.contains("coins"), true)
+    expect_eq(inventory.contains(3), false)
+    expect_eq(pickups.contains(:COIN), true)
+    expect_eq(pickups.contains(:MAP), false)
+}
+
+@test "list_obj_utils/object_contains_enum_key" {
+    obj actions = {}
+    actions.insert(:JUMP, false)
+    expect_eq(obj::contains(actions, :JUMP), true)
+    expect_eq(actions.contains("JUMP"), true)
+    expect_eq(actions.contains("jump"), false)
+    expect_eq(actions[:JUMP], false)
+}
+
+fn read_setting(obj config, string key, int fallback) -> int {
+    if !config.contains(key) {
+        return fallback
+    }
+    return config[key] as int
+}
+
+@test "list_obj_utils/object_contains_guard" {
+    obj config = { .hp = 40, .armor = 0 }
+    expect_eq(read_setting(config, "hp", 10), 40)
+    expect_eq(read_setting(config, "shield", 5), 5)
+    expect_eq(read_setting(config, "armor", 8), 0)
+    expect_eq(config.contains("shield"), false)
+}
+
+fn add_quantity(obj& bag, string key, int amount) {
+    if bag.contains(key) {
+        bag[key] = (bag[key] as int) + amount
+    } else {
+        bag.insert(key, amount)
+    }
+}
+
+@test "list_obj_utils/object_upsert_policy" {
+    obj bag = { .coins = 3 }
+    add_quantity(&bag, "coins", 2)
+    add_quantity(&bag, "gems", 1)
+    expect_eq(bag.coins, 5)
+    expect_eq(bag.gems, 1)
+    expect_eq(len(bag.keys()), 2)
+}
+
+fn read_required(obj config, string key) -> int {
+    return config[key] as int  // Expected runtime error: requested object key is absent.
+}
+
+@test "list_obj_utils/missing_dynamic_key" {
+    obj config = { .hp = 30 }
+    int shield = read_required(config, "shield")
+}
+
+@test "list_obj_utils/structural_search_consistent_across_call_forms" {
+    obj original = { .hp = 9, .loot = [:COIN] }
+    obj same = { .loot = [:COIN], .hp = 9 }
+    obj other = { .loot = [:KEY], .hp = 9 }
+    list<obj> wave = [original, other, same]
+    expect_eq(wave.contains(same), true)
+    expect_eq(wave.find(value = same), 0)
+    expect_eq(list::find_all(value = same, xs = wave), [0, 2])
+    expect_eq(typeof(wave.find_all(same)) == list<int>, true)
+    expect_eq(wave.count(value = same), 2)
+    expect_eq(wave.unique(), [original, other])
+}
+
+@test "list_obj_utils/mixed_numeric_matching_uses_collection_equality" {
+    list items = [2, 2.0, "2", true, 1]
+    expect_eq(items.find(2.0), 0)
+    expect_eq(items.find_all(2), [0, 1])
+    expect_eq(list::count(items, "2"), 1)
+    expect_eq(list::unique(items), [2, "2", true, 1])
+    expect_eq(list::difference(items, [2.0, true]), ["2", 1])
+}
+
+@test "list_obj_utils/set_results_detach_nested_values_from_both_sources" {
+    list<list<int>> left = [[1, 2], [3, 4], [1, 2]]
+    list<list<int>> right = [[3, 4], [5, 6], [5, 6]]
+    list<list<int>> all = list::union(xs = left, ys = right)
+    list<list<int>> shared = left.intersect(right)
+    list<list<int>> only_left = left.difference(right)
+    all[2].push(7)
+    shared[0][0] = 30
+    only_left[0][0] = 10
+    expect_eq(all, [[1, 2], [3, 4], [5, 6, 7]])
+    expect_eq(shared, [[30, 4]])
+    expect_eq(only_left, [[10, 2]])
+    expect_eq(left, [[1, 2], [3, 4], [1, 2]])
+    expect_eq(right, [[3, 4], [5, 6], [5, 6]])
+}
+
+@test "list_obj_utils/utility_queries_during_guarded_traversal" {
+    list<int> scores = [4, 2, 4]
+    list<int> visited = []
+    for score in scores {
+        expect_eq(scores.count(score), score == 2 ? 1 : 2)
+        expect_eq(list::unique(scores), [4, 2])
+        auto order = scores.permsort()
+        expect_eq(order[0], 1)
+        expect_eq(order.count(0), 1)
+        expect_eq(order.count(2), 1)
+        visited.push(score)
+    }
+    expect_eq(visited, scores)
+}
+
+list<int> utility_call_source = [1, 3, 1]
+int utility_call_trace = 0
+
+fn mutate_utility_call_source() -> int {
+    utility_call_trace = utility_call_trace * 10 + 2
+    utility_call_source[0] = 8
+    return 1
+}
+
+fn utility_source_snapshot() -> list<int> {
+    utility_call_trace = utility_call_trace * 10 + 1
+    return utility_call_source
+}
+
+@test "list_obj_utils/named_arguments_evaluate_once_and_retain_source_snapshot" {
+    utility_call_trace = 0
+    utility_call_source = [1, 3, 1]
+    expect_eq(utility_source_snapshot().find_all(value = mutate_utility_call_source()), [0, 2])
+    expect_eq(utility_call_trace, 12)
+    expect_eq(utility_call_source, [8, 3, 1])
+    utility_call_trace = 0
+    utility_call_source = [1, 3, 1]
+    expect_eq(list::find_all(value = mutate_utility_call_source(), xs = utility_source_snapshot()), [2])
+    expect_eq(utility_call_trace, 21)
+}
+
+fn collected_runtime_key() -> list {
+    obj labels = {}
+    string key = "é" + "vent"
+    labels.insert(key, 3)
+    return labels.keys()
+}
+
+@test "list_obj_utils/object_snapshot_retains_runtime_key_after_owner_exits" {
+    auto keys = collected_runtime_key()
+    expect_eq(keys, ["évent"])
+    list<string> names = keys
+    names[0][0] = "E"
+    expect_eq(names, ["Event"])
+    expect_eq(keys, ["évent"])
+}
+
+@test "list_obj_utils/object_field_names_and_utility_methods_coexist" {
+    obj item = { .keys = 1, .values = 2, .contains = 3 }
+    expect_eq(item.keys, 1)
+    expect_eq(item.values, 2)
+    expect_eq(item.contains, 3)
+    expect_eq(item.keys().count("keys"), 1)
+    expect_eq(item.values().count(2), 1)
+    expect_eq(item.contains(key = "contains"), true)
+    expect_eq(obj::contains(key = "missing", object = item), false)
+}
+
+@test "list_obj_utils/object_values_snapshot_and_guarded_queries" {
+    obj team = { list<int> .first = [1], list<int> .second = [2] }
+    auto previous = obj::values(team)
+    for key, value in team {
+        expect_eq(team.contains(key), true)
+        expect_eq(team.keys().count(key), 1)
+        if (key as string) == "first" {
+            team.first[0] = 7
+        }
+    }
+    expect_eq(previous.contains([1]), true)
+    expect_eq(team.values().contains([1]), false)
+    expect_eq(team.values().contains([7]), true)
+    expect_eq(team.second, [2])
+}
+
+@test "list_obj_utils/dynamic_receivers_dispatch_to_collection_utilities" {
+    var slots = [1, 3, 1]
+    expect_eq(slots.find(3), 1)
+    expect_eq(slots.count(1), 2)
+    expect_eq(slots.union([3, 4]), [1, 3, 4])
+    var inventory = { .coins = 3 }
+    expect_eq(inventory.keys(), ["coins"])
+    expect_eq(inventory.values(), [3])
+    expect_eq(inventory.contains("coins"), true)
+}
+
+@test "list_obj_utils/typeof_and_short_circuit_skip_collection_utility_calls" {
+    utility_call_trace = 0
+    expect_eq(typeof(utility_source_snapshot().find_all(mutate_utility_call_source())) == list<int>, true)
+    expect_eq(true || list::count(utility_source_snapshot(), mutate_utility_call_source()) > 0, true)
+    expect_eq(utility_call_trace, 0)
+}
+
+@test "list_obj_utils/runtime_negative_fill" {
+    list::fill([], -1)
+}
+
+@test "list_obj_utils/runtime_oversized_fill" {
+    list::fill(0, 2147483647)
+}
+
+@test "list_obj_utils/runtime_nonlist_set_operand" {
+    var other = false
+    list::union([1, 2], other)
+}
+
+@test "list_obj_utils/runtime_nonlist_find_all_receiver" {
+    var source = "not a list"
+    source.find_all("x")
+}
+
+@test "list_obj_utils/runtime_invalid_dynamic_object_key" {
+    obj source = { .one = 1 }
+    var key = [1]
+    obj::contains(source, key)
+}
+
+@test "list_obj_utils/runtime_wrong_object_receiver" {
+    var source = [1, 2]
+    source.values()
+}
+
+@test "list_obj_utils/runtime_permsort_rejects_heterogeneous_order" {
+    list gaps = [5, "missing", 4]
+    gaps.permsort()
+}
+
+fn reverse_utility_route(list<int>& route) {
+    route.reverse()
+}
+
+@test "list_obj_utils/runtime_reverse_invalidates_nested_reference" {
+    obj level = { list<int> .route = [8, 6, 7] }
+    int& waypoint = &level.route[0]
+    reverse_utility_route(&level.route)
+    int old = waypoint
+}

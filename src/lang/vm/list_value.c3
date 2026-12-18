@@ -26,6 +26,15 @@ fn VmList*? Vm.require_list(Vm* vm, SourceSpan span, VmValue value) {
 
 
 //---------------------------------------------------------
+fn int VmList.find_value(VmList* self, VmValue needle) {
+    foreach (i, item : self.items) {
+        if (VmValue.content_equals(item, needle)) return (int)i;
+    }
+    return -1;
+}
+
+
+//---------------------------------------------------------
 fn VmList*? Vm.writable_list(Vm* vm, SourceSpan span, VmValue* slot) {
     VmList* list = vm.require_list(span, *slot)!;
     if (list.refs == 1) return list;
