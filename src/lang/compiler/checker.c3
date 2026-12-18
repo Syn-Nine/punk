@@ -234,6 +234,10 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
             Expression* expr = &self.ast.expressions[id];
             if (expr.kind == LIST_METHOD) {
                 expr.type_id = self.check_list_method(&expr.data.list_method_expr, false)!;
+            } else if (expr.kind == CALL) {
+                ExprCall call = expr.data.call_expr;
+                self.check_call(stmt.span, call.id, call.symbol_id, call.args, false)!;
+                expr.type_id = TYPE_INVALID;
             } else {
                 self.check_expr(id)!;
             }
@@ -433,6 +437,10 @@ fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, Symb
         TypeId expected = parameter < sig.param_count ? params[parameter].type : TYPE_INVALID;
         if (parameter < sig.param_count && params[parameter].reference) {
             self.check_reference(arg.value, expected)!;
+            if (params[parameter].check == STRUCTURAL_WRITE) {
+                Expression* marker = &self.ast.expressions[self.ast.ungroup(arg.value)];
+                self.check_structural_write(marker.data.unary_expr.rhs)!;
+            }
             arg.reference_type = expected;
             continue;
         }
@@ -457,6 +465,7 @@ fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, Symb
         }
     }
 
+    if (sig.infer_result != null) return sig.infer_result(self, args.array_view());
     return result;
 }
 

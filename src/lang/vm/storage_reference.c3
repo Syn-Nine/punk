@@ -92,7 +92,9 @@ fn VmValue*? Vm.reference_path(Vm* self, SourceSpan span, VmReference* reference
         if (!probing) self.diagnostics.error(VM, span, "reference target has not been initialized.");
         return VM_ERROR~;
     }
-    if (expected != TYPE_INVALID && type != TYPE_INVALID && type != expected) {
+    if (expected != TYPE_INVALID && self.image.value_types[expected].kind == LIST_INPUT) {
+        self.require_list(span, *slot)!;
+    } else if (expected != TYPE_INVALID && type != TYPE_INVALID && type != expected) {
         self.diagnostics.error(VM, span, "reference target must have exactly the declared value type.");
         return VM_ERROR~;
     }

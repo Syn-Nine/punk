@@ -1,0 +1,795 @@
+// Chapter 25 examples. Compile-time errors are separate fixtures.
+
+@test "random/unit_interval" {
+    random::srand(25)
+    for i in 0..64 {
+        float value = rand()
+        expect_eq(value >= 0.0, true)
+        expect_eq(value < 1.0, true)
+    }
+}
+
+@test "random/global_alias" {
+    random::srand(17)
+    float first = rand()
+    random::srand(17)
+    float second = random::rand()
+    expect_eq(first, second)
+    expect_eq(first >= 0.0 && first < 1.0, true)
+}
+
+@test "random/capture_draw" {
+    float roll = rand()
+    enum effect = roll < 0.5 ? :FLASH : :GLOW
+    float recorded = roll
+    expect_eq(recorded, roll)
+    if recorded < 0.5 {
+        expect_eq(effect, :FLASH)
+    } else {
+        expect_eq(effect, :GLOW)
+    }
+}
+
+@test "random/integer_lane" {
+    random::srand(80)
+    for i in 0..64 {
+        int lane = rand(4)
+        expect_eq(lane >= 0 && lane < 4, true)
+    }
+}
+
+@test "random/integer_die" {
+    random::srand(41)
+    for i in 0..48 {
+        int face = rand(1, 7)
+        expect_eq(face >= 1 && face <= 6, true)
+    }
+}
+
+@test "random/integer_singleton" {
+    expect_eq(rand(1), 0)
+    expect_eq(rand(8, 9), 8)
+    expect_eq(rand(-3, -2), -3)
+}
+
+@test "random/integer_range_selection" {
+    auto allowed = -4..=4 by 2
+    expect_eq(allowed, [-4, -2, 0, 2, 4])
+    for i in 0..24 {
+        int offset = rand(allowed)
+        expect_eq(allowed.contains(offset), true)
+    }
+}
+
+@test "random/empty_range_selection" {
+    auto allowed = 4..4
+    int value = rand(allowed)  // Expected error (compile-time or runtime): selection from an empty range.
+}
+
+@test "random/float_delay" {
+    random::srand(55)
+    for i in 0..40 {
+        float delay = rand(0.5, 2.0)
+        expect_eq(delay >= 0.5 && delay < 2.0, true)
+    }
+}
+
+@test "random/float_overload_type" {
+    auto lane = rand(4)
+    auto offset = rand(4.0)
+    expect_eq(typeof(lane) == int, true)
+    expect_eq(typeof(offset) == float, true)
+    expect_eq(lane >= 0 && lane < 4, true)
+    expect_eq(offset >= 0.0 && offset < 4.0, true)
+}
+
+@test "random/float_scale_normalized" {
+    float u = rand()
+    float jitter = u * 4.0
+    expect_eq(u >= 0.0 && u < 1.0, true)
+    expect_eq(jitter >= 0.0 && jitter < 4.0, true)
+}
+
+@test "random/float_centered" {
+    float u = rand()
+    float delta = u * 2.0 - 1.0
+    expect_eq(u >= 0.0 && u < 1.0, true)
+    expect_eq(delta >= -1.0 && delta <= 1.0, true)
+}
+
+@test "random/seed_sequence" {
+    random::srand(123)
+    list<int> first = []
+    for i in 0..12 {
+        first.push(rand(4))
+    }
+    random::srand(123)
+    list<int> second = []
+    for i in 0..12 {
+        second.push(rand(4))
+    }
+    expect_eq(first, second)
+    expect_eq(len(first), 12)
+}
+
+@test "random/seed_mixed_requests" {
+    random::srand(70)
+    float delay = rand()
+    int lane = rand(5)
+    int reward = rand(10, 20)
+    random::srand(70)
+    expect_eq(rand(), delay)
+    expect_eq(rand(5), lane)
+    expect_eq(rand(10, 20), reward)
+}
+
+fn generate_tiles(int seed, int count) -> list<int> {
+    random::srand(seed)
+    list<int> tiles = []
+    for i in 0..count {
+        tiles.push(rand(3))
+    }
+    return tiles
+}
+
+@test "random/seed_generator_function" {
+    auto first = generate_tiles(42, 8)
+    auto second = generate_tiles(42, 8)
+    expect_eq(first, second)
+    expect_eq(len(first), 8)
+}
+
+@test "random/probability_endpoints" {
+    for i in 0..16 {
+        expect_eq(rand() < 0.0, false)
+        expect_eq(rand() < 1.0, true)
+    }
+}
+
+@test "random/chance_helper_endpoints" {
+    for i in 0..16 {
+        expect_eq(random::chance(0.0), false)
+        expect_eq(random::chance(1.0), true)
+    }
+}
+
+fn award_coin(float roll, float probability) -> bool {
+    return roll < probability
+}
+
+@test "random/probability_policy" {
+    expect_eq(award_coin(0.125, 0.25), true)
+    expect_eq(award_coin(0.25, 0.25), false)
+    expect_eq(award_coin(0.75, 0.25), false)
+    float roll = rand()
+    expect_eq(award_coin(roll, 0.25), roll < 0.25)
+}
+
+@test "random/chance_replay" {
+    random::srand(18)
+    list<bool> first = []
+    for i in 0..10 {
+        first.push(random::chance(0.25))
+    }
+    random::srand(18)
+    list<bool> second = []
+    for i in 0..10 {
+        second.push(random::chance(0.25))
+    }
+    expect_eq(first, second)
+    expect_eq(len(first), 10)
+}
+
+@test "random/select_loot" {
+    list loot = [:COIN, :KEY, :POTION]
+    for i in 0..32 {
+        var item = rand(loot)
+        expect_eq(loot.contains(item), true)
+    }
+    expect_eq(loot, [:COIN, :KEY, :POTION])
+}
+
+@test "random/select_single_coordinate" {
+    list<list<int>> available = [[5, 3]]
+    list<int> selected = rand(available)
+    expect_eq(selected, [5, 3])
+    selected[0] = 6
+    expect_eq(available, [[5, 3]])
+}
+
+fn choose_event(list candidates) -> enum {
+    if candidates.is_empty() {
+        return :NO_SPAWN
+    }
+    return rand(candidates) as enum
+}
+
+@test "random/select_empty_guard" {
+    expect_eq(choose_event([]), :NO_SPAWN)
+    list candidates = [:SCOUT, :HEAVY]
+    expect_eq(candidates.contains(choose_event(candidates)), true)
+}
+
+@test "random/select_and_mutate_slot" {
+    list<int> health = [20, 20, 20]
+    int i = rand(len(health))
+    health[i] -= 5
+    expect_eq(health.count(15), 1)
+    expect_eq(health.count(20), 2)
+    expect_eq(health[i], 15)
+}
+
+@test "random/shuffle_deck" {
+    list deck = [:A, :B, :C, :D]
+    random::srand(9)
+    random::shuffle(&deck)
+    expect_eq(len(deck), 4)
+    expect_eq(deck.count(:A), 1)
+    expect_eq(deck.count(:B), 1)
+    expect_eq(deck.count(:C), 1)
+    expect_eq(deck.count(:D), 1)
+}
+
+@test "random/shuffle_copy" {
+    list design = [:SCOUT, :HEAVY, :SCOUT]
+    list wave = design
+    random::srand(33)
+    random::shuffle(&wave)
+    expect_eq(design, [:SCOUT, :HEAVY, :SCOUT])
+    expect_eq(len(wave), 3)
+    expect_eq(wave.count(:SCOUT), 2)
+    expect_eq(wave.count(:HEAVY), 1)
+}
+
+@test "random/shuffle_replay" {
+    list first = [1, 2, 3, 4, 5]
+    list second = first
+    random::srand(22)
+    random::shuffle(&first)
+    random::srand(22)
+    random::shuffle(&second)
+    expect_eq(first, second)
+    expect_eq(len(first), 5)
+}
+
+@test "random/sample_candidate_one" {
+    list items = [:COIN, :MAP, :POTION]
+    auto picked = random::sample(items, 1)
+    expect_eq(len(picked), 1)
+    expect_eq(items.contains(picked[0]), true)
+    expect_eq(items, [:COIN, :MAP, :POTION])
+}
+
+@test "random/sample_with_replacement" {
+    list choices = [:COIN, :KEY]
+    list prizes = []
+    for i in 0..6 {
+        prizes.push(rand(choices))
+    }
+    expect_eq(len(prizes), 6)
+    for prize in prizes {
+        expect_eq(choices.contains(prize), true)
+    }
+    expect_eq(choices, [:COIN, :KEY])
+}
+
+@test "random/sample_without_replacement" {
+    list<int> lanes = [0, 1, 2, 3, 4]
+    list<int> pool = lanes
+    list<int> chosen = []
+    for draw in 0..3 {
+        int i = rand(len(pool))
+        chosen.push(pool[i])
+        pool.erase_at(i)
+    }
+    expect_eq(len(chosen), 3)
+    expect_eq(len(pool), 2)
+    for lane in chosen {
+        expect_eq(lanes.contains(lane), true)
+        expect_eq(chosen.count(lane), 1)
+        expect_eq(pool.contains(lane), false)
+    }
+    expect_eq(lanes, [0, 1, 2, 3, 4])
+}
+
+fn choose_up_to(list candidates, int amount) -> list {
+    list pool = candidates
+    int count = math::clamp(amount, 0, len(pool))
+    if count == 0 {
+        return []
+    }
+    random::shuffle(&pool)
+    return pool[..count]
+}
+
+@test "random/sample_shuffle_prefix" {
+    list available = [:DOCK, :TOWER]
+    auto picks = choose_up_to(available, 3)
+    expect_eq(len(picks), 2)
+    expect_eq(picks.count(:DOCK), 1)
+    expect_eq(picks.count(:TOWER), 1)
+    expect_eq(choose_up_to([], 3), [])
+    expect_eq(choose_up_to(available, 0), [])
+    expect_eq(available, [:DOCK, :TOWER])
+}
+
+@test "random/weighted_index_single_eligible" {
+    list<int> weights = [0, 5, 0]
+    for i in 0..16 {
+        int picked = random::weighted_index(weights)
+        expect_eq(picked, 1)
+    }
+    expect_eq(weights, [0, 5, 0])
+}
+
+@test "random/weighted_index_lookup" {
+    list prizes = [:COIN, :POTION, :MAP]
+    list<int> weights = [0, 4, 0]
+    expect_eq(len(prizes), len(weights))
+    int chosen = random::weighted_index(weights)
+    expect_eq(chosen, 1)
+    expect_eq(prizes[chosen], :POTION)
+}
+
+fn weight_slot(list<int> weights, int roll) -> int {
+    int boundary = 0
+    for i in 0..len(weights) {
+        boundary += weights[i]
+        if roll < boundary {
+            return i
+        }
+    }
+    return -1
+}
+
+@test "random/weighted_interval_mapping" {
+    list<int> weights = [6, 3, 1]
+    expect_eq(weight_slot(weights, 0), 0)
+    expect_eq(weight_slot(weights, 5), 0)
+    expect_eq(weight_slot(weights, 6), 1)
+    expect_eq(weight_slot(weights, 8), 1)
+    expect_eq(weight_slot(weights, 9), 2)
+    expect_eq(weight_slot([0, 4, 0], 0), 1)
+}
+
+fn ticket_index(list<int> weights, int ticket) -> int {
+    int end = 0
+    for i in 0..len(weights) {
+        end += weights[i]
+        if ticket < end {
+            return i
+        }
+    }
+    return -1
+}
+
+@test "random/weighted_integer_draw" {
+    list<int> weights = [6, 4, 0]
+    for i in 0..40 {
+        int ticket = rand(10)
+        int choice = ticket_index(weights, ticket)
+        expect_eq(choice == 0 || choice == 1, true)
+    }
+}
+
+fn valid_weights(list<int> weights) -> bool {
+    if len(weights) > 16 {
+        return false
+    }
+    int total = 0
+    for weight in weights {
+        if weight < 0 || weight > 100 {
+            return false
+        }
+        total += weight
+    }
+    return total > 0
+}
+
+@test "random/weighted_validate_policy" {
+    expect_eq(valid_weights([6, 3, 1]), true)
+    expect_eq(valid_weights([0, 5, 0]), true)
+    expect_eq(valid_weights([]), false)
+    expect_eq(valid_weights([0, 0]), false)
+    expect_eq(valid_weights([3, -1]), false)
+    expect_eq(valid_weights([101]), false)
+}
+
+@test "random/grid_row_major" {
+    auto cells = grid(2, 3)
+    expect_eq(cells, [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2]])
+    expect_eq(typeof(cells) == list<list<int>>, true)
+    expect_eq(len(cells), 6)
+}
+
+@test "random/grid_flat_position" {
+    int width = 3
+    int height = 2
+    auto cells = grid(width, height)
+    expect_eq(len(cells), width * height)
+    expect_eq(cells[0], [0, 0])
+    expect_eq(cells[4], [1, 1])
+    expect_eq(cells[5], [2, 1])
+}
+
+@test "random/grid_independence" {
+    auto cells = grid(2, 1)
+    auto preview = cells
+    preview[0][0] = 9
+    expect_eq(cells, [[0, 0], [1, 0]])
+    expect_eq(preview, [[9, 0], [1, 0]])
+}
+
+@test "random/grid_unoccupied" {
+    auto cells = grid(3, 2)
+    list<list<int>> occupied = [[0, 0], [1, 0], [2, 1]]
+    list<list<int>> free = []
+    for cell in cells {
+        if !occupied.contains(cell) {
+            free.push(cell as list<int>)
+        }
+    }
+    expect_eq(free, [[2, 0], [0, 1], [1, 1]])
+    list<int> spawn = rand(free)
+    expect_eq(free.contains(spawn), true)
+    expect_eq(occupied.contains(spawn), false)
+}
+
+@test "random/grid_full_guard" {
+    auto cells = grid(1, 1)
+    list<list<int>> occupied = [[0, 0]]
+    list<list<int>> free = []
+    for cell in cells {
+        if !occupied.contains(cell) {
+            free.push(cell as list<int>)
+        }
+    }
+    enum state = :PLAYING
+    if free.is_empty() {
+        state = :FULL
+    } else {
+        list<int> spawn = rand(free)
+        expect_eq(free.contains(spawn), true)
+    }
+    expect_eq(state, :FULL)
+    expect_eq(len(free), 0)
+}
+
+fn terrain_map(int seed, int width, int height) -> list<int> {
+    random::srand(seed)
+    list<int> tiles = []
+    for position in grid(width, height) {
+        tiles.push(rand(3))
+    }
+    return tiles
+}
+
+@test "random/reproduce_tile_map" {
+    auto first = terrain_map(123, 3, 2)
+    auto second = terrain_map(123, 3, 2)
+    expect_eq(first, second)
+    expect_eq(len(first), 6)
+    for tile in first {
+        expect_eq(tile >= 0 && tile < 3, true)
+    }
+}
+
+fn wave_schedule(int seed, int count) -> list {
+    random::srand(seed)
+    list types = [:SCOUT, :HEAVY, :DRONE]
+    list wave = []
+    for i in 0..count {
+        wave.push(rand(types))
+    }
+    return wave
+}
+
+@test "random/reproduce_wave_schedule" {
+    auto first = wave_schedule(91, 8)
+    auto second = wave_schedule(91, 8)
+    list types = [:SCOUT, :HEAVY, :DRONE]
+    expect_eq(first, second)
+    expect_eq(len(first), 8)
+    for enemy in first {
+        expect_eq(types.contains(enemy), true)
+    }
+    expect_eq(wave_schedule(91, 0), [])
+}
+
+fn make_obstacles(int seed, int requested) -> list<list<int>> {
+    random::srand(seed)
+    list<list<int>> pool = []
+    for cell in grid(3, 2) {
+        if cell != [0, 0] && cell != [2, 1] {
+            pool.push(cell as list<int>)
+        }
+    }
+    int count = math::clamp(requested, 0, len(pool))
+    list<list<int>> obstacles = []
+    for i in 0..count {
+        int selected = rand(len(pool))
+        obstacles.push(pool[selected])
+        pool.erase_at(selected)
+    }
+    return obstacles
+}
+
+@test "random/reproduce_obstacles" {
+    auto first = make_obstacles(72, 3)
+    auto second = make_obstacles(72, 3)
+    auto all = grid(3, 2)
+    expect_eq(first, second)
+    expect_eq(len(first), 3)
+    for cell in first {
+        expect_eq(all.contains(cell), true)
+        expect_eq(cell == [0, 0], false)
+        expect_eq(cell == [2, 1], false)
+        expect_eq(first.count(cell), 1)
+    }
+}
+
+fn encounters_for(obj descriptor) -> list {
+    random::srand(descriptor.seed as int)
+    list result = []
+    list allowed = [:QUIET, :COMBAT, :SHOP]
+    for i in 0..(descriptor.count as int) {
+        result.push(rand(allowed))
+    }
+    return result
+}
+
+@test "random/reproduce_descriptor" {
+    obj descriptor = { .seed = 27, .count = 5, .version = 1 }
+    obj saved = descriptor
+    auto first = encounters_for(descriptor)
+    auto second = encounters_for(saved)
+    expect_eq(first, second)
+    expect_eq(len(first), 5)
+    expect_eq(saved.version, 1)
+    list allowed = [:QUIET, :COMBAT, :SHOP]
+    for encounter in first {
+        expect_eq(allowed.contains(encounter), true)
+    }
+}
+
+@test "random/integer_full_signed_width" {
+    random::srand(-2147483647 - 1)
+    for i in 0..48 {
+        int choice = rand(-2147483647 - 1, 2147483647)
+        expect_eq(choice < 2147483647, true)
+    }
+    expect_eq(rand(2147483646, 2147483647), 2147483646)
+    expect_eq(rand(-2147483647 - 1, -2147483647), -2147483647 - 1)
+}
+
+@test "random/float_adjacent_bounds_remain_half_open" {
+    random::srand(29)
+    float below_one = 0.99999994
+    for i in 0..64 {
+        expect_eq(rand(below_one, 1.0), below_one)
+        expect_eq(rand(-1.0, -below_one), -1.0)
+    }
+}
+
+@test "random/float_large_signed_interval_stays_finite" {
+    float edge = 340282346638528859811704183484516925440.0
+    random::srand(91)
+    for i in 0..32 {
+        float value = rand(-edge, edge)
+        expect_eq(value >= -edge && value < edge, true)
+    }
+}
+
+@test "random/overload_types_and_named_operands" {
+    expect_eq(typeof(rand(0, 1.0)) == float, true)
+    expect_eq(typeof(rand(-1.0, 1)) == float, true)
+    expect_eq(typeof(random::rand()) == float, true)
+    list<int> lanes = [0, 1]
+    expect_eq(typeof(rand(lanes)) == int, true)
+    expect_eq(typeof(rand(grid(2, 2))) == list<int>, true)
+    expect_eq(rand(upper = 8, lower = 7), 7)
+    expect_eq(random::rand(upper = 1), 0)
+    var bound = 1
+    expect_eq(typeof(rand(bound)) == var, true)
+    expect_eq(rand(bound), 0)
+    bound = [27]
+    expect_eq(rand(bound), 27)
+}
+
+@test "random/chance_and_noop_operations_preserve_sequence" {
+    random::srand(0)
+    float first = rand()
+    random::srand(0)
+    expect_eq(random::chance(0.0), false)
+    expect_eq(random::chance(1.0), true)
+    list<int> empty = []
+    list<int> one = [1]
+    random::shuffle(&empty)
+    random::shuffle(&one)
+    expect_eq(random::sample(empty, 0), [])
+    expect_eq(grid(0, 4), [])
+    expect_eq(rand(), first)
+}
+
+@test "random/chance_replays_mixed_alias_sequence" {
+    random::srand(-41)
+    list sequence = [rand(20), random::chance(0.4), random::rand(), random::weighted_index([0, 5])]
+    random::srand(-41)
+    expect_eq([random::rand(20), random::chance(0.4), rand(), random::weighted_index([0, 5])], sequence)
+}
+
+@test "random/typed_sample_replay_and_full_population" {
+    list<int> pool = [7, 7, 8, 9]
+    random::srand(22)
+    auto first = random::sample(pool, 4)
+    random::srand(22)
+    auto second = random::sample(count = 4, xs = pool)
+    expect_eq(typeof(first) == list<int>, true)
+    expect_eq(first, second)
+    expect_eq(first.count(7), 2)
+    expect_eq(first.count(8), 1)
+    expect_eq(first.count(9), 1)
+    expect_eq(pool, [7, 7, 8, 9])
+}
+
+@test "random/with_replacement_preserves_copy_semantics" {
+    list<list<int>> pool = [[3, 4]]
+    auto selected = random::sample(pool, 4, replacement = true)
+    expect_eq(typeof(selected) == list<list<int>>, true)
+    expect_eq(selected, [[3, 4], [3, 4], [3, 4], [3, 4]])
+    selected[0][1] = 9
+    expect_eq(selected, [[3, 9], [3, 4], [3, 4], [3, 4]])
+    expect_eq(pool, [[3, 4]])
+}
+
+@test "random/shuffle_through_typed_reference_detaches_nested_copy" {
+    obj scene = { list<list<int>> .tiles = [[1], [2], [3]] }
+    obj saved = scene
+    list<list<int>>& tiles = &scene.tiles
+    random::srand(47)
+    random::shuffle(xs = &tiles)
+    expect_eq(scene.tiles.count([1]), 1)
+    expect_eq(scene.tiles.count([2]), 1)
+    expect_eq(scene.tiles.count([3]), 1)
+    tiles[0][0] = 9
+    expect_eq(saved.tiles, [[1], [2], [3]])
+    expect_eq(scene.tiles[0], [9])
+}
+
+@test "random/weighted_supports_fractional_and_wide_integer_totals" {
+    random::srand(19)
+    for i in 0..24 {
+        expect_eq(random::weighted_index([0.0, 0.125, 0.0]), 1)
+        int chosen = random::weighted_index([2147483647, 0, 2147483647])
+        expect_eq(chosen == 0 || chosen == 2, true)
+    }
+}
+
+@test "random/weighted_integer_roll_matches_explicit_ticket_intervals" {
+    list<int> weights = [6, 0, 3, 1]
+    random::srand(243)
+    list<int> expected = []
+    for i in 0..32 {
+        expected.push(ticket_index(weights, rand(10)))
+    }
+    random::srand(243)
+    list<int> actual = []
+    for i in 0..32 {
+        actual.push(random::weighted_index(weights))
+    }
+    expect_eq(actual, expected)
+}
+
+@test "random/grid_zero_dimension_and_named_row_major" {
+    expect_eq(grid(2147483647, 0), [])
+    expect_eq(grid(0, 2147483647), [])
+    expect_eq(grid(height = 2, width = 3), [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]])
+}
+
+fn build_seeded_encounter(int seed) -> obj {
+    random::srand(seed)
+    list<list<int>> cells = list::difference(grid(3, 2), [[0, 0], [2, 1]])
+    auto selected = random::sample(cells, 2)
+    list types = [:SCOUT, :HEAVY, :RARE]
+    list<enum> enemies = []
+    for cell in selected {
+        int i = random::weighted_index([3, 2, 0])
+        enemies.push(types[i] as enum)
+    }
+    return { .positions = selected, .enemies = enemies, .bonus = random::chance(0.25) }
+}
+
+@test "random/replay_composes_grid_sampling_and_weighted_encounters" {
+    obj first = build_seeded_encounter(241)
+    obj second = build_seeded_encounter(241)
+    expect_eq(first, second)
+    expect_eq(len(first.positions), 2)
+    expect_eq(first.positions.unique(), first.positions)
+    expect_eq(first.positions.contains([0, 0]), false)
+    expect_eq(first.positions.contains([2, 1]), false)
+    expect_eq(first.enemies.count(:RARE), 0)
+}
+
+@test "random/runtime_dynamic_bad_rand_argument" {
+    var invalid = "four"
+    rand(invalid)
+}
+
+@test "random/runtime_reversed_integer_bounds" {
+    rand(9, 3)
+}
+
+@test "random/runtime_equal_float_bounds" {
+    rand(1.0, 1.0)
+}
+
+@test "random/runtime_nonfinite_float_bound" {
+    float zero = 0.0
+    rand(1.0 / zero)
+}
+
+@test "random/runtime_invalid_chance" {
+    random::chance(1.125)
+}
+
+@test "random/runtime_nan_chance" {
+    float zero = 0.0
+    random::chance(zero / zero)
+}
+
+@test "random/runtime_negative_sample_count" {
+    random::sample([1], -1)
+}
+
+@test "random/runtime_empty_sample_population" {
+    random::sample([], 1, replacement = true)
+}
+
+@test "random/runtime_sample_overpopulation" {
+    random::sample([1, 2], 3)
+}
+
+@test "random/runtime_oversized_sample_result" {
+    random::sample([1], 2147483647, replacement = true)
+}
+
+@test "random/runtime_weighted_empty" {
+    random::weighted_index([])
+}
+
+@test "random/runtime_weighted_all_zero" {
+    random::weighted_index([0, 0.0])
+}
+
+@test "random/runtime_weighted_negative" {
+    random::weighted_index([4, -1])
+}
+
+@test "random/runtime_weighted_nonfinite" {
+    float zero = 0.0
+    random::weighted_index([1.0, 1.0 / zero])
+}
+
+@test "random/runtime_weighted_non_numeric" {
+    random::weighted_index([3, "2"])
+}
+
+@test "random/runtime_grid_negative_dimension" {
+    grid(0, -1)
+}
+
+@test "random/runtime_grid_too_large" {
+    grid(2147483647, 2147483647)
+}
+
+@test "random/runtime_shuffle_dynamic_nonlist" {
+    var scalar = 3
+    random::shuffle(&scalar)
+}
+
+@test "random/runtime_shuffle_invalidates_element_reference" {
+    list<int> items = [10, 20, 30]
+    int& first = &items[0]
+    random::shuffle(&items)
+    expect_eq(first, 10)
+}

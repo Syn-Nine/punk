@@ -188,6 +188,7 @@ struct Vm {
     List{ForStorageGuard} for_storage_guards;
     List{int} static_initializers;
     bool restart_requested;
+    ulong random_state;
     char* string_scratch;
     int frame_ptr;
     int inst_ptr;
@@ -204,6 +205,7 @@ fn void? Vm.init(Vm* self, Diagnostics* diagnostics, ProgramImage* image) {
     self.diagnostics = diagnostics;
     self.image = image;
     self.frame_ptr = -1;
+    self.random_state = 0;
     char[]? scratch = alloc::alloc_array_try(mem, char, MAX_STRING_SCRATCH_BYTES);
     if (catch err = scratch) {
         self.diagnostics.error(VM, {}, "could not allocate the string scratch buffer.");

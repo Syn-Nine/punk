@@ -1,0 +1,3 @@
+@test "random/sample_replacement_requires_bool" {
+    random::sample([1, 2], 1, replacement = 2)
+}

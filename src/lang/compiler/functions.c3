@@ -9,6 +9,7 @@ enum CallParameterCheck {
     NONE,
     OBJECT_KEY,
     ORDERABLE_LIST,
+    STRUCTURAL_WRITE,
 }
 
 struct CallParameter {
@@ -19,12 +20,15 @@ struct CallParameter {
     CallParameterCheck check;
 }
 
+alias CallResultType = fn TypeId?(Checker*, CallArgument[]);
+
 struct Signature {
     int param_start;
     int param_count;
     bool has_varargs;
     bool binds_arguments;
     TypeId result_type;
+    CallResultType infer_result;
 }
 
 struct SignatureTable {

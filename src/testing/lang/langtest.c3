@@ -64,6 +64,7 @@ fn int run_lang_tests() {
         &run_namespaces_suite,
         &run_str_utils_suite,
         &run_list_obj_utils_suite,
+        &run_random_suite,
     };
     SuiteResult[suites.len] results;
     foreach (i, suite : suites) {
@@ -238,8 +239,9 @@ fn void run_lifecycle_cases(SuiteResult* result, String path, RuntimeErrorSpec[]
         String name = string::tformat("%s/%s", result.name, test.name);
         result.cases_run++;
         fault observed = @catch(session.platform.vm.dispatch_test(name));
+        // Like isolated cases, accept a native VM diagnostic with no fault code.
         bool passed = test.message.len
-            ? observed == punk::VM_ERROR && has_expected_error(&session.diagnostics, VM, test.message)
+            ? (!observed || observed == punk::VM_ERROR) && has_expected_error(&session.diagnostics, VM, test.message)
             : !observed && !session.diagnostics.has_errors;
         if (!passed) {
             result.failures++;

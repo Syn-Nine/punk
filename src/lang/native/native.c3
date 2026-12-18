@@ -29,6 +29,7 @@ fn void Compiler.register_punk_natives(Compiler* self) {
     self.register_math_natives();
     self.register_collection_natives();
     self.register_string_natives();
+    self.register_random_natives();
     self.register_type_predicates();
     self.register_assertion_natives();
     self.register_io_natives();
@@ -43,8 +44,10 @@ fn void Compiler.register_builtin(Compiler* self, String name, TypeId[] params, 
     self.image.register_native(name, signature, func);
 }
 
-fn void Compiler.register_named_builtin(Compiler* self, String name, CallParameter[] params, TypeId result, NativeFnPtr func) {
+fn void Compiler.register_named_builtin(Compiler* self, String name, CallParameter[] params, TypeId result, NativeFnPtr func,
+    CallResultType infer_result = null) {
     SignatureId signature = self.checker.signatures.insert(params, result, false, binds_arguments: true);
+    self.checker.signatures.sigs[signature].infer_result = infer_result;
     self.image.register_native(name, signature, func);
 }
 

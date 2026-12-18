@@ -3,7 +3,7 @@ import std::sort;
 import std::math;
 
 enum StorageWriteKind {
-    REPLACE, INSERT_MEMBER, PUSH, PUSH_FRONT, INSERT_AT, ERASE_AT, POP, SORT, REVERSE,
+    REPLACE, INSERT_MEMBER, PUSH, PUSH_FRONT, INSERT_AT, ERASE_AT, POP, SORT, REVERSE, SHUFFLE,
 }
 
 struct StorageWrite {
@@ -60,6 +60,16 @@ fn void? Vm.mutate_list(Vm* self, SourceSpan span, VmValue* slot, StorageWrite w
             }
         case REVERSE:
             if (count > 1) self.writable_list(span, slot)!.items.reverse();
+        case SHUFFLE:
+            if (count > 1) {
+                list = self.writable_list(span, slot)!;
+                for (sz i = count - 1; i > 0; i--) {
+                    sz j = (sz)self.random_below((ulong)i + 1);
+                    VmValue value = list.items[i];
+                    list.items[i] = list.items[j];
+                    list.items[j] = value;
+                }
+            }
         default:
             self.diagnostics.report_vm_list_error(span, "invalid list mutation.");
             return VM_ERROR~;

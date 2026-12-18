@@ -33,7 +33,9 @@ fn void? Checker.check_reference(Checker* self, ExprId marker, TypeId expected) 
             if (try key) dynamic_member = self.object_shapes[(sz)shape - 1].find(key) < 0;
         }
     }
-    if (actual != expected && !dynamic_member) {
+    bool compatible = expected == self.basic_types.type_list_input ?
+        self.can_coerce(actual, expected) : actual == expected;
+    if (!compatible && !dynamic_member) {
         self.diagnostics.error(CHECKER, place.span, "reference target must have exactly the declared value type.");
         return SRC_ERROR~;
     }

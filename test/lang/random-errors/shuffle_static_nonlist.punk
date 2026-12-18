@@ -1,0 +1,4 @@
+@test "random/shuffle_static_nonlist" {
+    int scalar = 3
+    random::shuffle(&scalar)
+}

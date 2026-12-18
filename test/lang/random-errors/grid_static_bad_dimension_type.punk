@@ -1,0 +1,3 @@
+@test "random/grid_static_bad_dimension_type" {
+    grid(1, 2.5)
+}

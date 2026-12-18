@@ -1,0 +1,35 @@
+list<int> tracked_deck = [1, 2, 3]
+float expected_next_draw = 0.0
+
+fn shuffle_guarded_deck(list<int>& deck) {
+    random::shuffle(&deck)
+}
+
+@test "random/guarded_shuffle_fault" {
+    random::srand(97)
+    expected_next_draw = rand()
+    random::srand(97)
+    for card in tracked_deck {
+        shuffle_guarded_deck(&tracked_deck)
+    }
+}
+
+@test "random/failed_shuffle_preserves_sequence_and_can_retry" {
+    expect_eq(tracked_deck, [1, 2, 3])
+    expect_eq(rand(), expected_next_draw)
+    random::shuffle(&tracked_deck)
+    expect_eq(tracked_deck.count(1), 1)
+    expect_eq(tracked_deck.count(2), 1)
+    expect_eq(tracked_deck.count(3), 1)
+}
+
+@test "random/failed_weight_validation_precedes_draw" {
+    random::srand(103)
+    expected_next_draw = rand()
+    random::srand(103)
+    random::weighted_index([1, 2, -1])
+}
+
+@test "random/failed_weight_validation_preserves_sequence" {
+    expect_eq(rand(), expected_next_draw)
+}

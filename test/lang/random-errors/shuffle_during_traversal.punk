@@ -1,0 +1,6 @@
+@test "random/shuffle_during_traversal" {
+    list wave = [:SCOUT, :HEAVY, :SCOUT]
+    for enemy in wave {
+        random::shuffle(&wave)  // Expected error (compile-time or runtime): structural modification during direct traversal.
+    }
+}

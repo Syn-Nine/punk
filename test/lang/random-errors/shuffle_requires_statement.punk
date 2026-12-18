@@ -1,0 +1,4 @@
+@test "random/shuffle_requires_statement" {
+    list<int> xs = [1, 2]
+    auto invalid = random::shuffle(&xs)
+}

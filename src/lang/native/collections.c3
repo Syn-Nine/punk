@@ -91,6 +91,15 @@ fn TypeId ProgramImage.list_result_type(ProgramImage* self, TypeKind element) {
 
 
 //---------------------------------------------------------
+fn TypeId ProgramImage.list_type_for_element(ProgramImage* self, TypeId element) {
+    foreach (id, type : self.value_types) {
+        if (type.kind == LIST && type.child_id == element) return (TypeId)id;
+    }
+    unreachable("a registered native result is missing its list type");
+}
+
+
+//---------------------------------------------------------
 fn VmValue native_list_fill(Vm* vm, VmValue[]* args) {
     int count = (*args)[1].data.ival;
     if (count < 0) {

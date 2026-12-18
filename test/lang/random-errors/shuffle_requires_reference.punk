@@ -1,0 +1,4 @@
+@test "random/shuffle_requires_reference" {
+    list<int> xs = [1, 2]
+    random::shuffle(xs)
+}
