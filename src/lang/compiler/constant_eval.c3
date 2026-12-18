@@ -185,6 +185,27 @@ fn ConstValue? Checker.eval_constant_binary(Checker* self, Token op, TypeKind ki
         return { .kind = BOOL, .data.bval = op.kind == EQUAL_EQUAL ? equal : !equal };
     }
 
+    if (kind == BOOL && (left.kind == INT || left.kind == FLOAT) &&
+        (right.kind == INT || right.kind == FLOAT)) {
+        // Match runtime comparisons: keep integer pairs exact and promote mixed pairs to float.
+        bool integers = left.kind == INT && right.kind == INT;
+        double lhs = integers ? (double)left.data.ival :
+            (left.kind == INT ? (float)left.data.ival : left.data.fval);
+        double rhs = integers ? (double)right.data.ival :
+            (right.kind == INT ? (float)right.data.ival : right.data.fval);
+        bool result;
+        switch (op.kind) {
+            case EQUAL_EQUAL: result = lhs == rhs;
+            case BANG_EQUAL: result = lhs != rhs;
+            case LESS: result = lhs < rhs;
+            case LESS_EQUAL: result = lhs <= rhs;
+            case GREATER: result = lhs > rhs;
+            case GREATER_EQUAL: result = lhs >= rhs;
+            default: return self.const_error(op.span, "unsupported constant operation.");
+        }
+        return { .kind = BOOL, .data.bval = result };
+    }
+
     // string concatenation
     if (kind == STRING && op.kind == PLUS) {
         String lhs = left.data.sval;

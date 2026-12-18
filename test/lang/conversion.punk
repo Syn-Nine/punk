@@ -227,3 +227,107 @@ const float FOLDED_PROMOTION = 9 as float
     var payload = [[1.0], ["Key"]]
     auto value = payload as list<list<float>>
 }
+
+int probe_evaluations = 0
+fn probe_distance() -> float {
+    probe_evaluations += 1
+    return -7.75
+}
+@test "conversion/cast-evaluated-once" {
+    expect_eq(probe_distance() as int as string, "-7")
+    expect_eq(probe_evaluations, 1)
+}
+
+@test "conversion/unreachable-failing-casts" {
+    var payload = "Key"
+    expect_eq(false ? payload as int : 7, 7)
+    expect_eq(true || (payload as int == 0), true)
+}
+
+@test "conversion/type-inspection-skips-failed-cast" {
+    var payload = "Key"
+    expect_eq(typeof(payload as int) == int, true)
+    expect_eq(typeof(payload as list<int>) == list<int>, true)
+}
+
+@test "conversion/mixed-conditional-promotes-integer-arm" {
+    bool choose_int = true
+    auto selected = choose_int ? 16777217 : 0.5
+    expect_eq(typeof(selected) == float, true)
+    expect_eq(is_float(selected), true)
+    expect_eq(selected as int, 16777216)
+}
+
+fn probe_float_rows(list<list<float>> rows) -> list<list<float>> {
+    rows[0].push(0.5)
+    return rows
+}
+@test "conversion/implicit-nested-list-conversion" {
+    list<list<int>> source = [[2]]
+    auto rows = probe_float_rows(source)
+    expect_eq(is_float(rows[0][0]), true)
+    expect_eq(rows, [[2.0, 0.5]])
+    expect_eq(source, [[2]])
+    expect_eq(is_int(source[0][0]), true)
+}
+
+@test "conversion/empty-list-cast-gains-target-type" {
+    var source = []
+    auto typed = source as list<int>
+    expect_eq(typeof(typed) == list<int>, true)
+    typed.push(5)
+    expect_eq(typed, [5])
+    expect_eq(source, [])
+}
+
+@test "conversion/cast-nested-list-before-equality" {
+    var source = [[1]]
+    expect_eq(source as list<list<int>> == [[1]], true)
+}
+
+@test "conversion/precision-loss-overflows-roundtrip" {
+    int maximum = 2147483647
+    int roundtrip = maximum as float as int
+}
+
+@test "conversion/nonlist-dynamic-payload-cast" {
+    var payload = 7
+    auto rows = payload as list<list<int>>
+}
+
+@test "conversion/compound-promotion" {
+    float speed = 0.5
+    speed += 2
+    expect_eq(is_float(speed), true)
+    expect_eq(speed, 2.5)
+}
+
+const string PROBE_FORMAT_MIN = (-2147483648) as string
+const string PROBE_FORMAT_ENUM = :READY as string
+@test "conversion/format-int-and-enum-parity" {
+    int minimum = -2147483648
+    var state = :READY
+    expect_eq(PROBE_FORMAT_MIN, "-2147483648")
+    expect_eq(minimum as string, PROBE_FORMAT_MIN)
+    expect_eq(state as string, PROBE_FORMAT_ENUM)
+}
+
+const int CAST_BRANCH = (2 as float < 3.0) ? 1 : 0
+const bool EXACT_INT_ORDER = 16777217 > 16777216
+const bool MIXED_EQUALITY = 16777217 == (16777216 as float)
+const bool CAST_INEQUALITY = (3.9 as int) != 4
+const bool CAST_LE = (3.9 as int) <= 3
+const bool CAST_GE = (-3.9 as int) >= -3
+const bool NAN_EQUALITY = (0.0 / 0.0) == 0.0
+const bool NAN_INEQUALITY = (0.0 / 0.0) != 0.0
+
+@test "conversion/folded-cast-comparison" {
+    expect_eq(CAST_BRANCH, 1)
+    expect_eq(EXACT_INT_ORDER, true)
+    expect_eq(MIXED_EQUALITY, true)
+    expect_eq(CAST_INEQUALITY, true)
+    expect_eq(CAST_LE, true)
+    expect_eq(CAST_GE, true)
+    expect_eq(NAN_EQUALITY, false)
+    expect_eq(NAN_INEQUALITY, true)
+}

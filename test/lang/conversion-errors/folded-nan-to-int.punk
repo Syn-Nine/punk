@@ -1,0 +1,1 @@
+const int PROBE_NAN = (0.0 / 0.0) as int

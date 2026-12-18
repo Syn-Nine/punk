@@ -125,6 +125,22 @@ fn smoke_inference_source() -> list<int> {
         expect_eq(false, true)
     }
 }''')
+    names.extend(('        "conversion-scalar",', '        "conversion-nested",'))
+    cases.append('''fn smoke_half_distance(float value) -> float {
+    return value / 2
+}
+@test "smoke/conversion-scalar" {
+    float distance = smoke_half_distance(7)
+    expect_eq(distance, 3.5)
+    expect_eq(distance as int as string, "3")
+}
+@test "smoke/conversion-nested" {
+    var source = [[2]]
+    auto typed = source as list<list<float>>
+    expect_eq(is_float(typed[0][0]), true)
+    typed[0].push(0.5)
+    expect_eq(source, [[2]])
+}''')
     fixture.write_text("\n\n".join(cases) + "\n", encoding="utf-8")
     suite_dir = work / "src/testing/lang"
     (suite_dir / "smoke.c3").write_text(

@@ -2,6 +2,16 @@ module punk::testing::lang;
 
 fn SuiteResult run_conversion_suite() {
     String[*] cases = {
+        "cast-evaluated-once",
+        "unreachable-failing-casts",
+        "type-inspection-skips-failed-cast",
+        "mixed-conditional-promotes-integer-arm",
+        "implicit-nested-list-conversion",
+        "empty-list-cast-gains-target-type",
+        "cast-nested-list-before-equality",
+        "compound-promotion",
+        "format-int-and-enum-parity",
+        "folded-cast-comparison",
         "measure-a-whole-starting-distance",
         "combine-speed-and-a-boost",
         "convert-a-timer-deliberately",
@@ -26,6 +36,8 @@ fn SuiteResult run_conversion_suite() {
         "container-to-debug-text",
     };
     RuntimeErrorSpec[*] runtime_errors = {
+        { "precision-loss-overflows-roundtrip", "float to int conversion out of range." },
+        { "nonlist-dynamic-payload-cast", "value is incompatible with the destination type." },
         { "reject-an-oversized-conversion", "float to int conversion out of range." },
         { "reject-a-text-reward-as-a-number", "cannot convert value to int." },
         { "below-minimum-int", "float to int conversion out of range." },
@@ -37,6 +49,9 @@ fn SuiteResult run_conversion_suite() {
         { "nested-dynamic-cast-element-failure", "value is incompatible with the destination type." },
     };
     CompilerErrorSpec[*] compiler_errors = {
+        { "folded-nan-to-int", CHECKER, "float is outside the range of int." },
+        { "folded-positive-infinity-to-int", CHECKER, "float is outside the range of int." },
+        { "folded-negative-overflow", CHECKER, "float is outside the range of int." },
         { "reject-an-implicit-narrowing", CHECKER, "assignment type is incompatible with target type `int`." },
         { "reject-mixed-concatenation", CHECKER, "binary operation has incompatible types `string` and `int`." },
         { "keep-a-flag-separate-from-points", CHECKER, "cannot cast `bool` to `int`." },
