@@ -1,12 +1,12 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // language test entry point and fixture execution
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk::testing::lang;
 import std::io;
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // STRUCTURES
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 struct RuntimeErrorSpec {
     String name;
@@ -33,12 +33,12 @@ struct SuiteResult {
 alias LanguageSuite = fn SuiteResult();
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // FUNCTIONS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int run_lang_tests() {
     LanguageSuite[*] suites = {
         &run_basics_suite,
@@ -77,13 +77,13 @@ fn int run_lang_tests() {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void print_suite_result(SuiteResult result) {
     io::printfn("%-20s %8d %8d %8d", result.name, result.cases_run, result.failures, result.skipped);
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn SuiteResult run_suite(String suite, String[] cases, RuntimeErrorSpec[] runtime_errors = {}, CompilerErrorSpec[] compiler_errors = {}, String recovery_case = "") {
     SuiteResult result = { .name = suite };
     if (cases.len || runtime_errors.len) {
@@ -101,7 +101,7 @@ fn SuiteResult run_suite(String suite, String[] cases, RuntimeErrorSpec[] runtim
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool has_expected_error(Diagnostics* diagnostics, DiagnosticComponent component, String message) {
     bool matched = false;
     foreach (entry : diagnostics.entries) {
@@ -113,7 +113,7 @@ fn bool has_expected_error(Diagnostics* diagnostics, DiagnosticComponent compone
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool expect_compiler_error(String suite, CompilerErrorSpec expected) {
     String path = string::tformat("test/lang/%s-errors/%s.punk", suite, expected.name);
     Diagnostics diagnostics;
@@ -147,7 +147,7 @@ fn bool expect_compiler_error(String suite, CompilerErrorSpec expected) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? execute_cases(SuiteResult* result, String[] cases, RuntimeErrorSpec[] runtime_errors, String recovery_case) {
     String path = string::tformat("test/lang/%s.punk", result.name);
     TestSession session;
@@ -171,7 +171,7 @@ fn void? execute_cases(SuiteResult* result, String[] cases, RuntimeErrorSpec[] r
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void run_case(SuiteResult* result, TestSession* session, String name, String expected_error = "") {
     String full_name = string::tformat("%s/%s", result.name, name);
     session.diagnostics.info(string::tformat("Running Case: %s", full_name));
@@ -184,7 +184,7 @@ fn void run_case(SuiteResult* result, TestSession* session, String name, String 
     session.diagnostics.clear();
 }
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool execute_case(TestSession* session, String name, String expected_error) {
     Vm* vm = &session.platform.vm;
     if (catch err = vm.initialize_game()) return false;

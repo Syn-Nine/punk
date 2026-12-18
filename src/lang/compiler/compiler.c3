@@ -1,14 +1,14 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // compiler context and utilities
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 import std::collections;
 import std::io;
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // STRUCTURES
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 struct Compiler {
     Ast ast;
@@ -31,16 +31,16 @@ struct AssignmentRegisters {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // FUNCTIONS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 fn void Compiler.init(Compiler* self, Diagnostics* diagnostics, ProgramImage* image) {
     self.diagnostics = diagnostics;
     self.image = image;
 }
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Compiler.compile(Compiler* self, ByteBuffer bytes) {
 
     Parser p;
@@ -113,7 +113,7 @@ fn void? Compiler.compile(Compiler* self, ByteBuffer bytes) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Compiler.register_palette_constants(Compiler* self) {
     foreach (index, name : Palette::names) {
         SymbolDeclareResult result = self.resolver.table.declare(name, CONSTANT, {});
@@ -126,7 +126,7 @@ fn void Compiler.register_palette_constants(Compiler* self) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Compiler.destroy(Compiler* self) {
     self.for_paths.free();
     self.ast.destroy();
@@ -135,7 +135,7 @@ fn void Compiler.destroy(Compiler* self) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Compiler.global_codegen(Compiler* self, int idx) {
     SourceSpan span = self.ast.statements[idx].span;
     int ftn = self.ir_builder.make_function(span, "__global");
@@ -154,7 +154,7 @@ fn void? Compiler.global_codegen(Compiler* self, int idx) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Compiler.handler_codegen(Compiler* self, int idx) {
     StmtHandler* stmt = &self.ast.statements[idx].data.handler_stmt;
     SourceSpan span = self.ast.statements[idx].span;
@@ -180,7 +180,7 @@ fn void? Compiler.handler_codegen(Compiler* self, int idx) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Compiler.stmt_codegen(Compiler* self, int idx) {
     // io::printn("stmt_codegen");
     Statement* stmt = &self.ast.statements[idx];
@@ -210,7 +210,7 @@ fn void? Compiler.stmt_codegen(Compiler* self, int idx) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Compiler.stmt_codegen_expr(Compiler* self, SourceSpan span, Statement* stmt) {
     ExprId id = stmt.data.expr_stmt.expr;
     Expression* expr = &self.ast.expressions[id];
@@ -229,7 +229,7 @@ fn void? Compiler.stmt_codegen_expr(Compiler* self, SourceSpan span, Statement* 
 
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Compiler.stmt_codegen_if(Compiler* self, SourceSpan span, StmtIf branch) {
     IrBuilder* b = &self.ir_builder;
     int first_temp = b.get_fp().next_addr();
@@ -256,7 +256,7 @@ fn void? Compiler.stmt_codegen_if(Compiler* self, SourceSpan span, StmtIf branch
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Compiler.stmt_codegen_block(Compiler* self, StmtBlock* stmt) {
     foreach (s : stmt.body) {
         if (self.ir_builder.get_bp().term.kind != OPEN) break;
@@ -265,7 +265,7 @@ fn void? Compiler.stmt_codegen_block(Compiler* self, StmtBlock* stmt) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Compiler.stmt_static_decl_group(Compiler* self, SourceSpan span, StmtVarDeclGroup stmt) {
     int slot = self.variable_storage(stmt.ids[0], stmt.symbols[0])!.slot;
     IrBuilder* b = &self.ir_builder;
@@ -284,7 +284,7 @@ fn void? Compiler.stmt_static_decl_group(Compiler* self, SourceSpan span, StmtVa
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Compiler.stmt_var_decl_group(Compiler* self, StmtVarDeclGroup stmt) {
     List{int} values; defer values.free();
 
@@ -310,7 +310,7 @@ fn void? Compiler.stmt_var_decl_group(Compiler* self, StmtVarDeclGroup stmt) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Compiler.stmt_codegen_assign(Compiler* self, StmtAssign* stmt) {
     List{AssignmentRegisters} registers;
     defer registers.free();
@@ -360,7 +360,7 @@ fn void? Compiler.stmt_codegen_assign(Compiler* self, StmtAssign* stmt) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Compiler.codegen_index_path(Compiler* self, ExprId id, List{int}* indices, bool check) {
     List{ExprId} path;
     defer path.free();
@@ -385,7 +385,7 @@ fn void? Compiler.codegen_index_path(Compiler* self, ExprId id, List{int}* indic
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Compiler.emit_path_write(Compiler* self, IrOp op, SourceSpan span, ExprId receiver, AssignmentRegisters args) {
     ExprId root = self.ast.index_root(receiver);
     ExprVar variable = self.ast.expressions[root].data.var_expr;
@@ -400,7 +400,7 @@ fn void? Compiler.emit_path_write(Compiler* self, IrOp op, SourceSpan span, Expr
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Compiler.stmt_codegen_compound_assign(Compiler* self, StmtCompoundAssign* stmt) {
     int rhs = self.expr_codegen(stmt.source)!;
     Expression* target = &self.ast.expressions[self.ast.ungroup(stmt.target)];
@@ -419,7 +419,7 @@ fn void? Compiler.stmt_codegen_compound_assign(Compiler* self, StmtCompoundAssig
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn StorageLocation? Compiler.variable_storage(Compiler* self, Token target, SymbolId id) {
     Symbol*? symbol = self.ir_builder.symbols.get_symbol_by_ref(id);
     if (catch err = symbol) {
@@ -430,7 +430,7 @@ fn StorageLocation? Compiler.variable_storage(Compiler* self, Token target, Symb
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn StorageLocation? Compiler.checked_storage_location(Compiler* self, Token target, Symbol* symbol) {
     if (symbol.location.storage_id < 0 || symbol.location.storage_id >= self.resolver.table.storage.locations.len()) {
         self.diagnostics.error(COMPILER, target.span, "variable has no storage location.");
@@ -449,7 +449,7 @@ fn StorageLocation? Compiler.checked_storage_location(Compiler* self, Token targ
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Compiler.store_variable(Compiler* self, Token target, SymbolId id, int value) {
     StorageLocation loc = self.variable_storage(target, id)!;
     IrOp op = loc.kind == GLOBAL_SLOT ? STORE_GLOBAL : STORE_LOCAL;
@@ -457,7 +457,7 @@ fn void? Compiler.store_variable(Compiler* self, Token target, SymbolId id, int 
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? Compiler.codegen_default_value(Compiler* self, SourceSpan span, TypeId type) {
     switch (self.checker.table.types[type].kind) {
         case BOOL:   return self.ir_builder.make_bool(span, false);
@@ -474,7 +474,7 @@ fn int? Compiler.codegen_default_value(Compiler* self, SourceSpan span, TypeId t
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? Compiler.codegen_store_coercion(Compiler* self, SourceSpan span, int value, TypeId src, TypeId dst) {
     if (src == dst) return value;
 
@@ -495,7 +495,7 @@ fn int? Compiler.codegen_store_coercion(Compiler* self, SourceSpan span, int val
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, SymbolId sym_id, ExprIdList args, TypeId result_type) {
     Symbol*? callee = self.ir_builder.symbols.get_symbol_by_ref(sym_id);
     if (catch err = callee) {
@@ -528,7 +528,7 @@ fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, Symbo
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? Compiler.expr_codegen(Compiler* self, int idx) {
     Expression* expr = &self.ast.expressions[idx];
     SourceSpan span = expr.span;
@@ -560,7 +560,7 @@ fn int? Compiler.expr_codegen(Compiler* self, int idx) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? Compiler.expr_codegen_cast(Compiler* self, SourceSpan span, ExprCast expr, TypeId type) {
     int value = self.expr_codegen(expr.value)!;
     TypeId source = self.ast.expressions[expr.value].type_id;
@@ -580,7 +580,7 @@ fn int? Compiler.expr_codegen_cast(Compiler* self, SourceSpan span, ExprCast exp
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? Compiler.expr_codegen_index(Compiler* self, SourceSpan span, TypeId type, ExprIndex* expr) {
     IrBuilder* b = &self.ir_builder;
     int first_temp = b.get_fp().next_addr();
@@ -596,7 +596,7 @@ fn int? Compiler.expr_codegen_index(Compiler* self, SourceSpan span, TypeId type
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? Compiler.expr_codegen_inspection(Compiler* self, SourceSpan span, Expression* expr) {
     TypeId inspected = expr.data.type_inspection.inspected;
     String name = string::format(mem, "%s", self.checker.table.types[inspected].full_name);
@@ -607,7 +607,7 @@ fn int? Compiler.expr_codegen_inspection(Compiler* self, SourceSpan span, Expres
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? Compiler.codegen_list_literal(Compiler* self, SourceSpan span, TypeId type, ExprList expr) {
     List{int} items;
     defer items.free();
@@ -624,7 +624,7 @@ fn int? Compiler.codegen_list_literal(Compiler* self, SourceSpan span, TypeId ty
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? Compiler.codegen_list_method(Compiler* self, SourceSpan span, ExprListMethod expr) {
     IrBuilder* b = &self.ir_builder;
     int first_temp = b.get_fp().next_addr();
@@ -643,7 +643,7 @@ fn int? Compiler.codegen_list_method(Compiler* self, SourceSpan span, ExprListMe
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Compiler.codegen_list_push(Compiler* self, SourceSpan span, ExprListMethod expr) {
     List{int} indices;
     defer indices.free();
@@ -658,7 +658,7 @@ fn void? Compiler.codegen_list_push(Compiler* self, SourceSpan span, ExprListMet
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? Compiler.expr_codegen_ternary(Compiler* self, SourceSpan span, ExprTernary branch, TypeId type) {
     IrBuilder* b = &self.ir_builder;
     int condition = self.expr_codegen(branch.condition)!;
@@ -700,7 +700,7 @@ fn int? Compiler.expr_codegen_ternary(Compiler* self, SourceSpan span, ExprTerna
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? Compiler.expr_codegen_logical(Compiler* self, SourceSpan span, ExprLogical expr) {
     IrBuilder* b = &self.ir_builder;
     int lhs = self.expr_codegen(expr.lhs)!;
@@ -725,7 +725,7 @@ fn int? Compiler.expr_codegen_logical(Compiler* self, SourceSpan span, ExprLogic
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? Compiler.expr_codegen_binary(Compiler* self, SourceSpan span, ExprBinary expr) {
     bool? inspected = self.ast.type_comparison(expr);
     if (try inspected) return self.ir_builder.make_bool(expr.op.span, inspected);
@@ -736,7 +736,7 @@ fn int? Compiler.expr_codegen_binary(Compiler* self, SourceSpan span, ExprBinary
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? Compiler.codegen_binary_operation(Compiler* self, Token op, TypeId lhs_type, int lhs, int rhs) {
     switch (op.kind) {
         case PLUS:
@@ -761,7 +761,7 @@ fn int? Compiler.codegen_binary_operation(Compiler* self, Token op, TypeId lhs_t
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? Compiler.expr_codegen_literal(Compiler* self, SourceSpan span, ExprLiteral expr) {
     // io::printn("expr_codegen_literal");
     switch (expr.value.kind) {
@@ -791,7 +791,7 @@ fn int? Compiler.expr_codegen_literal(Compiler* self, SourceSpan span, ExprLiter
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? Compiler.expr_codegen_unary(Compiler* self, SourceSpan span, ExprUnary expr) {
     if (expr.op.kind == MINUS && self.ast.is_int_min_magnitude(expr.rhs)) {
         return self.ir_builder.make_int(span, int::min);
@@ -808,7 +808,7 @@ fn int? Compiler.expr_codegen_unary(Compiler* self, SourceSpan span, ExprUnary e
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? Compiler.expr_codegen_var(Compiler* self, SourceSpan span, ExprVar expr) {
     Symbol*? symbol = self.ir_builder.symbols.get_symbol_by_ref(expr.symbol_id);
     if (catch err = symbol) {
@@ -847,7 +847,7 @@ fn int? Compiler.expr_codegen_var(Compiler* self, SourceSpan span, ExprVar expr)
 
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn IrValueKind? Compiler.ir_value_kind(Compiler* self, SourceSpan span, TypeKind type_kind) {
     switch (type_kind) {
         case TYPE_VALUE: return TYPE_VALUE;

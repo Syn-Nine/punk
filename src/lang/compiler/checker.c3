@@ -1,14 +1,14 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // checks expression type compatability
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 import std::io;
 import std::collections;
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // STRUCTURES
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 
 struct BasicTypeIds {
@@ -47,12 +47,12 @@ struct Checker {
 
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // FUNCTIONS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Checker.destroy(Checker* self) {
     self.constants.free();
     foreach (&shape : self.object_shapes) shape.fields.free();
@@ -63,7 +63,7 @@ fn void Checker.destroy(Checker* self) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Checker.init(Checker* self, Diagnostics* diagnostics, SymbolTable* symbols) {
     
     self.diagnostics = diagnostics;
@@ -84,7 +84,7 @@ fn void Checker.init(Checker* self, Diagnostics* diagnostics, SymbolTable* symbo
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Checker.check(Checker* self, Ast* ast, ProgramImage* image, StmtId global_block) {
     self.ast = ast;
     self.image = image;
@@ -135,14 +135,14 @@ fn void? Checker.check(Checker* self, Ast* ast, ProgramImage* image, StmtId glob
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Checker.check_handler(Checker* self, int idx) {
     StmtHandler* stmt = &self.ast.statements[idx].data.handler_stmt;    
     self.check_stmt(stmt.body)!;
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Checker.check_stmt(Checker* self, StmtId idx) {
     Statement* stmt = &self.ast.statements[idx];
 
@@ -209,7 +209,7 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Checker.check_loop_body(Checker* self, StmtId body) {
     self.loop_depth++;
     defer self.loop_depth--;
@@ -222,7 +222,7 @@ fn void? Checker.check_loop_body(Checker* self, StmtId body) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Checker.check_for(Checker* self, StmtFor stmt) {
     TypeId source_id = self.check_expr(stmt.source)!;
     Type source = self.table.types[source_id];
@@ -263,7 +263,7 @@ fn void? Checker.check_for(Checker* self, StmtFor stmt) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Checker.check_structural_write(Checker* self, ExprId target) {
     Expression* expr = &self.ast.expressions[self.ast.ungroup(target)];
     if (expr.kind != VAR) return;
@@ -280,7 +280,7 @@ fn void? Checker.check_structural_write(Checker* self, ExprId target) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Checker.check_block(Checker* self, StmtBlock* stmt) {
     foreach (s : stmt.body) {
         self.check_stmt(s)!;
@@ -288,7 +288,7 @@ fn void? Checker.check_block(Checker* self, StmtBlock* stmt) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, SymbolId callee_id, ExprIdList args, bool has_return) {
     
     // is it a function?
@@ -350,7 +350,7 @@ fn TypeId? Checker.check_call(Checker* self, SourceSpan span, Token callee, Symb
 
 
 // check if target is a writable type
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TypeId? Checker.writable_target_type(Checker* self, Token target, SymbolId id) {
     Symbol*? sym = self.symbols.get_symbol_by_ref(id);
     if (catch err = sym) {
@@ -374,7 +374,7 @@ fn TypeId? Checker.writable_target_type(Checker* self, Token target, SymbolId id
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Checker.check_assignment_store(Checker* self, ExprId source, TypeId actual, TypeId expected) {
     if (!self.can_coerce(actual, expected)) {
         self.diagnostics.report_checker_assignment_has_incompatible_types(
@@ -385,7 +385,7 @@ fn void? Checker.check_assignment_store(Checker* self, ExprId source, TypeId act
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Checker.check_stmt_assign(Checker* self, StmtAssign* stmt) {
     // check targets
     foreach (id : stmt.targets) {
@@ -405,7 +405,7 @@ fn void? Checker.check_stmt_assign(Checker* self, StmtAssign* stmt) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Checker.check_stmt_compound_assign(Checker* self, StmtCompoundAssign* stmt) {
     // check rhs
     TypeId rhs_type = self.check_expr(stmt.source)!;
@@ -426,7 +426,7 @@ fn void? Checker.check_stmt_compound_assign(Checker* self, StmtCompoundAssign* s
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
     Statement* stmt = &self.ast.statements[idx];
     StmtVarDeclGroup vdg = stmt.data.var_decl_group_stmt;
@@ -494,7 +494,7 @@ fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TypeId? Checker.check_expr(Checker* self, ExprId idx, TypeId expected = TYPE_INVALID) {
     Expression* expr = &self.ast.expressions[idx];
     SourceSpan span = expr.span;
@@ -556,7 +556,7 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx, TypeId expected = TYPE_
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TypeId? Checker.check_range(Checker* self, ExprRange range) {
     TypeId integer = self.basic_types.type_int;
     foreach (bound : (ExprId[2]) { range.lo, range.hi }) {
@@ -570,7 +570,7 @@ fn TypeId? Checker.check_range(Checker* self, ExprRange range) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Checker.check_condition(Checker* self, ExprId id) {
     TypeId type = self.check_expr(id)!;
     if (type != self.basic_types.type_bool && type != self.basic_types.type_var) {
@@ -580,7 +580,7 @@ fn void? Checker.check_condition(Checker* self, ExprId id) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TypeId? Checker.check_expr_ternary(Checker* self, SourceSpan span, ExprTernary branch, TypeId expected) {
     self.check_condition(branch.condition)!;
     TypeId then_type = self.check_expr(branch.then_expr, expected)!;
@@ -603,7 +603,7 @@ fn TypeId? Checker.check_expr_ternary(Checker* self, SourceSpan span, ExprTernar
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Checker.check_bool_operand(Checker* self, ExprId id) {
     TypeId type = self.check_expr(id)!;
     if (type != self.basic_types.type_bool) {
@@ -613,7 +613,7 @@ fn void? Checker.check_bool_operand(Checker* self, ExprId id) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TypeId? Checker.check_list_literal(Checker* self, ExprList expr, TypeId expected) {
     TypeId type = self.basic_types.type_list;
     if (expected != TYPE_INVALID && self.table.types[expected].kind == LIST) type = expected;
@@ -627,7 +627,7 @@ fn TypeId? Checker.check_list_literal(Checker* self, ExprList expr, TypeId expec
 
 
 // todo - make this more generic and put in a standard library section
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TypeId? Checker.check_list_method(Checker* self, ExprListMethod expr, bool value_required) {
     TypeId type = self.check_expr(expr.receiver)!;
     Type owner = self.table.types[type];
@@ -668,7 +668,7 @@ fn TypeId? Checker.check_list_method(Checker* self, ExprListMethod expr, bool va
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TypeId? Checker.check_index(Checker* self, Expression* expression) {
     ExprIndex expr = expression.data.index_expr;
     TypeId base = self.check_expr(expr.base)!;
@@ -688,7 +688,7 @@ fn TypeId? Checker.check_index(Checker* self, Expression* expression) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TypeId? Checker.check_writable_target(Checker* self, ExprId id) {
     Expression* base = &self.ast.expressions[self.ast.index_root(id)];
     if (base.kind != VAR) {
@@ -701,7 +701,7 @@ fn TypeId? Checker.check_writable_target(Checker* self, ExprId id) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TypeId? Checker.check_cast(Checker* self, SourceSpan span, ExprCast expr) {
     TypeId input = self.check_expr(expr.value)!;
     TypeId target = self.check_expr(expr.target)!;
@@ -729,7 +729,7 @@ fn TypeId? Checker.check_cast(Checker* self, SourceSpan span, ExprCast expr) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TypeId? Checker.check_expr_binary(Checker* self, SourceSpan span, ExprBinary expr) {
     TypeId lhs_id = self.check_expr(expr.lhs)!;
     TypeId rhs_id = self.check_expr(expr.rhs)!;
@@ -737,7 +737,7 @@ fn TypeId? Checker.check_expr_binary(Checker* self, SourceSpan span, ExprBinary 
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TypeId? Checker.check_expr_logical(Checker* self, SourceSpan span, ExprLogical expr) {
     self.check_bool_operand(expr.lhs)!;
     self.check_bool_operand(expr.rhs)!;
@@ -745,7 +745,7 @@ fn TypeId? Checker.check_expr_logical(Checker* self, SourceSpan span, ExprLogica
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TypeId? Checker.check_binary_types(Checker* self, SourceSpan span, TokenKind op, TypeId lhs_id, TypeId rhs_id) {
     Type* lhs = &self.table.types[lhs_id];
     Type* rhs = &self.table.types[rhs_id];
@@ -778,7 +778,7 @@ fn TypeId? Checker.check_binary_types(Checker* self, SourceSpan span, TokenKind 
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TypeId? Checker.inspect_expression(Checker* self, ExprId subject) {
     bool previous = self.inspecting_type;
     self.inspecting_type = true;
@@ -787,7 +787,7 @@ fn TypeId? Checker.inspect_expression(Checker* self, ExprId subject) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TypeId? Checker.check_expr_literal(Checker* self, ExprLiteral expr) {
     switch (expr.value.kind) {
         case FALSE: nextcase;
@@ -812,7 +812,7 @@ fn TypeId? Checker.check_expr_literal(Checker* self, ExprLiteral expr) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TypeId? Checker.check_expr_unary(Checker* self, ExprUnary expr) {
     if (expr.op.kind == BANG) {
         self.check_bool_operand(expr.rhs)!;
@@ -831,7 +831,7 @@ fn TypeId? Checker.check_expr_unary(Checker* self, ExprUnary expr) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TypeId? Checker.check_expr_type(Checker* self, SourceSpan span, ExprType expr) {
     
     TypeKind kind = INVALID;
@@ -868,7 +868,7 @@ fn TypeId? Checker.check_expr_type(Checker* self, SourceSpan span, ExprType expr
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TypeId? Checker.check_expr_var(Checker* self, ExprVar expr) {
     Symbol*? sym = self.symbols.get_symbol_by_ref(expr.symbol_id);
     if (catch err = sym) {
@@ -884,7 +884,7 @@ fn TypeId? Checker.check_expr_var(Checker* self, ExprVar expr) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool Checker.can_coerce(Checker* self, TypeId src_id, TypeId dst_id) {
     // type table interns each full name under one ID
     if (src_id == dst_id) return true;

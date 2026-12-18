@@ -1,9 +1,9 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // diagnostics reports for language tester
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_langtest_argument_count_mismatch(Diagnostics* self) {
     Diagnostic d = {
         .severity = ERROR,
@@ -15,7 +15,7 @@ fn void Diagnostics.report_langtest_argument_count_mismatch(Diagnostics* self) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_langtest_argument_type_mismatch(Diagnostics* self) {
     Diagnostic d = {
         .severity = ERROR,
@@ -27,7 +27,7 @@ fn void Diagnostics.report_langtest_argument_type_mismatch(Diagnostics* self) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_langtest_expect_eq_failed(Diagnostics* self, SourceSpan* span) {
     Diagnostic d = {
         .severity = ERROR,

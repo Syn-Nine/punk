@@ -1,12 +1,12 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // game code to token lexer
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 import std::io;
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // STRUCTURES
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 struct Lexer {
     Diagnostics* diagnostics;
@@ -18,12 +18,12 @@ struct Lexer {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // FUNCTIONS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Lexer.init(Lexer* lex, Diagnostics* diagnostics, ByteBuffer buffer) {
     lex.diagnostics = diagnostics;
     lex.buffer = buffer;
@@ -31,38 +31,38 @@ fn void Lexer.init(Lexer* lex, Diagnostics* diagnostics, ByteBuffer buffer) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool is_alpha(char c) {
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool is_digit(char c) {
     return c >= '0' && c <= '9';
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool is_alpha_numeric(char c) {
     return is_alpha(c) || is_digit(c);
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn char Lexer.advance(Lexer* lex, int count = 1) {
     lex.current += count;
     return lex.buffer.bytes[lex.current - 1];
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool Lexer.is_at_end(Lexer* lex) {
     return lex.current >= lex.buffer.bytes.len;
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool Lexer.match(Lexer* lex, char c) {
     if (lex.is_at_end()) return false;
     if (lex.buffer.bytes[lex.current] != c) return false;
@@ -71,21 +71,21 @@ fn bool Lexer.match(Lexer* lex, char c) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn char Lexer.peek(Lexer* lex) {
     if (lex.is_at_end()) return '\0';
     return lex.buffer.bytes[lex.current];
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn char Lexer.peek_next(Lexer* lex) {
     if (lex.current + 1 < (int)lex.buffer.bytes.len) return lex.buffer.bytes[lex.current + 1];
     return '\0';
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn Token Lexer.new_token(Lexer* lex, TokenKind kind) {
     String text = (String)lex.buffer.bytes[lex.start..lex.current-1];
     if (kind == FLOAT || kind == INTEGER) text = text.replace(mem, "_", ""); // don't save the underscores
@@ -94,7 +94,7 @@ fn Token Lexer.new_token(Lexer* lex, TokenKind kind) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn Token? Lexer.decimal(Lexer* lex) {
     // consume . and continue
     lex.advance();
@@ -103,7 +103,7 @@ fn Token? Lexer.decimal(Lexer* lex) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Lexer.digits(Lexer* lex) {
     while (true) {
         char c = lex.peek();
@@ -118,7 +118,7 @@ fn void? Lexer.digits(Lexer* lex) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TokenKind keyword_kind(String text) {
     switch (text) {
         case "fn": return FN;
@@ -162,7 +162,7 @@ fn Token Lexer.identifier(Lexer* lex) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn Token? Lexer.number(Lexer* lex) {
     lex.digits()!;
     if (lex.peek() == '.' && is_digit(lex.peek_next())) return lex.decimal()!;
@@ -170,13 +170,13 @@ fn Token? Lexer.number(Lexer* lex) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool is_whitespace(char c) {
     return c == ' ' || c == '\t' || c == '\r';
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn Token? Lexer.scan_block_comment(Lexer* lex) {
     bool saw_newline = false;
     int newline_start = lex.current;
@@ -218,7 +218,7 @@ fn Token? Lexer.scan_block_comment(Lexer* lex) {
 
 
 // returns the width of a valid non-ASCII UTF-8 scalar, or zero for malformed input.
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int Lexer.string_scalar_width(Lexer* lex) {
     int start = lex.current;
     uint lead = (uint)lex.buffer.bytes[start] & 0xff;
@@ -256,7 +256,7 @@ fn int Lexer.string_scalar_width(Lexer* lex) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn Token? Lexer.scan_string(Lexer* lex) {
     int opening_line = lex.line;
     int content_start = lex.current;
@@ -292,7 +292,7 @@ fn Token? Lexer.scan_string(Lexer* lex) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn Token? Lexer.scan_token(Lexer* lex) {
 
     if (lex.is_at_end()) return lex.new_token(EOF);

@@ -1,12 +1,12 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // compile time constant literal and expression evaluator
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 import std::math;
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // STRUCTURES
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 union ConstData {
     int ival;
@@ -21,18 +21,18 @@ struct ConstValue {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // FUNCTIONS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ConstValue? Checker.const_error(Checker* self, SourceSpan span, String message) {
     self.diagnostics.report_checker_const_eval_error(span, message);
     return SRC_ERROR~;
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ConstValue? Checker.const_int(Checker* self, SourceSpan span, long value) {
     if (value < int::min || value > int::max) {
         return self.const_error(span, "integer constant is outside the range of int.");
@@ -41,7 +41,7 @@ fn ConstValue? Checker.const_int(Checker* self, SourceSpan span, long value) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
     Expression* expr = &self.ast.expressions[id];
     switch (expr.kind) {
@@ -177,7 +177,7 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ConstValue? Checker.eval_constant_binary(Checker* self, Token op, TypeKind kind, ConstValue left, ConstValue right) {
     
     if (left.kind == ENUM && right.kind == ENUM) {

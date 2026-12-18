@@ -1,13 +1,13 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // structures and utilities for the intermediate representation
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 import std::io;
 import std::collections;
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // ENUMERATIONS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 enum IrOp {
     LOAD_INT,
@@ -64,9 +64,9 @@ enum IrTermKind {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // STRUCTURES
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 struct IrInst {
     SourceSpan span;
@@ -124,11 +124,11 @@ struct IrBuilder {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // FUNCTIONS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void IrBuilder.init(IrBuilder* self, Diagnostics* diagnostics, SymbolTable* symbols, ProgramImage* image) {
     self.diagnostics = diagnostics;
     self.symbols = symbols;
@@ -136,7 +136,7 @@ fn void IrBuilder.init(IrBuilder* self, Diagnostics* diagnostics, SymbolTable* s
 }
     
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void IrBuilder.destroy(IrBuilder* b) {
     // b.constants.free();
     
@@ -155,31 +155,31 @@ fn void IrBuilder.destroy(IrBuilder* b) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn IrBlock* IrBuilder.get_bp(IrBuilder* b) {
     return &b.blocks[b.block_ptr];
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn IrFunction* IrBuilder.get_fp(IrBuilder* b) {
     return &b.funcs[b.func_ptr];
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int IrFunction.next_addr(IrFunction* fp) {
     return (int)fp.values.len();
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int IrBuilder.next_static(IrBuilder* b) {
     return (int)b.statics.len();
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int IrBuilder.make_basic_block(IrBuilder* b, int func_ptr = -1) {
     int idx = (int)b.blocks.len();
     b.blocks.push({
@@ -193,7 +193,7 @@ fn int IrBuilder.make_basic_block(IrBuilder* b, int func_ptr = -1) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int IrBuilder.make_binary(IrBuilder* b, SourceSpan span, IrOp op, int lhs, int rhs) {
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
@@ -221,7 +221,7 @@ fn int IrBuilder.make_binary(IrBuilder* b, SourceSpan span, IrOp op, int lhs, in
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // Source expressions use stable operands. Generated loop tests use make_binary
 // directly because a range cursor can change on each trip around the loop.
 fn int IrBuilder.make_comparison(IrBuilder* b, SourceSpan span, IrOp op, int lhs, int rhs) {
@@ -261,7 +261,7 @@ fn int IrBuilder.make_comparison(IrBuilder* b, SourceSpan span, IrOp op, int lhs
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int IrBuilder.make_bool(IrBuilder* b, SourceSpan span, bool value) {
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
@@ -277,7 +277,7 @@ fn int IrBuilder.make_bool(IrBuilder* b, SourceSpan span, bool value) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int IrBuilder.pack_operands(IrBuilder* b, int[] operands) {
     int start = (int)b.operands.len();
     foreach (operand : operands) b.operands.push(operand);
@@ -285,7 +285,7 @@ fn int IrBuilder.pack_operands(IrBuilder* b, int[] operands) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void IrBuilder.release_temps(IrBuilder* b, SourceSpan span, int first, int end) {
     IrFunction* func = b.get_fp();
     for (int reg = first; reg < end; reg++) {
@@ -298,7 +298,7 @@ fn void IrBuilder.release_temps(IrBuilder* b, SourceSpan span, int first, int en
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int IrBuilder.make_call(IrBuilder* b, SourceSpan span, IrOp op, int id, List{int} args, IrValueKind result_kind) {
     IrBlock* bp = b.get_bp();
     int dst = -1;
@@ -310,7 +310,7 @@ fn int IrBuilder.make_call(IrBuilder* b, SourceSpan span, IrOp op, int id, List{
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int IrBuilder.make_empty_string(IrBuilder* b, SourceSpan span) {
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
@@ -329,7 +329,7 @@ fn int IrBuilder.make_empty_string(IrBuilder* b, SourceSpan span) {
     return addr;
 }
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int IrBuilder.make_float(IrBuilder* b, SourceSpan span, float value) {
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
@@ -347,7 +347,7 @@ fn int IrBuilder.make_float(IrBuilder* b, SourceSpan span, float value) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int IrBuilder.make_function(IrBuilder* b, SourceSpan span, String name) {
     int ftn = (int)b.funcs.len();
     b.funcs.push({ .name = name });
@@ -355,7 +355,7 @@ fn int IrBuilder.make_function(IrBuilder* b, SourceSpan span, String name) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int IrBuilder.make_load_var(IrBuilder* b, IrOp op, IrValueKind kind, SourceSpan span, int slot) {
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
@@ -369,7 +369,7 @@ fn int IrBuilder.make_load_var(IrBuilder* b, IrOp op, IrValueKind kind, SourceSp
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int IrBuilder.make_int(IrBuilder* b, SourceSpan span, int value) {
     // io::printfn("make_int: %d", value);
     IrFunction* fp = b.get_fp();
@@ -388,7 +388,7 @@ fn int IrBuilder.make_int(IrBuilder* b, SourceSpan span, int value) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int IrBuilder.emit_value(IrBuilder* b, IrValueKind kind, IrInst inst) {
     inst.dst = b.reserve_value(kind);
     b.get_bp().inst.push(inst);
@@ -396,7 +396,7 @@ fn int IrBuilder.emit_value(IrBuilder* b, IrValueKind kind, IrInst inst) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int IrBuilder.make_neg(IrBuilder* b, SourceSpan span, int expr) {
     // io::printfn("make_neg: %d", expr);
     IrFunction* fp = b.get_fp();
@@ -421,7 +421,7 @@ fn int IrBuilder.make_neg(IrBuilder* b, SourceSpan span, int expr) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int IrBuilder.make_not(IrBuilder* b, SourceSpan span, int expr) {
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
@@ -439,7 +439,7 @@ fn int IrBuilder.make_not(IrBuilder* b, SourceSpan span, int expr) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int IrBuilder.reserve_value(IrBuilder* b, IrValueKind kind) {
     IrFunction* func = b.get_fp();
     int dst = func.next_addr();
@@ -448,19 +448,19 @@ fn int IrBuilder.reserve_value(IrBuilder* b, IrValueKind kind) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void IrBuilder.emit_mov(IrBuilder* b, SourceSpan span, int dst, int src) {
     b.get_bp().inst.push({ .op = MOV, .span = span, .dst = dst, .src1 = src });
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void IrBuilder.end_jump(IrBuilder* b, SourceSpan span, int target) {
     b.get_bp().term = { .kind = JUMP, .span = span, .jmp_tgt = target };
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void IrBuilder.end_branch(IrBuilder* b, SourceSpan span, int condition, int true_target, int false_target) {
     b.get_bp().term = {
         .kind = BRANCH, .span = span, .condition = condition,
@@ -469,7 +469,7 @@ fn void IrBuilder.end_branch(IrBuilder* b, SourceSpan span, int condition, int t
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void IrBuilder.make_ret_void(IrBuilder* b, SourceSpan span) {
     // io::printfn("make_ret_void");
     IrBlock* bp = b.get_bp();
@@ -479,7 +479,7 @@ fn void IrBuilder.make_ret_void(IrBuilder* b, SourceSpan span) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int IrBuilder.make_enum(IrBuilder* b, SourceSpan span, String spelling) {
     int slot = b.next_static();
     b.statics.push({ .kind = ENUM, .data.sval = spelling, .constant = true });
@@ -487,7 +487,7 @@ fn int IrBuilder.make_enum(IrBuilder* b, SourceSpan span, String spelling) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int IrBuilder.make_static_string(IrBuilder* b, SourceSpan span, String value) {
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
@@ -506,7 +506,7 @@ fn int IrBuilder.make_static_string(IrBuilder* b, SourceSpan span, String value)
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void IrBuilder.make_stop(IrBuilder* b, SourceSpan span) {
     // io::printfn("make_halt");
     IrBlock* bp = b.get_bp();
@@ -515,7 +515,7 @@ fn void IrBuilder.make_stop(IrBuilder* b, SourceSpan span) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void IrBuilder.make_store_var(IrBuilder* b, IrOp op, SourceSpan span, int slot, int src) {
     IrFunction* fp = b.get_fp();
     IrBlock* bp = b.get_bp();
@@ -525,7 +525,7 @@ fn void IrBuilder.make_store_var(IrBuilder* b, IrOp op, SourceSpan span, int slo
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void IrBuilder.reserve_slots(IrBuilder* b, int count) {
     IrFunction* fp = b.get_fp();
     for (int i = 0; i < count; i++) {
@@ -533,20 +533,20 @@ fn void IrBuilder.reserve_slots(IrBuilder* b, int count) {
     }
 }
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void IrBuilder.set_block(IrBuilder* b, int idx) {
     b.block_ptr = idx;
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void IrBuilder.set_function(IrBuilder* b, int idx) {
     b.func_ptr = idx;
 }
 
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? IrBuilder.verify_func(IrBuilder* b, int ftn) {
     // make sure all basic blocks are closed
     for (int i = 0; i < b.funcs[ftn].block_ptrs.len(); i++) {
@@ -582,13 +582,13 @@ fn void? IrBuilder.verify_func(IrBuilder* b, int ftn) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool IrBuilder.valid_target(IrBuilder* b, int ftn, int target) {
     return target >= 0 && target < b.blocks.len() && b.blocks[target].ftn == ftn;
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? IrBuilder.dump(IrBuilder* b) {
 
     io::printn("\nIR Builder Dump:");
@@ -602,7 +602,7 @@ fn void? IrBuilder.dump(IrBuilder* b) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? IrBuilder.dump_block(IrBuilder* b, int ftn, int bidx) {
     
     io::printfn("BB_%d:", bidx);
@@ -692,7 +692,7 @@ fn void? IrBuilder.dump_block(IrBuilder* b, int ftn, int bidx) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? IrBuilder.dump_func(IrBuilder* b, int ftn) {
     
     io::printfn("\nFunction: %s", b.funcs[ftn].name);
@@ -703,7 +703,7 @@ fn void? IrBuilder.dump_func(IrBuilder* b, int ftn) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? IrBuilder.dump_statics(IrBuilder* b) {
     io::printn("Static Registers:");
     for (int i = 0; i < b.statics.len(); i++) {

@@ -1,14 +1,14 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // process input events received from the platform
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 import std::io;
 import std::collections;
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // ENUMERATIONS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 enum InputAction : int {
     UP,
@@ -26,17 +26,17 @@ enum InputEventKind {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // CONSTANTS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 const ACTION_COUNT = InputAction::len;
 const MAX_INPUT_QUEUE_COUNT = 256;
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // STRUCTURES
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 struct ActionState {
     bool pressed;
@@ -64,13 +64,13 @@ struct InputState {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // FUNCTIONS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 
 // add an event to the input queue
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void InputState.push(InputState* self, InputEvent evt) {
     if (self.queue.overflowed) return;
     if (self.queue.count >= MAX_INPUT_QUEUE_COUNT) {
@@ -84,7 +84,7 @@ fn void InputState.push(InputState* self, InputEvent evt) {
 
 
 // clear action edges
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void InputState.clear_edges(InputState* self) {
     self.pressed = {};
     self.released = {};
@@ -92,7 +92,7 @@ fn void InputState.clear_edges(InputState* self) {
 
 
 // clear action held and edges
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void InputState.clear_held_and_edges(InputState* self) {
     self.held = {};
     self.clear_edges();
@@ -100,7 +100,7 @@ fn void InputState.clear_held_and_edges(InputState* self) {
 
 
 // clear the input event queue
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void InputState.queue_reset(InputState* self) {
     self.clear_held_and_edges();
     self.queue.count = 0;
@@ -109,7 +109,7 @@ fn void InputState.queue_reset(InputState* self) {
 
 
 // update held and edges for action
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void InputState.action_event(InputState* self, InputEvent evt) {
     //io::printn(evt);
     InputAction action = evt.action;
@@ -122,7 +122,7 @@ fn void InputState.action_event(InputState* self, InputEvent evt) {
 
 
 // update the state of input actions
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void InputState.process(InputState* self) {
     self.clear_edges();
 
@@ -146,21 +146,21 @@ fn void InputState.process(InputState* self) {
 
 
 // check if an action is held
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool InputState.is_held(InputState* self, InputAction action) {
     return self.held[action];
 }
 
 
 // check if an action was pressed
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool InputState.was_pressed(InputState* self, InputAction action) {
     return self.pressed[action];
 }
 
 
 // check if an action was released
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool InputState.was_released(InputState* self, InputAction action) {
     return self.released[action];
 }

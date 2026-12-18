@@ -1,14 +1,14 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // diagnostic collection and reporting
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 import std::io;
 import std::collections;
 import std::core::mem;
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // ENUMERATIONS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 enum DiagnosticSeverity {
     INFO,
@@ -31,9 +31,9 @@ enum DiagnosticComponent {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // ENUMERATIONS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 struct SourceSpan {
     int file_id;
@@ -59,12 +59,12 @@ struct Diagnostics (Printable) {
 
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // FUNCTIONS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 // print info message to console, todo - evaluate if this should go straight to console or report db
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.error(Diagnostics* self, DiagnosticComponent component, SourceSpan span, String message) {
     self.push({ .severity = ERROR, .component = component, .span = span, .message = message });
 }
@@ -74,21 +74,21 @@ fn void Diagnostics.info(Diagnostics* self, String message) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.clear(Diagnostics* self) {
     self.entries.free();
     self.has_errors = false;
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.destroy(Diagnostics* self) {
     self.clear();
     *self = {};
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.push(Diagnostics* self, Diagnostic d) {
     self.entries.push(d);
     if (d.severity == ERROR) self.has_errors = true;
@@ -105,7 +105,7 @@ fn void Diagnostics.push(Diagnostics* self, Diagnostic d) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report(Diagnostics* self) {
     if (self.entries.is_empty()) return;
     io::printn("[DIAGNOSTICS]");
@@ -113,7 +113,7 @@ fn void Diagnostics.report(Diagnostics* self) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int find_line_start(String source, int offset) {
     while (offset > 0 && source[offset - 1] != '\n') {
         offset--;
@@ -122,7 +122,7 @@ fn int find_line_start(String source, int offset) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int find_line_end(String source, int offset) {
     int start = offset;
     while (offset < source.len && source[offset] != '\n') {
@@ -135,7 +135,7 @@ fn int find_line_end(String source, int offset) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void append_diagnostic(DString* out, Diagnostic* d, String source, String path) {
     int start = d.span.start;
     int end = d.span.end;
@@ -191,7 +191,7 @@ fn void append_diagnostic(DString* out, Diagnostic* d, String source, String pat
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn sz? Diagnostics.to_format(&self, Formatter* formatter) @dynamic {
     DString report = dstring::new(mem);
     defer report.free();

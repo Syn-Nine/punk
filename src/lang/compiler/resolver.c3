@@ -1,13 +1,13 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // resolves expression names to symbol table and types to type table
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 import std::io;
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // STRUCTURES
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 
 struct Resolver {
@@ -23,25 +23,25 @@ struct Resolver {
 
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // FUNCTIONS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Resolver.destroy(Resolver* self) {
     self.table.destroy();
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Resolver.init(Resolver* self, Diagnostics* diagnostics) {
     self.diagnostics = diagnostics;
     self.table.init();
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Resolver.resolve(Resolver* self, Ast* ast, ProgramImage* image, StmtId global_block) {
     self.ast = ast;
     self.image = image;
@@ -75,7 +75,7 @@ fn void? Resolver.resolve(Resolver* self, Ast* ast, ProgramImage* image, StmtId 
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Resolver.leave_scope(Resolver* self, SourceSpan span) {
     if (catch err = self.table.leave_scope()) {
         self.diagnostics.error(RESOLVER, span, "cannot leave the current symbol scope.");
@@ -83,7 +83,7 @@ fn void Resolver.leave_scope(Resolver* self, SourceSpan span) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Resolver.resolve_handler(Resolver* self, int idx) {
     StmtHandler* stmt = &self.ast.statements[idx].data.handler_stmt;
     self.table.enter_scope();
@@ -92,7 +92,7 @@ fn void? Resolver.resolve_handler(Resolver* self, int idx) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Resolver.resolve_stmt(Resolver* self, StmtId idx) {
     Statement* stmt = &self.ast.statements[idx];
 
@@ -129,7 +129,7 @@ fn void? Resolver.resolve_stmt(Resolver* self, StmtId idx) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Resolver.resolve_block(Resolver* self, StmtBlock* stmt) {
     foreach (s : stmt.body) {
         self.resolve_stmt(s)!;
@@ -137,7 +137,7 @@ fn void? Resolver.resolve_block(Resolver* self, StmtBlock* stmt) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Resolver.resolve_nested_block(Resolver* self, StmtBlock* stmt) {
     bool prev_nested = self.in_nested_block;
     self.in_nested_block = true;
@@ -150,7 +150,7 @@ fn void? Resolver.resolve_nested_block(Resolver* self, StmtBlock* stmt) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Resolver.resolve_call(Resolver* self, Token name, ExprIdList args, SymbolId* sym_id) {
     // resolve symbol of function
     
@@ -181,7 +181,7 @@ fn void? Resolver.resolve_call(Resolver* self, Token name, ExprIdList args, Symb
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Resolver.resolve_stmt_if(Resolver* self, StmtIf* stmt) {
     self.resolve_expr(stmt.condition)!;
     self.resolve_stmt(stmt.then_branch)!;
@@ -189,7 +189,7 @@ fn void? Resolver.resolve_stmt_if(Resolver* self, StmtIf* stmt) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Resolver.resolve_stmt_assign(Resolver* self, StmtAssign* stmt) {
     // resolve sources
     foreach (source : stmt.sources) {
@@ -203,14 +203,14 @@ fn void? Resolver.resolve_stmt_assign(Resolver* self, StmtAssign* stmt) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Resolver.resolve_smt_compound_assign(Resolver* self, StmtCompoundAssign* stmt) {
     self.resolve_expr(stmt.source)!;
     self.resolve_expr(stmt.target)!;
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Resolver.resolve_stmt_var_decl_group(Resolver* self, SourceSpan span, StmtVarDeclGroup* stmt, StmtKind kind) {
     bool is_const = kind == CONST;
     bool is_static = kind == STATIC_DECL_GROUP;
@@ -257,7 +257,7 @@ fn void? Resolver.resolve_stmt_var_decl_group(Resolver* self, SourceSpan span, S
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Resolver.resolve_for(Resolver* self, StmtFor* stmt) {
     self.resolve_expr(stmt.source)!;
     self.table.enter_scope();
@@ -292,7 +292,7 @@ fn void? Resolver.resolve_for(Resolver* self, StmtFor* stmt) {
 
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Resolver.resolve_expr(Resolver* self, ExprId idx) {
     Expression* expr = &self.ast.expressions[idx];
     
@@ -332,14 +332,14 @@ fn void? Resolver.resolve_expr(Resolver* self, ExprId idx) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Resolver.resolve_expr_binary(Resolver* self, ExprBinary* expr) {
     self.resolve_expr(expr.lhs)!;
     self.resolve_expr(expr.rhs)!;
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Resolver.resolve_expr_index(Resolver* self, ExprIndex* expr) {
     self.resolve_expr(expr.base)!;
     self.resolve_expr(expr.index)!;
@@ -347,21 +347,21 @@ fn void? Resolver.resolve_expr_index(Resolver* self, ExprIndex* expr) {
 
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Resolver.resolve_expr_logical(Resolver* self, ExprLogical* expr) {
     self.resolve_expr(expr.lhs)!;
     self.resolve_expr(expr.rhs)!;
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Resolver.resolve_expr_ternary(Resolver* self, ExprTernary* expr) {
     self.resolve_expr(expr.condition)!;
     self.resolve_expr(expr.then_expr)!;
     return self.resolve_expr(expr.else_expr)!;
 }
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Resolver.resolve_expr_var(Resolver* self, Token name, SymbolId* sym_id) {
     SymbolId id = self.table.lookup(name.text);
     // io::printfn("resolver looking up: %s = %d", expr.id.text, id);

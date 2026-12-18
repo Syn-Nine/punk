@@ -1,9 +1,9 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // diagnostics reports for lexer
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_lexer_unexpected_character(Diagnostics* self, SourceSpan span, char c) {
     Diagnostic d = {
         .severity = ERROR,
@@ -15,7 +15,7 @@ fn void Diagnostics.report_lexer_unexpected_character(Diagnostics* self, SourceS
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_lexer_unexpected_end_of_file(Diagnostics* self, SourceSpan span, String help) {
     Diagnostic d = {
         .severity = ERROR,
@@ -28,7 +28,7 @@ fn void Diagnostics.report_lexer_unexpected_end_of_file(Diagnostics* self, Sourc
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_lexer_invalid_utf8_sequence_in_string_literal(Diagnostics* self, SourceSpan span) {
     Diagnostic d = {
         .severity = ERROR,

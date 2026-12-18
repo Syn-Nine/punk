@@ -1,10 +1,10 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // diagnostics reports for symbol table
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_symbol_failed_to_get_symbol_ref(Diagnostics* self, Token id) {
     Diagnostic d = {
         .severity = ERROR,
@@ -16,7 +16,7 @@ fn void Diagnostics.report_symbol_failed_to_get_symbol_ref(Diagnostics* self, To
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_symbol_symbol_is_not_callable(Diagnostics* self, Token id) {
     Diagnostic d = {
         .severity = ERROR,

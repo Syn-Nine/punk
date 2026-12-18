@@ -1,6 +1,6 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // compiler symbols and lexical scopes
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 import std::io;
 import std::collections;
@@ -15,9 +15,9 @@ const ScopeId SCOPE_NONE = -1;
 const StorageId STORAGE_INVALID = -1;
 const ConstId CONST_INVALID = -1;
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // ENUMERATIONS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 enum SymbolKind {
     CONSTANT,
@@ -45,9 +45,9 @@ enum StorageKind {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // STRUCTURES
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 
 // read based on Symbol.kind, callable symbols have no value location
@@ -99,11 +99,11 @@ struct SymbolTable {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // FUNCTIONS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void SymbolTable.init(SymbolTable* self) {
     *self = {};
     self.scopes.push({ .parent = SCOPE_NONE });
@@ -111,7 +111,7 @@ fn void SymbolTable.init(SymbolTable* self) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void SymbolTable.destroy(SymbolTable* self) {
     for (int i = 0; i < self.scopes.len(); i++) {
         self.scopes[i].declarations.free();
@@ -124,27 +124,27 @@ fn void SymbolTable.destroy(SymbolTable* self) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void SymbolTable.reset(SymbolTable* self) {
     self.destroy();
     self.init();
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ScopeId SymbolTable.current_scope(SymbolTable* self) {
     return self.current;
 }
 
 
-// //-----------------------------------------------------------------------------
+// //---------------------------------------------------------
 // fn ScopeId SymbolTable.parent_scope(SymbolTable* self, ScopeId scope) {
 //     if (scope < 0 || scope >= self.scopes.len()) return SCOPE_NONE;
 //     return self.scopes[scope].parent;
 // }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ScopeId SymbolTable.enter_scope(SymbolTable* self) {
     ScopeId parent = self.current;
     ScopeId child = (ScopeId)self.scopes.len();
@@ -154,7 +154,7 @@ fn ScopeId SymbolTable.enter_scope(SymbolTable* self) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? SymbolTable.leave_scope(SymbolTable* self) {
     if (self.current == SCOPE_NONE) return SYMBOL_ERROR~;
     ScopeId parent = self.scopes[self.current].parent;
@@ -163,7 +163,7 @@ fn void? SymbolTable.leave_scope(SymbolTable* self) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn SymbolDeclareResult SymbolTable.declare(
     SymbolTable* self,
     String name,
@@ -235,7 +235,7 @@ fn SymbolDeclareResult SymbolTable.declare(
 
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn SymbolId SymbolTable.lookup(SymbolTable* self, String name) {
     // io::printfn("symbol lookup: %s", name);
     ScopeId scope = self.current;
@@ -251,14 +251,14 @@ fn SymbolId SymbolTable.lookup(SymbolTable* self, String name) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn Symbol*? SymbolTable.get_symbol_by_ref(SymbolTable* self, SymbolId id) {
     if (id < 0 || id >= self.symbols.len()) return SYMBOL_ERROR~;
     return &self.symbols[id];
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // fn bool? SymbolTable.is_constant(SymbolTable* self, SymbolId id) {
 //     Symbol* sym = self.get_symbol_by_ref(id)!;
 //     return sym.kind == CONSTANT;
@@ -271,7 +271,7 @@ fn void SymbolTable.init_storage(SymbolTable* self, StmtId root) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn StorageId SymbolTable.make_storage(SymbolTable* self, StorageKind kind, StmtId root) {
     // increment alloca count for frame root
     // io::printfn("make storage: %d", root);

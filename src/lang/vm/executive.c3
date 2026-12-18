@@ -1,13 +1,13 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // vm executive loop
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 import std::io;
 import std::math;
 
 extern fn double fmod(double x, double y);
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn VmValue[]? Vm.instruction_operands(Vm* vm, SourceSpan span, int start, int count) {
     VmFrame* frame = vm.current_frame();
     int limit = frame.register_count;
@@ -20,7 +20,7 @@ fn VmValue[]? Vm.instruction_operands(Vm* vm, SourceSpan span, int start, int co
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Vm.execute(Vm* vm) {
     bool debug = false;
     if (debug) io::printn("VM Execute:");

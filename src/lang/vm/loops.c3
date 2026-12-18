@@ -12,7 +12,7 @@ struct GlobalForGuard {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn VmValue? Vm.make_range_list(Vm* vm, SourceSpan span, TypeId type_id, int lo, int hi, bool inclusive) {
     long count = (long)hi - lo + (inclusive ? 1 : 0);
     if (count > int::max || count > sz::max / VmValue::size) {
@@ -43,7 +43,7 @@ fn VmValue? Vm.make_range_list(Vm* vm, SourceSpan span, TypeId type_id, int lo, 
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Vm.guard_for_write(Vm* vm, SourceSpan span, VmValue[] indices, bool object) {
     for (sz i = 0; i < indices.len; i += 2) {
         VmValue captured = indices[i];
@@ -55,7 +55,7 @@ fn void? Vm.guard_for_write(Vm* vm, SourceSpan span, VmValue[] indices, bool obj
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Vm.report_structural_iteration_write(Vm* vm, SourceSpan span, bool object) {
     vm.diagnostics.report_vm_list_error(span, object
         ? "cannot structurally modify an object during its for loop."
@@ -64,7 +64,7 @@ fn void? Vm.report_structural_iteration_write(Vm* vm, SourceSpan span, bool obje
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Vm.enter_global_for(Vm* self, int slot, VmValue[] path, bool object) {
     GlobalForGuard guard = { .slot = slot, .object = object };
     foreach (index : path) {
@@ -76,7 +76,7 @@ fn void Vm.enter_global_for(Vm* self, int slot, VmValue[] path, bool object) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Vm.leave_global_for(Vm* self) {
     GlobalForGuard guard = self.global_for_guards.pop()!!;
     foreach (&index : guard.indices) index.clear_value();
@@ -84,7 +84,7 @@ fn void Vm.leave_global_for(Vm* self) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool GlobalForGuard.blocks_write(GlobalForGuard* guard, int slot, VmValue[] path, bool push) {
     if (guard.slot != slot) return false;
     // Replacement also invalidates traversals below the destination path.
@@ -96,7 +96,7 @@ fn bool GlobalForGuard.blocks_write(GlobalForGuard* guard, int slot, VmValue[] p
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Vm.check_global_for_write(Vm* self, SourceSpan span, int slot, VmValue[] path, bool push) {
     foreach (&guard : self.global_for_guards) {
         if (!guard.blocks_write(slot, path, push)) continue;

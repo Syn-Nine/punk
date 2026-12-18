@@ -1,11 +1,11 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // diagnostics reports for bytecode image
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 import std::io;
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_boolean_operand_required(Diagnostics* self, SourceSpan span) {
     self.push({
         .severity = ERROR,
@@ -16,7 +16,7 @@ fn void Diagnostics.report_vm_boolean_operand_required(Diagnostics* self, Source
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_invalid_comparison(Diagnostics* self, SourceSpan span) {
     self.push({
         .severity = ERROR,
@@ -27,7 +27,7 @@ fn void Diagnostics.report_vm_invalid_comparison(Diagnostics* self, SourceSpan s
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_dump_unknown_instruction(Diagnostics* self, VmOp inst) {
     self.push({
         .severity = ERROR,
@@ -38,7 +38,7 @@ fn void Diagnostics.report_vm_dump_unknown_instruction(Diagnostics* self, VmOp i
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_invalid_argument_range(Diagnostics* self, SourceSpan span) {
     Diagnostic d = {
         .severity = ERROR,
@@ -50,7 +50,7 @@ fn void Diagnostics.report_vm_invalid_argument_range(Diagnostics* self, SourceSp
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_invalid_frame_ptr(Diagnostics* self) {
     Diagnostic d = {
         .severity = ERROR,
@@ -62,7 +62,7 @@ fn void Diagnostics.report_vm_invalid_frame_ptr(Diagnostics* self) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_invalid_register_address(Diagnostics* self, int idx, int capacity) {
     Diagnostic d = {
         .severity = ERROR,
@@ -74,7 +74,7 @@ fn void Diagnostics.report_vm_invalid_register_address(Diagnostics* self, int id
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_invalid_global_address(Diagnostics* self, int idx, int capacity) {
     Diagnostic d = {
         .severity = ERROR,
@@ -86,7 +86,7 @@ fn void Diagnostics.report_vm_invalid_global_address(Diagnostics* self, int idx,
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_unrecognized_inst_in_executive(Diagnostics* self, VmInst inst) {
     Diagnostic d = {
         .severity = ERROR,
@@ -98,7 +98,7 @@ fn void Diagnostics.report_vm_unrecognized_inst_in_executive(Diagnostics* self, 
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_string_concat_expected_two_strings(Diagnostics* self, SourceSpan span) {
     self.push({
         .severity = ERROR,
@@ -109,7 +109,7 @@ fn void Diagnostics.report_vm_string_concat_expected_two_strings(Diagnostics* se
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_negation_requires_numeric_operand(Diagnostics* self, SourceSpan span) {
     self.push({
         .severity = ERROR,
@@ -120,7 +120,7 @@ fn void Diagnostics.report_vm_negation_requires_numeric_operand(Diagnostics* sel
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_runtime_string_too_large(Diagnostics* self, SourceSpan span) {
     self.push({
         .severity = ERROR,
@@ -131,7 +131,7 @@ fn void Diagnostics.report_vm_runtime_string_too_large(Diagnostics* self, Source
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_failed_to_allocate_runtime_string(Diagnostics* self, SourceSpan span) {
     self.push({
         .severity = ERROR,
@@ -142,7 +142,7 @@ fn void Diagnostics.report_vm_failed_to_allocate_runtime_string(Diagnostics* sel
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_runtime_divide_by_zero(Diagnostics* self, SourceSpan* span) {
     self.push({
         .severity = ERROR,
@@ -153,7 +153,7 @@ fn void Diagnostics.report_vm_runtime_divide_by_zero(Diagnostics* self, SourceSp
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_runtime_modulus_by_zero(Diagnostics* self, SourceSpan span) {
     self.push({
         .severity = ERROR,
@@ -165,7 +165,7 @@ fn void Diagnostics.report_vm_runtime_modulus_by_zero(Diagnostics* self, SourceS
 
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_float_to_int_out_of_range(Diagnostics* self, SourceSpan span) {
     self.push({
         .severity = ERROR,
@@ -176,7 +176,7 @@ fn void Diagnostics.report_vm_float_to_int_out_of_range(Diagnostics* self, Sourc
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_string_contians_invalid_utf8(Diagnostics* self, SourceSpan span) {
     self.push({
         .severity = ERROR,
@@ -187,7 +187,7 @@ fn void Diagnostics.report_vm_string_contians_invalid_utf8(Diagnostics* self, So
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_string_negative_string_index(Diagnostics* self, SourceSpan span) {
     self.push({
         .severity = ERROR,
@@ -199,7 +199,7 @@ fn void Diagnostics.report_vm_string_negative_string_index(Diagnostics* self, So
 
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_string_index_out_of_bounds(Diagnostics* self, SourceSpan span) {
     self.push({
         .severity = ERROR,
@@ -210,7 +210,7 @@ fn void Diagnostics.report_vm_string_index_out_of_bounds(Diagnostics* self, Sour
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_string_invalid_replacement_scalar(Diagnostics* self, SourceSpan span) {
     self.push({
         .severity = ERROR,
@@ -221,7 +221,7 @@ fn void Diagnostics.report_vm_string_invalid_replacement_scalar(Diagnostics* sel
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_cannot_convert_value_to_string(Diagnostics* self, SourceSpan span) {
     self.push({
         .severity = ERROR,
@@ -233,7 +233,7 @@ fn void Diagnostics.report_vm_cannot_convert_value_to_string(Diagnostics* self, 
 
 
 // todo - break these into individual error reports
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_list_error(Diagnostics* self, SourceSpan span, String message) {
     self.push({
         .severity = ERROR,
@@ -243,7 +243,7 @@ fn void Diagnostics.report_vm_list_error(Diagnostics* self, SourceSpan span, Str
     });
 }
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_vm_cannot_convert_value_to_int(Diagnostics* self, SourceSpan span) {
     self.push({
         .severity = ERROR,

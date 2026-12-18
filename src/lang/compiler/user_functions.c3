@@ -2,7 +2,7 @@ module punk;
 import std::collections;
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId? Parser.function_type(Parser* p) {
     if (p.check_any_basic_type()) return p.parse_type();
     p.diagnostics.report_parser_consume_error(p.next.span, "expected a type in the function signature.");
@@ -10,7 +10,7 @@ fn ExprId? Parser.function_type(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn StmtId? Parser.function_stmt(Parser* p) {
     SourceSpan span = p.advance()!.span;
     Token name = p.consume(IDENTIFIER, "expected a function name after 'fn'.")!;
@@ -34,7 +34,7 @@ fn StmtId? Parser.function_stmt(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn StmtId? Parser.return_stmt(Parser* p) {
     SourceSpan span = p.advance()!.span;
     ExprId value = EXPR_INVALID;
@@ -47,7 +47,7 @@ fn StmtId? Parser.return_stmt(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Resolver.declare_function(Resolver* self, StmtFunction* function) {
     Token name = function.name;
     if (self.table.lookup(name.text) != SYMBOL_INVALID) {
@@ -58,7 +58,7 @@ fn void? Resolver.declare_function(Resolver* self, StmtFunction* function) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Resolver.resolve_function(Resolver* self, StmtId id) {
     StmtFunction* function = &self.ast.statements[id].data.function_stmt;
     self.storage_root = id;
@@ -80,7 +80,7 @@ fn void? Resolver.resolve_function(Resolver* self, StmtId id) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Checker.check_function_signature(Checker* self, StmtFunction* function) {
     List{TypeId} types;
     defer types.free();
@@ -96,7 +96,7 @@ fn void? Checker.check_function_signature(Checker* self, StmtFunction* function)
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Checker.check_return(Checker* self, SourceSpan span, ExprId value) {
     if (self.active_function == STMT_INVALID) {
         self.diagnostics.error(CHECKER, span, "return requires an enclosing function.");
@@ -125,7 +125,7 @@ fn void? Checker.check_return(Checker* self, SourceSpan span, ExprId value) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Compiler.return_codegen(Compiler* self, SourceSpan span, ExprId value) {
     IrBuilder* builder = &self.ir_builder;
     if (value == EXPR_INVALID) {
@@ -142,7 +142,7 @@ fn void? Compiler.return_codegen(Compiler* self, SourceSpan span, ExprId value) 
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Compiler.function_codegen(Compiler* self, StmtId id) {
     StmtFunction* function = &self.ast.statements[id].data.function_stmt;
     Symbol* symbol = self.resolver.table.get_symbol_by_ref(function.symbol)!!;
@@ -170,7 +170,7 @@ fn void? Compiler.function_codegen(Compiler* self, StmtId id) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool IrBuilder.block_reachable(IrBuilder* self, int entry, int target) {
     List{int} pending;
     HashMap{int, bool} visited;

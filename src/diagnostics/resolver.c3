@@ -1,10 +1,10 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // diagnostics reports for symbol resolver
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_resolver_attempted_to_shadow_constant(Diagnostics* self, Token token) {
     Diagnostic d = {
         .severity = ERROR,
@@ -15,7 +15,7 @@ fn void Diagnostics.report_resolver_attempted_to_shadow_constant(Diagnostics* se
     self.push(d);
 }
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_resolver_attempted_to_shadow_function(Diagnostics* self, Token token) {
     Diagnostic d = {
         .severity = ERROR,
@@ -27,7 +27,7 @@ fn void Diagnostics.report_resolver_attempted_to_shadow_function(Diagnostics* se
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_resolver_failed_to_declare_var(Diagnostics* self, Token token) {
     Diagnostic d = {
         .severity = ERROR,
@@ -40,7 +40,7 @@ fn void Diagnostics.report_resolver_failed_to_declare_var(Diagnostics* self, Tok
 
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_resolver_failed_to_resolve_identifier(Diagnostics* self, Token id) {
     Diagnostic d = {
         .severity = ERROR,
@@ -53,7 +53,7 @@ fn void Diagnostics.report_resolver_failed_to_resolve_identifier(Diagnostics* se
 
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_resolver_unexpected_expression_kind(Diagnostics* self, Expression expr) {
     Diagnostic d = {
         .severity = ERROR,
@@ -65,7 +65,7 @@ fn void Diagnostics.report_resolver_unexpected_expression_kind(Diagnostics* self
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_resolver_unexpected_statement_kind(Diagnostics* self, Statement stmt) {
     Diagnostic d = {
         .severity = ERROR,

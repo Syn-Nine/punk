@@ -1,14 +1,14 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // parser to build AST
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 import std::io;
 import std::collections;
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // STRUCTURES
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 struct Parser {
     Lexer lexer;
@@ -20,11 +20,11 @@ struct Parser {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // FUNCTIONS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn Token? Parser.advance(Parser* p) {
     p.previous = p.next;
     p.next = p.next_next;
@@ -33,13 +33,13 @@ fn Token? Parser.advance(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool Parser.check(Parser* p, TokenKind kind) {
     return p.next.kind == kind;
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool Parser.check_any(Parser* p, TokenKind... kinds) {
     foreach (k : kinds) {
         if (p.next.kind == k) return true;
@@ -48,7 +48,7 @@ fn bool Parser.check_any(Parser* p, TokenKind... kinds) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool Parser.check_any_basic_type(Parser* p) {
     return p.check_any(
         TokenKind.VAR_BOOL,
@@ -63,7 +63,7 @@ fn bool Parser.check_any_basic_type(Parser* p) {
 }
         
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool? Parser.match(Parser* p, TokenKind kind) {
     if (p.is_at_end()) return false;
     if (!p.check(kind)) return false;
@@ -72,13 +72,13 @@ fn bool? Parser.match(Parser* p, TokenKind kind) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool Parser.check_next(Parser* p, TokenKind kind) {
     return p.next_next.kind == kind;
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn Token? Parser.consume(Parser* p, TokenKind kind, String message) {
     if (p.next.kind != kind) {
         p.diagnostics.report_parser_consume_error(p.next.span, message);
@@ -88,20 +88,20 @@ fn Token? Parser.consume(Parser* p, TokenKind kind, String message) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool Parser.at_statement_end(Parser* p) {
     return p.check_any(TokenKind.EOL, TokenKind.R_BRACE, TokenKind.EOF);
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Parser.consume_eol(Parser* p) {
     if (p.is_at_end() || p.check(R_BRACE)) return;
     p.consume(EOL, "expected end of line.")!;
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Parser.init(Parser* p, Ast* ast, Diagnostics* diagnostics, ByteBuffer buffer) {
     p.diagnostics = diagnostics;
     p.lexer.init(diagnostics, buffer);
@@ -111,19 +111,19 @@ fn void? Parser.init(Parser* p, Ast* ast, Diagnostics* diagnostics, ByteBuffer b
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool Parser.is_at_end(Parser* p) {
     return p.peek().kind == EOF;
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn Token Parser.peek(Parser* p) {
     return p.next;
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, ByteBuffer buffer) {
     diagnostics.info("Parsing Module");
     p.init(ast, diagnostics, buffer)!;
@@ -160,7 +160,7 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn StmtId? Parser.statement(Parser* p) {
 
     if (p.match(EOL)!) return STMT_INVALID; // skip blank lines
@@ -200,7 +200,7 @@ fn StmtId? Parser.statement(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn StmtId? Parser.block_stmt(Parser* p, bool consume_end = true) {
     // io::printn("block_stmt");
     SourceSpan span = p.peek().span;
@@ -226,7 +226,7 @@ fn StmtId? Parser.block_stmt(Parser* p, bool consume_end = true) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn StmtId? Parser.if_stmt(Parser* p) {
     SourceSpan span = p.advance()!.span;
     ExprId condition = p.expression()!;
@@ -252,7 +252,7 @@ fn StmtId? Parser.if_stmt(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn StmtId? Parser.while_stmt(Parser* p) {
     Token keyword = p.advance()!;
     ExprId condition = keyword.kind == WHILE ? p.expression()! : EXPR_INVALID;
@@ -263,7 +263,7 @@ fn StmtId? Parser.while_stmt(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn StmtId? Parser.for_stmt(Parser* p) {
     SourceSpan span = p.advance()!.span;
     Token binding = p.consume(IDENTIFIER, "expected a loop variable after 'for'.")!;
@@ -282,7 +282,7 @@ fn StmtId? Parser.for_stmt(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn StmtId? Parser.handler_stmt(Parser* p) {
     p.advance()!; // consume '@'
     Token id = p.advance()!;
@@ -326,7 +326,7 @@ fn StmtId? Parser.handler_stmt(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprIdList? Parser.call_arguments(Parser* p) {
     p.advance()!; // consume '('
     ExprIdList args;
@@ -343,7 +343,7 @@ fn ExprIdList? Parser.call_arguments(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn StmtId? Parser.call_stmt(Parser* p) {
     Token id = p.advance()!;
     ExprIdList args = p.call_arguments()!;
@@ -358,7 +358,7 @@ fn StmtId? Parser.call_stmt(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId? Parser.parse_type(Parser* p, bool allow_element = true) {
 
     Token family = p.advance()!;
@@ -390,7 +390,7 @@ fn ExprId? Parser.parse_type(Parser* p, bool allow_element = true) {
     
 }
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn StmtId? Parser.var_declaration_stmt(Parser* p) {
     SourceSpan span = p.peek().span;
     
@@ -465,7 +465,7 @@ fn StmtId? Parser.var_declaration_stmt(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TokenKind compound_binary_operator(TokenKind kind) {
     switch (kind) {
         case PLUS_EQUAL:    return PLUS;
@@ -479,7 +479,7 @@ fn TokenKind compound_binary_operator(TokenKind kind) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn StmtId? Parser.assign_stmt(Parser* p, ExprId first_target) {
     SourceSpan span = p.ast.expressions[first_target].span;
     StmtAssign assign;
@@ -515,7 +515,7 @@ fn StmtId? Parser.assign_stmt(Parser* p, ExprId first_target) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn StmtId? Parser.compound_assignment_stmt(Parser* p, ExprId target, TokenKind binary_op) {
     SourceSpan span = p.ast.expressions[target].span;
     
@@ -539,7 +539,7 @@ fn StmtId? Parser.compound_assignment_stmt(Parser* p, ExprId target, TokenKind b
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn StmtId? Parser.expr_stmt(Parser* p) {
     ExprId expr = p.expression()!;
     if (p.check_any(TokenKind.EQUAL, TokenKind.COMMA)) return p.assign_stmt(expr);
@@ -555,7 +555,7 @@ fn StmtId? Parser.expr_stmt(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId? Parser.expression(Parser* p) {
     ExprId expr = p.ternary()!;
     if (p.check(IN)) {
@@ -566,7 +566,7 @@ fn ExprId? Parser.expression(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId? Parser.ternary(Parser* p) {
     SourceSpan span = p.peek().span;
     ExprId condition = p.or()!;
@@ -584,7 +584,7 @@ fn ExprId? Parser.ternary(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId? Parser.ternary_arm(Parser* p) {
     if (p.check(L_BRACE)) {
         p.diagnostics.error(PARSER, p.next.span, "a ternary branch requires an expression in place of a brace block.");
@@ -594,7 +594,7 @@ fn ExprId? Parser.ternary_arm(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId? Parser.or(Parser* p) {
     SourceSpan span = p.next.span;
     ExprId expr = p.and()!;
@@ -608,7 +608,7 @@ fn ExprId? Parser.or(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId? Parser.and(Parser* p) {
     SourceSpan span = p.next.span;
     ExprId expr = p.equality()!;
@@ -622,7 +622,7 @@ fn ExprId? Parser.and(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId? Parser.equality(Parser* p) {
     SourceSpan span = p.next.span;
     ExprId expr = p.comparison()!;
@@ -636,7 +636,7 @@ fn ExprId? Parser.equality(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId? Parser.comparison(Parser* p) {
     SourceSpan span = p.next.span;
     ExprId expr = p.range()!;
@@ -650,7 +650,7 @@ fn ExprId? Parser.comparison(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId? Parser.range(Parser* p) {
     SourceSpan span = p.peek().span;
     ExprId lo = p.arithmetic()!;
@@ -666,7 +666,7 @@ fn ExprId? Parser.range(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int arithmetic_precedence(TokenKind kind) {
     switch (kind) {
         case PLUS:
@@ -694,7 +694,7 @@ fn ExprId? Parser.arithmetic(Parser* p, int min_precedence = 1) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId? Parser.cast(Parser* p) {
     SourceSpan span = p.peek().span;
     ExprId expr = p.unary()!;
@@ -712,7 +712,7 @@ fn ExprId? Parser.cast(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId? Parser.unary(Parser* p) {
     SourceSpan span = p.next.span;
     if (p.check_any(TokenKind.BANG, TokenKind.MINUS)) {
@@ -724,7 +724,7 @@ fn ExprId? Parser.unary(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId? Parser.power(Parser* p) {
     SourceSpan span = p.next.span;
     ExprId expr = p.indexed()!;
@@ -738,7 +738,7 @@ fn ExprId? Parser.power(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId? Parser.indexed(Parser* p) {
     SourceSpan span = p.peek().span;
     ExprId expr = p.primary()!;
@@ -765,7 +765,7 @@ fn ExprId? Parser.indexed(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId? Parser.primary(Parser* p) {
     switch (p.next.kind) {
         case INTEGER:
@@ -808,7 +808,7 @@ fn ExprId? Parser.primary(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId? Parser.list_literal(Parser* p) {
     SourceSpan span = p.advance()!.span;
     ExprIdList items;
@@ -826,7 +826,7 @@ fn ExprId? Parser.list_literal(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId? Parser.list_method(Parser* p, SourceSpan span, ExprId receiver) {
     Token name = p.consume(IDENTIFIER, "expected a method name after '.'.")!;
     p.consume(L_PAREN, "expected '(' after method name.")!;
@@ -845,7 +845,7 @@ fn ExprId? Parser.list_method(Parser* p, SourceSpan span, ExprId receiver) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId? Parser.enum_literal(Parser* p) {
     Token literal = p.advance()!;
     Token name = p.peek();
@@ -864,7 +864,7 @@ fn ExprId? Parser.enum_literal(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId? Parser.call_expr(Parser* p) {
     Token id = p.advance()!;
     ExprIdList args = p.call_arguments()!;
@@ -877,7 +877,7 @@ fn ExprId? Parser.call_expr(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId? Parser.var_expr(Parser* p) {
     Token id = p.advance()!;
     Expression expr = {
@@ -889,20 +889,20 @@ fn ExprId? Parser.var_expr(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn StmtId Parser.push_stmt(Parser* p, Statement stmt) {
     p.ast.statements.push(stmt);
     return (ExprId)(p.ast.statements.len()-1);
 }
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId Parser.push_expr(Parser* p, Expression expr) {
     p.ast.expressions.push(expr);
     return (ExprId)(p.ast.expressions.len()-1);
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId Parser.new_binary_expr(Parser* p, SourceSpan span, ExprId lhs, Token op, ExprId rhs) {
     Expression expr = {
         .kind = BINARY,
@@ -913,7 +913,7 @@ fn ExprId Parser.new_binary_expr(Parser* p, SourceSpan span, ExprId lhs, Token o
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId Parser.new_cast_expr(Parser* p, SourceSpan span, ExprId expr, ExprId target) {
     return p.push_expr({
         .kind = CAST,
@@ -924,7 +924,7 @@ fn ExprId Parser.new_cast_expr(Parser* p, SourceSpan span, ExprId expr, ExprId t
 
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId Parser.new_group_expr(Parser* p, SourceSpan span, ExprId value) {
     Expression expr = {
         .kind = GROUP,
@@ -934,7 +934,7 @@ fn ExprId Parser.new_group_expr(Parser* p, SourceSpan span, ExprId value) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId Parser.new_index_expr(Parser* p, SourceSpan span, ExprId expr, ExprId index) {
     return p.push_expr({
         .kind = INDEX,
@@ -945,7 +945,7 @@ fn ExprId Parser.new_index_expr(Parser* p, SourceSpan span, ExprId expr, ExprId 
 
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId Parser.new_literal_expr(Parser* p, Token value) {
     Expression expr = {
         .kind = LITERAL,
@@ -956,7 +956,7 @@ fn ExprId Parser.new_literal_expr(Parser* p, Token value) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId Parser.new_logical_expr(Parser* p, SourceSpan span, ExprId lhs, Token op, ExprId rhs) {
     Expression expr = {
         .kind = LOGICAL,
@@ -967,7 +967,7 @@ fn ExprId Parser.new_logical_expr(Parser* p, SourceSpan span, ExprId lhs, Token 
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId Parser.new_pi_expr(Parser* p, Token value) {
     Expression expr = {
         .kind = PI,
@@ -977,7 +977,7 @@ fn ExprId Parser.new_pi_expr(Parser* p, Token value) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId Parser.new_unary_expr(Parser* p, Token op, ExprId rhs) {
     Expression expr = {
         .kind = UNARY,

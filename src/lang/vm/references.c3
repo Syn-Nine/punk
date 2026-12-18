@@ -1,18 +1,18 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // vm reference management and utilities
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 import std::core::string::conv;
 
 faultdef NEGATIVE_STRING_INDEX, STRING_INDEX_OUT_OF_BOUNDS;
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn VmValue? Vm.concat_string_values(Vm* vm, SourceSpan span, String lhs, String rhs) {
     return vm.build_string(span, { lhs, rhs });
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn VmValue? Vm.build_string(Vm* vm, SourceSpan span, String[] parts) {
     // the owner and its immutable UTF-8 bytes share one allocation.
     usz max_bytes = (usz)int::max - RuntimeString::size;
@@ -47,7 +47,7 @@ fn VmValue? Vm.build_string(Vm* vm, SourceSpan span, String[] parts) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn usz? Vm.string_scalar_width(Vm* vm, SourceSpan span, String text, usz offset) {
     sz width = (sz)(text.len - offset);
     if (catch err = conv::utf8_to_char32(text.ptr + offset, &width)) {
@@ -58,7 +58,7 @@ fn usz? Vm.string_scalar_width(Vm* vm, SourceSpan span, String text, usz offset)
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? Vm.string_length(Vm* vm, SourceSpan span, String text) {
     int count = 0;
     for (usz offset = 0; offset < text.len; count++) {
@@ -68,7 +68,7 @@ fn int? Vm.string_length(Vm* vm, SourceSpan span, String text) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn String? string_scalar_at(String text, int index) {
     if (index < 0) return NEGATIVE_STRING_INDEX~;
     for (usz offset = 0; offset < text.len; index--) {
@@ -81,7 +81,7 @@ fn String? string_scalar_at(String text, int index) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn String? Vm.string_scalar_at(Vm* vm, SourceSpan span, String text, int index) {
     String? scalar = punk::string_scalar_at(text, index);
     if (catch err = scalar) {
@@ -96,7 +96,7 @@ fn String? Vm.string_scalar_at(Vm* vm, SourceSpan span, String text, int index) 
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn VmValue? Vm.replace_string_scalar(Vm* vm, SourceSpan span, String text, int index, String replacement) {
     String selected = vm.string_scalar_at(span, text, index)!;
     if (!replacement.len || vm.string_scalar_width(span, replacement, 0)! != replacement.len) {
@@ -109,7 +109,7 @@ fn VmValue? Vm.replace_string_scalar(Vm* vm, SourceSpan span, String text, int i
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void VmValue.clear_value(VmValue* self) {
     if (self.kind == OBJ) self.data.object.release();
     if (self.kind == LIST && self.data.list != null) {
@@ -130,14 +130,14 @@ fn void VmValue.clear_value(VmValue* self) {
 
 
 // transfer an owned result into this slot
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void VmValue.replace_value(VmValue* self, VmValue value) {
     self.clear_value();
     *self = value;
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void VmValue.copy_value(VmValue* self, VmValue value) {
     if (value.kind == STRING && value.data.sval.owner != null) {
         // retain before releasing the previous value, which may own the same buffer

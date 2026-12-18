@@ -1,13 +1,13 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // entry point for desktop platform
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 import sdl3;
 import std::io;
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // STRUCTURES
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 // session owns the game, game cart, and platform
 struct Session {
@@ -19,12 +19,12 @@ struct Session {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // FUNCTIONS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 // desktop SDL entry
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int main(String[] argv) {
 
     if (2 == argv.len) {
@@ -41,7 +41,7 @@ fn int main(String[] argv) {
 
 
 // initialize SDL, open the window, prepare the renderer
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn SdlAppResult sdl_app_init(void** appstate, int argc, ZString* argv) {
     
     Session* session = mem::new(Session);
@@ -59,7 +59,7 @@ fn SdlAppResult sdl_app_init(void** appstate, int argc, ZString* argv) {
 
 
 // SDL iteration callaback
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn SdlAppResult sdl_app_iter(void* appstate) {
     Session* session = appstate;
 
@@ -74,7 +74,7 @@ fn SdlAppResult sdl_app_iter(void* appstate) {
 
 
 // SDL event callback
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn SdlAppResult sdl_app_evt(void* appstate, SdlEvent* event) {
     Session* session = appstate;
     InputState* input = &session.game.input;
@@ -116,7 +116,7 @@ fn SdlAppResult sdl_app_evt(void* appstate, SdlEvent* event) {
 
 
 // SDL quit callback
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void sdl_app_quit(void* appstate, SdlAppResult result) {
     if (appstate != null) {
         Session* session = appstate;
@@ -126,7 +126,7 @@ fn void sdl_app_quit(void* appstate, SdlAppResult result) {
 
 
 // initialize the desktop game session and launch the game
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Session.init(Session* self, int argc, ZString* argv) {
     self.diagnostics.info("Initializing Session");
     
@@ -141,7 +141,7 @@ fn void? Session.init(Session* self, int argc, ZString* argv) {
 
 
 // shutdown the desktop game session
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Session.shutdown(Session* self) {
     self.diagnostics.info("Shutting Down Punk Desktop");
 

@@ -1,6 +1,6 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // utilities for buffering drawing operations
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 
 alias TargetId = int;
@@ -8,16 +8,16 @@ alias TextureId = int;
 alias FontId = int;
 alias Color = char; // punk palette color index
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // CONSTANTS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 const MAX_DRAW_QUEUE_SIZE = 64 * 1024;
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // ENUMERATIONS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 enum DrawKind : char {
     BEGIN_PASS, END_PASS, CLEAR, SPRITE, TEXT, LINE, RECT, PIXEL
@@ -28,9 +28,9 @@ enum LoadOp : char {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // STRUCTURES
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 struct Vec2 { float x; float y; }
 struct Rect { float x; float y; float w; float h; }
@@ -114,19 +114,19 @@ struct Graphics {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // FUNCTIONS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 // command a drawing operation
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void DrawQueue.draw(DrawQueue* q, DrawCmd cmd) {
     if (q.pass_open) q.push(cmd);
 }
 
 
 // push command to drawing queue
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool DrawQueue.push(DrawQueue* q, DrawCmd cmd) {
     if (q.failed) return false;
     if (q.length >= MAX_DRAW_QUEUE_SIZE) {
@@ -140,7 +140,7 @@ fn bool DrawQueue.push(DrawQueue* q, DrawCmd cmd) {
 
 
 // setup the command queue
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Graphics.begin_frame(Graphics* self) {
     self.queue.pass_open = false;
     self.queue.failed = false;
@@ -148,7 +148,7 @@ fn void Graphics.begin_frame(Graphics* self) {
 
 
 // start a render target pass
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool Graphics.begin_pass(Graphics* self, TargetId target, LoadOp load, Color color, char opacity = 255) {
     DrawQueue* q = &self.queue;
     if (q.pass_open) q.failed = true;
@@ -167,7 +167,7 @@ fn bool Graphics.begin_pass(Graphics* self, TargetId target, LoadOp load, Color 
 
 
 // end the render target pass
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Graphics.end_pass(Graphics* self) {
     DrawQueue* q = &self.queue;
     q.draw({ .kind = END_PASS });
@@ -176,7 +176,7 @@ fn void Graphics.end_pass(Graphics* self) {
 
 
 // command a line
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Graphics.draw_line(Graphics* self, float x0, float y0, float x1, float y1, Color color, char opacity = 255) {
     DrawQueue* q = &self.queue;
     DrawCmd cmd = {
@@ -196,7 +196,7 @@ fn void Graphics.draw_line(Graphics* self, float x0, float y0, float x1, float y
 
 
 // command a pixel
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Graphics.draw_pixel(Graphics* self, float x, float y, Color color, char opacity = 255) {
     DrawQueue* q = &self.queue;
     DrawCmd cmd = {
@@ -214,7 +214,7 @@ fn void Graphics.draw_pixel(Graphics* self, float x, float y, Color color, char 
 
 
 // command a pixel
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Graphics.draw_rect(Graphics* self, float x, float y, float w, float h, Color color, char opacity = 255) {
     DrawQueue* q = &self.queue;
     DrawCmd cmd = {
@@ -232,7 +232,7 @@ fn void Graphics.draw_rect(Graphics* self, float x, float y, float w, float h, C
 
 
 // command text drawing
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Graphics.draw_text(Graphics* self, int addr, int length, float x, float y, Color color = 7, char opacity = 255) {
     DrawQueue* q = &self.queue;
     DrawCmd cmd = {
@@ -253,7 +253,7 @@ fn void Graphics.draw_text(Graphics* self, int addr, int length, float x, float 
 
 
 // command sprite drawing
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Graphics.draw_sprite(Graphics* self, TextureId texture, float x, float y, Color color = 7, char opacity = 255) {
     DrawQueue* q = &self.queue;
     DrawCmd cmd = {

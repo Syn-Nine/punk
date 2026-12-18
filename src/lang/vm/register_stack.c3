@@ -1,13 +1,13 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // structure and utilities for the register stack
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 import std::io;
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // STRUCTURES
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 struct RegisterStack {
     VmValue* data;
@@ -16,14 +16,14 @@ struct RegisterStack {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? RegisterStack.create(RegisterStack* stack) {
     // io::printn("Creating Register Stack");
     stack.ensure_capacity(1024)!;
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? RegisterStack.ensure_capacity(RegisterStack* stack, int count) {
     long req_capacity = (long)stack.count + count;
     // The VM reports capacity and allocation faults with the current source span.
@@ -41,7 +41,7 @@ fn void? RegisterStack.ensure_capacity(RegisterStack* stack, int count) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void RegisterStack.destroy(RegisterStack* stack) {
     free(stack.data);
 }

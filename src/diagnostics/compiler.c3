@@ -1,10 +1,10 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // diagnostics reports for compiler
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_compiler_module_is_empty(Diagnostics* self) {
     Diagnostic d = {
         .severity = WARNING,
@@ -16,7 +16,7 @@ fn void Diagnostics.report_compiler_module_is_empty(Diagnostics* self) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_compiler_cannot_coerce_types(Diagnostics* self, SourceSpan span, String src, String dst) {
     Diagnostic d = {
         .severity = WARNING,
@@ -28,7 +28,7 @@ fn void Diagnostics.report_compiler_cannot_coerce_types(Diagnostics* self, Sourc
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_compiler_cannot_make_default_value(Diagnostics* self, SourceSpan span) {
     Diagnostic d = {
         .severity = WARNING,
@@ -40,7 +40,7 @@ fn void Diagnostics.report_compiler_cannot_make_default_value(Diagnostics* self,
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_compiler_unexpected_binary_kind(Diagnostics* self, Token token) {
     Diagnostic d = {
         .severity = ERROR,
@@ -52,7 +52,7 @@ fn void Diagnostics.report_compiler_unexpected_binary_kind(Diagnostics* self, To
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_compiler_unexpected_expression_kind(Diagnostics* self, Expression expr) {
     Diagnostic d = {
         .severity = ERROR,
@@ -64,7 +64,7 @@ fn void Diagnostics.report_compiler_unexpected_expression_kind(Diagnostics* self
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_compiler_unexpected_statement_kind(Diagnostics* self, Statement stmt) {
     Diagnostic d = {
         .severity = ERROR,
@@ -76,7 +76,7 @@ fn void Diagnostics.report_compiler_unexpected_statement_kind(Diagnostics* self,
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_compiler_unexpected_unary_kind(Diagnostics* self, Token token) {
     Diagnostic d = {
         .severity = ERROR,
@@ -88,7 +88,7 @@ fn void Diagnostics.report_compiler_unexpected_unary_kind(Diagnostics* self, Tok
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_compiler_unexpected_value_kind(Diagnostics* self, Token token) {
     Diagnostic d = {
         .severity = ERROR,
@@ -100,7 +100,7 @@ fn void Diagnostics.report_compiler_unexpected_value_kind(Diagnostics* self, Tok
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_compiler_unknown_function_definition(Diagnostics* self, Token id) {
     Diagnostic d = {
         .severity = ERROR,
@@ -112,7 +112,7 @@ fn void Diagnostics.report_compiler_unknown_function_definition(Diagnostics* sel
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_compiler_unexpected_ir_type_kind(Diagnostics* self, SourceSpan span, TypeKind kind) {
     Diagnostic d = {
         .severity = ERROR,
@@ -124,7 +124,7 @@ fn void Diagnostics.report_compiler_unexpected_ir_type_kind(Diagnostics* self, S
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_compiler_unexpected_storage_location_kind(Diagnostics* self, SourceSpan span, StorageKind kind) {
     Diagnostic d = {
         .severity = ERROR,
@@ -137,7 +137,7 @@ fn void Diagnostics.report_compiler_unexpected_storage_location_kind(Diagnostics
 
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_compiler_storage_root_doesnt_match_frame_root(Diagnostics* self, SourceSpan span, int frame_root, int active_frame_root) {
     Diagnostic d = {
         .severity = ERROR,
@@ -150,7 +150,7 @@ fn void Diagnostics.report_compiler_storage_root_doesnt_match_frame_root(Diagnos
 
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_compiler_invalid_constant_location(Diagnostics* self, SourceSpan span) {
     Diagnostic d = {
         .severity = ERROR,
@@ -163,7 +163,7 @@ fn void Diagnostics.report_compiler_invalid_constant_location(Diagnostics* self,
 
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Diagnostics.report_compiler_invalid_constant_value_kind(Diagnostics* self, SourceSpan span) {
     Diagnostic d = {
         .severity = ERROR,

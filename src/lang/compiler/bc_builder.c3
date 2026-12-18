@@ -1,6 +1,6 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // utilities for lowering IR into VM bytecode
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 import std::io;
 import std::collections;
@@ -12,14 +12,14 @@ struct BcBuilder {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void BcBuilder.init(BcBuilder* self, Diagnostics* diagnostics, IrBuilder* ir, ProgramImage* image) {
     self.ir = ir;
     self.image = image;
     self.diagnostics = diagnostics;
 }
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? BcBuilder.codegen(BcBuilder* self) {
     self.diagnostics.info("Generating Bytecode Image");
 
@@ -56,7 +56,7 @@ fn void? BcBuilder.codegen(BcBuilder* self) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
     IrFunction* ir_func = &self.ir.funcs[ftn];
     VmFunction func = {
@@ -107,7 +107,7 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? BcBuilder.resolve_block_start(BcBuilder* self, HashMap{int, int}* starts, SourceSpan span, int id) {
     int? address = starts.get(id);
     if (catch err = address) {
@@ -118,7 +118,7 @@ fn int? BcBuilder.resolve_block_start(BcBuilder* self, HashMap{int, int}* starts
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, int* operand_count) {
 
     foreach (ir_inst : self.ir.blocks[bidx].inst) {
@@ -224,7 +224,7 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int BcBuilder.stage_operands(BcBuilder* self, IrInst inst, int base, int* capacity) {
     if (inst.src3 > *capacity) *capacity = inst.src3;
     for (int i = 0; i < inst.src3; i++) {

@@ -1,32 +1,32 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // desktop platform utilities
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 import std::io;
 import sdl3;
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // ENUMERATIONS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 enum RscKind : char {
     TEXTURE,
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // CONSTANTS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 const int MAX_SCRIPT_BYTES = 256 * 1024; // 256KiB package code size limit
 const int MAX_FILE_BYTES = 1024 * 1024; // 1MiB size limit for any file
 const int MAX_PACKAGE_ZIP_BYTES = 64 * 1024 * 1024; // 64MiB size limit for entire package zip
 const int MAX_RESOURCE_COUNT = 1024;
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // STRUCTURES
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 struct RscTexture {
     SdlTexture* ptr;
@@ -62,12 +62,12 @@ struct Platform {
 
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // FUNCTIONS
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 
 // push resource into database
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? Resources.push(Resources* self, Resource rsc) {
     // the loader reports this fault with the resource path.
     if (self.count >= MAX_RESOURCE_COUNT) return RSC_ERROR~;
@@ -78,7 +78,7 @@ fn int? Resources.push(Resources* self, Resource rsc) {
 
 
 // number of nanoseconds passed since last call
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn long Platform.delta_ticks_ns(Platform* self) {
     long prev = self.prev_ticks;
     long now = (long)sdl3::getTicksNS();
@@ -89,7 +89,7 @@ fn long Platform.delta_ticks_ns(Platform* self) {
 
 
 // convert graphics queue into native drawing commands
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Platform.draw(Platform* self, Graphics* graphics, Scratch* scratch) {
     if (graphics.queue.failed || graphics.queue.length == 0) return;
     if (graphics.queue.commands[0].kind != BEGIN_PASS) return;
@@ -150,7 +150,7 @@ fn void Platform.draw(Platform* self, Graphics* graphics, Scratch* scratch) {
 
 
 // sprite drawing helper
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Platform.draw_sprite_simple(Platform* self, RscTexture* tex, float x, float y, char r, char g, char b, char a) {
     if (tex.ptr == null ||
         !sdl3::setTextureColorMod(tex.ptr, r, g, b) ||
@@ -165,14 +165,14 @@ fn void Platform.draw_sprite_simple(Platform* self, RscTexture* tex, float x, fl
 
 
 // platform state that must be initialized on the first game frame
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Platform.first_frame(Platform* self) {
     self.prev_ticks = (long)sdl3::getTicksNS();
 }
 
 
 // init the desktop platform layer
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Platform.init(Platform* self, Diagnostics* diagnostics) {
     self.diagnostics = diagnostics;
     self.diagnostics.info("Initializing Desktop Platform");
@@ -209,7 +209,7 @@ fn void? Platform.init(Platform* self, Diagnostics* diagnostics) {
 
 
 // init the desktop platform layer as headless
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Platform.init_headless(Platform* self, Diagnostics* diagnostics) {
     self.diagnostics = diagnostics;
     self.diagnostics.info("Initializing Headless Desktop Platform");
@@ -218,7 +218,7 @@ fn void Platform.init_headless(Platform* self, Diagnostics* diagnostics) {
 
 
 // load game cart
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Platform.load_cart(Platform* self, Cart* cart, String path) {
     self.diagnostics.info("Loading Game Cart");
     *cart = { .diagnostics = self.diagnostics };
@@ -234,7 +234,7 @@ fn void? Platform.load_cart(Platform* self, Cart* cart, String path) {
 
 
 // load image
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? Platform.load_png(Platform* self, String path) {
     self.diagnostics.info(string::tformat("Loading PNG: \"%s\"", path));
     
@@ -273,7 +273,7 @@ fn int? Platform.load_png(Platform* self, String path) {
 
 
 // draw framebuffer
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Platform.present(Platform* self) {
     SdlRenderer* renderer = self.renderer;
     sdl3::setRenderTarget(renderer, null);
@@ -285,7 +285,7 @@ fn void Platform.present(Platform* self) {
 
 
 // read file bytes
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Platform.read_file(Platform* self, String path, ByteBuffer* output) {
     self.diagnostics.info(string::tformat("Reading File: \"%s\"", path));
     *output = {};
@@ -327,7 +327,7 @@ fn void? Platform.read_file(Platform* self, String path, ByteBuffer* output) {
 
 
 // set SDL drawing color to mapped punk palette color
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Platform.set_draw_color(Platform* self, Color color, char opacity) {
     Palette pal = (Palette)(color % 64);
     if (opacity < 255) {
@@ -339,7 +339,7 @@ fn void Platform.set_draw_color(Platform* self, Color color, char opacity) {
 
 
 // shutdown the desktop platform layer
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Platform.shutdown(Platform* self) {
     self.diagnostics.info("Shutting Down Desktop Platform");
 

@@ -1,10 +1,10 @@
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // list storage and copy-on-write updates
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 module punk;
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn VmValue new_list_value(TypeId type_id, VmValue[] items) {
     VmList* list = mem::new(VmList);
     *list = { .refs = 1, .type_id = type_id };
@@ -17,7 +17,7 @@ fn VmValue new_list_value(TypeId type_id, VmValue[] items) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn VmList*? Vm.require_list(Vm* vm, SourceSpan span, VmValue value) {
     if (value.kind == LIST) return value.data.list;
     vm.diagnostics.report_vm_list_error(span, "expected a list.");
@@ -25,7 +25,7 @@ fn VmList*? Vm.require_list(Vm* vm, SourceSpan span, VmValue value) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn VmList*? Vm.writable_list(Vm* vm, SourceSpan span, VmValue* slot) {
     VmList* list = vm.require_list(span, *slot)!;
     if (list.refs == 1) return list;
@@ -37,7 +37,7 @@ fn VmList*? Vm.writable_list(Vm* vm, SourceSpan span, VmValue* slot) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? Vm.index_int(Vm* vm, SourceSpan span, VmValue index) {
     if (index.kind == INT) return index.data.ival;
     vm.diagnostics.report_vm_list_error(span, "index must have type int.");
@@ -45,7 +45,7 @@ fn int? Vm.index_int(Vm* vm, SourceSpan span, VmValue index) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn VmValue*? Vm.list_element(Vm* vm, SourceSpan span, VmList* list, int index) {
     if (index < 0) {
         vm.diagnostics.report_vm_list_error(span, "negative list index.");
@@ -59,7 +59,7 @@ fn VmValue*? Vm.list_element(Vm* vm, SourceSpan span, VmList* list, int index) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn VmValue? Vm.read_index(Vm* vm, SourceSpan span, VmValue base, VmValue index_value) {
     if (base.kind == OBJ) {
         int index = vm.object_member(span, base.data.object, index_value)!;
@@ -80,7 +80,7 @@ fn VmValue? Vm.read_index(Vm* vm, SourceSpan span, VmValue base, VmValue index_v
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Vm.update_list_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[] path, VmValue value, bool push, TypeId insert_type = TYPE_INVALID) {
     if (insert_type != TYPE_INVALID && path.len == 1) {
         return vm.insert_member(span, slot, path[0], value, insert_type);
@@ -126,7 +126,7 @@ fn void? Vm.update_list_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[] p
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn VmValue? Vm.coerce_value(Vm* vm, SourceSpan span, VmValue value, TypeId target) {
     VmType type = vm.image.value_types[target];
     if (type.kind == FLOAT && value.kind == INT) {
@@ -158,7 +158,7 @@ fn VmValue? Vm.coerce_value(Vm* vm, SourceSpan span, VmValue value, TypeId targe
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool VmValue.content_equals(VmValue left, VmValue right) {
     if (left.kind != right.kind) {
         if (left.kind == FLOAT && right.kind == INT) return left.data.fval == (float)right.data.ival;

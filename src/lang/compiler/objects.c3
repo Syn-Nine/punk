@@ -21,7 +21,7 @@ struct ObjectShape {
 
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ExprId? Parser.object_literal(Parser* p) {
     SourceSpan span = p.advance()!.span;
     List{ObjectField} fields;
@@ -43,13 +43,13 @@ fn ExprId? Parser.object_literal(Parser* p) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn bool ObjectKeyFact.equals(ObjectKeyFact a, ObjectKeyFact b) {
     return a.numeric == b.numeric && (a.numeric ? a.number == b.number : a.text == b.text);
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int ObjectShape.find(ObjectShape* self, ObjectKeyFact key) {
     foreach (i, field : self.fields) {
         if (ObjectKeyFact.equals(key, field.key)) return (int)i;
@@ -58,14 +58,14 @@ fn int ObjectShape.find(ObjectShape* self, ObjectKeyFact key) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int Checker.save_object_shape(Checker* self, ObjectShape shape) {
     self.object_shapes.push(shape);
     return (int)self.object_shapes.len();
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int Checker.merge_object_shapes(Checker* self, int lhs, int rhs) {
     if (lhs == rhs) return lhs;
     if (!lhs || !rhs) return 0;
@@ -84,7 +84,7 @@ fn int Checker.merge_object_shapes(Checker* self, int lhs, int rhs) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn List{int} Checker.snapshot_object_shapes(Checker* self) {
     List{int} snapshot;
     foreach (symbol : self.symbols.symbols) snapshot.push(symbol.object_shape);
@@ -92,13 +92,13 @@ fn List{int} Checker.snapshot_object_shapes(Checker* self) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Checker.restore_object_shapes(Checker* self, List{int}* snapshot) {
     foreach (i, shape : *snapshot) self.symbols.symbols[i].object_shape = shape;
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Checker.join_object_shapes(Checker* self, List{int}* snapshot) {
     foreach (i, shape : *snapshot) {
         Symbol* symbol = &self.symbols.symbols[i];
@@ -107,7 +107,7 @@ fn void Checker.join_object_shapes(Checker* self, List{int}* snapshot) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn ObjectKeyFact? Ast.literal_object_key(Ast* self, ExprId id) {
     Expression* expr = &self.expressions[self.ungroup(id)];
     if (expr.kind == UNARY && expr.data.unary_expr.op.kind == MINUS) {
@@ -128,7 +128,7 @@ fn ObjectKeyFact? Ast.literal_object_key(Ast* self, ExprId id) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Checker.check_object_key(Checker* self, ExprId id, TypeId type) {
     TypeKind kind = self.table.types[type].kind;
     if (kind == INT || kind == STRING || kind == ENUM || kind == VAR) return;
@@ -137,7 +137,7 @@ fn void? Checker.check_object_key(Checker* self, ExprId id, TypeId type) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TypeId? Checker.check_object_literal(Checker* self, Expression* expr) {
     ObjectShape shape = { .complete = true };
     defer (catch err) shape.fields.free();
@@ -163,7 +163,7 @@ fn TypeId? Checker.check_object_literal(Checker* self, Expression* expr) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TypeId? Checker.check_object_index(Checker* self, Expression* expression, TypeId index) {
     ExprIndex expr = expression.data.index_expr;
     self.check_object_key(expr.index, index)!;
@@ -184,7 +184,7 @@ fn TypeId? Checker.check_object_index(Checker* self, Expression* expression, Typ
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 // Target expressions describe the values seen before the stores. Follow the
 // current binding when updating shape facts so earlier stores are preserved.
 fn int Checker.current_object_shape(Checker* self, ExprId id) {
@@ -203,7 +203,7 @@ fn int Checker.current_object_shape(Checker* self, ExprId id) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Checker.set_object_shape(Checker* self, ExprId id, int shape) {
     Expression* expr = &self.ast.expressions[self.ast.ungroup(id)];
     if (expr.kind == VAR) {
@@ -237,7 +237,7 @@ fn void Checker.set_object_shape(Checker* self, ExprId id, int shape) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn TypeId? Checker.check_object_method(Checker* self, ExprListMethod expr, bool value_required) {
     int arity;
     switch (expr.name.text) {
@@ -295,7 +295,7 @@ fn TypeId? Checker.check_object_method(Checker* self, ExprListMethod expr, bool 
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Checker.forget_target_shape(Checker* self, ExprId target) {
     ExprId root = self.ast.index_root(target);
     Expression* expr = &self.ast.expressions[self.ast.ungroup(root)];
@@ -303,7 +303,7 @@ fn void Checker.forget_target_shape(Checker* self, ExprId target) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void Checker.forget_loop_writes(Checker* self, StmtId id) {
     Statement* stmt = &self.ast.statements[id];
     switch (stmt.kind) {
@@ -326,7 +326,7 @@ fn void Checker.forget_loop_writes(Checker* self, StmtId id) {
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn int? Compiler.codegen_object_literal(Compiler* self, SourceSpan span, ExprObject literal) {
     IrBuilder* b = &self.ir_builder;
     List{int} operands;
@@ -341,7 +341,7 @@ fn int? Compiler.codegen_object_literal(Compiler* self, SourceSpan span, ExprObj
 }
 
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------
 fn void? Compiler.codegen_object_insert(Compiler* self, SourceSpan span, ExprListMethod expr) {
     List{int} path;
     defer path.free();
