@@ -1,0 +1,558 @@
+// Chapter 23 examples
+
+@test "str_utils/find_separator" {
+    string mission = "DOCK:07"
+    int split_at = mission.find(":")
+    expect_eq(split_at, 4)
+    if split_at >= 0 {
+        expect_eq(mission[..split_at], "DOCK")
+        expect_eq(mission[split_at + 1..], "07")
+    }
+    expect_eq(mission, "DOCK:07")
+}
+
+@test "str_utils/find_first_and_absent" {
+    string command = "/warp/harbor"
+    expect_eq(command.find("/"), 0)
+    expect_eq(str::find(command, "/"), 0)
+    expect_eq(command.find("#"), -1)
+}
+
+fn label_prefix(string label) -> string {
+    int i = label.find(":")
+    if i == -1 {
+        return label
+    }
+    return label[..i]
+}
+
+@test "str_utils/find_guard" {
+    expect_eq(label_prefix("MAP:12"), "MAP")
+    expect_eq(label_prefix("TRAINING"), "TRAINING")
+}
+
+@test "str_utils/find_unicode_index" {
+    string label = "é🌟:A"
+    int i = str::find(label, ":")
+    expect_eq(i, 2)
+    expect_eq(label[i], ":")
+    expect_eq(label[..i], "é🌟")
+}
+
+@test "str_utils/split_inventory" {
+    string loadout = "sword|shield|potion"
+    auto items = loadout.split("|")
+    expect_eq(items, ["sword", "shield", "potion"])
+    expect_eq(len(items), 3)
+    expect_eq(loadout, "sword|shield|potion")
+}
+
+@test "str_utils/split_multichar" {
+    string path = "harbor::north::07"
+    expect_eq(str::split(path, "::"), ["harbor", "north", "07"])
+}
+
+@test "str_utils/split_no_delimiter" {
+    string input = "restart"
+    auto fields = input.split("|")
+    expect_eq(fields, ["restart"])
+    expect_eq(len(fields), 1)
+}
+
+@test "str_utils/split_lines" {
+    string dialogue = "READY\nGO"
+    auto rows = str::lines(dialogue)
+    expect_eq(rows, ["READY", "GO"])
+    expect_eq(len(rows), 2)
+}
+
+@test "str_utils/join_breadcrumb" {
+    list<string> rooms = ["Harbor", "Vault", "Gate"]
+    string breadcrumb = str::join(rooms, " > ")
+    expect_eq(breadcrumb, "Harbor > Vault > Gate")
+    expect_eq(rooms, ["Harbor", "Vault", "Gate"])
+}
+
+@test "str_utils/join_formatted_scores" {
+    list<int> scores = [12, 25, 8]
+    list<string> labels = []
+    for score in scores {
+        labels.push(score as string)
+    }
+    expect_eq(str::join(labels, ", "), "12, 25, 8")
+    expect_eq(scores, [12, 25, 8])
+}
+
+@test "str_utils/split_join_roundtrip" {
+    string saved = "NORTH|04|HARD"
+    auto fields = str::split(saved, "|")
+    expect_eq(fields, ["NORTH", "04", "HARD"])
+    expect_eq(str::join(fields, "|"), saved)
+}
+
+@test "str_utils/join_single" {
+    list<string> names = ["Nova"]
+    expect_eq(str::join(names, ", "), "Nova")
+}
+
+@test "str_utils/replace_placeholder" {
+    string template = "PLAYER {name} READY"
+    string label = str::replace(template, "{name}", "Nova")
+    expect_eq(label, "PLAYER Nova READY")
+    expect_eq(template, "PLAYER {name} READY")
+}
+
+@test "str_utils/replace_remove" {
+    string asset = "tile-07"
+    string label = asset.replace("-", "")
+    expect_eq(label, "tile07")
+    expect_eq(len(label), 6)
+    expect_eq(asset, "tile-07")
+}
+
+@test "str_utils/replace_absent" {
+    string label = "READY"
+    expect_eq(label.replace("{name}", "Nova"), "READY")
+}
+
+@test "str_utils/trim_both" {
+    string typed = "  Nova Prime  "
+    string name = typed.trim()
+    expect_eq(name, "Nova Prime")
+    expect_eq(typed, "  Nova Prime  ")
+}
+
+@test "str_utils/trim_sides" {
+    string padded = "  START  "
+    expect_eq(str::ltrim(padded), "START  ")
+    expect_eq(str::rtrim(padded), "  START")
+    expect_eq(str::trim(padded), "START")
+}
+
+fn has_name(string input) -> bool {
+    return len(input.trim()) > 0
+}
+
+@test "str_utils/trim_empty_input" {
+    expect_eq(has_name("   "), false)
+    expect_eq(has_name("  ECHO "), true)
+    expect_eq(has_name(""), false)
+}
+
+@test "str_utils/lower_command" {
+    string typed = "ReStArT"
+    string command = typed.to_lower()
+    expect_eq(command, "restart")
+    expect_eq(command == "restart", true)
+    expect_eq(typed, "ReStArT")
+}
+
+@test "str_utils/upper_menu" {
+    string title = "Stage 07!"
+    string label = str::to_upper(title)
+    expect_eq(label, "STAGE 07!")
+    expect_eq(str::to_lower(label), "stage 07!")
+    expect_eq(title, "Stage 07!")
+}
+
+fn normalize_command(string command) -> string {
+    string cleaned = command.trim()
+    return cleaned.to_lower()
+}
+
+@test "str_utils/normalize_command" {
+    expect_eq(normalize_command("  START "), "start")
+    expect_eq(normalize_command("Start"), "start")
+    expect_eq(normalize_command("STOP"), "stop")
+}
+
+@test "str_utils/prefix_entities" {
+    expect_eq(str::starts_with("enemy_scout", "enemy_"), true)
+    expect_eq(str::starts_with("old_enemy_scout", "enemy_"), false)
+    expect_eq(str::starts_with("ENEMY_scout", "enemy_"), false)
+}
+
+@test "str_utils/suffix_assets" {
+    string asset = "tiles.png"
+    string backup = "tiles.png.bak"
+    expect_eq(asset.ends_with(".png"), true)
+    expect_eq(backup.ends_with(".png"), false)
+    expect_eq("p".ends_with(".png"), false)
+}
+
+fn is_level_name(string name) -> bool {
+    return name.starts_with("level_") && name.ends_with(".punk")
+}
+
+@test "str_utils/both_boundaries" {
+    expect_eq(is_level_name("level_01.punk"), true)
+    expect_eq(is_level_name("demo_01.punk"), false)
+    expect_eq(is_level_name("level_01.txt"), false)
+}
+
+@test "str_utils/repeat_health_bar" {
+    int capacity = 5
+    int hp = 3
+    string bar = str::repeat("#", hp) + str::repeat("-", capacity - hp)
+    expect_eq(bar, "###--")
+    expect_eq(len(bar), capacity)
+}
+
+@test "str_utils/repeat_pattern" {
+    string pattern = "><"
+    string output = pattern.repeat(3)
+    expect_eq(output, "><><><")
+    expect_eq(len(output), 6)
+    expect_eq(pattern, "><")
+}
+
+fn make_meter(int hp) -> string {
+    int count = math::clamp(hp, 0, 5)
+    return str::repeat("#", count) + str::repeat("-", 5 - count)
+}
+
+@test "str_utils/repeat_indicator_boundaries" {
+    expect_eq(make_meter(0), "-----")
+    expect_eq(make_meter(5), "#####")
+    expect_eq(make_meter(-3), "-----")
+    expect_eq(make_meter(9), "#####")
+}
+
+@test "str_utils/format_score_cast" {
+    int score = 10 + 5
+    string label = "SCORE " + (score as string)
+    expect_eq(label, "SCORE 15")
+    score += 5
+    expect_eq(score, 20)
+    expect_eq(label, "SCORE 15")
+}
+
+fn pad_score(int score) -> string {
+    string digits = score as string
+    if len(digits) >= 4 {
+        return digits
+    }
+    return str::repeat("0", 4 - len(digits)) + digits
+}
+
+@test "str_utils/format_explicit_padding" {
+    expect_eq(pad_score(7), "0007")
+    expect_eq(pad_score(0), "0000")
+    expect_eq(pad_score(1000), "1000")
+    expect_eq(pad_score(12345), "12345")
+}
+
+@test "str_utils/format_distance_policy" {
+    float distance = 12.75
+    int completed = distance as int
+    string label = (completed as string) + " m"
+    expect_eq(label, "12 m")
+    expect_eq(distance, 12.75)
+}
+
+fn apply_difficulty(int& current, bool parsed, int candidate) -> bool {
+    if !parsed {
+        return false
+    }
+    if candidate < 1 || candidate > 5 {
+        return false
+    }
+    current = candidate
+    return true
+}
+
+@test "str_utils/int_parse_policy_success" {
+    int difficulty = 3
+    expect_eq(apply_difficulty(&difficulty, true, 4), true)
+    expect_eq(difficulty, 4)
+    expect_eq(apply_difficulty(&difficulty, true, 8), false)
+    expect_eq(difficulty, 4)
+}
+
+fn commit_limit(int& limit, bool parsed, int candidate) -> bool {
+    if !parsed {
+        return false
+    }
+    if candidate < 1 {
+        return false
+    }
+    limit = candidate
+    return true
+}
+
+@test "str_utils/int_parse_policy_failure" {
+    int limit = 10
+    expect_eq(commit_limit(&limit, false, 0), false)
+    expect_eq(limit, 10)
+    expect_eq(commit_limit(&limit, true, 15), true)
+    expect_eq(limit, 15)
+}
+
+fn commit_speed(float& speed, bool parsed, float candidate) -> bool {
+    if parsed && candidate >= 0.25 && candidate <= 8.0 {
+        speed = candidate
+        return true
+    }
+    return false
+}
+
+@test "str_utils/float_parse_speed_policy" {
+    float speed = 1.0
+    expect_eq(commit_speed(&speed, true, 2.5), true)
+    expect_eq(speed, 2.5)
+    expect_eq(commit_speed(&speed, true, 20.0), false)
+    expect_eq(commit_speed(&speed, false, 0.0), false)
+    expect_eq(speed, 2.5)
+}
+
+fn commit_delay(float& delay, bool parsed, float candidate) -> bool {
+    if parsed && candidate >= 0.0 && candidate <= 60.0 {
+        delay = candidate
+        return true
+    }
+    return false
+}
+
+@test "str_utils/float_parse_zero_policy" {
+    float delay = 2.0
+    expect_eq(commit_delay(&delay, false, 0.0), false)
+    expect_eq(delay, 2.0)
+    expect_eq(commit_delay(&delay, true, 0.0), true)
+    expect_eq(delay, 0.0)
+}
+
+fn numeric_speed(var input) -> float {
+    return input as float  // Expected runtime error: a string payload cannot be cast to float.
+}
+
+@test "str_utils/dynamic_float_cast_prohibited" {
+    var payload = "2.5"
+    float speed = numeric_speed(payload)
+}
+
+@test "str_utils/format_int_matrix" {
+    expect_eq(str::format_int(0), "0")
+    expect_eq(str::format_int(42), "42")
+    expect_eq(str::format_int(-42), "-42")
+    expect_eq(str::format_int(-12), "-12")
+    expect_eq(str::format_int(-2147483647 - 1), "-2147483648")
+    expect_eq(str::format_int(width = 4, value = 7), "0007")
+    expect_eq(str::format_int(-7, 4), "-007")
+    expect_eq(str::format_int(12345, 4), "12345")
+}
+
+@test "str_utils/format_float_matrix" {
+    expect_eq(str::format_float(2.5), "2.50")
+    expect_eq(str::format_float(12.5, 2), "12.50")
+    expect_eq(str::format_float(0.0, 2), "0.00")
+    expect_eq(str::format_float(12.125, 3), "12.125")
+    expect_eq(str::format_float(12.75, 2), "12.75")
+    expect_eq(str::format_float(-0.25, 2), "-0.25")
+    expect_eq(str::format_float(3.625, 2), "3.62")
+    expect_eq(str::format_float(3.75, 0), "4")
+    expect_eq(str::format_float(1.75, 1), "1.8")
+}
+
+@test "str_utils/format_hex_matrix" {
+    expect_eq(str::hex(0), "0")
+    expect_eq(str::hex(16), "10")
+    expect_eq(str::hex(48879), "BEEF")
+    expect_eq(str::hex(255), "FF")
+    expect_eq(str::hex(2147483647), "7FFFFFFF")
+    expect_eq(str::hex(-2147483647 - 1), "-80000000")
+}
+
+@test "str_utils/parse_int_success_matrix" {
+    list<string> inputs = ["0", "42", "-12", "2147483647", "-2147483648", "+001", "-0"]
+    list<int> values = [0, 42, -12, 2147483647, -2147483647 - 1, 1, 0]
+    int actual = 73
+    for i in 0..len(inputs) {
+        expect_eq(str::try_as_int(inputs[i], &actual), true)
+        expect_eq(actual, values[i])
+    }
+}
+
+@test "str_utils/parse_int_failure_matrix" {
+    int actual = 73
+    for text in ["2147483648", "-2147483649", "", "abc", "12px", "3.5", "0x10", " 42", "42 ", "-", "12_000"] {
+        expect_eq(str::try_as_int(text, &actual), false)
+        expect_eq(actual, 73)
+    }
+}
+
+@test "str_utils/parse_float_success_matrix" {
+    list<string> inputs = ["0.0", "2.5", "-0.25", "12", ".5", "+3.", "2.5e-1", "2E+2"]
+    list<float> values = [0.0, 2.5, -0.25, 12.0, 0.5, 3.0, 0.25, 200.0]
+    float actual = 73.0
+    for i in 0..len(inputs) {
+        expect_eq(str::try_as_float(inputs[i], &actual), true)
+        expect_eq(actual, values[i])
+    }
+}
+
+@test "str_utils/parse_float_failure_matrix" {
+    float actual = 73.0
+    for text in ["", "1.2.3", "2.5ms", "NaN", "inf", "1e100", "-1e100", "1e-100", "1e", "1e+", ".", " 2.5", "0x1p2"] {
+        expect_eq(str::try_as_float(text, &actual), false)
+        expect_eq(actual, 73.0)
+    }
+}
+
+@test "str_utils/adjacent_and_boundary_separators" {
+    expect_eq("::A::::B::".split(separator = "::"), ["", "A", "", "B", ""])
+    expect_eq(str::split("", "|"), [""])
+    expect_eq(str::split("||", "|"), ["", "", ""])
+    list<string> empty = []
+    expect_eq(str::join(empty, ","), "")
+}
+
+@test "str_utils/mixed_line_endings_and_blank_rows" {
+    expect_eq("A\r\n\r\nB\rC\n".lines(), ["A", "", "B", "C"])
+    expect_eq("\n\n".lines(), ["", ""])
+    expect_eq(len("".lines()), 0)
+    expect_eq(str::join("A\r\nB\n".lines(), "\n"), "A\nB")
+}
+
+@test "str_utils/escaped_literal_in_const_and_object_key" {
+    const string TITLE = "stage \"A\""
+    obj labels = {}
+    labels.insert("label\\slot", TITLE)
+    expect_eq(labels["label\\slot"], "stage \"A\"")
+    expect_eq(str::find(TITLE, "\"A"), 6)
+    expect_eq(len("\\n"), 2)
+    expect_eq(len("\q"), 2)
+}
+
+@test "str_utils/unicode_indices_and_boundary_match" {
+    string text = "é🚀::fin"
+    expect_eq(text.find("::"), 2)
+    expect_eq(text.find("🚀"), 1)
+    expect_eq(text.find("fin"), 4)
+    expect_eq(text.find(""), 0)
+    expect_eq(str::find("", ""), 0)
+    expect_eq(text.starts_with("é🚀"), true)
+    expect_eq(text.ends_with("fin"), true)
+    expect_eq(text.ends_with("FIN"), false)
+}
+
+@test "str_utils/unicode_split_replace_and_case" {
+    expect_eq("é::🚀::fin".split("::"), ["é", "🚀", "fin"])
+    expect_eq("é🚀é".replace("é", "ø"), "ø🚀ø")
+    expect_eq("É a🚀ß Z".to_lower(), "É a🚀ß z")
+    expect_eq("é a🚀ß z".to_upper(), "é A🚀ß Z")
+    expect_eq("🚀é".repeat(2), "🚀é🚀é")
+}
+
+@test "str_utils/replacement_is_nonoverlapping_and_does_not_rescan" {
+    expect_eq("aaaaa".replace("aa", "a"), "aaa")
+    expect_eq("aa".replace("a", "aa"), "aaaa")
+    expect_eq(str::replace(replacement = "", text = "[[x]][[y]]", needle = "[["), "x]]y]]")
+    expect_eq("edge/end".replace("/end", "!"), "edge!")
+}
+
+@test "str_utils/slices_survive_runtime_source_replacement" {
+    string token = "é" + "🚀"
+    string source = token.repeat(2) + "|end"
+    auto parts = source.split("|")
+    auto copy = parts
+    source = "new"
+    parts[0] = "changed"
+    expect_eq(str::join(copy, " > "), "é🚀é🚀 > end")
+    expect_eq(str::join(parts, " > "), "changed > end")
+}
+
+@test "str_utils/trim_then_parse_then_format" {
+    string input = "\r\n\t  -007  \t\r"
+    int score = 60
+    expect_eq(input.trim().try_as_int(&score), true)
+    expect_eq(score, -7)
+    expect_eq(str::format_int(score, 4), "-007")
+    expect_eq(input.ltrim().rtrim(), "-007")
+    expect_eq("\t\r\n".trim(), "")
+}
+
+@test "str_utils/parse_into_nested_and_aliased_storage" {
+    obj state = { list<int> .scores = [3, 4], float .speed = 1.0 }
+    obj snapshot = state
+    int& score = &state.scores[1]
+    expect_eq(str::try_as_int(result = &score, text = "+21"), true)
+    expect_eq(str::try_as_float("2.5", &state.speed), true)
+    expect_eq(str::try_as_int("bad", &state.scores[0]), false)
+    expect_eq(state.scores, [3, 21])
+    expect_eq(state.speed, 2.5)
+    expect_eq(snapshot.scores, [3, 4])
+    expect_eq(snapshot.speed, 1.0)
+}
+
+@test "str_utils/config_parse_validation_and_format_pipeline" {
+    string config = " DIFFICULTY = 04 \r\n SPEED = 2.5 \nDIFFICULTY=8\nSPEED=2.5ms"
+    int difficulty = 3
+    float speed = 1.0
+    for row in config.lines() {
+        auto fields = row.split("=")
+        string key = fields[0].trim().to_lower()
+        string text = fields[1].trim()
+        if key == "difficulty" {
+            int candidate = 0
+            bool parsed = text.try_as_int(&candidate)
+            apply_difficulty(&difficulty, parsed, candidate)
+        }
+        if key == "speed" {
+            float candidate = 0.0
+            bool parsed = text.try_as_float(&candidate)
+            commit_speed(&speed, parsed, candidate)
+        }
+    }
+    expect_eq(str::join([str::format_int(difficulty, 2), str::format_float(speed, 2)], "|"), "04|2.50")
+}
+
+@test "str_utils/prefix_suffix_empty_and_standalone_call" {
+    "discard".to_upper()
+    expect_eq("name".starts_with(""), true)
+    expect_eq(str::ends_with("", ""), true)
+    expect_eq("".starts_with("name"), false)
+    expect_eq(str::ends_with("x", "xx"), false)
+    expect_eq(str::repeat("", 2147483647), "")
+}
+
+@test "str_utils/negative_repeat" {
+    str::repeat("x", -1)
+}
+
+@test "str_utils/oversized_repeat" {
+    "123".repeat(2147483647)
+}
+
+@test "str_utils/empty_split_separator" {
+    "alpha".split("")
+}
+
+@test "str_utils/empty_replacement_needle" {
+    str::replace("alpha", "", "x")
+}
+
+@test "str_utils/non_string_join_element" {
+    list<var> values = ["alpha", 2]
+    str::join(values, "|")
+}
+
+@test "str_utils/dynamic_repeat_count_type" {
+    var count = "3"
+    str::repeat("x", count)
+}
+
+@test "str_utils/negative_format_width" {
+    str::format_int(2, -1)
+}
+
+@test "str_utils/excess_format_precision" {
+    str::format_float(2.5, 33)
+}
+
+@test "str_utils/oversized_format_width" {
+    str::format_int(2, 2147483647)
+}
+
+@test "str_utils/nonfinite_format_float" {
+    str::format_float(math::exp(1000.0), 2)
+}

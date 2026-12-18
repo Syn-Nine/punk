@@ -1,0 +1,19 @@
+obj parse_state = { int .value = 1 }
+int parse_trace = 0
+
+fn replace_parse_target() -> string {
+    parse_state = { int .value = 9 }
+    parse_trace += 1
+    return "42"
+}
+
+@test "str_utils/stale_native_parse_target" {
+    str::try_as_int(result = &parse_state.value, text = replace_parse_target())
+}
+
+@test "str_utils/native_parse_recovers_after_stale_target" {
+    expect_eq(parse_trace, 1)
+    expect_eq(parse_state.value, 9)
+    expect_eq(str::try_as_int("42", &parse_state.value), true)
+    expect_eq(parse_state.value, 42)
+}

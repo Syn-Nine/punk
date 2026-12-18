@@ -241,6 +241,8 @@ fn void? Vm.initialize_game(Vm* self) {
     if (!self.restart_requested) self.dispatch_if_defined("start")!;
 }
 
+
+//---------------------------------------------------------
 fn void? Vm.dispatch_global(Vm* self) {
     int? ftn = self.image.func_lookup.get("__global");
     if (catch err = ftn) {
@@ -283,6 +285,8 @@ fn void? Vm.run_root(Vm* self, int func_idx) {
     return self.execute();
 }
 
+
+//---------------------------------------------------------
 fn void? Vm.push_frame(Vm* self, int func_idx, int dst, SourceSpan span) {
     if (self.frame_ptr + 1 >= MAX_FRAME_DEPTH) {
         self.diagnostics.error(VM, span, "call frame limit exceeded.");
@@ -312,6 +316,8 @@ fn void? Vm.push_frame(Vm* self, int func_idx, int dst, SourceSpan span) {
     self.inst_ptr = func.code_start;
 }
 
+
+//---------------------------------------------------------
 fn void Vm.pop_frame(Vm* self) {
     VmFrame frame = self.frames[self.frame_ptr--];
     while (self.static_initializers.len() > frame.static_init_base) self.static_initializers.pop()!!;
@@ -323,10 +329,22 @@ fn void Vm.pop_frame(Vm* self) {
     self.inst_ptr = frame.return_ip;
 }
 
+
+//---------------------------------------------------------
 fn void Vm.unwind_frames(Vm* self) {
     while (self.frame_ptr >= 0) self.pop_frame();
 }
 
+
+//---------------------------------------------------------
+fn void? Vm.validate_call_references(Vm* self, SourceSpan span, VmValue[] args) {
+    foreach (arg : args) {
+        if (arg.kind == REFERENCE) self.resolve_reference(span, arg.data.reference)!;
+    }
+}
+
+
+//---------------------------------------------------------
 fn void? Vm.call_user(Vm* self, VmInst inst) {
     if (inst.src1 < 0 || inst.src1 >= self.image.functions.len() ||
         inst.src3 != self.image.functions[inst.src1].param_count) {
@@ -334,9 +352,7 @@ fn void? Vm.call_user(Vm* self, VmInst inst) {
         return VM_ERROR~;
     }
     VmValue[] operands = self.instruction_operands(inst.span, inst.src2, inst.src3)!;
-    foreach (arg : operands) {
-        if (arg.kind == REFERENCE) self.resolve_reference(inst.span, arg.data.reference)!;
-    }
+    self.validate_call_references(inst.span, operands)!;
     int args_base = self.current_frame().register_base + inst.src2;
     self.push_frame(inst.src1, inst.dst, inst.span)!;
     // Stack growth can move the allocation. Resolve offsets after the push.
@@ -348,6 +364,8 @@ fn void? Vm.call_user(Vm* self, VmInst inst) {
     }
 }
 
+
+//---------------------------------------------------------
 fn void? Vm.return_from_frame(Vm* self, VmValue* source) {
     int dst = self.current_frame().return_register;
     VmValue result = { .kind = INVALID };

@@ -14,8 +14,7 @@ fn VmValue? Vm.concat_string_values(Vm* vm, SourceSpan span, String lhs, String 
 
 //---------------------------------------------------------
 fn VmValue? Vm.build_string(Vm* vm, SourceSpan span, String[] parts) {
-    // the owner and its immutable UTF-8 bytes share one allocation.
-    usz max_bytes = (usz)int::max - RuntimeString::size;
+    usz max_bytes = runtime_string_max_bytes();
     usz length = 0;
     foreach (part : parts) {
         if (part.len > max_bytes - length) {
@@ -25,6 +24,30 @@ fn VmValue? Vm.build_string(Vm* vm, SourceSpan span, String[] parts) {
         length += part.len;
     }
 
+    VmValue result = vm.allocate_string(span, length)!;
+    char* data = result.data.sval.text.ptr;
+    usz offset = 0;
+    foreach (part : parts) {
+        foreach (i, byte : part) data[offset + (usz)i] = byte;
+        offset += part.len;
+    }
+    return result;
+}
+
+
+//---------------------------------------------------------
+fn usz runtime_string_max_bytes() {
+    return (usz)int::max - RuntimeString::size;
+}
+
+
+//---------------------------------------------------------
+fn VmValue? Vm.allocate_string(Vm* vm, SourceSpan span, usz length) {
+    if (length > runtime_string_max_bytes()) {
+        vm.diagnostics.report_vm_runtime_string_too_large(span);
+        return VM_ERROR~;
+    }
+    // The owner and its immutable UTF-8 bytes share one allocation.
     RuntimeString*? owner = (RuntimeString*)alloc::malloc_try(
         mem, (sz)(RuntimeString::size + length)
     );
@@ -35,11 +58,6 @@ fn VmValue? Vm.build_string(Vm* vm, SourceSpan span, String[] parts) {
     owner.refs = 1;
 
     char* data = (char*)owner + RuntimeString::size;
-    usz offset = 0;
-    foreach (part : parts) {
-        foreach (i, byte : part) data[offset + (usz)i] = byte;
-        offset += part.len;
-    }
     return {
         .kind = STRING,
         .data.sval = { .text = (String)data[:length], .owner = owner },

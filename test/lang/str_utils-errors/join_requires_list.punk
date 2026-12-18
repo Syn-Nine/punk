@@ -1,0 +1,3 @@
+@test "str_utils/join_requires_list" {
+    str::join("text", ",")
+}

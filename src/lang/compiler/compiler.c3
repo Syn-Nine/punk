@@ -42,7 +42,7 @@ fn void Compiler.init(Compiler* self, Diagnostics* diagnostics, ProgramImage* im
 //---------------------------------------------------------
 fn void? Compiler.compile(Compiler* self, ByteBuffer bytes) {
 
-    Parser p;
+    Parser p = { .image = self.image };
     StmtId global_block = p.parse_module(&self.ast, self.diagnostics, bytes)!;
     if (self.ast.statements.is_empty()) {
         self.diagnostics.report_compiler_module_is_empty();
@@ -215,6 +215,10 @@ fn void? Compiler.stmt_codegen_expr(Compiler* self, SourceSpan span, Statement* 
 
     if (expr.kind == LIST_METHOD) {
         ExprListMethod method = expr.data.list_method_expr;
+        if (method.native_symbol != SYMBOL_INVALID) {
+            self.codegen_call(span, method.name, method.native_symbol, method.args, TYPE_INVALID)!;
+            return;
+        }
         StorageWriteKind operation = collection_write_kind(method.name.text);
         if (operation != REPLACE) return self.codegen_collection_mutation(span, method, operation);
     }
@@ -637,6 +641,10 @@ fn int? Compiler.codegen_list_literal(Compiler* self, SourceSpan span, TypeId ty
 
 //---------------------------------------------------------
 fn int? Compiler.codegen_list_method(Compiler* self, SourceSpan span, ExprListMethod expr) {
+    if (expr.native_symbol != SYMBOL_INVALID) {
+        TypeId result = self.checker.signatures.sigs[self.resolver.table.symbols[expr.native_symbol].sig_id].result_type;
+        return self.codegen_call(span, expr.name, expr.native_symbol, expr.args, result);
+    }
     IrBuilder* b = &self.ir_builder;
     int first_temp = b.get_fp().next_addr();
     int receiver = self.expr_codegen(expr.receiver)!;

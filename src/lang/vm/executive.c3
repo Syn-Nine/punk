@@ -446,6 +446,7 @@ fn void? Vm.execute(Vm* vm) {
             case CALL_NATIVE:
                 VmValue[] args = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
                 defer foreach (&operand : args) operand.clear_value();
+                vm.validate_call_references(inst.span, args)!;
                 NativeFn* native = &vm.image.native_funcs[inst.src1];
                 VmValue* dst = null;
                 if (inst.dst >= 0) dst = vm.reg(inst.dst)!;

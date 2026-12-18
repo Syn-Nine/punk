@@ -265,6 +265,11 @@ fn Token? Lexer.scan_string(Lexer* lex) {
     while (!lex.is_at_end()) {
         char c = lex.buffer.bytes[lex.current];
         if (c == '"') break;
+        if (c == '\\' && (lex.peek_next() == '\\' || lex.peek_next() == '"')) {
+            lex.current += 2;
+            codepoints += 2;
+            continue;
+        }
         int width = c <= 0x7f ? 1 : lex.string_scalar_width();
         if (width == 0) {
             SourceSpan span = { lex.file, lex.line, lex.current, lex.current + 1 };

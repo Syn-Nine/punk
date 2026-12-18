@@ -206,8 +206,14 @@ fn void? Vm.write_storage(Vm* self, SourceSpan span, int address, VmValue[] path
     StoragePath target;
     defer target.combined.free();
     self.storage_path(span, address, path, &target)!;
-    self.check_for_storage_write(span, target.address, target.indices, write)!;
-    VmValue* root = self.absolute_storage(span, target.address)!;
+    return self.write_resolved_storage(span, target.address, target.indices, write);
+}
+
+
+//---------------------------------------------------------
+fn void? Vm.write_resolved_storage(Vm* self, SourceSpan span, int address, VmValue[] path, StorageWrite write) {
+    self.check_for_storage_write(span, address, path, write)!;
+    VmValue* root = self.absolute_storage(span, address)!;
     if (self.assignment_active) self.backup_assignment_slot(root);
-    return self.update_storage_path(span, root, target.indices, write);
+    return self.update_storage_path(span, root, path, write);
 }

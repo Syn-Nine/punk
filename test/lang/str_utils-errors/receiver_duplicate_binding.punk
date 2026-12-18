@@ -1,0 +1,3 @@
+@test "str_utils/receiver_duplicate_binding" {
+    "x".repeat(text = "y", count = 2)
+}

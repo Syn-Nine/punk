@@ -1,0 +1,4 @@
+@test "str_utils/float_cast_prohibited" {
+    string input = "2.5"
+    float speed = input as float  // Expected compile-time error: string-to-float cast prohibited.
+}

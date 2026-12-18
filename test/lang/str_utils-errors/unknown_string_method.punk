@@ -1,0 +1,3 @@
+@test "str_utils/unknown_string_method" {
+    "text".missing()
+}

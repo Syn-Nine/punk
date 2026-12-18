@@ -16,6 +16,7 @@ struct Parser {
     Token next_next;
     Token previous;
     Ast* ast;
+    ProgramImage* image;
     Diagnostics* diagnostics;
 }
 
@@ -29,7 +30,52 @@ fn Token? Parser.advance(Parser* p) {
     p.previous = p.next;
     p.next = p.next_next;
     p.next_next = p.lexer.scan_token()!;
+    if (p.previous.kind == STRING) p.previous.text = p.decode_string_escapes(p.previous.text);
     return p.previous;
+}
+
+
+//---------------------------------------------------------
+fn String Parser.decode_string_escapes(Parser* p, String input) {
+    if (catch err = input.index_of_char('\\')) return input;
+    // Scan once so literal backslashes in unknown escape pairs need no allocation.
+    bool escaped = false;
+    for (usz i = 0; i + 1 < input.len; i++) {
+        if (input[i] == '\\' && string_escape(input[i + 1]) != 0) {
+            escaped = true;
+            break;
+        }
+    }
+    if (!escaped) return input;
+    char[] bytes = mem::new_array(char, (sz)input.len);
+    usz length = 0;
+    for (usz i = 0; i < input.len; i++) {
+        char value = input[i];
+        if (value == '\\' && i + 1 < input.len) {
+            char decoded = string_escape(input[i + 1]);
+            if (decoded != 0) {
+                value = decoded;
+                i++;
+            }
+        }
+        bytes[length++] = value;
+    }
+    String result = (String)bytes[:length];
+    p.image.folded_const_strings.push(result);
+    return result;
+}
+
+
+//---------------------------------------------------------
+fn char string_escape(char value) {
+    switch (value) {
+        case 'n': return '\n';
+        case 'r': return '\r';
+        case 't': return '\t';
+        case '"': return '"';
+        case '\\': return '\\';
+        default: return 0;
+    }
 }
 
 
@@ -879,7 +925,7 @@ fn ExprId? Parser.list_method(Parser* p, SourceSpan span, ExprId receiver) {
     Token end = p.previous;
     span.end = end.span.end;
     return p.push_expr({
-        .kind = LIST_METHOD, .span = span, .data.list_method_expr = { .receiver = receiver, .name = name, .args = args },
+        .kind = LIST_METHOD, .span = span, .data.list_method_expr = { .native_symbol = SYMBOL_INVALID, .receiver = receiver, .name = name, .args = args },
     });
 }
 
@@ -945,7 +991,7 @@ fn ExprId? Parser.qualified_call(Parser* p) {
     span.end = p.previous.span.end;
     return p.push_expr({
         .kind = LIST_METHOD, .span = span,
-        .data.list_method_expr = { .namespace_kind = family.kind, .receiver = receiver, .name = name, .args = args },
+        .data.list_method_expr = { .native_symbol = SYMBOL_INVALID, .namespace_kind = family.kind, .receiver = receiver, .name = name, .args = args },
     });
 }
 

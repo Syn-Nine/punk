@@ -770,6 +770,19 @@ fn TypeId? Checker.check_list_method(Checker* self, ExprListMethod* expr, bool v
         self.diagnostics.error(CHECKER, expr.name.span, "collection namespace does not match the reference target type.");
         return SRC_ERROR~;
     }
+    if (owner.kind == STRING) {
+        if (expr.native_symbol == SYMBOL_INVALID) {
+            String qualified = string::tformat("str::%s", expr.name.text);
+            expr.native_symbol = self.symbols.lookup(qualified);
+            if (expr.native_symbol == SYMBOL_INVALID ||
+                self.symbols.symbols[expr.native_symbol].kind != FUNCTION_NATIVE) {
+                self.diagnostics.error(CHECKER, expr.name.span, "unknown string method.");
+                return SRC_ERROR~;
+            }
+            expr.args.push_front({ .value = expr.receiver, .reference_type = TYPE_INVALID });
+        }
+        return self.check_call(expr.name.span, expr.name, expr.native_symbol, expr.args, value_required);
+    }
     if (expr.namespace_kind == VAR_OBJ && owner.kind == VAR) return self.check_object_method(expr, value_required);
     if (owner.kind == OBJ || (owner.kind == VAR && expr.name.text == "insert")) {
         return self.check_object_method(expr, value_required);

@@ -1,0 +1,4 @@
+@test "str_utils/int_cast_prohibited" {
+    string input = "12"
+    int lives = input as int  // Expected compile-time error: numeric parsing through a cast is prohibited.
+}

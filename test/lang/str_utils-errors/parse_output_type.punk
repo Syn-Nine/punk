@@ -1,0 +1,4 @@
+@test "str_utils/parse_output_type" {
+    float value = 0.0
+    str::try_as_int("4", &value)
+}

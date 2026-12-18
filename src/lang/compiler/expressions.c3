@@ -74,6 +74,7 @@ struct ExprList {
 }
 
 struct ExprListMethod {
+    SymbolId native_symbol;
     TokenKind namespace_kind;
     ExprId receiver;
     Token name;

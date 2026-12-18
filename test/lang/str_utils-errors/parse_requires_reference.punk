@@ -1,0 +1,4 @@
+@test "str_utils/parse_requires_reference" {
+    int value = 0
+    str::try_as_int("4", value)
+}

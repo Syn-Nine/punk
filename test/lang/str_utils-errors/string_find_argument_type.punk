@@ -1,0 +1,3 @@
+@test "str_utils/string_find_argument_type" {
+    str::find("abc", 3)
+}
