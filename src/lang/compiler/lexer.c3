@@ -3,7 +3,6 @@
 //-----------------------------------------------------------------------------
 module punk;
 import std::io;
-import std::collections;
 
 //-----------------------------------------------------------------------------
 // STRUCTURES
@@ -16,7 +15,6 @@ struct Lexer {
     int current;
     int start;
     int line;
-    HashMap{String,TokenKind} keywords;
 }
 
 
@@ -26,32 +24,9 @@ struct Lexer {
 
 
 //-----------------------------------------------------------------------------
-fn void? Lexer.init(Lexer* lex, Diagnostics* diagnostics, ByteBuffer buffer) {
+fn void Lexer.init(Lexer* lex, Diagnostics* diagnostics, ByteBuffer buffer) {
     lex.diagnostics = diagnostics;
     lex.buffer = buffer;
-    lex.keywords["as"] = AS;
-    lex.keywords["const"] = CONST;
-    lex.keywords["if"] = IF;
-    lex.keywords["while"] = WHILE;
-    lex.keywords["for"] = FOR;
-    lex.keywords["in"] = IN;
-    lex.keywords["loop"] = LOOP;
-    lex.keywords["break"] = BREAK;
-    lex.keywords["continue"] = CONTINUE;
-    lex.keywords["else"] = ELSE;
-    lex.keywords["pi"] = PI;
-    lex.keywords["true"] = TRUE;
-    lex.keywords["false"] = FALSE;
-    lex.keywords["start"] = START;
-    lex.keywords["stop"] = STOP;
-    lex.keywords["bool"] = VAR_BOOL;
-    lex.keywords["enum"] = VAR_ENUM;
-    lex.keywords["float"] = VAR_FLOAT;
-    lex.keywords["int"] = VAR_INT;
-    lex.keywords["list"] = VAR_LIST;
-    lex.keywords["obj"] = VAR_OBJ;
-    lex.keywords["string"] = VAR_STRING;
-    lex.keywords["var"] = VAR_VAR;
     lex.line = 1;
 }
 
@@ -130,38 +105,54 @@ fn Token? Lexer.decimal(Lexer* lex) {
 
 //-----------------------------------------------------------------------------
 fn void? Lexer.digits(Lexer* lex) {
-    while (!lex.is_at_end()) {
+    while (true) {
         char c = lex.peek();
-        if (is_digit(c)) {
-            lex.advance();
-            continue;
+        if (!is_digit(c) && c != '_') break;
+        if (c == '_' && !is_digit(lex.peek_next())) {
+            SourceSpan span = { lex.file, lex.line, lex.current, lex.current + 1 };
+            lex.diagnostics.report_lexer_unexpected_character(span, c);
+            return SRC_ERROR~;
         }
-        if (c == '_') {
-            if (!is_digit(lex.peek_next())) {
-                SourceSpan span = {
-                    .file_id = lex.file,
-                    .line = lex.line,
-                    .start = lex.current,
-                    .end = lex.current + 1
-                };
-                lex.diagnostics.report_lexer_unexpected_character(span, c);
-                return SRC_ERROR~;
-            }
-            lex.advance();
-            continue;
-        }
-        break;
+        lex.current++;
     }
 }
 
 
 //-----------------------------------------------------------------------------
+fn TokenKind keyword_kind(String text) {
+    switch (text) {
+        case "as": return AS;
+        case "const": return CONST;
+        case "if": return IF;
+        case "while": return WHILE;
+        case "for": return FOR;
+        case "in": return IN;
+        case "loop": return LOOP;
+        case "break": return BREAK;
+        case "continue": return CONTINUE;
+        case "else": return ELSE;
+        case "pi": return PI;
+        case "true": return TRUE;
+        case "false": return FALSE;
+        case "start": return START;
+        case "stop": return STOP;
+        case "bool": return VAR_BOOL;
+        case "enum": return VAR_ENUM;
+        case "float": return VAR_FLOAT;
+        case "int": return VAR_INT;
+        case "list": return VAR_LIST;
+        case "obj": return VAR_OBJ;
+        case "string": return VAR_STRING;
+        case "var": return VAR_VAR;
+        default: return IDENTIFIER;
+    }
+}
+
 fn Token Lexer.identifier(Lexer* lex) {
-    while (is_alpha_numeric(lex.peek())) { lex.advance(); }
-    String text = (String)lex.buffer.bytes[lex.start..lex.current-1];
-    TokenKind? kind = lex.keywords[text];
-    if (catch err = kind) return lex.new_token(IDENTIFIER);
-    return lex.new_token(kind);
+    while (is_alpha_numeric(lex.peek())) lex.current++;
+    Token token = lex.new_token(IDENTIFIER);
+    token.kind = keyword_kind(token.text);
+    return token;
 }
 
 
@@ -220,12 +211,11 @@ fn Token? Lexer.scan_block_comment(Lexer* lex) {
 }
 
 
-// returns width of one valid UTF-8 scalar, or zero for malformed input
+// returns the width of a valid non-ASCII UTF-8 scalar, or zero for malformed input.
 //-----------------------------------------------------------------------------
 fn int Lexer.string_scalar_width(Lexer* lex) {
     int start = lex.current;
     uint lead = (uint)lex.buffer.bytes[start] & 0xff;
-    if (lead <= 0x7f) return 1;
 
     int width;
     uint scalar;
@@ -265,15 +255,19 @@ fn Token? Lexer.scan_string(Lexer* lex) {
     int opening_line = lex.line;
     int content_start = lex.current;
 
-    while (!lex.is_at_end() && lex.peek() != '"') {
-        int width = lex.string_scalar_width();
+    int codepoints = 0;
+    while (!lex.is_at_end()) {
+        char c = lex.buffer.bytes[lex.current];
+        if (c == '"') break;
+        int width = c <= 0x7f ? 1 : lex.string_scalar_width();
         if (width == 0) {
             SourceSpan span = { lex.file, lex.line, lex.current, lex.current + 1 };
             lex.diagnostics.report_lexer_invalid_utf8_sequence_in_string_literal(span);
             return SRC_ERROR~;
         }
-        if (lex.peek() == '\n') lex.line++;
-        lex.advance(width);
+        if (c == '\n') lex.line++;
+        lex.current += width;
+        codepoints++;
     }
 
     SourceSpan span = { lex.file, opening_line, lex.start, lex.current };
@@ -284,14 +278,9 @@ fn Token? Lexer.scan_string(Lexer* lex) {
         return SRC_ERROR~;
     }
 
-    int content_end = lex.current; // byte offset of the closing quote
-    lex.advance();
-
-    String text = "";
-    if (content_end > content_start) {
-        text = (String)lex.buffer.bytes[content_start..content_end - 1];
-    }
-    span.end = span.start + (int)text.utf8_codepoints() + 2;
+    String text = (String)lex.buffer.bytes[content_start : lex.current - content_start];
+    lex.current++; // closing quote
+    span.end = span.start + codepoints + 2;
 
     return { STRING, text, span };
 }
@@ -318,15 +307,15 @@ fn Token? Lexer.scan_token(Lexer* lex) {
         case '[': return lex.new_token(L_BRACKET);
         case ']': return lex.new_token(R_BRACKET);
         case ';': return lex.new_token(EOL);
-        case '+': return lex.match('=') ? lex.new_token(PLUS_EQUAL)    : lex.new_token(PLUS);
-        case '-': return lex.match('=') ? lex.new_token(MINUS_EQUAL)   : lex.new_token(MINUS);
-        case '*': return lex.match('=') ? lex.new_token(STAR_EQUAL)    : lex.new_token(STAR);
-        case '^': return lex.match('=') ? lex.new_token(HAT_EQUAL)     : lex.new_token(HAT);
-        case '%': return lex.match('=') ? lex.new_token(PERCENT_EQUAL) : lex.new_token(PERCENT);
-        case '=': return lex.match('=') ? lex.new_token(EQUAL_EQUAL)   : lex.new_token(EQUAL);
-        case '!': return lex.match('=') ? lex.new_token(BANG_EQUAL)    : lex.new_token(BANG);
-        case '<': return lex.match('=') ? lex.new_token(LESS_EQUAL)    : lex.new_token(LESS);
-        case '>': return lex.match('=') ? lex.new_token(GREATER_EQUAL) : lex.new_token(GREATER);
+        case '+': return lex.new_token(lex.match('=') ? PLUS_EQUAL : PLUS);
+        case '-': return lex.new_token(lex.match('=') ? MINUS_EQUAL : MINUS);
+        case '*': return lex.new_token(lex.match('=') ? STAR_EQUAL : STAR);
+        case '^': return lex.new_token(lex.match('=') ? HAT_EQUAL : HAT);
+        case '%': return lex.new_token(lex.match('=') ? PERCENT_EQUAL : PERCENT);
+        case '=': return lex.new_token(lex.match('=') ? EQUAL_EQUAL : EQUAL);
+        case '!': return lex.new_token(lex.match('=') ? BANG_EQUAL : BANG);
+        case '<': return lex.new_token(lex.match('=') ? LESS_EQUAL : LESS);
+        case '>': return lex.new_token(lex.match('=') ? GREATER_EQUAL : GREATER);
         case '?': return lex.new_token(QUESTION);
         case ':': return lex.new_token(COLON);
         case '.':
@@ -353,7 +342,7 @@ fn Token? Lexer.scan_token(Lexer* lex) {
             if (lex.match('*')) {
                 return lex.scan_block_comment()!;
             }
-            return lex.match('=') ? lex.new_token(SLASH_EQUAL) : lex.new_token(SLASH);
+            return lex.new_token(lex.match('=') ? SLASH_EQUAL : SLASH);
 
         case '"': return lex.scan_string();
 

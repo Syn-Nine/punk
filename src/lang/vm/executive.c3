@@ -35,20 +35,11 @@ fn void? Vm.execute(Vm* vm) {
 
             //---------------------------------------------
             case LOAD_INT:
-                VmValue* dst = vm.reg(inst.dst)!;
-                dst.copy_value(vm.image.statics[inst.src1]);
-
-            //---------------------------------------------
             case LOAD_FLOAT:
-                VmValue* dst = vm.reg(inst.dst)!;
-                dst.copy_value(vm.image.statics[inst.src1]);
-                
-            //---------------------------------------------
-            case LOAD_ENUM: nextcase;
+            case LOAD_ENUM:
             case LOAD_STRING:
-                VmValue* dst = vm.reg(inst.dst)!;
-                dst.copy_value(vm.image.statics[inst.src1]);
-                
+                vm.reg(inst.dst)!.copy_value(vm.image.statics[inst.src1]);
+
             //---------------------------------------------
             case CAST_INT_TO_FLOAT:
                 VmValue* dst = vm.reg(inst.dst)!;
@@ -192,14 +183,9 @@ fn void? Vm.execute(Vm* vm) {
             
             //---------------------------------------------
             case LOAD_FALSE:
-                VmValue* dst = vm.reg(inst.dst)!;
-                dst.replace_value({ .kind = BOOL, .data = { .bval = false } });
-            
-            //---------------------------------------------
             case LOAD_TRUE:
-                VmValue* dst = vm.reg(inst.dst)!;
-                dst.replace_value({ .kind = BOOL, .data = { .bval = true } });
-            
+                vm.reg(inst.dst)!.replace_value({ .kind = BOOL, .data.bval = inst.op == LOAD_TRUE });
+
             //---------------------------------------------
             case CONCAT_STRING:
                 VmValue* dst = vm.reg(inst.dst)!;
@@ -214,62 +200,53 @@ fn void? Vm.execute(Vm* vm) {
                 dst.replace_value(value);
 
             //---------------------------------------------
-            case ADD: nextcase;
-            case SUB: nextcase;
-            case MUL: nextcase;
-            case DIV: nextcase;
-            case POW: nextcase;
+            case ADD:
+            case SUB:
+            case MUL:
+            case DIV:
+            case POW:
             case MOD:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* lhs = vm.reg(inst.src1)!;
                 VmValue* rhs = vm.reg(inst.src2)!;
-                int ival0, ival1;
-                float fval0, fval1;
-                VmValueKind kind = INT;
-                
-                if (lhs.kind == INT) {
-                    ival0 = lhs.data.ival;
-                    fval0 = ival0;
-                } else {
-                    fval0 = lhs.data.fval;
-                    ival0 = (int)fval0;
-                    kind = FLOAT;
-                }
+                bool lhs_int = lhs.kind == INT;
+                bool rhs_int = rhs.kind == INT;
 
-                if (rhs.kind == INT) {
-                    ival1 = rhs.data.ival;
-                    fval1 = ival1;
-                } else {
-                    fval1 = rhs.data.fval;
-                    ival1 = (int)fval1;
-                    kind = FLOAT;
-                }
-
-                if (inst.op == DIV) kind = FLOAT;
-
-                dst.clear_value();
-                dst.kind = kind;
-                if (kind == INT) {
-                    if (inst.op == ADD) dst.data.ival = ival0 + ival1;
-                    if (inst.op == SUB) dst.data.ival = ival0 - ival1;
-                    if (inst.op == MUL) dst.data.ival = ival0 * ival1;
-                    if (inst.op == POW) dst.data.ival = (int)math::pow(ival0, ival1);
-                    if (inst.op == MOD) {
-                        if (0 == ival1) {
-                            vm.diagnostics.report_vm_runtime_modulus_by_zero(inst.span);
-                            return VM_ERROR~;
-                        }
-                        dst.data.ival = ival0 % ival1;
+                // Read operands before clearing the destination, which may alias either register.
+                if (lhs_int && rhs_int && inst.op != DIV) {
+                    int left = lhs.data.ival;
+                    int right = rhs.data.ival;
+                    dst.clear_value();
+                    dst.kind = INT;
+                    switch (inst.op) {
+                        case ADD: dst.data.ival = left + right;
+                        case SUB: dst.data.ival = left - right;
+                        case MUL: dst.data.ival = left * right;
+                        case POW: dst.data.ival = (int)math::pow(left, right);
+                        case MOD:
+                            if (!right) {
+                                vm.diagnostics.report_vm_runtime_modulus_by_zero(inst.span);
+                                return VM_ERROR~;
+                            }
+                            dst.data.ival = left % right;
+                        default: break;
                     }
-                } else if (kind == FLOAT) {
-                    if (inst.op == ADD) dst.data.fval = fval0 + fval1;
-                    if (inst.op == SUB) dst.data.fval = fval0 - fval1;
-                    if (inst.op == MUL) dst.data.fval = fval0 * fval1;
-                    if (inst.op == DIV) dst.data.fval = fval0 / fval1;
-                    if (inst.op == POW) dst.data.fval = math::pow(fval0, fval1);
-                    if (inst.op == MOD) dst.data.fval = (float)fmod(fval0, fval1);
+                    break;
                 }
-                
+
+                float left = lhs_int ? (float)lhs.data.ival : lhs.data.fval;
+                float right = rhs_int ? (float)rhs.data.ival : rhs.data.fval;
+                dst.clear_value();
+                dst.kind = FLOAT;
+                switch (inst.op) {
+                    case ADD: dst.data.fval = left + right;
+                    case SUB: dst.data.fval = left - right;
+                    case MUL: dst.data.fval = left * right;
+                    case DIV: dst.data.fval = left / right;
+                    case POW: dst.data.fval = math::pow(left, right);
+                    case MOD: dst.data.fval = (float)fmod(left, right);
+                    default: break;
+                }
 
             //---------------------------------------------
             case JUMP:
@@ -329,8 +306,8 @@ fn void? Vm.execute(Vm* vm) {
                 dst.replace_value(value);
 
             //---------------------------------------------
-            case LOAD_LOCAL: nextcase;
-            case STORE_LOCAL: nextcase;
+            case LOAD_LOCAL:
+            case STORE_LOCAL:
             case MOV:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;
@@ -354,13 +331,9 @@ fn void? Vm.execute(Vm* vm) {
 
             //---------------------------------------------
             case STOP:
+            case RET:
+            case RET_VOID:
                 vm.frame_ptr = -1;
-
-            //---------------------------------------------
-            case RET: vm.frame_ptr = -1;
-            
-            //---------------------------------------------
-            case RET_VOID: vm.frame_ptr = -1;
 
             //---------------------------------------------
             default:

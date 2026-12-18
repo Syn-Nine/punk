@@ -104,7 +104,7 @@ fn void? Parser.consume_eol(Parser* p) {
 //-----------------------------------------------------------------------------
 fn void? Parser.init(Parser* p, Ast* ast, Diagnostics* diagnostics, ByteBuffer buffer) {
     p.diagnostics = diagnostics;
-    p.lexer.init(diagnostics, buffer)!;
+    p.lexer.init(diagnostics, buffer);
     p.next = p.lexer.scan_token()!;
     p.next_next = p.lexer.scan_token()!;
     p.ast = ast;
@@ -312,19 +312,27 @@ fn StmtId? Parser.handler_stmt(Parser* p) {
 
 
 //-----------------------------------------------------------------------------
-fn StmtId? Parser.call_stmt(Parser* p) {
-    Token id = p.advance()!;
+fn ExprIdList? Parser.call_arguments(Parser* p) {
     p.advance()!; // consume '('
     ExprIdList args;
+    defer (catch err) args.free();
     if (!p.check(R_PAREN)) {
-        while (true) {
+        do {
             args.push(p.expression()!);
             if (p.check(R_PAREN)) break;
             p.consume(COMMA, "expected ',' after parameter.")!;
-        }
+        } while (true);
     }
-    
     p.consume(R_PAREN, "expected ')' after expression.")!;
+    return args;
+}
+
+
+//-----------------------------------------------------------------------------
+fn StmtId? Parser.call_stmt(Parser* p) {
+    Token id = p.advance()!;
+    ExprIdList args = p.call_arguments()!;
+    defer (catch err) args.free();
     p.consume_eol()!;
     Statement stmt = {
         .kind = CALL,
@@ -609,11 +617,11 @@ fn ExprId? Parser.comparison(Parser* p) {
 //-----------------------------------------------------------------------------
 fn ExprId? Parser.range(Parser* p) {
     SourceSpan span = p.peek().span;
-    ExprId lo = p.addition()!;
+    ExprId lo = p.arithmetic()!;
     if (!p.check_any(TokenKind.RANGE, TokenKind.RANGE_INCLUSIVE)) return lo;
 
     Token op = p.advance()!;
-    ExprId hi = p.addition()!;
+    ExprId hi = p.arithmetic()!;
     span.end = p.previous.span.end;
     return p.push_expr({
         .kind = RANGE, .span = span,
@@ -623,45 +631,30 @@ fn ExprId? Parser.range(Parser* p) {
 
 
 //-----------------------------------------------------------------------------
-fn ExprId? Parser.addition(Parser* p) {
-    SourceSpan span = p.next.span;
-    ExprId expr = p.multiplication()!;
-    while (p.check_any(TokenKind.PLUS, TokenKind.MINUS)) {
-        Token op = p.advance()!;
-        ExprId rhs = p.multiplication()!;
-        span.end = p.previous.span.end;
-        expr = p.new_binary_expr(span, expr, op, rhs);
+fn int arithmetic_precedence(TokenKind kind) {
+    switch (kind) {
+        case PLUS:
+        case MINUS: return 1;
+        case STAR:
+        case SLASH: return 2;
+        case PERCENT: return 3;
+        default: return 0;
     }
-    return expr;
 }
 
-
-//-----------------------------------------------------------------------------
-fn ExprId? Parser.multiplication(Parser* p) {
-    SourceSpan span = p.next.span;
-    ExprId expr = p.modulus()!;
-    while (p.check_any(TokenKind.STAR, TokenKind.SLASH)) {
-        Token op = p.advance()!;
-        ExprId rhs = p.modulus()!;
-        span.end = p.previous.span.end;
-        expr = p.new_binary_expr(span, expr, op, rhs);
-    }
-    return expr;
-}
-
-
-
-//-----------------------------------------------------------------------------
-fn ExprId? Parser.modulus(Parser* p) {
+fn ExprId? Parser.arithmetic(Parser* p, int min_precedence = 1) {
     SourceSpan span = p.next.span;
     ExprId expr = p.cast()!;
-    while (p.check(PERCENT)) {
+    while (true) {
+        int precedence = arithmetic_precedence(p.next.kind);
+        if (precedence < min_precedence) return expr;
+
         Token op = p.advance()!;
-        ExprId rhs = p.cast()!;
+        // A higher minimum keeps operators of equal precedence left-associative.
+        ExprId rhs = p.arithmetic(precedence + 1)!;
         span.end = p.previous.span.end;
         expr = p.new_binary_expr(span, expr, op, rhs);
     }
-    return expr;
 }
 
 
@@ -730,39 +723,26 @@ fn ExprId? Parser.indexed(Parser* p) {
 
 //-----------------------------------------------------------------------------
 fn ExprId? Parser.primary(Parser* p) {
-    // io::printn("primary");
-    
-    if (p.check(INTEGER) || p.check(FLOAT) || p.check(STRING) || p.check(FALSE) || p.check(TRUE) ) {
-        return p.new_literal_expr(p.advance()!);
+    switch (p.next.kind) {
+        case INTEGER:
+        case FLOAT:
+        case STRING:
+        case FALSE:
+        case TRUE: return p.new_literal_expr(p.advance()!);
+        case L_BRACKET: return p.list_literal();
+        case COLON: return p.enum_literal();
+        case PI: return p.new_pi_expr(p.advance()!);
+        case L_PAREN:
+            SourceSpan span = p.advance()!.span;
+            ExprId expr = p.expression()!;
+            span.end = p.consume(R_PAREN, "expected ')' after expression.")!.span.end;
+            return p.new_group_expr(span, expr);
+        case IDENTIFIER:
+            return p.check_next(L_PAREN) ? p.call_expr() : p.var_expr();
+        default:
+            p.diagnostics.report_parser_expected_expression(p.peek());
+            return SRC_ERROR~;
     }
-
-    if (p.check(L_BRACKET)) return p.list_literal();
-    if (p.check(COLON)) return p.enum_literal();
-
-    if (p.check(PI)) {
-        return p.new_pi_expr(p.advance()!);
-    }
-
-    if (p.check(L_PAREN)) {
-        Token lparen = p.advance()!; // consume '('
-        ExprId expr = p.expression()!;
-        Token rparen = p.consume(R_PAREN, "expected ')' after expression.")!;
-        SourceSpan span = lparen.span;
-        span.end = rparen.span.end;
-        return p.new_group_expr(span, expr);
-    }
-
-    if (p.check(IDENTIFIER)) {
-        if (p.check_next(L_PAREN)) {
-            return p.call_expr()!;
-        } else {
-            return p.var_expr()!;
-        }
-    }
-
-
-    p.diagnostics.report_parser_expected_expression(p.peek());
-    return SRC_ERROR~;
 }
 
 
@@ -825,17 +805,7 @@ fn ExprId? Parser.enum_literal(Parser* p) {
 //-----------------------------------------------------------------------------
 fn ExprId? Parser.call_expr(Parser* p) {
     Token id = p.advance()!;
-    p.advance()!; // consume '('
-    ExprIdList args;
-    if (!p.check(R_PAREN)) {
-        while (true) {
-            args.push(p.expression()!);
-            if (p.check(R_PAREN)) break;
-            p.consume(COMMA, "expected ',' after parameter.")!;
-        }
-    }
-    
-    p.consume(R_PAREN, "expected ')' after expression.")!;
+    ExprIdList args = p.call_arguments()!;
     Expression expr = {
         .kind = CALL,
         .data = { .call_expr = { .id = id, .args = args } },

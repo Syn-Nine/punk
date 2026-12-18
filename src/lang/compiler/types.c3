@@ -58,14 +58,9 @@ fn void TypeTable.destroy(TypeTable* self) {
 
 //-----------------------------------------------------------------------------
 fn TypeId TypeTable.insert(TypeTable* self, Type type) {
-    // check if already in table
-    if (self.full_name_to_id.has_key(type.full_name)) {
-        return self.full_name_to_id.get(type.full_name)!!;
-    }
+    TypeId? existing = self.full_name_to_id.get(type.full_name);
+    if (try existing) return existing;
 
-    // io::printn(type);
-
-    // not in table, add it
     TypeId id = (int)self.types.len();
     self.types.push(type);
     self.full_name_to_id.set(type.full_name, id);
@@ -73,6 +68,15 @@ fn TypeId TypeTable.insert(TypeTable* self, Type type) {
 }
 
 
+
+
+//-----------------------------------------------------------------------------
+fn TypeId TypeTable.insert_leaf(TypeTable* self, TypeKind kind, String name) {
+    return self.insert({
+        .kind = kind, .name = name, .full_name = name,
+        .child_kind = INVALID, .child_id = TYPE_INVALID,
+    });
+}
 
 
 //-----------------------------------------------------------------------------

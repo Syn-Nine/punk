@@ -27,33 +27,23 @@ fn void? BcBuilder.codegen(BcBuilder* self) {
     HashMap{String, int} enum_ids;
     defer enum_ids.free();
 
-    // load static values
-    for (int i = 0; i < self.ir.statics.len(); i++) {
-        IrValue* src = &self.ir.statics[i];
-        if (src.kind == INT) {
-            self.image.statics.push({
-                .kind = INT,
-                .data = { .ival = src.data.ival }
-            });
-        } else if (src.kind == FLOAT) {
-            self.image.statics.push({
-                .kind = FLOAT,
-                .data = { .fval = src.data.fval }
-            });
-        } else if (src.kind == ENUM) {
-            String spelling = src.data.sval;
-            int id = enum_ids.get(spelling) ?? -1;
-            if (id < 0) {
-                id = (int)enum_ids.len();
-                enum_ids.set(spelling, id);
-            }
-            self.image.statics.push({ .kind = ENUM, .data.eval = { .id = id, .spelling = spelling } });
-        } else if (src.kind == STRING) {
-            self.image.statics.push({
-                .kind = STRING,
-                .data = { .sval = { .text = src.data.sval } }
-            });
+    foreach (src : self.ir.statics) {
+        VmValue value;
+        switch (src.kind) {
+            case INT: value = { .kind = INT, .data.ival = src.data.ival };
+            case FLOAT: value = { .kind = FLOAT, .data.fval = src.data.fval };
+            case STRING: value = { .kind = STRING, .data.sval.text = src.data.sval };
+            case ENUM:
+                String spelling = src.data.sval;
+                int id = enum_ids.get(spelling) ?? -1;
+                if (id < 0) {
+                    id = (int)enum_ids.len();
+                    enum_ids.set(spelling, id);
+                }
+                value = { .kind = ENUM, .data.eval = { .id = id, .spelling = spelling } };
+            default: continue;
         }
+        self.image.statics.push(value);
     }
 
     // gen functions
@@ -67,8 +57,9 @@ fn void? BcBuilder.codegen(BcBuilder* self) {
 
 //-----------------------------------------------------------------------------
 fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
+    IrFunction* ir_func = &self.ir.funcs[ftn];
     VmFunction func = {
-        .name = self.ir.funcs[ftn].name,
+        .name = ir_func.name,
         .code_start = (int)self.image.code.len(),
         .param_count = 0,
     };
@@ -78,9 +69,12 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
     List{int} fixups;
     defer fixups.free();
 
-    foreach (bidx : self.ir.funcs[ftn].block_ptrs) {
+    // Staged operands are consumed by the next instruction, so their registers can be reused.
+    int operand_base = ir_func.next_addr();
+    int operand_count = 0;
+    foreach (bidx : ir_func.block_ptrs) {
         block_starts.set(bidx, (int)self.image.code.len());
-        self.codegen_block(ftn, bidx)!;
+        self.codegen_block(bidx, operand_base, &operand_count)!;
         IrTerm term = self.ir.blocks[bidx].term;
         switch (term.kind) {
             case JUMP:
@@ -106,7 +100,7 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
         }
     }
 
-    func.register_count = (int)self.ir.funcs[ftn].values.len();
+    func.register_count = operand_base + operand_count;
     func.code_count = (int)self.image.code.len() - func.code_start;
     self.image.functions.push(func);
 }
@@ -124,7 +118,7 @@ fn int? BcBuilder.resolve_block_start(BcBuilder* self, HashMap{int, int}* starts
 
 
 //-----------------------------------------------------------------------------
-fn void? BcBuilder.codegen_block(BcBuilder* self, int ftn, int bidx) {
+fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, int* operand_count) {
 
     foreach (ir_inst : self.ir.blocks[bidx].inst) {
         VmInst vm_inst = {
@@ -181,21 +175,21 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int ftn, int bidx) {
             //
             case CALL_NATIVE:
                 vm_inst.op = CALL_NATIVE;
-                vm_inst.src2 = self.stage_operands(ftn, ir_inst);
+                vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
             case RANGE_LIST: vm_inst.op = RANGE_LIST;
             case LIST_LENGTH: vm_inst.op = LIST_LENGTH;
             case CHECK_FOR_WRITE:
                 vm_inst.op = CHECK_FOR_WRITE;
-                vm_inst.src2 = self.stage_operands(ftn, ir_inst);
+                vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
             case LIST_NEW:
                 vm_inst.op = LIST_NEW;
-                vm_inst.src2 = self.stage_operands(ftn, ir_inst);
+                vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
             case INDEX_STORE:
                 vm_inst.op = INDEX_STORE;
-                vm_inst.src2 = self.stage_operands(ftn, ir_inst);
+                vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
             case LIST_PUSH:
                 vm_inst.op = LIST_PUSH;
-                vm_inst.src2 = self.stage_operands(ftn, ir_inst);
+                vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
 
             case RET: vm_inst.op = RET;
             case RET_VOID: vm_inst.op = RET_VOID;
@@ -211,21 +205,15 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int ftn, int bidx) {
 
 
 //-----------------------------------------------------------------------------
-fn int BcBuilder.stage_operands(BcBuilder* self, int ftn, IrInst inst) {
-    int start_addr = self.ir.funcs[ftn].next_addr();
-    int count = inst.src3;
-    for (int i = 0; i < count; i++) {
-        sz operidx = (sz)(inst.src2 + i);
-        sz validx = self.ir.operands[operidx];
-        IrValue v = self.ir.funcs[ftn].values[validx]; // clone contents
-        self.ir.funcs[ftn].values.push(v); // allocate register
-        VmInst mov_inst = {
+fn int BcBuilder.stage_operands(BcBuilder* self, IrInst inst, int base, int* capacity) {
+    if (inst.src3 > *capacity) *capacity = inst.src3;
+    for (int i = 0; i < inst.src3; i++) {
+        self.image.code.push({
             .op = MOV,
-            .dst = start_addr + i,
-            .src1 = self.ir.operands[operidx],
-            .span = inst.span
-        };
-        self.image.code.push(mov_inst);
+            .dst = base + i,
+            .src1 = self.ir.operands[(sz)inst.src2 + i],
+            .span = inst.span,
+        });
     }
-    return start_addr;
+    return base;
 }

@@ -59,77 +59,15 @@ fn void Checker.init(Checker* self, Diagnostics* diagnostics, SymbolTable* symbo
     self.symbols = symbols;
     
 
-    // init basic reusable types
-    
-    // bool
-    self.basic_types.type_bool = self.table.insert({
-        .kind = BOOL,
-        .name = "bool",
-        .full_name = "bool",
-        .child_kind = INVALID,
-        .child_id = TYPE_INVALID,
-    });
-
-    // enum
-    self.basic_types.type_enum = self.table.insert({
-        .kind = ENUM,
-        .name = "enum",
-        .full_name = "enum",
-        .child_kind = INVALID,
-        .child_id = TYPE_INVALID,
-    });
-
-    // float
-    self.basic_types.type_float = self.table.insert({
-        .kind = FLOAT,
-        .name = "float",
-        .full_name = "float",
-        .child_kind = INVALID,
-        .child_id = TYPE_INVALID,
-    });
-
-    // int
-    self.basic_types.type_int = self.table.insert({
-        .kind = INT,
-        .name = "int",
-        .full_name = "int",
-        .child_kind = INVALID,
-        .child_id = TYPE_INVALID,
-    });
-
-    // string
-    self.basic_types.type_string = self.table.insert({
-        .kind = STRING,
-        .name = "string",
-        .full_name = "string",
-        .child_kind = INVALID,
-        .child_id = TYPE_INVALID,
-    });
-
-    // var
-    self.basic_types.type_var = self.table.insert({
-        .kind = VAR,
-        .name = "var",
-        .full_name = "var",
-        .child_kind = INVALID,
-        .child_id = TYPE_INVALID,
-    });
-
-    // numeric
-    self.basic_types.type_numeric = self.table.insert({
-        .kind = NUMERIC,
-        .name = "numeric",
-        .full_name = "numeric",
-        .child_kind = INVALID,
-        .child_id = TYPE_INVALID,
-    });
-
+    self.basic_types.type_bool = self.table.insert_leaf(BOOL, "bool");
+    self.basic_types.type_enum = self.table.insert_leaf(ENUM, "enum");
+    self.basic_types.type_float = self.table.insert_leaf(FLOAT, "float");
+    self.basic_types.type_int = self.table.insert_leaf(INT, "int");
+    self.basic_types.type_string = self.table.insert_leaf(STRING, "string");
+    self.basic_types.type_var = self.table.insert_leaf(VAR, "var");
+    self.basic_types.type_numeric = self.table.insert_leaf(NUMERIC, "numeric");
     self.basic_types.type_list = self.table.list_of(self.basic_types.type_var);
-    self.basic_types.type_sized = self.table.insert({
-        .kind = SIZED, .name = "string or list", .full_name = "string or list",
-        .child_id = TYPE_INVALID, .child_kind = INVALID,
-    });
-
+    self.basic_types.type_sized = self.table.insert_leaf(SIZED, "string or list");
 }
 
 
@@ -426,11 +364,7 @@ fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
     // get source types
     foreach (e : vdg.exprs) {
         TypeId src = self.check_expr(e, tgt)!;
-        if (!self.can_coerce(src, tgt)) {
-            Expression* expr = &self.ast.expressions[e];
-            self.diagnostics.report_checker_assignment_has_incompatible_types(expr.span, self.table.types[tgt].full_name);
-            return SRC_ERROR~;
-        }
+        self.check_assignment_store(e, src, tgt)!;
     }
 
     // update targets
@@ -443,7 +377,7 @@ fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
         sym.type_id = tgt;
         if (stmt.kind == CONST) {
             ConstValue value = self.eval_constant(vdg.exprs[i])!;
-            if (self.table.types[tgt].kind == FLOAT && value.kind == INT) {
+            if (kind == FLOAT && value.kind == INT) {
                 value = { .kind = FLOAT, .data = { .fval = (float)value.data.ival } };
             }
             sym.location.const_id = (ConstId)self.constants.len();
@@ -675,45 +609,28 @@ fn TypeId? Checker.check_expr_logical(Checker* self, SourceSpan span, ExprLogica
 fn TypeId? Checker.check_binary_types(Checker* self, SourceSpan span, TokenKind op, TypeId lhs_id, TypeId rhs_id) {
     Type* lhs = &self.table.types[lhs_id];
     Type* rhs = &self.table.types[rhs_id];
-    
+    bool numeric = (lhs.kind == INT || lhs.kind == FLOAT) &&
+        (rhs.kind == INT || rhs.kind == FLOAT);
+
     switch (op) {
         case EQUAL_EQUAL:
         case BANG_EQUAL:
+            if (lhs.kind == rhs.kind &&
+                (lhs.kind == BOOL || lhs.kind == STRING || lhs.kind == ENUM || lhs.kind == LIST)) {
+                return self.basic_types.type_bool;
+            }
+            nextcase;
         case LESS:
         case LESS_EQUAL:
         case GREATER:
         case GREATER_EQUAL:
-            bool numeric = (lhs.kind == INT || lhs.kind == FLOAT) &&
-                           (rhs.kind == INT || rhs.kind == FLOAT);
-            bool equality = op == EQUAL_EQUAL || op == BANG_EQUAL;
-            if (numeric || (equality && lhs.kind == rhs.kind &&
-                (lhs.kind == BOOL || lhs.kind == STRING || lhs.kind == ENUM || lhs.kind == LIST))) {
-                return self.basic_types.type_bool;
+            if (numeric) return self.basic_types.type_bool;
+        default:
+            if (numeric) {
+                return op == SLASH || lhs.kind == FLOAT || rhs.kind == FLOAT
+                    ? self.basic_types.type_float : self.basic_types.type_int;
             }
-            self.diagnostics.report_checker_binary_has_incompatible_types(span, lhs.full_name, rhs.full_name);
-            return SRC_ERROR~;
-        default: break;
-    }
-
-    if (op == SLASH) {
-        if ((lhs.kind != INT && lhs.kind != FLOAT) ||
-            (rhs.kind != INT && rhs.kind != FLOAT)) {
-                self.diagnostics.report_checker_binary_has_incompatible_types(span, lhs.full_name, rhs.full_name);
-            return SRC_ERROR~;
-        }
-        return self.basic_types.type_float;
-    }
-    if (lhs.kind == INT && rhs.kind == INT) {
-        return self.basic_types.type_int;
-    }
-    if ((lhs.kind == INT && rhs.kind == FLOAT) || (lhs.kind == FLOAT && rhs.kind == INT)) {
-        return self.basic_types.type_float;
-    }
-    if (lhs.kind == FLOAT && rhs.kind == FLOAT) {
-        return self.basic_types.type_float;
-    }
-    if (lhs.kind == STRING && rhs.kind == STRING) {
-        if (op == PLUS) return self.basic_types.type_string;
+            if (op == PLUS && lhs.kind == STRING && rhs.kind == STRING) return self.basic_types.type_string;
     }
 
     self.diagnostics.report_checker_binary_has_incompatible_types(span, lhs.full_name, rhs.full_name);
@@ -813,18 +730,18 @@ fn TypeId? Checker.check_expr_var(Checker* self, ExprVar expr) {
 
 //-----------------------------------------------------------------------------
 fn bool Checker.can_coerce(Checker* self, TypeId src_id, TypeId dst_id) {
+    // type table interns each full name under one ID
+    if (src_id == dst_id) return true;
     Type* src = &self.table.types[src_id];
     Type* dst = &self.table.types[dst_id];
 
-    if (src.full_name == dst.full_name) return true;
     if (src.kind == INT && dst.kind == FLOAT) return true;
-    if (src.kind == INT && dst.kind == NUMERIC) return true;
-    if (src.kind == FLOAT && dst.kind == NUMERIC) return true;
+    if (dst.kind == NUMERIC) return src.kind == INT || src.kind == FLOAT || src.kind == VAR;
     if (dst.kind == VAR) return true;
     if (dst.kind == SIZED) return src.kind == STRING || src.kind == LIST || src.kind == VAR;
     if (src.kind == VAR) {
         return dst.kind == BOOL || dst.kind == ENUM || dst.kind == FLOAT ||
-            dst.kind == INT || dst.kind == STRING || dst.kind == LIST || dst.kind == NUMERIC;
+            dst.kind == INT || dst.kind == STRING || dst.kind == LIST;
     }
     if (src.kind == LIST && dst.kind == LIST) return self.can_coerce(src.child_id, dst.child_id);
 
