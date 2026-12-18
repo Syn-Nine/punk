@@ -32,7 +32,6 @@ fn void Ast.destroy(Ast* ast) {
                 stmt.data.block_stmt.body.free();
             case ASSIGN:
                 stmt.data.assign_stmt.targets.free();
-                stmt.data.assign_stmt.symbols.free();
                 stmt.data.assign_stmt.sources.free();
 
             case VAR_DECL_GROUP:

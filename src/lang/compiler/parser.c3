@@ -172,11 +172,6 @@ fn StmtId? Parser.statement(Parser* p) {
             return p.call_stmt()!;
         }
 
-        // assignment statement
-        if (p.check_next(COMMA) || p.check_next(EQUAL)) {
-            return p.assign_stmt()!;
-        }
-        
         // compound assignment statement
         TokenKind op = compound_binary_operator(p.next_next.kind);
         if (op != INVALID) return p.compound_assignment_stmt(op)!;
@@ -422,25 +417,18 @@ fn TokenKind compound_binary_operator(TokenKind kind) {
 
 
 //-----------------------------------------------------------------------------
-fn StmtId? Parser.assign_stmt(Parser* p) {
-
-    // peek is sitting on first identifier
-    SourceSpan span = p.peek().span;
+fn StmtId? Parser.assign_stmt(Parser* p, ExprId first_target) {
+    SourceSpan span = p.ast.expressions[first_target].span;
     StmtAssign assign;
-    bool stored = false;
-    defer {
-        // free lists on parsing error
-        if (!stored) {
-            assign.targets.free();
-            assign.symbols.free();
-            assign.sources.free();
-        }
+    defer (catch err) {
+        assign.targets.free();
+        assign.sources.free();
     }
 
-    do {
-        assign.targets.push(p.consume(IDENTIFIER, "expected an assignment target.")!);
-        assign.symbols.push(SYMBOL_INVALID);
-    } while (p.match(COMMA)!);
+    assign.targets.push(first_target);
+    while (p.match(COMMA)!) {
+        assign.targets.push(p.expression()!);
+    }
 
     p.consume(EQUAL, "expected '=' after assignment targets.")!;
 
@@ -460,7 +448,6 @@ fn StmtId? Parser.assign_stmt(Parser* p) {
         .data = { .assign_stmt = assign },
         .span = span,
     });
-    stored = true;
     return id;
 }
 
@@ -494,18 +481,8 @@ fn StmtId? Parser.compound_assignment_stmt(Parser* p, TokenKind binary_op) {
 //-----------------------------------------------------------------------------
 fn StmtId? Parser.expr_stmt(Parser* p) {
     ExprId expr = p.expression()!;
-    Expression lhs = p.ast.expressions[expr];
-    if (lhs.kind == INDEX && p.match(EQUAL)!) {
-        ExprId source = p.expression()!;
-        lhs.span.end = p.ast.expressions[source].span.end;
-        p.consume_eol()!;
-        return p.push_stmt({
-            .kind = INDEX_ASSIGN,
-            .span = lhs.span,
-            .data.index_assign_stmt = { expr, source },
-        });
-    }
-    
+    if (p.check_any(TokenKind.EQUAL, TokenKind.COMMA)) return p.assign_stmt(expr);
+
     Statement stmt = {
         .kind = EXPRESSION,
         .data = { .expr_stmt = { expr } },

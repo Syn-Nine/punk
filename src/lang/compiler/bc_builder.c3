@@ -120,6 +120,7 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int ftn, int bidx) {
             //
             case CAST_INT_TO_FLOAT: vm_inst.op = CAST_INT_TO_FLOAT;
             case STRING_INDEX: vm_inst.op = STRING_INDEX;
+            case CHECK_STRING_INDEX: vm_inst.op = CHECK_STRING_INDEX;
             case STRING_REPLACE: vm_inst.op = STRING_REPLACE;
             case CAST_FLOAT_TO_INT: vm_inst.op = CAST_FLOAT_TO_INT;
             case CAST_TO_STRING: vm_inst.op = CAST_TO_STRING;

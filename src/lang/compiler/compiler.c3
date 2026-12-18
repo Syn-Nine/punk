@@ -22,6 +22,12 @@ struct Compiler {
 }
 
 
+struct AssignmentRegisters {
+    int source;
+    int index;
+}
+
+
 //-----------------------------------------------------------------------------
 // FUNCTIONS
 //-----------------------------------------------------------------------------
@@ -149,7 +155,6 @@ fn void? Compiler.stmt_codegen(Compiler* self, int idx) {
         case IF:              self.stmt_codegen_if(span, stmt.data.if_stmt)!;
         case CALL:            self.codegen_call(span, stmt.data.call_stmt.id, stmt.data.call_stmt.symbol_id, stmt.data.call_stmt.args, false)!;
         case EXPRESSION:      self.expr_codegen(stmt.data.expr_stmt.expr)!;
-        case INDEX_ASSIGN:    self.stmt_codegen_index_assign(span, stmt.data.index_assign_stmt)!;
         case ASSIGN:          self.stmt_codegen_assign(&stmt.data.assign_stmt)!;
         case COMPOUND_ASSIGN: self.stmt_codegen_compound_assign(&stmt.data.compound_assign_stmt)!;
         case CONST: return;
@@ -219,37 +224,47 @@ fn void? Compiler.stmt_var_decl_group(Compiler* self, StmtVarDeclGroup stmt) {
 
 //-----------------------------------------------------------------------------
 fn void? Compiler.stmt_codegen_assign(Compiler* self, StmtAssign* stmt) {
-    List{int} values;
-    defer values.free();
+    List{AssignmentRegisters} registers;
+    defer registers.free();
 
-    // Capture every RHS in source order before the first store.
-    foreach (source : stmt.sources) {
-        values.push(self.expr_codegen(source)!);
+    // Evaluate sources, capture destinations, then commit stores.
+    foreach (i, source : stmt.sources) {
+        Expression* expr = &self.ast.expressions[source];
+        TypeId expected = self.ast.expressions[stmt.targets[i]].type_id;
+        int value = self.expr_codegen(source)!;
+        value = self.codegen_store_coercion(expr.span, value, expr.type_id, expected)!;
+        registers.push({ .source = value });
     }
 
-    foreach (i, id : stmt.symbols) {
-        Token target = stmt.targets[i];
-        ExprId source = stmt.sources[i];
-        TypeId actual = self.ast.expressions[source].type_id;
-        TypeId expected = self.resolver.table.symbols[id].type_id;
-        SourceSpan span = self.ast.expressions[source].span;
-        int value = self.codegen_store_coercion(span, values[i], actual, expected)!;
-        self.store_variable(target, id, value)!;
+    foreach (i, id : stmt.targets) {
+        Expression* target = &self.ast.expressions[id];
+        if (target.kind != INDEX) continue;
+        ExprIndex indexed = target.data.index_expr;
+        int index = self.expr_codegen(indexed.index)!;
+        registers[i].index = index;
+        if (stmt.targets.len() > 1) {
+            int base = self.expr_codegen(indexed.base)!;
+            self.ir_builder.get_bp().inst.push({
+                .op = CHECK_STRING_INDEX, .span = target.span, .src1 = base, .src2 = index,
+            });
+        }
     }
-}
 
-
-//-----------------------------------------------------------------------------
-fn void? Compiler.stmt_codegen_index_assign(Compiler* self, SourceSpan span, StmtIndexAssign stmt) {
-    ExprIndex target = self.ast.expressions[stmt.target].data.index_expr;
-    int replacement = self.expr_codegen(stmt.source)!;
-    int index = self.expr_codegen(target.index)!;
-    int original = self.expr_codegen(target.base)!;
-    int value = self.ir_builder.emit_value(STRING, {
-        .op = STRING_REPLACE, .span = span, .src1 = original, .src2 = index, .src3 = replacement,
-    });
-    ExprVar variable = self.ast.expressions[target.base].data.var_expr;
-    self.store_variable(variable.id, variable.symbol_id, value)!;
+    foreach (i, id : stmt.targets) {
+        Expression* target = &self.ast.expressions[id];
+        int value = registers[i].source;
+        if (target.kind == INDEX) {
+            ExprIndex indexed = target.data.index_expr;
+            // An earlier store can change the string held by this binding.
+            int base = self.expr_codegen(indexed.base)!;
+            value = self.ir_builder.emit_value(STRING, {
+                .op = STRING_REPLACE, .span = target.span, .src1 = base, .src2 = registers[i].index, .src3 = value,
+            });
+            target = &self.ast.expressions[indexed.base];
+        }
+        ExprVar variable = target.data.var_expr;
+        self.store_variable(variable.id, variable.symbol_id, value)!;
+    }
 }
 
 

@@ -90,7 +90,6 @@ fn void? Resolver.resolve_stmt(Resolver* self, StmtId idx) {
         case IF: self.resolve_stmt_if(&stmt.data.if_stmt)!;
         case CALL: self.resolve_call(stmt.data.call_stmt.id, stmt.data.call_stmt.args, &stmt.data.call_stmt.symbol_id)!;
         case EXPRESSION: self.resolve_expr(stmt.data.expr_stmt.expr)!;
-        case INDEX_ASSIGN: self.resolve_stmt_index_assign(&stmt.data.index_assign_stmt)!;
         case ASSIGN: self.resolve_stmt_assign(&stmt.data.assign_stmt)!;
         case COMPOUND_ASSIGN: self.resolve_smt_compound_assign(&stmt.data.compound_assign_stmt)!;
         case CONST: nextcase;
@@ -164,14 +163,6 @@ fn void? Resolver.resolve_stmt_if(Resolver* self, StmtIf* stmt) {
 
 
 //-----------------------------------------------------------------------------
-fn void? Resolver.resolve_stmt_index_assign(Resolver* self, StmtIndexAssign* stmt) {
-    self.resolve_expr(stmt.source)!;
-    self.resolve_expr(stmt.target)!;
-}
-
-
-
-//-----------------------------------------------------------------------------
 fn void? Resolver.resolve_stmt_assign(Resolver* self, StmtAssign* stmt) {
     // resolve sources
     foreach (source : stmt.sources) {
@@ -179,8 +170,8 @@ fn void? Resolver.resolve_stmt_assign(Resolver* self, StmtAssign* stmt) {
     }
 
     // resolve targets
-    foreach (i, target : stmt.targets) {
-        self.resolve_expr_var(target, &stmt.symbols[i])!;
+    foreach (target : stmt.targets) {
+        self.resolve_expr(target)!;
     }
 }
 

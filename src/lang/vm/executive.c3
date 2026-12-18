@@ -81,6 +81,12 @@ fn void? Vm.execute(Vm* vm) {
                 dst.replace_value(value);
 
             //---------------------------------------------
+            case CHECK_STRING_INDEX:
+                VmValue* src = vm.reg(inst.src1)!;
+                VmValue* index = vm.reg(inst.src2)!;
+                vm.string_scalar_at(inst.span, src.data.sval.text, index.data.ival)!;
+
+            //---------------------------------------------
             case STRING_REPLACE:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;

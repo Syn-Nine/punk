@@ -183,7 +183,6 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
             false
         )!;
         case EXPRESSION: self.check_expr(stmt.data.expr_stmt.expr)!;
-        case INDEX_ASSIGN: self.check_index_assign(stmt.data.index_assign_stmt)!;
         case ASSIGN: self.check_stmt_assign(&stmt.data.assign_stmt)!;
         case COMPOUND_ASSIGN: self.check_stmt_compound_assign(&stmt.data.compound_assign_stmt)!;
         case CONST: nextcase;
@@ -301,9 +300,9 @@ fn void? Checker.check_stmt_assign(Checker* self, StmtAssign* stmt) {
     }
 
     // target symbols
-    foreach (i, id : stmt.symbols) {
+    foreach (i, id : stmt.targets) {
         ExprId source = stmt.sources[i];
-        TypeId expected = self.writable_target_type(stmt.targets[i], id)!;
+        TypeId expected = self.check_writable_target(id)!;
         self.check_assignment_store(source, self.ast.expressions[source].type_id, expected)!;
     }
 }
@@ -459,18 +458,19 @@ fn TypeId? Checker.check_index(Checker* self, ExprIndex expr) {
 
 
 //-----------------------------------------------------------------------------
-fn void? Checker.check_index_assign(Checker* self, StmtIndexAssign stmt) {
-    TypeId source = self.check_expr(stmt.source)!;
-    Expression* target = &self.ast.expressions[stmt.target];
-    Expression* base = &self.ast.expressions[target.data.index_expr.base];
+fn TypeId? Checker.check_writable_target(Checker* self, ExprId id) {
+    Expression* target = &self.ast.expressions[id];
+    Expression* base = target;
+    if (target.kind == INDEX) {
+        base = &self.ast.expressions[target.data.index_expr.base];
+    }
     if (base.kind != VAR) {
         self.diagnostics.report_checker_expression_not_writeable(base.span);
         return SRC_ERROR~;
     }
     ExprVar variable = base.data.var_expr;
     self.writable_target_type(variable.id, variable.symbol_id)!;
-    TypeId expected = self.check_expr(stmt.target)!;
-    self.check_assignment_store(stmt.source, source, expected)!;
+    return self.check_expr(id);
 }
 
 

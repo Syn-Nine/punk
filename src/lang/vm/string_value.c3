@@ -4,6 +4,8 @@
 module punk;
 import std::core::string::conv;
 
+faultdef NEGATIVE_STRING_INDEX, STRING_INDEX_OUT_OF_BOUNDS;
+
 //-----------------------------------------------------------------------------
 fn VmValue? Vm.concat_string_values(Vm* vm, SourceSpan span, String lhs, String rhs) {
     return vm.build_string(span, { lhs, rhs });
@@ -67,18 +69,30 @@ fn int? Vm.string_length(Vm* vm, SourceSpan span, String text) {
 
 
 //-----------------------------------------------------------------------------
+fn String? string_scalar_at(String text, int index) {
+    if (index < 0) return NEGATIVE_STRING_INDEX~;
+    for (usz offset = 0; offset < text.len; index--) {
+        sz width = (sz)(text.len - offset);
+        conv::utf8_to_char32(text.ptr + offset, &width)!;
+        if (index == 0) return (String)text[offset:(usz)width];
+        offset += (usz)width;
+    }
+    return STRING_INDEX_OUT_OF_BOUNDS~;
+}
+
+
+//-----------------------------------------------------------------------------
 fn String? Vm.string_scalar_at(Vm* vm, SourceSpan span, String text, int index) {
-    if (index < 0) {
-        vm.diagnostics.report_vm_string_negative_string_index(span);
+    String? scalar = punk::string_scalar_at(text, index);
+    if (catch err = scalar) {
+        switch (err) {
+            case NEGATIVE_STRING_INDEX: vm.diagnostics.report_vm_string_negative_string_index(span);
+            case STRING_INDEX_OUT_OF_BOUNDS: vm.diagnostics.report_vm_string_index_out_of_bounds(span);
+            default: vm.diagnostics.report_vm_string_contians_invalid_utf8(span);
+        }
         return VM_ERROR~;
     }
-    for (usz offset = 0; offset < text.len; index--) {
-        usz width = vm.string_scalar_width(span, text, offset)!;
-        if (index == 0) return (String)text[offset:width];
-        offset += width;
-    }
-    vm.diagnostics.report_vm_string_index_out_of_bounds(span);
-    return VM_ERROR~;
+    return scalar;
 }
 
 

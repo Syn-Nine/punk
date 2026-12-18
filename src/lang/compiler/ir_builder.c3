@@ -15,6 +15,7 @@ enum IrOp {
     LOAD_STRING,
     CONCAT_STRING,
     STRING_INDEX,
+    CHECK_STRING_INDEX,
     STRING_REPLACE,
 
     LOAD_GLOBAL,
@@ -540,6 +541,7 @@ fn void? IrBuilder.dump_block(IrBuilder* b, int ftn, int bidx) {
             case CAST_INT_TO_FLOAT: io::printfn("  %%%d = CAST_INT_TO_FLOAT %%%d", i.dst, i.src1);
             case CAST_TO_STRING: io::printfn("  %%%d = CAST_TO_STRING %%%d", i.dst, i.src1);
             case CAST_FLOAT_TO_INT: io::printfn("  %%%d = CAST_FLOAT_TO_INT %%%d", i.dst, i.src1);
+            case CHECK_STRING_INDEX: io::printfn("  CHECK_STRING_INDEX %%%d, %%%d", i.src1, i.src2);
             case STRING_REPLACE: io::printfn("  %%%d = STRING_REPLACE %%%d, %%%d, %%%d", i.dst, i.src1, i.src2, i.src3);
             case STRING_INDEX: io::printfn("  %%%d = STRING_INDEX %%%d, %%%d", i.dst, i.src1, i.src2);
             //

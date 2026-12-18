@@ -106,6 +106,22 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
             }
             return self.const_error(unary.op.span, "negation in a constant requires a numeric operand.");
 
+        case INDEX:
+            ExprIndex indexed = expr.data.index_expr;
+            ConstValue base = self.eval_constant(indexed.base)!;
+            ConstValue index = self.eval_constant(indexed.index)!;
+            String? scalar = string_scalar_at(base.data.sval, index.data.ival);
+            if (catch err = scalar) {
+                SourceSpan span = self.ast.expressions[indexed.index].span;
+                switch (err) {
+                    case NEGATIVE_STRING_INDEX: return self.const_error(span, "string has negative index value.");
+                    case STRING_INDEX_OUT_OF_BOUNDS: return self.const_error(span, "string index is out of bounds.");
+                    default: return self.const_error(expr.span, "string contains invalid UTF-8.");
+                }
+            }
+            // The image already owns the literal or folded string behind this slice.
+            return { .kind = STRING, .data.sval = scalar };
+
         case CAST:
             ExprCast cast = expr.data.cast_expr;
             ConstValue value = self.eval_constant(cast.value)!;

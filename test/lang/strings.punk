@@ -237,6 +237,49 @@
 }
 
 
+//-----------------------------------------------------------------------------
+@test "strings/constant-index" {
+    const string NAME = "Éon"
+    const int START = 0
+    const string INITIAL = NAME[START]
+    const string BADGE_TEXT = NAME + "🕹"
+    const string ICON = BADGE_TEXT[3]
+    const string ASCII = "A"[0]
+
+    expect_eq(INITIAL, "É")
+    expect_eq(ICON, "🕹")
+    expect_eq(ASCII, "A")
+    expect_eq(len(ICON), 1)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/parallel-index-swap" {
+    string banner = "É🕹"
+    string snapshot = banner
+    banner[0], banner[1] = banner[1], banner[0]
+
+    expect_eq(banner, "🕹É")
+    expect_eq(snapshot, "É🕹")
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/parallel-index-target-order" {
+    int cursor = 0
+    string label = "AB"
+    cursor, label[cursor] = 1, "X"
+    expect_eq(cursor, 1)
+    expect_eq(label, "XB")
+
+    label[0], label[0] = "Q", "Z"
+    expect_eq(label, "ZB")
+
+    label, label[1] = "CD", "É"
+    expect_eq(label, "CÉ")
+}
+
+
 
 // compile time error tests
 
@@ -264,38 +307,50 @@
 // runtime error test
 
 //-----------------------------------------------------------------------------
-// @test "strings/index-past-end" {
-//     string name = "NOVA"
-//     int index = 3
-//     index += 1
-//     string character = name[index]  // Expected runtime error: string index is out of bounds.
-// }
+@test "strings/index-past-end" {
+    string name = "NOVA"
+    int index = 3
+    index += 1
+    string character = name[index]  // Expected runtime error: string index is out of bounds.
+}
 
 
-// //-----------------------------------------------------------------------------
-// @test "strings/negative-index" {
-//     string name = "NOVA"
-//     int index = 0
-//     index -= 1
-//     string character = name[index]  // Expected runtime error: negative string index.
-// }
+//-----------------------------------------------------------------------------
+@test "strings/negative-index" {
+    string name = "NOVA"
+    int index = 0
+    index -= 1
+    string character = name[index]  // Expected runtime error: negative string index.
+}
 
 
-// //-----------------------------------------------------------------------------
-// @test "strings/multiple-character-replacement" {
-//     string name = "NOVA"
-//     string replacement = "A"
-//     replacement = "XY"
-//     name[0] = replacement  // Expected runtime error: indexed replacement must contain one Unicode scalar.
-// }
+//-----------------------------------------------------------------------------
+@test "strings/multiple-character-replacement" {
+    string name = "NOVA"
+    string replacement = "A"
+    replacement = "XY"
+    name[0] = replacement  // Expected runtime error: indexed replacement must contain one Unicode scalar.
+}
 
 
-// //-----------------------------------------------------------------------------
-// @test "strings/empty-character-replacement" {
-//     string name = "NOVA"
-//     string replacement = "N"
-//     replacement = ""
-//     name[0] = replacement  // Expected runtime error: indexed replacement must contain one Unicode scalar.
-// }
+//-----------------------------------------------------------------------------
+@test "strings/empty-character-replacement" {
+    string name = "NOVA"
+    string replacement = "N"
+    replacement = ""
+    name[0] = replacement  // Expected runtime error: indexed replacement must contain one Unicode scalar.
+}
 
 
+//-----------------------------------------------------------------------------
+@test "strings/parallel-invalid-target" {
+    string name = "AB"
+    name[0], name[2] = "", "Z"
+}
+
+
+//-----------------------------------------------------------------------------
+@test "strings/parallel-resized-target" {
+    string name = "AB"
+    name, name[1] = "X", "Z"
+}

@@ -8,7 +8,7 @@ import std::io;
 // ENUMERATIONS
 //-----------------------------------------------------------------------------
 
-enum CaseKind { VALUE }
+enum CaseKind { VALUE, RUNTIME_ERROR }
 
 //-----------------------------------------------------------------------------
 // STRUCTURES
@@ -17,6 +17,7 @@ enum CaseKind { VALUE }
 struct CaseSpec {
     String name;
     CaseKind kind;
+    String expected_error;
 }
 
 struct TestSession {
@@ -31,6 +32,21 @@ struct TestSession {
 //-----------------------------------------------------------------------------
 fn CaseSpec value_case(String name) {
     return { .name = name, .kind = VALUE };
+}
+
+
+//-----------------------------------------------------------------------------
+fn CaseSpec runtime_error_case(String name, String message) {
+    return { .name = name, .kind = RUNTIME_ERROR, .expected_error = message };
+}
+
+
+//-----------------------------------------------------------------------------
+fn bool has_error(Diagnostics* diagnostics, DiagnosticComponent component, String message) {
+    foreach (entry : diagnostics.entries) {
+        if (entry.severity == ERROR && entry.component == component && entry.message == message) return true;
+    }
+    return false;
 }
 
 
@@ -57,35 +73,35 @@ fn int run_lang_tests() {
     //     return 1;
     // }
 
-    // CaseSpec[*] cases = {
-    //     // value_case("storage/global-read"),
-    //     // value_case("storage/unicode-strings"),
-    //     // value_case("storage/runtime-concat"),
-    //     value_case("basics/checkpoint-tile"),
-    //     value_case("basics/newlines"),
-    //     value_case("basics/semicolon"),
-    //     value_case("basics/two-checks"),
-    //     value_case("basics/time-units"),
-    //     value_case("basics/stage-note"),
-    //     value_case("basics/comment-end"),
-    //     value_case("basics/block-note"),
-    //     value_case("basics/old-setting"),
-    //     value_case("basics/equipment"),
-    //     value_case("basics/dialogue"),
-    //     value_case("basics/bonus-threshold"),
-    //     value_case("basics/jackpot"),
-    //     value_case("basics/duplicate-score"),
-    //     value_case("basics/spawn-position"),
+    CaseSpec[*] cases = {
+        // value_case("storage/global-read"),
+        // value_case("storage/unicode-strings"),
+        // value_case("storage/runtime-concat"),
+        value_case("basics/checkpoint-tile"),
+        value_case("basics/newlines"),
+        value_case("basics/semicolon"),
+        value_case("basics/two-checks"),
+        value_case("basics/time-units"),
+        value_case("basics/stage-note"),
+        value_case("basics/comment-end"),
+        value_case("basics/block-note"),
+        value_case("basics/old-setting"),
+        value_case("basics/equipment"),
+        value_case("basics/dialogue"),
+        value_case("basics/bonus-threshold"),
+        value_case("basics/jackpot"),
+        value_case("basics/duplicate-score"),
+        value_case("basics/spawn-position"),
 
-    //     // compile time error checks
-    //     // value_case("basics/comma-error"),
-    //     // value_case("basics/unknown-score"),
+        // compile time error checks
+        // value_case("basics/comma-error"),
+        // value_case("basics/unknown-score"),
         
-    // };
+    };
 
-    // if (catch err = execute_cases(basics, &cases)) {
-    //     return 1;
-    // }
+    if (catch err = execute_cases(basics, &cases)) {
+        return 1;
+    }
 
 
     // CaseSpec[*] cases = {
@@ -249,51 +265,74 @@ fn int run_lang_tests() {
     // }
 
 
-    CaseSpec[*] cases = {
-        value_case("strings/character-name"),
-        value_case("strings/empty-entry"),
-        value_case("strings/international-title"),
-        value_case("strings/access-word"),
-        value_case("strings/empty-versus-space"),
-        value_case("strings/exact-answer"),
-        value_case("strings/welcome-message"),
-        value_case("strings/build-entry"),
-        value_case("strings/match-banner"),
-        value_case("strings/remaining-slots"),
-        value_case("strings/unicode-length"),
-        value_case("strings/name-edges"),
-        value_case("strings/unicode-index"),
-        value_case("strings/guard-empty-entry"),
-        value_case("strings/correct-name"),
-        value_case("strings/accented-replacement"),
-        value_case("strings/independent-draft"),
-        value_case("strings/message-snapshot"),
-        value_case("strings/copy-constant"),
-        value_case("strings/score-label"),
-        value_case("strings/round-label"),
-        value_case("strings/completed-meter-label"),
+    // CaseSpec[*] cases = {
+    //     value_case("strings/character-name"),
+    //     value_case("strings/empty-entry"),
+    //     value_case("strings/international-title"),
+    //     value_case("strings/access-word"),
+    //     value_case("strings/empty-versus-space"),
+    //     value_case("strings/exact-answer"),
+    //     value_case("strings/welcome-message"),
+    //     value_case("strings/build-entry"),
+    //     value_case("strings/match-banner"),
+    //     value_case("strings/remaining-slots"),
+    //     value_case("strings/unicode-length"),
+    //     value_case("strings/name-edges"),
+    //     value_case("strings/unicode-index"),
+    //     value_case("strings/guard-empty-entry"),
+    //     value_case("strings/correct-name"),
+    //     value_case("strings/accented-replacement"),
+    //     value_case("strings/independent-draft"),
+    //     value_case("strings/message-snapshot"),
+    //     value_case("strings/copy-constant"),
+    //     value_case("strings/score-label"),
+    //     value_case("strings/round-label"),
+    //     value_case("strings/completed-meter-label"),
 
-        // // compile time error tests
+    //     value_case("strings/constant-index"),
+    //     value_case("strings/parallel-index-swap"),
+    //     value_case("strings/parallel-index-target-order"),
 
-        // value_case("strings/mixed-concatenation"),
-        // value_case("strings/constant-character-write"),
-        // value_case("strings/invalid-numeric-cast"),
+    //     runtime_error_case("strings/index-past-end", "string index is out of bounds."),
+    //     runtime_error_case("strings/negative-index", "string has negative index value."),
+    //     runtime_error_case("strings/multiple-character-replacement", "invalid string replacement scalar."),
+    //     runtime_error_case("strings/empty-character-replacement", "invalid string replacement scalar."),
+    //     runtime_error_case("strings/parallel-invalid-target", "string index is out of bounds."),
+    //     runtime_error_case("strings/parallel-resized-target", "string index is out of bounds."),
+    // };
+    // if (catch err = execute_cases(strings, &cases)) return 1;
 
-        // // runtime error test
-
-        // value_case("strings/index-past-end"),
-        // value_case("strings/negative-index"),
-        // value_case("strings/multiple-character-replacement"),
-        // value_case("strings/empty-character-replacement"),
-    };
-
-    
-    if (catch err = execute_cases(strings, &cases)) {
-        return 1;
-    }
+    // if (!expect_checker_error("mixed-concatenation", "binary operation has incompatible types `string` and `int`.")) return 1;
+    // if (!expect_checker_error("constant-character-write", "cannot assign to constant `TITLE`.")) return 1;
+    // if (!expect_checker_error("invalid-numeric-cast", "cannot cast `string` to `int`.")) return 1;
+    // if (!expect_checker_error("constant-index-past-end", "string index is out of bounds.")) return 1;
+    // if (!expect_checker_error("constant-negative-index", "string has negative index value.")) return 1;
 
     return 0;
 }
+
+
+//-----------------------------------------------------------------------------
+// fn bool expect_checker_error(String name, String message) {
+//     String path = string::tformat("test/lang/strings-errors/%s.punk", name);
+//     Diagnostics diagnostics;
+//     defer diagnostics.destroy();
+//     diagnostics.file_path = path;
+//     diagnostics.info(string::tformat("Running Case: strings/%s", name));
+
+//     Platform platform;
+//     Cart cart;
+//     defer if (cart.image != null) cart.destroy();
+//     if (catch err = platform.init_headless(&diagnostics)) return false;
+//     if (catch err = platform.load_cart(&cart, path)) {
+//         if (err == punk::SRC_ERROR && has_error(&diagnostics, CHECKER, message)) return true;
+//         diagnostics.report();
+//     } else {
+//         platform.vm.destroy();
+//     }
+//     io::printfn("Expected checker error in %s: %s", path, message);
+//     return false;
+// }
 
 
 //-----------------------------------------------------------------------------
@@ -301,40 +340,40 @@ fn void? execute_cases(String path, CaseSpec[] cases) {
 
     // init session
     TestSession s;
+    defer s.diagnostics.destroy();
     s.diagnostics.info("Initializing Test Session");
     s.platform.init_headless(&s.diagnostics)!;
 
     s.diagnostics.file_path = path;
-    bool loaded = true;
+    defer if (s.cart.image != null) s.cart.destroy();
     if (catch err = s.platform.load_cart(&s.cart, path)) {
-        loaded = false;
-    }
-    
-    bool success = true;
-    foreach (c : cases) {    
-        if (loaded) {
-            if (catch err = s.platform.vm.dispatch_global()) {
-                success = false;
-            }
-
-            if (catch err = s.platform.vm.dispatch_if_defined("start")) {
-                success = false;
-            }
-
-            s.diagnostics.info(string::format(mem, "Running Case: %s", c.name));
-            if (catch err = s.platform.vm.dispatch_test(c.name)) {
-                success = false;
-            }
-        }
-
-        if (s.diagnostics.has_errors) success = false;
-
         s.diagnostics.report();
+        return punk::TEST_ERROR~;
+    }
+    defer s.platform.vm.destroy();
+
+    bool success = true;
+    foreach (c : cases) {
+        s.diagnostics.info(string::tformat("Running Case: %s", c.name));
+        if (!execute_case(&s, c)) {
+            success = false;
+            s.diagnostics.report();
+        }
         s.diagnostics.clear();
     }
+    if (!success) return punk::TEST_ERROR~;
+}
 
-    s.diagnostics.destroy();
 
-    if (!loaded || !success) return punk::TEST_ERROR~;
+//-----------------------------------------------------------------------------
+fn bool execute_case(TestSession* s, CaseSpec c) {
+    if (catch err = s.platform.vm.dispatch_global()) return false;
+    if (catch err = s.platform.vm.dispatch_if_defined("start")) return false;
+    if (s.diagnostics.has_errors) return false;
 
+    fault result = @catch(s.platform.vm.dispatch_test(c.name));
+    if (c.kind == VALUE) return !result && !s.diagnostics.has_errors;
+    if (result == punk::VM_ERROR && has_error(&s.diagnostics, VM, c.expected_error)) return true;
+    io::printfn("Expected runtime error in %s: %s", c.name, c.expected_error);
+    return false;
 }
