@@ -1,0 +1,2 @@
+fn setup() { static int hidden = 1 }
+fn peek() -> int { return hidden }

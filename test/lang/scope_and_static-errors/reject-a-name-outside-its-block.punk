@@ -1,0 +1,6 @@
+@test "scope_and_static/reject-a-name-outside-its-block" {
+    if true {
+        int reward = 50
+    }
+    expect_eq(reward, 50)  // Expected compile-time error: reward is outside its scope.
+}

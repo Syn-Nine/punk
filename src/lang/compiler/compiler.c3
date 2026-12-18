@@ -199,6 +199,8 @@ fn void? Compiler.stmt_codegen(Compiler* self, int idx) {
         case ASSIGN:          self.stmt_codegen_assign(&stmt.data.assign_stmt)!;
         case COMPOUND_ASSIGN: self.stmt_codegen_compound_assign(&stmt.data.compound_assign_stmt)!;
         case CONST: return;
+        case STATIC_DECL_GROUP:
+            return self.stmt_static_decl_group(span, stmt.data.var_decl_group_stmt);
         case VAR_DECL_GROUP: self.stmt_var_decl_group(stmt.data.var_decl_group_stmt)!;
         default:
             self.diagnostics.report_compiler_unexpected_statement_kind(*stmt);
@@ -257,6 +259,25 @@ fn void? Compiler.stmt_codegen_block(Compiler* self, StmtBlock* stmt) {
         if (self.ir_builder.get_bp().term.kind != OPEN) break;
         self.stmt_codegen(s)!;
     }
+}
+
+
+//-----------------------------------------------------------------------------
+fn void? Compiler.stmt_static_decl_group(Compiler* self, SourceSpan span, StmtVarDeclGroup stmt) {
+    int slot = self.variable_storage(stmt.ids[0], stmt.symbols[0])!.slot;
+    IrBuilder* b = &self.ir_builder;
+    int ready = b.emit_value(BOOL, { .op = BEGIN_STATIC, .span = span, .src1 = slot });
+    int initialize = b.make_basic_block(b.func_ptr);
+    int done = b.make_basic_block(b.func_ptr);
+    b.end_branch(span, ready, done, initialize);
+
+    b.set_block(initialize);
+    int first_temp = b.get_fp().next_addr();
+    self.stmt_var_decl_group(stmt)!;
+    b.get_bp().inst.push({ .op = END_STATIC, .span = span });
+    b.release_temps(span, first_temp, b.get_fp().next_addr());
+    b.end_jump(span, done);
+    b.set_block(done);
 }
 
 

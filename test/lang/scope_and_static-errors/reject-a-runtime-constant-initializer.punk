@@ -1,0 +1,8 @@
+fn difficulty_limit(int difficulty) -> int {
+    const int LIMIT = difficulty  // Expected compile-time error: runtime constant initializer.
+    return LIMIT
+}
+
+@test "scope_and_static/reject-a-runtime-constant-initializer" {
+    expect_eq(difficulty_limit(3), 3)
+}

@@ -16,6 +16,7 @@ struct Resolver {
     ProgramImage* image;
     SymbolTable table;
     StmtId storage_root;
+    StmtId global_root;
     bool in_global;
     bool in_nested_block;
 }
@@ -54,6 +55,7 @@ fn void? Resolver.resolve(Resolver* self, Ast* ast, ProgramImage* image, StmtId 
     self.in_global = true;
 
     // global block
+    self.global_root = global_block;
     self.storage_root = global_block;
     self.table.init_storage(self.storage_root);
     self.resolve_stmt(global_block)!;
@@ -116,9 +118,10 @@ fn void? Resolver.resolve_stmt(Resolver* self, StmtId idx) {
         case EXPRESSION: self.resolve_expr(stmt.data.expr_stmt.expr)!;
         case ASSIGN: self.resolve_stmt_assign(&stmt.data.assign_stmt)!;
         case COMPOUND_ASSIGN: self.resolve_smt_compound_assign(&stmt.data.compound_assign_stmt)!;
-        case CONST: nextcase;
+        case CONST:
+        case STATIC_DECL_GROUP:
         case VAR_DECL_GROUP:
-            self.resolve_stmt_var_decl_group(stmt.span, &stmt.data.var_decl_group_stmt, stmt.kind == CONST)!;
+            self.resolve_stmt_var_decl_group(stmt.span, &stmt.data.var_decl_group_stmt, stmt.kind)!;
         default:
             self.diagnostics.report_resolver_unexpected_statement_kind(*stmt);
             return IR_ERROR~;
@@ -208,7 +211,10 @@ fn void? Resolver.resolve_smt_compound_assign(Resolver* self, StmtCompoundAssign
 
 
 //-----------------------------------------------------------------------------
-fn void? Resolver.resolve_stmt_var_decl_group(Resolver* self, SourceSpan span, StmtVarDeclGroup* stmt, bool is_const) {
+fn void? Resolver.resolve_stmt_var_decl_group(Resolver* self, SourceSpan span, StmtVarDeclGroup* stmt, StmtKind kind) {
+    bool is_const = kind == CONST;
+    bool is_static = kind == STATIC_DECL_GROUP;
+    bool persistent = is_static || self.in_global;
     // resolve initializers
     foreach (e : stmt.exprs) {
         self.resolve_expr(e)!;
@@ -222,13 +228,13 @@ fn void? Resolver.resolve_stmt_var_decl_group(Resolver* self, SourceSpan span, S
         StorageId storage_id = STORAGE_INVALID;
         if (!is_const) {
             storage_id = self.table.make_storage(
-                self.in_global ? GLOBAL_SLOT : FRAME_SLOT, self.storage_root
+                persistent ? GLOBAL_SLOT : FRAME_SLOT, persistent ? self.global_root : self.storage_root
             );
         }
     
         SymbolDeclareResult result = self.table.declare(
             t.text,
-            is_const ? CONSTANT : (self.in_global ? GLOBAL_VAR : LOCAL_VAR),
+            is_const ? CONSTANT : (is_static ? STATIC_VAR : (self.in_global ? GLOBAL_VAR : LOCAL_VAR)),
             span,
             storage_id,
         );

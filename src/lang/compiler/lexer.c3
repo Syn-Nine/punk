@@ -124,6 +124,7 @@ fn TokenKind keyword_kind(String text) {
         case "fn": return FN;
         case "return": return RETURN;
         case "as": return AS;
+        case "static": return STATIC;
         case "const": return CONST;
         case "if": return IF;
         case "while": return WHILE;

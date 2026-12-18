@@ -40,6 +40,7 @@ enum VmOp {
 
     LOAD_GLOBAL,
     STORE_GLOBAL,
+    BEGIN_STATIC, END_STATIC,
 
     LOAD_LOCAL,
     STORE_LOCAL,
@@ -162,6 +163,7 @@ struct VmFrame {
     int return_ip;
     int return_register;
     sz global_for_base;
+    sz static_init_base;
 }
 
 struct Handler {
@@ -178,6 +180,8 @@ struct Vm {
     SourceSpan* cursor_span;
     List{VmValue} globals;
     List{GlobalForGuard} global_for_guards;
+    List{int} static_initializers;
+    bool restart_requested;
     char* string_scratch;
     int frame_ptr;
     int inst_ptr;
@@ -219,17 +223,25 @@ fn void Vm.destroy(Vm* self) {
     }
     self.globals.free();
     self.global_for_guards.free();
+    self.static_initializers.free();
     self.stack.destroy();
 }
 
 
 //-----------------------------------------------------------------------------
+fn void? Vm.initialize_game(Vm* self) {
+    self.dispatch_global()!;
+    if (!self.restart_requested) self.dispatch_if_defined("start")!;
+}
+
 fn void? Vm.dispatch_global(Vm* self) {
     int? ftn = self.image.func_lookup.get("__global");
     if (catch err = ftn) {
         self.diagnostics.error(VM, {}, "program image has no global initializer.");
         return VM_ERROR~;
     }
+    self.restart_requested = false;
+    foreach (&value : self.globals) value.clear_value();
     return self.run_root(ftn);
 }
 
@@ -281,6 +293,7 @@ fn void? Vm.push_frame(Vm* self, int func_idx, int dst, SourceSpan span) {
         .return_ip = self.inst_ptr,
         .return_register = dst,
         .global_for_base = self.global_for_guards.len(),
+        .static_init_base = self.static_initializers.len(),
     };
     self.stack.count += func.register_count;
     foreach (&value : self.stack.data[base:func.register_count]) {
@@ -291,6 +304,7 @@ fn void? Vm.push_frame(Vm* self, int func_idx, int dst, SourceSpan span) {
 
 fn void Vm.pop_frame(Vm* self) {
     VmFrame frame = self.frames[self.frame_ptr--];
+    while (self.static_initializers.len() > frame.static_init_base) self.static_initializers.pop()!!;
     while (self.global_for_guards.len() > frame.global_for_base) self.leave_global_for();
     foreach (&value : self.stack.data[frame.register_base:frame.register_count]) {
         value.clear_value();

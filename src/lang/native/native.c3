@@ -29,9 +29,15 @@ fn void Compiler.register_punk_natives(Compiler* self) {
     self.register_collection_natives();
     self.register_assertion_natives();
     self.register_io_natives();
+    self.register_builtin("restart", {}, TYPE_INVALID, &native_restart);
 }
 
 fn void Compiler.register_builtin(Compiler* self, String name, TypeId[] params, TypeId result, NativeFnPtr func, bool variadic = false) {
     SignatureId signature = self.checker.signatures.insert(params, result, variadic);
     self.image.register_native(name, signature, func);
+}
+
+fn VmValue native_restart(Vm* vm, VmValue[]* args) {
+    vm.restart_requested = true;
+    return {};
 }

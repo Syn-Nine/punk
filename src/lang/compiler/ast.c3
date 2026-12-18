@@ -49,6 +49,7 @@ fn void Ast.destroy(Ast* ast) {
                 stmt.data.assign_stmt.sources.free();
 
             case CONST:
+            case STATIC_DECL_GROUP:
             case VAR_DECL_GROUP:
                 stmt.data.var_decl_group_stmt.ids.free();
                 stmt.data.var_decl_group_stmt.symbols.free();

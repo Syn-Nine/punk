@@ -1,0 +1,4 @@
+@test "scope_and_static/protect-a-constant-from-redeclaration" {
+    const int LIMIT = 5
+    int LIMIT = 2  // Expected compile-time error: cannot replace a constant.
+}

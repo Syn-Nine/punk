@@ -53,6 +53,7 @@ fn int run_lang_tests() {
         &run_lists_suite,
         &run_loops_suite,
         &run_functions_suite,
+        &run_scope_and_static_suite,
     };
     SuiteResult[suites.len] results;
     foreach (i, suite : suites) {
@@ -60,7 +61,7 @@ fn int run_lang_tests() {
     }
 
     io::printn("\nLanguage test summary");
-    io::printfn("%-14s %8s %8s %8s", "Suite", "Run", "Failed", "Skipped");
+    io::printfn("%-20s %8s %8s %8s", "Suite", "Run", "Failed", "Skipped");
     SuiteResult total = { .name = "Total" };
     foreach (result : results) {
         print_suite_result(result);
@@ -75,7 +76,7 @@ fn int run_lang_tests() {
 
 //-----------------------------------------------------------------------------
 fn void print_suite_result(SuiteResult result) {
-    io::printfn("%-14s %8d %8d %8d", result.name, result.cases_run, result.failures, result.skipped);
+    io::printfn("%-20s %8d %8d %8d", result.name, result.cases_run, result.failures, result.skipped);
 }
 
 
@@ -182,8 +183,7 @@ fn void run_case(SuiteResult* result, TestSession* session, String name, String 
 
 //-----------------------------------------------------------------------------
 fn bool execute_case(TestSession* session, String name, String expected_error) {
-    if (catch err = session.platform.vm.dispatch_global()) return false;
-    if (catch err = session.platform.vm.dispatch_if_defined("start")) return false;
+    if (catch err = session.platform.vm.initialize_game()) return false;
     if (session.diagnostics.has_errors) return false;
 
     fault result = @catch(session.platform.vm.dispatch_test(name));

@@ -138,6 +138,9 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
             case CONST: nextcase;
             case VAR_DECL_GROUP:
                 global.push(id);
+            case STATIC_DECL_GROUP:
+                diagnostics.report_parser_consume_error(ast.statements[id].span, "static declarations require a local scope.");
+                return SRC_ERROR~;
             case FUNCTION:
             case HANDLER:
                 break;
@@ -189,7 +192,7 @@ fn StmtId? Parser.statement(Parser* p) {
         TokenKind op = compound_binary_operator(p.next_next.kind);
         if (op != INVALID) return p.compound_assignment_stmt(op)!;
     }
-    if (p.check(CONST) || p.check_any_basic_type()) return p.var_declaration_stmt()!;
+    if (p.check(CONST) || p.check(STATIC) || p.check_any_basic_type()) return p.var_declaration_stmt()!;
 
     return p.expr_stmt();
 }
@@ -389,10 +392,11 @@ fn ExprId? Parser.parse_type(Parser* p) {
 fn StmtId? Parser.var_declaration_stmt(Parser* p) {
     SourceSpan span = p.peek().span;
     
-    // is this a constant declaratoin?
     bool is_const = p.match(CONST)!;
+    bool is_static = !is_const && p.match(STATIC)!;
     if (!p.check_any_basic_type()) {
-        p.diagnostics.report_parser_consume_error(p.peek().span, "expected an explicit constant type.");
+        p.diagnostics.report_parser_consume_error(p.peek().span, is_static
+            ? "expected an explicit static type." : "expected an explicit constant type.");
         return SRC_ERROR~;
     }
     ExprId type = p.parse_type()!;
@@ -400,6 +404,11 @@ fn StmtId? Parser.var_declaration_stmt(Parser* p) {
     List{Token} ids;
     List{SymbolId} symbols;
     List{ExprId} exprs;
+    defer (catch err) {
+        ids.free();
+        symbols.free();
+        exprs.free();
+    }
 
     // get targets
     while (true) {
@@ -435,7 +444,7 @@ fn StmtId? Parser.var_declaration_stmt(Parser* p) {
     }
     
     Statement stmt = {
-        .kind = is_const ? CONST : VAR_DECL_GROUP,
+        .kind = is_const ? CONST : (is_static ? STATIC_DECL_GROUP : VAR_DECL_GROUP),
         .data = {
             .var_decl_group_stmt = {
                 .type = type,

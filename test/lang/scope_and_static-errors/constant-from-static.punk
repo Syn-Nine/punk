@@ -1,0 +1,4 @@
+fn setup() {
+    static int current = 1
+    const int LIMIT = current
+}

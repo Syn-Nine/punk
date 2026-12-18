@@ -1,0 +1,2 @@
+const int LIMIT = 3
+fn setup() { static int LIMIT = 1 }

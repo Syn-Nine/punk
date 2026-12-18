@@ -19,7 +19,7 @@ enum TokenKind {
     
     // keywords
     AS,
-    CONST,
+    CONST, STATIC,
     ELSE, FN, RETURN,
     IF,
     WHILE, FOR, IN, LOOP, BREAK, CONTINUE,

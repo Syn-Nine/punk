@@ -31,6 +31,7 @@ enum IrOp {
     RELEASE_TEMPS,
 
     LOAD_GLOBAL, STORE_GLOBAL,
+    BEGIN_STATIC, END_STATIC,
     LOAD_LOCAL, STORE_LOCAL,
     LOAD_FALSE, LOAD_TRUE,
 
@@ -630,6 +631,8 @@ fn void? IrBuilder.dump_block(IrBuilder* b, int ftn, int bidx) {
             //
             case LOAD_GLOBAL: io::printfn("  %%%d = LOAD_GLOBAL %d", i.dst, i.src1);
             case STORE_GLOBAL: io::printfn("  STORE_GLOBAL %d, %%%d", i.dst, i.src1);
+            case BEGIN_STATIC: io::printfn("  BEGIN_STATIC global %d", i.src1);
+            case END_STATIC: io::printn("  END_STATIC");
             //
             case LOAD_LOCAL: io::printfn("  %%%d = LOAD_LOCAL %d", i.dst, i.src1);
             case STORE_LOCAL: io::printfn("  STORE_LOCAL %d, %%%d", i.dst, i.src1);

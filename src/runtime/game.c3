@@ -53,9 +53,12 @@ fn void? Game.frame(Game* self) {
     if (self.first_frame) {
         self.platform.first_frame();
         self.first_frame = false;
-        self.dispatch_global()!;
-        self.dispatch_if_defined("start")!;
+        self.platform.load_png("./examples/sprites.png")!;
+        self.platform.vm.initialize_game()!;
+    } else if (self.platform.vm.restart_requested) {
+        self.platform.vm.initialize_game()!;
     }
+    if (self.platform.vm.restart_requested) return;
     long delta_ns = self.platform.delta_ticks_ns();
     
     // determine how many simulation steps to perform
@@ -66,6 +69,7 @@ fn void? Game.frame(Game* self) {
         self.input.process();
         self.dispatch_bindings()!;
         self.dispatch_if_defined("update")!;
+        if (self.platform.vm.restart_requested) return;
         self.dispatch_timers()!;
     }
 
@@ -81,14 +85,6 @@ fn void Game.shutdown(Game* self) {
     free(self.graphics.queue.commands);
 }
 
-
-
-// run game global code block
-//-----------------------------------------------------------------------------
-fn void? Game.dispatch_global(Game* self) {
-    int id = self.platform.load_png("./examples/sprites.png")!;
-    self.platform.vm.dispatch_global()!;
-}
 
 
 // run game init code block

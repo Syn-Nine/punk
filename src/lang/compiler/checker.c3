@@ -164,7 +164,8 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
             }
         case ASSIGN: self.check_stmt_assign(&stmt.data.assign_stmt)!;
         case COMPOUND_ASSIGN: self.check_stmt_compound_assign(&stmt.data.compound_assign_stmt)!;
-        case CONST: nextcase;
+        case CONST:
+        case STATIC_DECL_GROUP:
         case VAR_DECL_GROUP: self.check_var_decl_group(idx)!;
         default:
             self.diagnostics.report_checker_unexpected_statement_kind(*stmt);
@@ -361,6 +362,10 @@ fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
     // get target type
     TypeId tgt = self.check_expr(vdg.type)!;
     TypeKind kind = self.table.types[tgt].kind;
+    if (stmt.kind == STATIC_DECL_GROUP && kind == VAR && vdg.exprs.is_empty()) {
+        self.diagnostics.error(CHECKER, stmt.span, "a static var requires an initializer.");
+        return SRC_ERROR~;
+    }
     if (kind == ENUM && vdg.exprs.is_empty()) {
         self.diagnostics.report_checker_enum_requires_initializer(stmt.span);
         return SRC_ERROR~;

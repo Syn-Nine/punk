@@ -23,7 +23,7 @@ enum StmtKind : int {
     HANDLER,
     IF,
     RETURN,
-    VAR_DECL_GROUP,
+    VAR_DECL_GROUP, STATIC_DECL_GROUP,
     WHILE,
 }
 

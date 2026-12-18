@@ -167,7 +167,7 @@ fn int? Compiler.codegen_for_path(Compiler* self, ExprId id, List{int}* indices)
 
 fn int Compiler.global_for_slot(Compiler* self, SymbolId id) {
     Symbol* symbol = &self.resolver.table.symbols[id];
-    if (symbol.kind != GLOBAL_VAR) return -1;
+    if (symbol.kind != GLOBAL_VAR && symbol.kind != STATIC_VAR) return -1;
     return self.resolver.table.storage.locations[symbol.location.storage_id].slot;
 }
 

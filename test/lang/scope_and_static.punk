@@ -1,0 +1,298 @@
+fn local_reward(int bonus) -> int {
+    int total = 10
+    total += bonus
+    return total
+}
+
+@test "scope_and_static/start-each-reward-calculation-fresh" {
+    expect_eq(local_reward(5), 15)
+    expect_eq(local_reward(5), 15)
+}
+
+fn small_award() -> int {
+    int points = 10
+    return points
+}
+
+fn large_award() -> int {
+    int points = 20
+    return points
+}
+
+@test "scope_and_static/reuse-a-local-name-in-separate-functions" {
+    expect_eq(small_award(), 10)
+    expect_eq(large_award(), 20)
+}
+
+int score = 0
+
+fn add_points(int points) {
+    score += points
+}
+
+fn read_score() -> int {
+    return score
+}
+
+@test "scope_and_static/share-a-score-between-operations" {
+    score = 0
+    add_points(10)
+    add_points(5)
+    expect_eq(read_score(), 15)
+}
+
+int wins = 0
+int losses = 0
+
+fn record_result(bool won) {
+    if won {
+        wins += 1
+    } else {
+        losses += 1
+    }
+}
+
+@test "scope_and_static/separate-two-persistent-counters" {
+    wins = 0
+    losses = 0
+    record_result(true)
+    record_result(false)
+    expect_eq(wins, 1)
+    expect_eq(losses, 1)
+}
+
+@test "scope_and_static/apply-a-temporary-armor-bonus" {
+    int health = 50
+    if true {
+        int bonus = 10
+        health += bonus
+    }
+    expect_eq(health, 60)
+}
+
+@test "scope_and_static/keep-a-practice-score-separate" {
+    int score = 100
+    if true {
+        int score = 0
+        score += 5
+        expect_eq(score, 5)
+    }
+    expect_eq(score, 100)
+}
+
+@test "scope_and_static/redeclare-a-score-as-display-text" {
+    int score = 10
+    int score = score + 5
+    expect_eq(score, 15)
+    string score = score as string
+    expect_eq(score, "15")
+}
+
+fn next_encounter() -> int {
+    static int count = 0
+    count += 1
+    return count
+}
+
+@test "scope_and_static/count-successive-encounters" {
+    expect_eq(next_encounter(), 1)
+    expect_eq(next_encounter(), 2)
+}
+
+fn announcement(bool change) -> var {
+    static var message = 0
+    if change {
+        message = "Ready"
+    }
+    return message
+}
+
+@test "scope_and_static/retain-a-dynamic-announcement" {
+    expect_eq(announcement(true), "Ready")
+    expect_eq(announcement(false), "Ready")
+}
+
+fn initial_difficulty(int difficulty) -> int {
+    static int initial = difficulty
+    return initial
+}
+
+@test "scope_and_static/capture-the-first-difficulty-setting" {
+    expect_eq(initial_difficulty(3), 3)
+    expect_eq(initial_difficulty(7), 3)
+}
+
+fn cached_bonus(bool qualified, int award) -> int {
+    if !qualified {
+        return 0
+    }
+    static int bonus = award
+    return bonus
+}
+
+@test "scope_and_static/delay-initialization-until-a-branch-is-visited" {
+    expect_eq(cached_bonus(false, 10), 0)
+    expect_eq(cached_bonus(true, 20), 20)
+    expect_eq(cached_bonus(true, 30), 20)
+}
+
+@test "scope_and_static/separate-a-rule-from-a-counter" {
+    const int STARTING_LIVES = 3
+    int lives = STARTING_LIVES
+    lives -= 1
+    expect_eq(lives, 2)
+    expect_eq(STARTING_LIVES, 3)
+    lives = STARTING_LIVES
+    expect_eq(lives, 3)
+}
+
+int round_score = 0
+int round_lives = 3
+
+fn reset_round() {
+    round_score = 0
+    round_lives = 3
+}
+
+@test "scope_and_static/restore-selected-game-state" {
+    round_score = 90
+    round_lives = 1
+    reset_round()
+    expect_eq(round_score, 0)
+    expect_eq(round_lives, 3)
+}
+
+int round_number = 1
+
+fn reset_round_number() {
+    round_number = 1
+}
+
+fn sequence_number() -> int {
+    static int sequence = 0
+    sequence += 1
+    return sequence
+}
+
+@test "scope_and_static/distinguish-manual-reset-from-engine-restart" {
+    round_number = 4
+    expect_eq(sequence_number(), 1)
+    reset_round_number()
+    expect_eq(round_number, 1)
+    expect_eq(sequence_number(), 2)
+}
+
+fn first_counter() -> int {
+    static int count
+    count += 1
+    return count
+}
+
+fn second_counter(int count) -> int {
+    static int count = count + 10
+    count += 1
+    return count
+}
+
+@test "scope_and_static/independent-static-bindings" {
+    expect_eq(first_counter(), 1)
+    expect_eq(second_counter(4), 15)
+    expect_eq(first_counter(), 2)
+    expect_eq(second_counter(30), 16)
+}
+
+fn tally_visits(int base) -> int {
+    int total = 0
+    for index in 0..3 {
+        int each = base
+        each += index
+        static int visits = each
+        visits += 1
+        total += visits + each
+    }
+    return total
+}
+
+@test "scope_and_static/static-in-loop-and-local-lifetimes" {
+    expect_eq(tally_visits(2), 21)
+    expect_eq(tally_visits(5), 39)
+}
+
+fn recursive_counter(int depth) -> int {
+    static int count = 0
+    count += 1
+    if depth > 0 {
+        return recursive_counter(depth - 1)
+    }
+    return count
+}
+
+@test "scope_and_static/recursive-calls-share-initialized-static" {
+    expect_eq(recursive_counter(4), 5)
+    expect_eq(recursive_counter(1), 7)
+}
+
+fn collect_items(int item) -> list<int> {
+    static list<int> items = []
+    items.push(item)
+    return items
+}
+
+@test "scope_and_static/static-list-value-semantics" {
+    list<int> copy = collect_items(2)
+    copy.push(90)
+    expect_eq(copy, [2, 90])
+    expect_eq(collect_items(3), [2, 3])
+}
+
+int initializer_calls = 0
+
+fn count_initializer(int input) -> int {
+    initializer_calls += 1
+    return input
+}
+
+fn paired_initializers(int seed) -> list<int> {
+    static int first, second = count_initializer(seed), count_initializer(seed + 1)
+    first += 1
+    return [first, second]
+}
+
+@test "scope_and_static/static-group-initializes-once" {
+    expect_eq(paired_initializers(8), [9, 9])
+    expect_eq(paired_initializers(50), [10, 9])
+    expect_eq(initializer_calls, 2)
+}
+
+fn recursive_initializer() -> int {
+    static int value = recursive_initializer()
+    return value
+}
+
+fn dynamic_initializer(var argument) -> int {
+    static int value = argument
+    return value
+}
+
+fn traverse_static(bool write) {
+    static list<int> items = [1, 2]
+    if write {
+        items.push(3)
+        return
+    }
+    for item in items {
+        traverse_static(true)
+    }
+}
+
+@test "scope_and_static/recursive-static-initializer" {
+    expect_eq(recursive_initializer(), 0)
+}
+
+@test "scope_and_static/runtime-static-type-mismatch" {
+    expect_eq(dynamic_initializer("no"), 0)
+}
+
+@test "scope_and_static/recursive-write-to-traversed-static" {
+    traverse_static(false)
+}

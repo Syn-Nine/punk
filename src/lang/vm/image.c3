@@ -65,6 +65,8 @@ fn void? ProgramImage.dump(ProgramImage* image) {
             //
             case LOAD_GLOBAL: io::printfn("  %%%d = LOAD_GLOBAL %d", i.dst, i.src1);
             case STORE_GLOBAL: io::printfn("  STORE_GLOBAL %d, %%%d", i.dst, i.src1);
+            case BEGIN_STATIC: io::printfn("  BEGIN_STATIC global %d", i.src1);
+            case END_STATIC: io::printn("  END_STATIC");
             //
             case LOAD_LOCAL: io::printfn("  %%%d = LOAD_LOCAL %d", i.dst, i.src1);
             case STORE_LOCAL: io::printfn("  STORE_LOCAL %d, %%%d", i.dst, i.src1);

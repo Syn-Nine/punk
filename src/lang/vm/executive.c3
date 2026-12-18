@@ -25,7 +25,7 @@ fn void? Vm.execute(Vm* vm) {
     bool debug = false;
     if (debug) io::printn("VM Execute:");
 
-    while (vm.frame_ptr >= 0 && !vm.diagnostics.has_errors) {
+    while (vm.frame_ptr >= 0 && !vm.diagnostics.has_errors && !vm.restart_requested) {
         VmInst* inst = &vm.image.code[vm.inst_ptr++];
         vm.cursor_span = &inst.span;
         // io::printn(*vm.cursor_span);
@@ -184,6 +184,24 @@ fn void? Vm.execute(Vm* vm) {
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;
                 dst.replace_value(vm.coerce_value(inst.span, *src, inst.src2)!);
+
+            //---------------------------------------------
+            case BEGIN_STATIC:
+                VmValue* stored = vm.global_at(inst.src1)!;
+                bool ready = stored.kind != INVALID;
+                if (!ready) {
+                    foreach (slot : vm.static_initializers) {
+                        if (slot != inst.src1) continue;
+                        vm.diagnostics.error(VM, inst.span, "static initializer re-entered its own declaration.");
+                        return VM_ERROR~;
+                    }
+                    vm.static_initializers.push(inst.src1);
+                }
+                vm.reg(inst.dst)!.replace_value({ .kind = BOOL, .data.bval = ready });
+
+            //---------------------------------------------
+            case END_STATIC:
+                vm.static_initializers.pop()!!;
 
             //---------------------------------------------
             case LOAD_GLOBAL:

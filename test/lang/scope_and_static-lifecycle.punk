@@ -1,0 +1,44 @@
+int starts = 0
+int marker = 0
+
+fn initial_value(int divisor) -> int {
+    static int first, result = marker, 7 % divisor
+    return first + result
+}
+
+fn visit_start() -> int {
+    static int visits = 0
+    visits += 1
+    return visits
+}
+
+@start {
+    starts += visit_start()
+}
+
+@test "scope_and_static/initializer-fault" {
+    marker = 20
+    int result = initial_value(0)
+}
+
+fn request_restart() {
+    restart()
+    expect_eq(false, true)
+}
+
+@test "scope_and_static/retry-and-request-restart" {
+    expect_eq(starts, 1)
+    expect_eq(marker, 20)
+    marker = 30
+    expect_eq(initial_value(3), 31)
+    marker = 60
+    expect_eq(initial_value(0), 31)
+    request_restart()
+    expect_eq(false, true)
+}
+
+@test "scope_and_static/verify-restarted-state" {
+    expect_eq(starts, 1)
+    expect_eq(marker, 0)
+    expect_eq(initial_value(4), 3)
+}
