@@ -114,6 +114,12 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
         }
     }
 
+    foreach (ip : fixups) {
+        if (code_is_native_sum_loop(self.image.code.array_view(), ip)) {
+            self.image.code[ip].op = RANGE_NEXT_NATIVE;
+        }
+    }
+
     func.register_count = operand_base + operand_count;
     func.code_count = (int)self.image.code.len() - func.code_start;
     self.image.functions.push(func);
@@ -142,6 +148,7 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
             case BRANCH_BOOL:
             case RANGE_NEXT:
             case RANGE_NEXT_LOCAL:
+            case RANGE_NEXT_NATIVE:
                 // Branches are lowered from block terminators, never from IR instructions.
                 self.diagnostics.report_bcbuilder_unknown_instruction({}, ir_inst.op);
                 return IR_ERROR~;

@@ -135,6 +135,10 @@ fn void? Vm.execute(Vm* vm) {
                 vm.frame_register(registers, inst.dst)!.replace_value(bool_value(more));
 
             //---------------------------------------------
+            case RANGE_NEXT_NATIVE:
+                if (vm.run_native_sum_loop(code, registers, inst)!) break;
+                operation = RANGE_NEXT_LOCAL;
+                nextcase RANGE_NEXT_LOCAL;
             case RANGE_NEXT_LOCAL:
             case RANGE_NEXT:
                 // Charge for the addition, move, jump, comparison and branch.
@@ -154,7 +158,7 @@ fn void? Vm.execute(Vm* vm) {
                     break;
                 }
                 vm.inst_ptr = inst.src2;
-                if (inst.op == RANGE_NEXT_LOCAL && !vm.assignment_active && vm.for_storage_guards.is_empty() &&
+                if (operation == RANGE_NEXT_LOCAL && !vm.assignment_active && vm.for_storage_guards.is_empty() &&
                     (!vm.limit_instructions || vm.instructions_remaining > 0)) {
                     // The body begins by copying the cursor to its local binding.
                     VmValue* binding = vm.frame_register(registers, code[inst.src2].dst)!;
