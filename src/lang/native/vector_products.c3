@@ -44,17 +44,17 @@ fn TypeId? Checker.check_vector_product(Checker* self, CallArgument[] args, bool
 
 
 //---------------------------------------------------------
-fn VmValue native_dot(Vm* vm, VmValue[]* args) {
-    VmValue a = (*args)[0];
-    VmValue b = (*args)[1];
-    if (a.kind != VECTOR || b.kind != VECTOR) return math_error(vm, "dot requires two vectors.");
-    if (a.vector.lanes != b.vector.lanes) return math_error(vm, "dot requires equal vector component counts.");
+fn VmValue? native_dot(Vm* vm, VmValue[] args) {
+    VmValue a = args[0];
+    VmValue b = args[1];
+    if (a.kind != VECTOR || b.kind != VECTOR) return vm.native_error("dot requires two vectors.");
+    if (a.vector.lanes != b.vector.lanes) return vm.native_error("dot requires equal vector component counts.");
     if (a.vector.integral && b.vector.integral) {
         WideVectorInts products = vector_wide_ints(a) * vector_wide_ints(b);
         // All individual 32-bit products fit in a wide lane. The exact sum may not.
         int128 sum = (int128)products[0] + products[1] + products[2] + products[3];
-        if (sum < int::min || sum > int::max) return math_error(vm, "integer dot product is outside the range of int.");
-        return math_int((int)sum);
+        if (sum < int::min || sum > int::max) return vm.native_error("integer dot product is outside the range of int.");
+        return int_value((int)sum);
     }
     WideVectorFloats products = vector_wide_floats(a) * vector_wide_floats(b);
     // Preserve low-order terms when large products cancel.
@@ -67,23 +67,23 @@ fn VmValue native_dot(Vm* vm, VmValue[]* args) {
         sum = next;
     }
     // A nonfinite result follows the ordinary IEEE sum of the products.
-    return math_float((float)(math::is_inf(sum) || math::is_nan(sum) ? sum : sum + correction));
+    return float_value((float)(math::is_inf(sum) || math::is_nan(sum) ? sum : sum + correction));
 }
 
 
 //---------------------------------------------------------
-fn VmValue native_cross(Vm* vm, VmValue[]* args) {
-    VmValue a = (*args)[0];
-    VmValue b = (*args)[1];
+fn VmValue? native_cross(Vm* vm, VmValue[] args) {
+    VmValue a = args[0];
+    VmValue b = args[1];
     if (a.kind != VECTOR || b.kind != VECTOR || a.vector.lanes != 3 || b.vector.lanes != 3) {
-        return math_error(vm, "cross requires two three-component vectors.");
+        return vm.native_error("cross requires two three-component vectors.");
     }
     VectorShape shape = a.vector;
     shape.integral = shape.integral && b.vector.integral;
     if (shape.integral) {
         WideVectorInts lhs = vector_wide_ints(a);
         WideVectorInts rhs = vector_wide_ints(b);
-        return vm.pack_integer_vector(*vm.cursor_span, shape, lhs.yzxw * rhs.zxyw - lhs.zxyw * rhs.yzxw) ?? (VmValue){ .kind = INVALID };
+        return vm.pack_integer_vector(*vm.cursor_span, shape, lhs.yzxw * rhs.zxyw - lhs.zxyw * rhs.yzxw);
     }
     WideVectorFloats lhs = vector_wide_floats(a);
     WideVectorFloats rhs = vector_wide_floats(b);

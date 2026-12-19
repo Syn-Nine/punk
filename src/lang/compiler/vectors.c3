@@ -68,10 +68,10 @@ fn bool valid_vector_selector(String mask, int lanes) {
 
 //---------------------------------------------------------
 fn TypeId? Checker.check_vector_index(Checker* self, Expression* expression, Type vector, TypeId index) {
-    ExprId selector = self.ast.ungroup(expression.data.index_expr.index);
+    ExprId selector = self.ast.ungroup(expression.index_expr.index);
     Expression* key = &self.ast.expressions[selector];
-    if (key.kind == LITERAL && key.data.literal_expr.value.kind == STRING) {
-        String mask = key.data.literal_expr.value.text;
+    if (key.kind == LITERAL && key.literal_expr.value.kind == STRING) {
+        String mask = key.literal_expr.value.text;
         if (!valid_vector_selector(mask, vector.vector.lanes)) {
             self.diagnostics.error(CHECKER, key.span, "invalid vector component or swizzle for this shape.");
             return SRC_ERROR~;

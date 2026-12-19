@@ -25,18 +25,17 @@ fn void Compiler.register_string_number_natives(Compiler* self) {
 
 
 //---------------------------------------------------------
-fn VmValue native_str_format_int(Vm* vm, VmValue[]* args) {
-    VmValue width_arg = (*args)[1];
-    int width = width_arg.kind == INT ? width_arg.data.ival : 0;
-    if (width < 0) return string_native_error(vm, "integer format width cannot be negative.");
+fn VmValue? native_str_format_int(Vm* vm, VmValue[] args) {
+    VmValue width_arg = args[1];
+    int width = width_arg.kind == INT ? width_arg.ival : 0;
+    if (width < 0) return vm.native_error("integer format width cannot be negative.");
 
-    int value = (*args)[0].data.ival;
+    int value = args[0].ival;
     String decimal = string::format(mem, "%d", value);
     defer free(decimal.ptr);
     usz length = math::max((usz)decimal.len, (usz)width);
-    VmValue? result = vm.allocate_string(*vm.cursor_span, length);
-    if (catch err = result) return { .kind = INVALID };
-    char* output = result.data.sval.text.ptr;
+    VmValue result = vm.allocate_string(*vm.cursor_span, length)!;
+    char* output = result.sval.text.ptr;
     usz sign = value < 0 ? 1 : 0;
     if (sign) *output++ = '-';
     for (usz zeros = length - decimal.len; zeros; zeros--) *output++ = '0';
@@ -46,30 +45,30 @@ fn VmValue native_str_format_int(Vm* vm, VmValue[]* args) {
 
 
 //---------------------------------------------------------
-fn VmValue native_str_format_float(Vm* vm, VmValue[]* args) {
-    VmValue precision_arg = (*args)[1];
-    int precision = precision_arg.kind == INT ? precision_arg.data.ival : 2;
+fn VmValue? native_str_format_float(Vm* vm, VmValue[] args) {
+    VmValue precision_arg = args[1];
+    int precision = precision_arg.kind == INT ? precision_arg.ival : 2;
     if (precision < 0 || precision > 32) {
-        return string_native_error(vm, "float format precision must be between 0 and 32.");
+        return vm.native_error("float format precision must be between 0 and 32.");
     }
-    float value = (*args)[0].data.fval;
+    float value = args[0].fval;
     if (math::is_nan(value) || math::is_inf(value)) {
-        return string_native_error(vm, "float formatting requires a finite value.");
+        return vm.native_error("float formatting requires a finite value.");
     }
 
     String text = string::format(mem, "%.*f", precision, value);
     defer free(text.ptr);
-    return vm.build_string(*vm.cursor_span, { text }) ?? { .kind = INVALID };
+    return vm.build_string(*vm.cursor_span, { text });
 }
 
 
 //---------------------------------------------------------
-fn VmValue native_str_hex(Vm* vm, VmValue[]* args) {
-    long value = (*args)[0].data.ival;
+fn VmValue? native_str_hex(Vm* vm, VmValue[] args) {
+    long value = args[0].ival;
     uint magnitude = (uint)(value < 0 ? -value : value);
     String text = string::format(mem, "%s%X", value < 0 ? "-" : "", magnitude);
     defer free(text.ptr);
-    return vm.build_string(*vm.cursor_span, { text }) ?? { .kind = INVALID };
+    return vm.build_string(*vm.cursor_span, { text });
 }
 
 
@@ -121,24 +120,24 @@ fn VmValue write_number_parse_result(Vm* vm, VmReference* reference, VmValue val
     if (catch err = vm.write_resolved_storage(*vm.cursor_span, reference.address, reference.path.array_view(), { .value = value })) {
         return { .kind = INVALID };
     }
-    return { .kind = BOOL, .data.bval = true };
+    return bool_value(true);
 }
 
 
 //---------------------------------------------------------
-fn VmValue native_str_try_as_int(Vm* vm, VmValue[]* args) {
-    String text = (*args)[0].data.sval.text;
+fn VmValue? native_str_try_as_int(Vm* vm, VmValue[] args) {
+    String text = args[0].sval.text;
     usz start = skip_number_sign(text, 0);
     if (start == text.len || skip_decimal_digits(text, start) != text.len) return { .kind = BOOL };
     int? value = text.to_int();
     if (catch err = value) return { .kind = BOOL };
-    return write_number_parse_result(vm, (*args)[1].data.reference, { .kind = INT, .data.ival = value });
+    return write_number_parse_result(vm, args[1].reference, int_value(value));
 }
 
 
 //---------------------------------------------------------
-fn VmValue native_str_try_as_float(Vm* vm, VmValue[]* args) {
-    String text = (*args)[0].data.sval.text;
+fn VmValue? native_str_try_as_float(Vm* vm, VmValue[] args) {
+    String text = args[0].sval.text;
     bool zero;
     if (!is_decimal_float(text, &zero)) return { .kind = BOOL };
     // An all-zero mantissa stays zero even if the exponent cannot fit in a host integer.
@@ -149,5 +148,5 @@ fn VmValue native_str_try_as_float(Vm* vm, VmValue[]* args) {
         if (converted == 0.0f || math::is_nan(converted) || math::is_inf(converted)) return { .kind = BOOL };
         value = converted;
     }
-    return write_number_parse_result(vm, (*args)[1].data.reference, { .kind = FLOAT, .data.fval = value });
+    return write_number_parse_result(vm, args[1].reference, float_value(value));
 }

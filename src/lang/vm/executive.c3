@@ -2,7 +2,6 @@
 // vm executive loop
 //---------------------------------------------------------
 module punk;
-import std::io;
 
 //---------------------------------------------------------
 fn VmValue[]? Vm.instruction_operands(Vm* vm, SourceSpan span, int start, int count) {
@@ -19,9 +18,6 @@ fn VmValue[]? Vm.instruction_operands(Vm* vm, SourceSpan span, int start, int co
 
 //---------------------------------------------------------
 fn void? Vm.execute(Vm* vm) {
-    bool debug = false;
-    if (debug) io::printn("VM Execute:");
-
     while (vm.frame_ptr >= 0 && !vm.diagnostics.has_errors && !vm.restart_requested) {
         VmInst* inst = &vm.image.code[vm.inst_ptr++];
         vm.cursor_span = &inst.span;
@@ -29,9 +25,6 @@ fn void? Vm.execute(Vm* vm) {
             vm.diagnostics.error(VM, inst.span, "headless instruction limit exceeded.");
             return VM_ERROR~;
         }
-        // io::printn(*vm.cursor_span);
-        if (vm.cursor_span.line == 0) io::printn(inst.op);
-        if (debug) io::printn(inst.op);
         switch (inst.op) {
 
             //---------------------------------------------
@@ -51,7 +44,7 @@ fn void? Vm.execute(Vm* vm) {
                 if (inst.src2) {
                     dst.replace_value(float_result((double)value));
                 } else {
-                    dst.replace_value({ .kind = FLOAT, .data.fval = (float)value });
+                    dst.replace_value(float_value((float)value));
                 }
             
             //---------------------------------------------
@@ -71,7 +64,7 @@ fn void? Vm.execute(Vm* vm) {
                     vm.diagnostics.report_vm_float_to_int_out_of_range(inst.span);
                     return VM_ERROR~;
                 }
-                dst.replace_value({ .kind = INT, .data.ival = value });
+                dst.replace_value(int_value(value));
 
             //---------------------------------------------
             case CAST_TO_STRING:
@@ -82,17 +75,17 @@ fn void? Vm.execute(Vm* vm) {
                     break;
                 }
                 if (src.kind == ENUM) {
-                    dst.replace_value({ .kind = STRING, .data.sval = { .text = src.data.eval.spelling } });
+                    dst.replace_value({ .kind = STRING, .sval = { .text = src.eval.spelling } });
                     break;
                 }
                 VmValue value = vm.narrow_value(inst.span, *src)!;
                 String text;
                 bool owns_text = src.kind != BOOL;
                 switch (src.kind) {
-                    case INT: text = string::format(mem, "%d", value.data.ival);
-                    case FLOAT: text = string::format(mem, "%.9g", value.data.fval);
+                    case INT: text = string::format(mem, "%d", value.ival);
+                    case FLOAT: text = string::format(mem, "%.9g", value.fval);
                     case LIST: text = string::format(mem, "%s", *src);
-                    case BOOL: text = src.data.bval ? "true" : "false";
+                    case BOOL: text = src.bval ? "true" : "false";
                     default:
                         vm.diagnostics.report_vm_cannot_convert_value_to_string(inst.span);
                         return VM_ERROR~;
@@ -106,36 +99,36 @@ fn void? Vm.execute(Vm* vm) {
                 bool inclusive = inst.src1 < 0;
                 TypeId type_id = inclusive ? ~inst.src1 : inst.src1;
                 VmValue value = vm.make_range_list(inst.span, type_id,
-                    parts[0].data.ival, parts[1].data.ival, parts[2].data.ival, inclusive)!;
+                    parts[0].ival, parts[1].ival, parts[2].ival, inclusive)!;
                 vm.reg(inst.dst)!.replace_value(value);
 
             //---------------------------------------------
             case RANGE_TEST:
             case RANGE_ADVANCE:
                 bool inclusive = inst.src3 < 0;
-                int step = vm.reg(inclusive ? ~inst.src3 : inst.src3)!.data.ival;
+                int step = vm.reg(inclusive ? ~inst.src3 : inst.src3)!.ival;
                 vm.check_sequence_step(inst.span, step, false)!;
                 VmValue* cursor = vm.reg(inst.src1)!;
-                int end = vm.reg(inst.src2)!.data.ival;
+                int end = vm.reg(inst.src2)!.ival;
                 bool advance = inst.op == RANGE_ADVANCE;
-                long candidate = (long)cursor.data.ival + (advance ? step : 0);
+                long candidate = (long)cursor.ival + (advance ? step : 0);
                 bool more = range_contains(candidate, end, step, inclusive);
-                if (advance && more) cursor.data.ival = (int)candidate;
-                vm.reg(inst.dst)!.replace_value({ .kind = BOOL, .data.bval = more });
+                if (advance && more) cursor.ival = (int)candidate;
+                vm.reg(inst.dst)!.replace_value(bool_value(more));
 
             //---------------------------------------------
             case SLICE_VALUE:
                 VmValue[] parts = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
                 defer foreach (&part : parts) part.clear_value();
                 VmValue result = vm.slice_collection(inst.span, parts[0], parts[1], parts[2],
-                    parts[3].data.ival, inst.src1 != 0)!;
+                    parts[3].ival, inst.src1 != 0)!;
                 vm.reg(inst.dst)!.replace_value(result);
 
             //---------------------------------------------
             case LIST_LENGTH:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmList* list = vm.require_list(inst.span, *vm.reg(inst.src1)!)!;
-                dst.replace_value({ .kind = INT, .data.ival = (int)list.items.len() });
+                dst.replace_value(int_value((int)list.items.len()));
 
             //---------------------------------------------
             case ENTER_FOR_STORAGE:
@@ -156,7 +149,7 @@ fn void? Vm.execute(Vm* vm) {
             case MAKE_REFERENCE:
                 VmValue[] operands = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
                 defer foreach (&operand : operands) operand.clear_value();
-                TypeId type = operands[operands.len - 1].data.ival;
+                TypeId type = operands[operands.len - 1].ival;
                 VmValue reference = vm.capture_reference(inst.span, inst.src1, operands[:operands.len - 1], type)!;
                 vm.reg(inst.dst)!.replace_value(reference);
 
@@ -167,19 +160,19 @@ fn void? Vm.execute(Vm* vm) {
                 VmValue object = new_object();
                 defer (catch err) object.clear_value();
                 for (sz i = 0; i < operands.len; i += 3) {
-                    vm.insert_member(inst.span, &object, operands[i], operands[i + 1], operands[i + 2].data.ival)!;
+                    vm.insert_member(inst.span, &object, operands[i], operands[i + 1], operands[i + 2].ival)!;
                 }
                 vm.reg(inst.dst)!.replace_value(object);
 
             //---------------------------------------------
             case OBJECT_LENGTH:
                 VmObject* object = vm.require_object(inst.span, *vm.reg(inst.src1)!)!;
-                vm.reg(inst.dst)!.replace_value({ .kind = INT, .data.ival = (int)object.members.len() });
+                vm.reg(inst.dst)!.replace_value(int_value((int)object.members.len()));
 
             //---------------------------------------------
             case OBJECT_KEY:
                 VmObject* object = vm.require_object(inst.span, *vm.reg(inst.src1)!)!;
-                int index = vm.reg(inst.src2)!.data.ival;
+                int index = vm.reg(inst.src2)!.ival;
                 vm.reg(inst.dst)!.copy_value(object.members[index].key);
 
             //---------------------------------------------
@@ -188,14 +181,14 @@ fn void? Vm.execute(Vm* vm) {
                 defer foreach (&operand : operands) operand.clear_value();
                 VmValue* value = vm.reg(inst.src1)!;
                 vm.write_storage(inst.span, inst.dst, {}, {
-                    .kind = INSERT_MEMBER, .value = *value, .index = operands[0], .member_type = operands[1].data.ival,
+                    .kind = INSERT_MEMBER, .value = *value, .index = operands[0], .member_type = operands[1].ival,
                 })!;
 
             //---------------------------------------------
             case MATRIX_COORDINATE:
                 int column = vm.index_int(inst.span, *vm.reg(inst.src1)!)!;
                 int row = vm.index_int(inst.span, *vm.reg(inst.src2)!)!;
-                vm.reg(inst.dst)!.replace_value({ .kind = MATRIX_CELL, .data.coordinate = { column, row } });
+                vm.reg(inst.dst)!.replace_value({ .kind = MATRIX_CELL, .coordinate = { column, row } });
 
             //---------------------------------------------
             case LIST_NEW:
@@ -250,20 +243,20 @@ fn void? Vm.execute(Vm* vm) {
                 VmValue* base = vm.reg(inst.src1)!;
                 VmValue* needle = vm.reg(inst.src2)!;
                 if (base.kind == OBJ) {
-                    bool found = vm.object_contains(inst.span, base.data.object, *needle)!;
-                    dst.replace_value({ .kind = BOOL, .data.bval = found });
+                    bool found = vm.object_contains(inst.span, base.object, *needle)!;
+                    dst.replace_value(bool_value(found));
                     break;
                 }
                 VmList* list = vm.require_list(inst.span, *base)!;
-                dst.replace_value({ .kind = BOOL, .data.bval = list.find_value(*needle) >= 0 });
+                dst.replace_value(bool_value(list.find_value(*needle) >= 0));
 
             //---------------------------------------------
             case LIST_IS_EMPTY:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* base = vm.reg(inst.src1)!;
-                bool empty = base.kind == OBJ ? base.data.object.members.is_empty() :
+                bool empty = base.kind == OBJ ? base.object.members.is_empty() :
                     vm.require_list(inst.span, *base)!.items.is_empty();
-                dst.replace_value({ .kind = BOOL, .data.bval = empty });
+                dst.replace_value(bool_value(empty));
 
             //---------------------------------------------
             case RELEASE_TEMPS:
@@ -288,7 +281,7 @@ fn void? Vm.execute(Vm* vm) {
                     }
                     vm.static_initializers.push(inst.src1);
                 }
-                vm.reg(inst.dst)!.replace_value({ .kind = BOOL, .data.bval = ready });
+                vm.reg(inst.dst)!.replace_value(bool_value(ready));
 
             //---------------------------------------------
             case END_STATIC:
@@ -312,7 +305,7 @@ fn void? Vm.execute(Vm* vm) {
             //---------------------------------------------
             case LOAD_FALSE:
             case LOAD_TRUE:
-                vm.reg(inst.dst)!.replace_value({ .kind = BOOL, .data.bval = inst.op == LOAD_TRUE });
+                vm.reg(inst.dst)!.replace_value(bool_value(inst.op == LOAD_TRUE));
 
             //---------------------------------------------
             case CONCAT_STRING:
@@ -324,7 +317,7 @@ fn void? Vm.execute(Vm* vm) {
                     return VM_ERROR~;
                 }
 
-                VmValue value = vm.concat_string_values(inst.span, lhs.data.sval.text, rhs.data.sval.text)!;
+                VmValue value = vm.concat_string_values(inst.span, lhs.sval.text, rhs.sval.text)!;
                 dst.replace_value(value);
 
             //---------------------------------------------
@@ -338,7 +331,7 @@ fn void? Vm.execute(Vm* vm) {
                 VmValue* lhs = vm.reg(inst.src1)!;
                 VmValue* rhs = vm.reg(inst.src2)!;
                 if (inst.op == ADD && lhs.kind == STRING && rhs.kind == STRING) {
-                    dst.replace_value(vm.concat_string_values(inst.span, lhs.data.sval.text, rhs.data.sval.text)!);
+                    dst.replace_value(vm.concat_string_values(inst.span, lhs.sval.text, rhs.sval.text)!);
                     break;
                 }
                 if (lhs.kind == MATRIX || rhs.kind == MATRIX || (inst.op == MUL && lhs.kind == VECTOR && rhs.kind == VECTOR)) {
@@ -370,7 +363,7 @@ fn void? Vm.execute(Vm* vm) {
                     vm.diagnostics.report_vm_boolean_operand_required(inst.span);
                     return VM_ERROR~;
                 }
-                vm.inst_ptr = condition.data.bval ? inst.src2 : inst.src3;
+                vm.inst_ptr = condition.bval ? inst.src2 : inst.src3;
 
             //---------------------------------------------
             case NOT:
@@ -380,8 +373,8 @@ fn void? Vm.execute(Vm* vm) {
                     vm.diagnostics.report_vm_boolean_operand_required(inst.span);
                     return VM_ERROR~;
                 }
-                bool value = !src.data.bval;
-                dst.replace_value({ .kind = BOOL, .data = { .bval = value } });
+                bool value = !src.bval;
+                dst.replace_value(bool_value(value));
 
             //---------------------------------------------
             case CMP_EQ:
@@ -394,14 +387,14 @@ fn void? Vm.execute(Vm* vm) {
                 VmValue* lhs = vm.reg(inst.src1)!;
                 VmValue* rhs = vm.reg(inst.src2)!;
                 bool value = vm.compare_values(inst, lhs, rhs)!;
-                dst.replace_value({ .kind = BOOL, .data = { .bval = value } });
+                dst.replace_value(bool_value(value));
 
             //---------------------------------------------
             case NEG:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;
                 if (src.kind == MATRIX) {
-                    VmValue negative = { .kind = INT, .data.ival = -1 };
+                    VmValue negative = int_value(-1);
                     dst.replace_value(vm.matrix_arithmetic(inst.span, MUL, *src, negative)!);
                     break;
                 }
@@ -427,11 +420,11 @@ fn void? Vm.execute(Vm* vm) {
             //---------------------------------------------
             case LOCAL_IS_UNSET:
                 VmValue* local = vm.reg(inst.src1)!;
-                vm.reg(inst.dst)!.replace_value({ .kind = BOOL, .data.bval = local.kind == INVALID });
+                vm.reg(inst.dst)!.replace_value(bool_value(local.kind == INVALID));
 
             case LOAD_LOCAL:
                 VmValue* src = vm.reg(inst.src1)!;
-                if (src.kind == REFERENCE) src = vm.resolve_reference(inst.span, src.data.reference)!;
+                if (src.kind == REFERENCE) src = vm.resolve_reference(inst.span, src.reference)!;
                 vm.reg(inst.dst)!.copy_value(*src);
 
             case STORE_LOCAL:
@@ -451,7 +444,7 @@ fn void? Vm.execute(Vm* vm) {
                 if (inst.dst >= 0) dst = vm.reg(inst.dst)!;
 
                 // a native result transfers ownership, argument values are borrowed.
-                VmValue result = native.func(vm, &args);
+                VmValue result = native.curve ? evaluate_easing(vm, args, native.curve) : (native.func(vm, args) ?? { .kind = INVALID });
                 if (dst != null) {
                     dst.replace_value(result);
                 } else {

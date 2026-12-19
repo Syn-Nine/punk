@@ -52,13 +52,13 @@ fn VmValue*? Vm.storage_child(Vm* self, SourceSpan span, VmValue* slot, VmValue 
         return VM_ERROR~;
     }
     if (slot.kind == OBJ) {
-        VmObject* object = slot.data.object;
+        VmObject* object = slot.object;
         VmMember* member = &object.members[self.object_member(span, object, key)!];
         if (type != null) *type = member.type_id;
         return &member.value;
     }
     if (slot.kind == LIST) {
-        VmList* list = slot.data.list;
+        VmList* list = slot.list;
         if (type != null) *type = self.image.value_types[list.type_id].child_id;
         return self.list_element(span, list, self.index_int(span, key)!);
     }
@@ -131,7 +131,7 @@ fn VmValue? Vm.capture_reference(Vm* self, SourceSpan span, int address, VmValue
     VmValue* slot = self.absolute_storage(span, address)!;
     VmValue[] prefix;
     if (slot.kind == REFERENCE) {
-        VmReference* original = slot.data.reference;
+        VmReference* original = slot.reference;
         self.resolve_reference(span, original)!;
         if (!path.len) {
             VmValue retained;
@@ -158,7 +158,7 @@ fn VmValue? Vm.capture_reference(Vm* self, SourceSpan span, int address, VmValue
         reference.path.push(owned);
     }
     self.reference_path(span, reference, type, true)!;
-    return { .kind = REFERENCE, .data.reference = reference };
+    return { .kind = REFERENCE, .reference = reference };
 }
 
 
@@ -171,7 +171,7 @@ fn void? Vm.storage_path(Vm* self, SourceSpan span, int address, VmValue[] path,
     VmValue* slot = self.absolute_storage(span, address)!;
     if (slot.kind != REFERENCE) return;
 
-    VmReference* reference = slot.data.reference;
+    VmReference* reference = slot.reference;
     self.resolve_reference(span, reference)!;
     result.address = reference.address;
     VmValue[] prefix = reference.path.array_view();
@@ -192,7 +192,7 @@ fn void? Vm.guard_storage(Vm* self, SourceSpan span, int address, VmValue[] capt
     List{VmValue} indices;
     defer indices.free();
     if (slot.kind == REFERENCE) {
-        VmReference* reference = slot.data.reference;
+        VmReference* reference = slot.reference;
         VmValue*? referent = self.reference_path(span, reference, probing: true);
         if (catch err = referent) return self.enter_for_snapshot(collection);
         slot = referent;
@@ -212,7 +212,7 @@ fn void? Vm.guard_storage(Vm* self, SourceSpan span, int address, VmValue[] capt
         slot = self.storage_child(span, slot, key)!;
     }
     bool same_collection = slot.kind == collection.kind && slot.revision == collection.revision &&
-        (collection.kind == OBJ ? slot.data.object == collection.data.object : slot.data.list == collection.data.list);
+        (collection.kind == OBJ ? slot.object == collection.object : slot.list == collection.list);
     if (same_collection) {
         self.enter_for_storage(address, indices.array_view(), collection.kind == OBJ);
     } else {

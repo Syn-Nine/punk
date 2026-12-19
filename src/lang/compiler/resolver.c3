@@ -51,7 +51,7 @@ fn void? Resolver.resolve(Resolver* self, Ast* ast, ProgramImage* image, StmtId 
     self.diagnostics.info("Resolving Symbols");
 
     foreach (id, &stmt : ast.statements) {
-        if (stmt.kind == FUNCTION) self.declare_function((StmtId)id, &stmt.data.function_stmt)!;
+        if (stmt.kind == FUNCTION) self.declare_function((StmtId)id, &stmt.function_stmt)!;
     }
 
     self.in_global = true;
@@ -87,11 +87,11 @@ fn void Resolver.leave_scope(Resolver* self, SourceSpan span) {
 
 //---------------------------------------------------------
 fn void? Resolver.resolve_handler(Resolver* self, int idx) {
-    StmtHandler* stmt = &self.ast.statements[idx].data.handler_stmt;
+    StmtHandler* stmt = &self.ast.statements[idx].handler_stmt;
     if (stmt.kind == EVERY) self.resolve_expr(stmt.period)!;
     self.table.enter_scope();
     defer self.leave_scope(self.ast.statements[idx].span);
-    self.resolve_block(&self.ast.statements[stmt.body].data.block_stmt)!;
+    self.resolve_block(&self.ast.statements[stmt.body].block_stmt)!;
 }
 
 
@@ -102,30 +102,29 @@ fn void? Resolver.resolve_stmt(Resolver* self, StmtId idx) {
     switch (stmt.kind) {
         case BLOCK:
             if (self.in_global) {
-                self.resolve_block(&stmt.data.block_stmt)!;
+                self.resolve_block(&stmt.block_stmt)!;
             } else {
-                self.resolve_nested_block(&stmt.data.block_stmt)!;
+                self.resolve_nested_block(&stmt.block_stmt)!;
             }
         case RETURN:
-            if (stmt.data.return_expr != EXPR_INVALID) self.resolve_expr(stmt.data.return_expr)!;
-        case IF: self.resolve_stmt_if(&stmt.data.if_stmt)!;
+            if (stmt.return_expr != EXPR_INVALID) self.resolve_expr(stmt.return_expr)!;
+        case IF: self.resolve_stmt_if(&stmt.if_stmt)!;
         case WHILE:
-            StmtWhile* loop_stmt = &stmt.data.while_stmt;
+            StmtWhile* loop_stmt = &stmt.while_stmt;
             loop_stmt.borrows.start = self.ast.borrowed_roots.len();
             if (loop_stmt.condition != EXPR_INVALID) self.resolve_expr(loop_stmt.condition)!;
             self.resolve_stmt(loop_stmt.body)!;
             loop_stmt.borrows.count = self.ast.borrowed_roots.len() - loop_stmt.borrows.start;
-        case FOR: self.resolve_for(&stmt.data.for_stmt)!;
+        case FOR: self.resolve_for(&stmt.for_stmt)!;
         case BREAK:
         case CONTINUE: return;
-        case CALL: self.resolve_call(stmt.data.call_stmt.id, stmt.data.call_stmt.args, &stmt.data.call_stmt.symbol_id)!;
-        case EXPRESSION: self.resolve_expr(stmt.data.expr_stmt.expr)!;
-        case ASSIGN: self.resolve_stmt_assign(&stmt.data.assign_stmt)!;
-        case COMPOUND_ASSIGN: self.resolve_smt_compound_assign(&stmt.data.compound_assign_stmt)!;
+        case EXPRESSION: self.resolve_expr(stmt.expr_stmt.expr, uses_result: false)!;
+        case ASSIGN: self.resolve_stmt_assign(&stmt.assign_stmt)!;
+        case COMPOUND_ASSIGN: self.resolve_smt_compound_assign(&stmt.compound_assign_stmt)!;
         case CONST:
         case STATIC_DECL_GROUP:
         case VAR_DECL_GROUP:
-            self.resolve_stmt_var_decl_group(stmt.span, &stmt.data.var_decl_group_stmt, stmt.kind)!;
+            self.resolve_stmt_var_decl_group(stmt.span, &stmt.var_decl_group_stmt, stmt.kind)!;
         default:
             self.diagnostics.report_resolver_unexpected_statement_kind(*stmt);
             return IR_ERROR~;
@@ -177,9 +176,9 @@ fn void? Resolver.resolve_call(Resolver* self, Token name, List{CallArgument} ar
     Statement* caller = &self.ast.statements[self.storage_root];
     if (uses_result && caller.kind == FUNCTION && sym.kind == FUNCTION) {
         StmtId callee = sym.location.function_stmt;
-        ExprId result = self.ast.statements[callee].data.function_stmt.result;
-        if (result != EXPR_INVALID && self.ast.expressions[result].data.type_expr.family.kind == VAR_OBJ) {
-            caller.data.function_stmt.object_callees.push(callee);
+        ExprId result = self.ast.statements[callee].function_stmt.result;
+        if (result != EXPR_INVALID && self.ast.expressions[result].type_expr.family.kind == VAR_OBJ) {
+            caller.function_stmt.object_callees.push(callee);
         }
     }
 
@@ -300,61 +299,61 @@ fn void? Resolver.resolve_for(Resolver* self, StmtFor* stmt) {
         stmt.value_symbol = declared.id;
     }
     stmt.borrows.start = self.ast.borrowed_roots.len();
-    self.resolve_block(&self.ast.statements[stmt.body].data.block_stmt)!;
+    self.resolve_block(&self.ast.statements[stmt.body].block_stmt)!;
     stmt.borrows.count = self.ast.borrowed_roots.len() - stmt.borrows.start;
 }
 
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_expr(Resolver* self, ExprId idx) {
+fn void? Resolver.resolve_expr(Resolver* self, ExprId idx, bool uses_result = true) {
     Expression* expr = &self.ast.expressions[idx];
     
     switch (expr.kind) {
-        case BINARY: return self.resolve_expr_binary(&expr.data.binary_expr)!;
-        case RANGE: return self.resolve_range(expr.data.range_expr);
+        case BINARY: return self.resolve_expr_binary(&expr.binary_expr)!;
+        case RANGE: return self.resolve_range(expr.range_expr);
         case SLICE:
-            self.resolve_expr(expr.data.slice_expr.base)!;
-            return self.resolve_range(expr.data.slice_expr.range);
-        case TERNARY: return self.resolve_expr_ternary(&expr.data.ternary_expr)!;
-        case LOGICAL: return self.resolve_expr_logical(&expr.data.logical_expr)!;
+            self.resolve_expr(expr.slice_expr.base)!;
+            return self.resolve_range(expr.slice_expr.range);
+        case TERNARY: return self.resolve_expr_ternary(&expr.ternary_expr)!;
+        case LOGICAL: return self.resolve_expr_logical(&expr.logical_expr)!;
         case CALL:
-            return self.resolve_call(expr.data.call_expr.id, expr.data.call_expr.args,
-                &expr.data.call_expr.symbol_id, true, expr.data.call_expr.qualifier);
-        case CAST: return self.resolve_expr(expr.data.cast_expr.value)!;
+            return self.resolve_call(expr.call_expr.id, expr.call_expr.args,
+                &expr.call_expr.symbol_id, uses_result, expr.call_expr.qualifier);
+        case CAST: return self.resolve_expr(expr.cast_expr.value)!;
         case TYPEOF:
             bool previous = self.inspecting_type;
             self.inspecting_type = true;
             defer self.inspecting_type = previous;
-            return self.resolve_expr(expr.data.type_inspection.subject);
+            return self.resolve_expr(expr.type_inspection.subject);
         case TYPE_VALUE: return;
         case OBJECT_LITERAL:
-            foreach (field : expr.data.object_expr.fields) self.resolve_expr(field.value)!;
+            foreach (field : expr.object_expr.fields) self.resolve_expr(field.value)!;
             return;
         case LIST_LITERAL:
-            foreach (item : expr.data.list_expr.items) self.resolve_expr(item)!;
+            foreach (item : expr.list_expr.items) self.resolve_expr(item)!;
             return;
         case LIST_METHOD:
-            ExprListMethod* method = &expr.data.list_method_expr;
+            ExprListMethod* method = &expr.list_method_expr;
             if (!method.qualified()) self.resolve_expr(method.receiver)!;
             foreach (arg : method.args) self.resolve_expr(arg.value)!;
             return;
         case COORDINATE:
-            self.resolve_expr(expr.data.coordinate_expr.column)!;
-            return self.resolve_expr(expr.data.coordinate_expr.row);
-        case INDEX: return self.resolve_expr_index(&expr.data.index_expr)!;
-        case GROUP: return self.resolve_expr(expr.data.group_expr.expr)!;
+            self.resolve_expr(expr.coordinate_expr.column)!;
+            return self.resolve_expr(expr.coordinate_expr.row);
+        case INDEX: return self.resolve_expr_index(&expr.index_expr)!;
+        case GROUP: return self.resolve_expr(expr.group_expr.expr)!;
         case LITERAL: return;
         case PI: return;
         case UNARY:
-            ExprUnary unary = expr.data.unary_expr;
+            ExprUnary unary = expr.unary_expr;
             self.resolve_expr(unary.rhs)!;
             if (unary.op.kind == AMPERSAND && !self.inspecting_type) {
                 Expression* root = &self.ast.expressions[self.ast.index_root(unary.rhs)];
-                if (root.kind == VAR) self.ast.borrowed_roots.push(root.data.var_expr.symbol_id);
+                if (root.kind == VAR) self.ast.borrowed_roots.push(root.var_expr.symbol_id);
             }
             return;
-        case VAR: return self.resolve_expr_var(expr.data.var_expr.id, &expr.data.var_expr.symbol_id)!;
+        case VAR: return self.resolve_expr_var(expr.var_expr.id, &expr.var_expr.symbol_id)!;
         default:
             self.diagnostics.report_resolver_unexpected_expression_kind(*expr);
             break;

@@ -34,50 +34,46 @@ fn void Compiler.register_collection_natives(Compiler* self) {
 
 
 //---------------------------------------------------------
-fn VmValue native_len(Vm* vm, VmValue[]* args) {
-    VmValue value = (*args)[0];
-    if (value.kind == LIST) return { .kind = INT, .data.ival = (int)value.data.list.items.len() };
+fn VmValue? native_len(Vm* vm, VmValue[] args) {
+    VmValue value = args[0];
+    if (value.kind == LIST) return int_value((int)value.list.items.len());
     if (value.kind != STRING) {
         vm.diagnostics.report_vm_list_error(*vm.cursor_span, "len requires a string or list.");
         return { .kind = INVALID };
     }
-    int? length = vm.string_length(*vm.cursor_span, value.data.sval.text);
-    if (catch err = length) return { .kind = INVALID };
-    return { .kind = INT, .data.ival = length };
+    int length = vm.string_length(*vm.cursor_span, value.sval.text)!;
+    return int_value(length);
 }
 
 
 //---------------------------------------------------------
-fn VmValue native_list_find(Vm* vm, VmValue[]* args) {
-    VmList*? source = vm.require_list(*vm.cursor_span, (*args)[0]);
-    if (catch err = source) return { .kind = INVALID };
-    return { .kind = INT, .data.ival = source.find_value((*args)[1]) };
+fn VmValue? native_list_find(Vm* vm, VmValue[] args) {
+    VmList* source = vm.require_list(*vm.cursor_span, args[0])!;
+    return int_value(source.find_value(args[1]));
 }
 
 
 //---------------------------------------------------------
-fn VmValue native_list_find_all(Vm* vm, VmValue[]* args) {
-    VmList*? source = vm.require_list(*vm.cursor_span, (*args)[0]);
-    if (catch err = source) return { .kind = INVALID };
-    VmValue needle = (*args)[1];
+fn VmValue? native_list_find_all(Vm* vm, VmValue[] args) {
+    VmList* source = vm.require_list(*vm.cursor_span, args[0])!;
+    VmValue needle = args[1];
     VmValue result = new_list_value(vm.image.list_result_type(INT), {});
     foreach (i, item : source.items) {
-        if (VmValue.content_equals(item, needle)) result.data.list.items.push({ .kind = INT, .data.ival = (int)i });
+        if (VmValue.content_equals(item, needle)) result.list.items.push(int_value((int)i));
     }
     return result;
 }
 
 
 //---------------------------------------------------------
-fn VmValue native_list_count(Vm* vm, VmValue[]* args) {
-    VmList*? source = vm.require_list(*vm.cursor_span, (*args)[0]);
-    if (catch err = source) return { .kind = INVALID };
-    VmValue needle = (*args)[1];
+fn VmValue? native_list_count(Vm* vm, VmValue[] args) {
+    VmList* source = vm.require_list(*vm.cursor_span, args[0])!;
+    VmValue needle = args[1];
     int count = 0;
     foreach (item : source.items) {
         if (VmValue.content_equals(item, needle)) count++;
     }
-    return { .kind = INT, .data.ival = count };
+    return int_value(count);
 }
 
 
@@ -100,8 +96,8 @@ fn TypeId ProgramImage.list_type_for_element(ProgramImage* self, TypeId element)
 
 
 //---------------------------------------------------------
-fn VmValue native_list_fill(Vm* vm, VmValue[]* args) {
-    int count = (*args)[1].data.ival;
+fn VmValue? native_list_fill(Vm* vm, VmValue[] args) {
+    int count = args[1].ival;
     if (count < 0) {
         vm.diagnostics.report_vm_list_error(*vm.cursor_span, "list fill count cannot be negative.");
         return { .kind = INVALID };
@@ -117,7 +113,7 @@ fn VmValue native_list_fill(Vm* vm, VmValue[]* args) {
         vm.diagnostics.report_vm_list_error(*vm.cursor_span, "could not allocate a filled list.");
         return { .kind = INVALID };
     }
-    VmValue value = (*args)[0];
+    VmValue value = args[0];
     foreach (&item : items) {
         *item = { .kind = INVALID };
         item.copy_value(value);
@@ -135,26 +131,25 @@ struct PermutationOrder {
 
 //---------------------------------------------------------
 fn int compare_permutation_indices(VmValue left, VmValue right, PermutationOrder* order) {
-    VmValue a = order.source.items[left.data.ival];
-    VmValue b = order.source.items[right.data.ival];
+    VmValue a = order.source.items[left.ival];
+    VmValue b = order.source.items[right.ival];
     return order.descending ? compare_list_items(b, a) : compare_list_items(a, b);
 }
 
 
 //---------------------------------------------------------
-fn VmValue native_list_permsort(Vm* vm, VmValue[]* args) {
+fn VmValue? native_list_permsort(Vm* vm, VmValue[] args) {
     SourceSpan span = *vm.cursor_span;
-    VmList*? source = vm.require_list(span, (*args)[0]);
-    if (catch err = source) return { .kind = INVALID };
-    if (catch err = vm.validate_list_order(span, source)) return { .kind = INVALID };
+    VmList* source = vm.require_list(span, args[0])!;
+    vm.validate_list_order(span, source)!;
 
     VmValue result = new_list_value(vm.image.list_result_type(INT), {});
     sz count = source.items.len();
-    result.data.list.items.reserve(count);
-    for (sz i = 0; i < count; i++) result.data.list.items.push({ .kind = INT, .data.ival = (int)i });
-    VmValue option = (*args)[1];
-    PermutationOrder order = { .source = source, .descending = option.kind == BOOL && option.data.bval };
-    sort::mergesort(result.data.list.items.array_view(), cmp: &compare_permutation_indices,
+    result.list.items.reserve(count);
+    for (sz i = 0; i < count; i++) result.list.items.push(int_value((int)i));
+    VmValue option = args[1];
+    PermutationOrder order = { .source = source, .descending = option.kind == BOOL && option.bval };
+    sort::mergesort(result.list.items.array_view(), cmp: &compare_permutation_indices,
         context: &order, buffer_allocator: mem);
     return result;
 }

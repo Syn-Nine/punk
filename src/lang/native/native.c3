@@ -6,16 +6,15 @@ import std::collections;
 
 alias FuncId = int;
 const FuncId FUNC_INVALID = -1;
-alias NativeFnPtr = fn VmValue(Vm*, VmValue[]* args);
+alias NativeFnPtr = fn VmValue?(Vm*, VmValue[] args);
 
 //---------------------------------------------------------
 // STRUCTURES
 //---------------------------------------------------------
 
 struct NativeFn {
-    String name;
-    SignatureId sig_id;
     NativeFnPtr func;
+    EaseCurve curve;
 }
 
 
@@ -50,13 +49,18 @@ fn void Compiler.register_builtin(Compiler* self, String name, TypeId[] params, 
 }
 
 fn void Compiler.register_named_builtin(Compiler* self, String name, CallParameter[] params, TypeId result, NativeFnPtr func,
-    CallResultType infer_result = null) {
+    CallResultType infer_result = null, EaseCurve curve = null) {
     SignatureId signature = self.checker.signatures.insert(params, result, false, binds_arguments: true);
     self.checker.signatures.sigs[signature].infer_result = infer_result;
-    self.image.register_native(name, signature, func);
+    self.image.register_native(name, signature, func, curve);
 }
 
-fn VmValue native_restart(Vm* vm, VmValue[]* args) {
+fn VmValue? native_restart(Vm* vm, VmValue[] args) {
     vm.restart_requested = true;
     return {};
+}
+
+fn VmValue Vm.native_error(Vm* vm, String message) {
+    vm.diagnostics.error(VM, *vm.cursor_span, message);
+    return { .kind = INVALID };
 }

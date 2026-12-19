@@ -33,7 +33,7 @@ fn bool VmValueKind.matrix_like(VmValueKind self) => self == MATRIX || self == V
 //---------------------------------------------------------
 fn MatrixShape VmValue.matrix_shape(VmValue self) {
     switch (self.kind) {
-        case MATRIX: return self.data.matrix.shape;
+        case MATRIX: return self.matrix.shape;
         case VECTOR: return self.vector.matrix_shape();
         default: return {};
     }
@@ -46,17 +46,17 @@ fn VmValue new_matrix_value(MatrixShape shape) {
     if (vector.lanes) return { .kind = VECTOR, .vector = vector };
     VmMatrix* matrix = mem::new(VmMatrix);
     *matrix = { .shape = shape, .refs = 1, .cells = mem::new_array(MatrixComponent, (sz)(shape.rows * shape.columns)) };
-    return { .kind = MATRIX, .data.matrix = matrix };
+    return { .kind = MATRIX, .matrix = matrix };
 }
 
 
 //---------------------------------------------------------
 fn VmValue matrix_component(VmValue value, int offset) {
     if (value.kind == VECTOR) return vector_lane_value(value, offset);
-    VmMatrix* matrix = value.data.matrix;
+    VmMatrix* matrix = value.matrix;
     MatrixComponent cell = matrix.cells[offset];
-    if (matrix.shape.integral) return { .kind = INT, .data.ival = cell.integer };
-    return { .kind = FLOAT, .data.fval = cell.real };
+    if (matrix.shape.integral) return int_value(cell.integer);
+    return float_value(cell.real);
 }
 
 
@@ -65,16 +65,16 @@ fn VmValue matrix_component(VmValue value, int offset) {
 fn void set_matrix_component(VmValue* value, int offset, VmValue cell) {
     if (value.kind == VECTOR) {
         if (value.vector.integral) {
-            value.data.ivec[offset] = cell.data.ival;
+            value.ivec[offset] = cell.ival;
         } else {
-            value.data.fvec[offset] = cell.data.fval;
+            value.fvec[offset] = cell.fval;
         }
     } else {
-        VmMatrix* matrix = value.data.matrix;
+        VmMatrix* matrix = value.matrix;
         if (matrix.shape.integral) {
-            matrix.cells[offset].integer = cell.data.ival;
+            matrix.cells[offset].integer = cell.ival;
         } else {
-            matrix.cells[offset].real = cell.data.fval;
+            matrix.cells[offset].real = cell.fval;
         }
     }
 }
@@ -90,7 +90,7 @@ fn int? Vm.matrix_offset(Vm* vm, SourceSpan span, MatrixShape shape, VmValue key
         vm.diagnostics.error(VM, span, "matrix indexing requires a column and row.");
         return VM_ERROR~;
     }
-    MatrixCoordinate index = key.data.coordinate;
+    MatrixCoordinate index = key.coordinate;
     if (index.column < 0 || index.column >= shape.columns) {
         vm.diagnostics.error(VM, span, "matrix column is out of bounds.");
         return VM_ERROR~;
@@ -105,7 +105,7 @@ fn int? Vm.matrix_offset(Vm* vm, SourceSpan span, MatrixShape shape, VmValue key
 
 //---------------------------------------------------------
 fn VmValue? Vm.matrix_component_for_store(Vm* vm, SourceSpan span, bool integral, VmValue source) {
-    if (!integral && source.kind == INT) return { .kind = FLOAT, .data.fval = (float)source.integer() };
+    if (!integral && source.kind == INT) return float_value((float)source.integer());
     if (source.kind == (integral ? INT : FLOAT)) return vm.narrow_value(span, source);
     vm.diagnostics.error(VM, span, "value is incompatible with the matrix component type.");
     return VM_ERROR~;
@@ -121,10 +121,10 @@ fn void? Vm.write_matrix_component(Vm* vm, SourceSpan span, VmValue* slot, VmVal
     MatrixShape shape = slot.matrix_shape();
     int offset = vm.matrix_offset(span, shape, path[0])!;
     VmValue cell = vm.matrix_component_for_store(span, shape.integral, write.value)!;
-    if (slot.kind == MATRIX && slot.data.matrix.refs > 1) {
+    if (slot.kind == MATRIX && slot.matrix.refs > 1) {
         VmValue detached = new_matrix_value(shape);
         detached.revision = slot.revision;
-        detached.data.matrix.cells[..] = slot.data.matrix.cells[..];
+        detached.matrix.cells[..] = slot.matrix.cells[..];
         slot.replace_value(detached);
     }
     set_matrix_component(slot, offset, cell);
@@ -134,8 +134,8 @@ fn void? Vm.write_matrix_component(Vm* vm, SourceSpan span, VmValue* slot, VmVal
 //---------------------------------------------------------
 fn bool VmMatrix.content_equals(VmMatrix* first, VmMatrix* second) {
     if (!first.shape.same_dimensions(second.shape)) return false;
-    VmValue a = { .kind = MATRIX, .data.matrix = first };
-    VmValue b = { .kind = MATRIX, .data.matrix = second };
+    VmValue a = { .kind = MATRIX, .matrix = first };
+    VmValue b = { .kind = MATRIX, .matrix = second };
     for (int offset = 0; offset < first.cells.len; offset++) {
         if (!VmValue.content_equals(matrix_component(a, offset), matrix_component(b, offset))) return false;
     }
@@ -163,14 +163,14 @@ fn VmValue? Vm.convert_matrix(Vm* vm, SourceSpan span, VmValue source, VmType ta
     for (int i = 0; i < to.columns * to.rows; i++) {
         VmValue cell = matrix_component(source, i);
         if (to.integral) {
-            int? integer = checked_float_to_int(cell.data.fval);
+            int? integer = checked_float_to_int(cell.fval);
             if (catch err = integer) {
                 vm.diagnostics.error(VM, span, "float matrix component cannot be converted to int.");
                 return VM_ERROR~;
             }
-            cell = { .kind = INT, .data.ival = integer };
+            cell = int_value(integer);
         } else {
-            cell = { .kind = FLOAT, .data.fval = (float)cell.data.ival };
+            cell = float_value((float)cell.ival);
         }
         set_matrix_component(&result, i, cell);
     }
@@ -184,20 +184,20 @@ fn VmValue? Vm.checked_matrix_component(Vm* vm, SourceSpan span, int128 value) {
         vm.diagnostics.error(VM, span, "integer matrix component is outside the range of int.");
         return VM_ERROR~;
     }
-    return { .kind = INT, .data.ival = (int)value };
+    return int_value((int)value);
 }
 
 
 //---------------------------------------------------------
 fn int matrix_integer_at(VmValue* value, int offset) {
-    return value.kind == VECTOR ? value.data.ivec[offset] : value.data.matrix.cells[offset].integer;
+    return value.kind == VECTOR ? value.ivec[offset] : value.matrix.cells[offset].integer;
 }
 
 
 //---------------------------------------------------------
 fn double matrix_number_at(VmValue* value, int offset, bool integral) {
     if (integral) return (double)matrix_integer_at(value, offset);
-    return value.kind == VECTOR ? value.data.fvec[offset] : value.data.matrix.cells[offset].real;
+    return value.kind == VECTOR ? value.fvec[offset] : value.matrix.cells[offset].real;
 }
 
 
@@ -226,7 +226,7 @@ fn VmValue? Vm.matrix_product_cell(Vm* vm, SourceSpan span, VmValue* lhs, VmValu
         sum = next;
     }
     if (correction != 0.0 && !math::is_inf(sum) && !math::is_nan(sum)) sum += correction;
-    return { .kind = FLOAT, .data.fval = (float)sum };
+    return float_value((float)sum);
 }
 
 
@@ -279,7 +279,7 @@ fn VmValue? Vm.matrix_arithmetic(Vm* vm, SourceSpan span, VmOp op, VmValue lhs, 
         VmValue b = right.columns ? matrix_component(rhs, i) : rhs;
         VmValue cell = shape.integral
             ? vm.checked_matrix_component(span, integer_arithmetic(op, a.integer(), b.integer())!)!
-            : (VmValue){ .kind = FLOAT, .data.fval = (float)float_arithmetic(op, a.numeric_float(), b.numeric_float())! };
+            : float_value((float)float_arithmetic(op, a.numeric_float(), b.numeric_float())!);
         set_matrix_component(&result, i, cell);
     }
     return result;

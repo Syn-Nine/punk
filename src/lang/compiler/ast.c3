@@ -31,10 +31,10 @@ fn void Ast.destroy(Ast* ast) {
     // expressions
     foreach (&expr : ast.expressions) {
         switch (expr.kind) {
-            case CALL: expr.data.call_expr.args.free();
-            case OBJECT_LITERAL: expr.data.object_expr.fields.free();
-            case LIST_LITERAL: expr.data.list_expr.items.free();
-            case LIST_METHOD: expr.data.list_method_expr.args.free();
+            case CALL: expr.call_expr.args.free();
+            case OBJECT_LITERAL: expr.object_expr.fields.free();
+            case LIST_LITERAL: expr.list_expr.items.free();
+            case LIST_METHOD: expr.list_method_expr.args.free();
             default: break;
         }
     }
@@ -43,22 +43,21 @@ fn void Ast.destroy(Ast* ast) {
     // statements
     foreach (&stmt : ast.statements) {
         switch (stmt.kind) {
-            case CALL: stmt.data.call_stmt.args.free();
             case FUNCTION:
-                stmt.data.function_stmt.params.free();
-                stmt.data.function_stmt.object_callees.free();
+                stmt.function_stmt.params.free();
+                stmt.function_stmt.object_callees.free();
             case BLOCK:
-                stmt.data.block_stmt.body.free();
+                stmt.block_stmt.body.free();
             case ASSIGN:
-                stmt.data.assign_stmt.targets.free();
-                stmt.data.assign_stmt.sources.free();
+                stmt.assign_stmt.targets.free();
+                stmt.assign_stmt.sources.free();
 
             case CONST:
             case STATIC_DECL_GROUP:
             case VAR_DECL_GROUP:
-                stmt.data.var_decl_group_stmt.ids.free();
-                stmt.data.var_decl_group_stmt.symbols.free();
-                stmt.data.var_decl_group_stmt.exprs.free();
+                stmt.var_decl_group_stmt.ids.free();
+                stmt.var_decl_group_stmt.symbols.free();
+                stmt.var_decl_group_stmt.exprs.free();
                 
             default:
                 break;
@@ -71,7 +70,7 @@ fn void Ast.destroy(Ast* ast) {
 //---------------------------------------------------------
 fn ExprId Ast.ungroup(Ast* self, ExprId id) {
     while (self.expressions[id].kind == GROUP) {
-        id = self.expressions[id].data.group_expr.expr;
+        id = self.expressions[id].group_expr.expr;
     }
     return id;
 }
@@ -82,8 +81,8 @@ fn ExprId Ast.ungroup(Ast* self, ExprId id) {
 fn bool Ast.is_int_min_magnitude(Ast* self, ExprId id) {
     Expression* operand = &self.expressions[self.ungroup(id)];
     return operand.kind == LITERAL &&
-        operand.data.literal_expr.value.kind == INTEGER &&
-        operand.data.literal_expr.value.text == "2147483648";
+        operand.literal_expr.value.kind == INTEGER &&
+        operand.literal_expr.value.text == "2147483648";
 }
 
 
@@ -91,7 +90,7 @@ fn bool Ast.is_int_min_magnitude(Ast* self, ExprId id) {
 fn ExprId Ast.index_root(Ast* self, ExprId id) {
     id = self.ungroup(id);
     while (self.expressions[id].kind == INDEX) {
-        id = self.ungroup(self.expressions[id].data.index_expr.base);
+        id = self.ungroup(self.expressions[id].index_expr.base);
     }
     return id;
 }
@@ -111,5 +110,5 @@ fn bool? Ast.type_comparison(Ast* self, ExprBinary expr) {
 fn TypeId Ast.inspected_type(Ast* self, ExprId id) {
    Expression* expr = &self.expressions[self.ungroup(id)];
    if (expr.kind != TYPEOF && expr.kind != TYPE_VALUE) return TYPE_INVALID;
-   return expr.data.type_inspection.inspected;
+   return expr.type_inspection.inspected;
 }

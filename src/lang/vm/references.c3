@@ -25,7 +25,7 @@ fn VmValue? Vm.build_string(Vm* vm, SourceSpan span, String[] parts) {
     }
 
     VmValue result = vm.allocate_string(span, length)!;
-    char* data = result.data.sval.text.ptr;
+    char* data = result.sval.text.ptr;
     usz offset = 0;
     foreach (part : parts) {
         foreach (i, byte : part) data[offset + (usz)i] = byte;
@@ -60,7 +60,7 @@ fn VmValue? Vm.allocate_string(Vm* vm, SourceSpan span, usz length) {
     char* data = (char*)owner + RuntimeString::size;
     return {
         .kind = STRING,
-        .data.sval = { .text = (String)data[:length], .owner = owner },
+        .sval = { .text = (String)data[:length], .owner = owner },
     };
 }
 
@@ -129,19 +129,19 @@ fn VmValue? Vm.replace_string_scalar(Vm* vm, SourceSpan span, String text, int i
 
 //---------------------------------------------------------
 fn void VmValue.clear_value(VmValue* self) {
-    if (self.kind == REFERENCE) self.data.reference.release();
-    if (self.kind == OBJ) self.data.object.release();
-    if (self.kind == MATRIX) self.data.matrix.release();
-    if (self.kind == LIST && self.data.list != null) {
-        VmList* list = self.data.list;
+    if (self.kind == REFERENCE) self.reference.release();
+    if (self.kind == OBJ) self.object.release();
+    if (self.kind == MATRIX) self.matrix.release();
+    if (self.kind == LIST && self.list != null) {
+        VmList* list = self.list;
         if (--list.refs == 0) {
             foreach (&item : list.items) item.clear_value();
             list.items.free();
             free(list);
         }
     }
-    if (self.kind == STRING && self.data.sval.owner != null) {
-        RuntimeString* owner = self.data.sval.owner;
+    if (self.kind == STRING && self.sval.owner != null) {
+        RuntimeString* owner = self.sval.owner;
         owner.refs--;
         if (owner.refs == 0) free(owner);
     }
@@ -159,13 +159,13 @@ fn void VmValue.replace_value(VmValue* self, VmValue value) {
 
 //---------------------------------------------------------
 fn void VmValue.copy_value(VmValue* self, VmValue value) {
-    if (value.kind == STRING && value.data.sval.owner != null) {
+    if (value.kind == STRING && value.sval.owner != null) {
         // retain before releasing the previous value, which may own the same buffer
-        value.data.sval.owner.refs++;
+        value.sval.owner.refs++;
     }
-    if (value.kind == REFERENCE) value.data.reference.refs++;
-    if (value.kind == LIST) value.data.list.refs++;
-    if (value.kind == OBJ) value.data.object.refs++;
-    if (value.kind == MATRIX) value.data.matrix.refs++;
+    if (value.kind == REFERENCE) value.reference.refs++;
+    if (value.kind == LIST) value.list.refs++;
+    if (value.kind == OBJ) value.object.refs++;
+    if (value.kind == MATRIX) value.matrix.refs++;
     self.replace_value(value);
 }

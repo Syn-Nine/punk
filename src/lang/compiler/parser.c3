@@ -95,20 +95,10 @@ fn bool Parser.check_any(Parser* p, TokenKind... kinds) {
 
 
 //---------------------------------------------------------
-fn bool Parser.check_any_basic_type(Parser* p) {
-    return p.check_any(
-        TokenKind.VAR_BOOL,
-        TokenKind.VAR_ENUM,
-        TokenKind.VAR_FLOAT,
-        TokenKind.VAR_INT,
-        TokenKind.VAR_LIST,
-        TokenKind.VAR_OBJ,
-        TokenKind.VAR_STRING,
-        TokenKind.VAR_VAR,
-        TokenKind.VAR_VECTOR
-    );
-}
-        
+fn bool TokenKind.is_basic_type(TokenKind kind) => kind >= VAR_BOOL && kind <= VAR_VECTOR;
+
+fn bool Parser.check_any_basic_type(Parser* p) => p.next.kind.is_basic_type();
+
 
 //---------------------------------------------------------
 fn bool? Parser.match(Parser* p, TokenKind kind) {
@@ -210,7 +200,7 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
                 return SRC_ERROR~;
             case FUNCTION: break;
             case HANDLER:
-                HandlerKind handler = ast.statements[id].data.handler_stmt.kind;
+                HandlerKind handler = ast.statements[id].handler_stmt.kind;
                 if (handler == START || handler == UPDATE || handler == DRAW) {
                     if (handlers[handler]) {
                         diagnostics.error(PARSER, ast.statements[id].span, "game handler is already declared.");
@@ -227,7 +217,7 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
     span.end = p.previous.span.end;
     Statement stmt = {
         .kind = BLOCK,
-        .data = { .block_stmt = { global }},
+        .block_stmt = { global },
         .span = span,
     };
     return p.push_stmt(stmt);
@@ -259,14 +249,7 @@ fn StmtId? Parser.statement(Parser* p) {
         p.diagnostics.error(PARSER, p.next.span, "game handlers must be declared at module scope.");
         return SRC_ERROR~;
     }
-    if (p.check(IDENTIFIER)) {
-        // call statement
-        if (p.check_next(L_PAREN)) {
-            return p.call_stmt()!;
-        }
-
-
-    }
+    if (p.check(IDENTIFIER) && p.check_next(L_PAREN)) return p.call_stmt();
     if (p.check(TYPE_KIND)) {
         p.diagnostics.error(PARSER, p.next.span, "TypeKind is not a user-declarable type.");
         return SRC_ERROR~;
@@ -298,7 +281,7 @@ fn StmtId? Parser.block_stmt(Parser* p, bool consume_end = true) {
 
     Statement stmt = {
         .kind = BLOCK,
-        .data = { .block_stmt = { body }},
+        .block_stmt = { body },
         .span = span
     };
     return p.push_stmt(stmt);
@@ -326,7 +309,7 @@ fn StmtId? Parser.if_stmt(Parser* p) {
     return p.push_stmt({
         .kind = IF,
         .span = span,
-        .data = { .if_stmt = { condition, then_branch, else_branch } },
+        .if_stmt = { condition, then_branch, else_branch },
     });
 }
 
@@ -338,7 +321,7 @@ fn StmtId? Parser.while_stmt(Parser* p) {
     StmtId body = p.block_stmt()!;
     SourceSpan span = keyword.span;
     span.end = p.ast.statements[body].span.end;
-    return p.push_stmt({ .kind = WHILE, .span = span, .data.while_stmt = { .condition = condition, .body = body } });
+    return p.push_stmt({ .kind = WHILE, .span = span, .while_stmt = { .condition = condition, .body = body } });
 }
 
 
@@ -355,7 +338,7 @@ fn StmtId? Parser.for_stmt(Parser* p) {
     span.end = p.ast.statements[body].span.end;
     return p.push_stmt({
         .kind = FOR, .span = span,
-        .data.for_stmt = { .binding = binding, .symbol_id = SYMBOL_INVALID, .source = source,
+        .for_stmt = { .binding = binding, .symbol_id = SYMBOL_INVALID, .source = source,
             .body = body, .pair = pair, .value_binding = value_binding, .value_symbol = SYMBOL_INVALID },
     });
 }
@@ -431,13 +414,13 @@ fn StmtId? Parser.handler_stmt(Parser* p) {
     if (guard != EXPR_INVALID) {
         SourceSpan body_span = p.ast.statements[handler.body].span;
         StmtId guarded = p.push_stmt({
-            .kind = IF, .span = body_span, .data.if_stmt = { guard, handler.body, STMT_INVALID },
+            .kind = IF, .span = body_span, .if_stmt = { guard, handler.body, STMT_INVALID },
         });
         StmtIdList statements;
         statements.push(guarded);
-        handler.body = p.push_stmt({ .kind = BLOCK, .span = body_span, .data.block_stmt = { statements } });
+        handler.body = p.push_stmt({ .kind = BLOCK, .span = body_span, .block_stmt = { statements } });
     }
-    return p.push_stmt({ .kind = HANDLER, .span = id.span, .data.handler_stmt = handler });
+    return p.push_stmt({ .kind = HANDLER, .span = id.span, .handler_stmt = handler });
 }
 
 
@@ -465,16 +448,9 @@ fn List{CallArgument}? Parser.call_arguments(Parser* p) {
 
 //---------------------------------------------------------
 fn StmtId? Parser.call_stmt(Parser* p) {
-    Token id = p.advance()!;
-    List{CallArgument} args = p.call_arguments()!;
-    defer (catch err) args.free();
+    ExprId call = p.call_expr()!;
     p.consume_eol()!;
-    Statement stmt = {
-        .kind = CALL,
-        .data = { .call_stmt = { .id = id, .args = args } },
-        .span = id.span,
-    };
-    return p.push_stmt(stmt);
+    return p.expression_statement(call);
 }
 
 
@@ -502,12 +478,10 @@ fn ExprId? Parser.parse_type(Parser* p, bool allow_element = true) {
     Expression expr = {
         .kind = TYPE,
         .span = span,
-        .data = {
-            .type_expr = {
-                .family = family,
-                .child = child,
-                .matrix = matrix,
-            },
+        .type_expr = {
+            .family = family,
+            .child = child,
+            .matrix = matrix,
         },
     };
     return p.push_expr(expr);
@@ -585,14 +559,13 @@ fn StmtId? Parser.var_declaration_stmt(Parser* p) {
     
     Statement stmt = {
         .kind = is_const ? CONST : (is_static ? STATIC_DECL_GROUP : VAR_DECL_GROUP),
-        .data = {
-            .var_decl_group_stmt = {
-                .type = type,
-                .reference = reference,
-                .ids = ids,
-                .symbols = symbols,
-                .exprs = exprs
-        }},
+        .var_decl_group_stmt = {
+            .type = type,
+            .reference = reference,
+            .ids = ids,
+            .symbols = symbols,
+            .exprs = exprs
+    },
         .span = span,
     };
     return p.push_stmt(stmt);
@@ -642,7 +615,7 @@ fn StmtId? Parser.assign_stmt(Parser* p, ExprId first_target) {
 
     StmtId id = p.push_stmt({
         .kind = ASSIGN,
-        .data = { .assign_stmt = assign },
+        .assign_stmt = assign,
         .span = span,
     });
     return id;
@@ -663,12 +636,12 @@ fn StmtId? Parser.compound_assignment_stmt(Parser* p, ExprId target, TokenKind b
     return p.push_stmt({
         .kind = COMPOUND_ASSIGN,
         .span = span,
-        .data = { .compound_assign_stmt = {
+        .compound_assign_stmt = {
             .target = target,
             .op = op,
             .source = source,
             .result_type = TYPE_INVALID,
-        } },
+        },
     });
 }
 
@@ -680,12 +653,13 @@ fn StmtId? Parser.expr_stmt(Parser* p) {
     TokenKind op = compound_binary_operator(p.next.kind);
     if (op != INVALID) return p.compound_assignment_stmt(expr, op);
 
-    Statement stmt = {
-        .kind = EXPRESSION,
-        .data = { .expr_stmt = { expr } },
-        .span = p.ast.expressions[expr].span
-    };
-    return p.push_stmt(stmt);
+    return p.expression_statement(expr);
+}
+
+
+//---------------------------------------------------------
+fn StmtId Parser.expression_statement(Parser* p, ExprId expr) {
+    return p.push_stmt({ .kind = EXPRESSION, .expr_stmt.expr = expr, .span = p.ast.expressions[expr].span });
 }
 
 
@@ -717,7 +691,7 @@ fn ExprId? Parser.ternary(Parser* p, bool slice_selector) {
     return p.push_expr({
         .kind = TERNARY,
         .span = span,
-        .data = { .ternary_expr = { condition, then_expr, else_expr } },
+        .ternary_expr = { condition, then_expr, else_expr },
     });
 }
 
@@ -795,18 +769,11 @@ fn bool Parser.check_range_step(Parser* p) {
 
 //---------------------------------------------------------
 fn bool range_operand_can_start(TokenKind kind) {
+    if (kind.is_basic_type()) return true;
     switch (kind) {
         case IDENTIFIER: case INTEGER: case FLOAT: case STRING: case TRUE: case FALSE:
         case L_PAREN: case L_BRACKET: case L_BRACE: case COLON: case PI: case TYPEOF:
         case MINUS: case BANG: case AMPERSAND:
-        case VAR_BOOL:
-	case VAR_ENUM:
-	case VAR_FLOAT:
-	case VAR_INT:
-	case VAR_LIST:
-	case VAR_OBJ:
-	case VAR_VECTOR:
-        case VAR_STRING: case VAR_VAR:
             return true;
         default: return false;
     }
@@ -847,7 +814,7 @@ fn ExprId? Parser.range_tail(Parser* p, ExprId lo, Token op, SourceSpan span, bo
     span.end = p.previous.span.end;
     return p.push_expr({
         .kind = RANGE, .span = span,
-        .data.range_expr = { .lo = lo, .hi = hi, .step = step, .inclusive = op.kind == RANGE_INCLUSIVE },
+        .range_expr = { .lo = lo, .hi = hi, .step = step, .inclusive = op.kind == RANGE_INCLUSIVE },
     });
 }
 
@@ -914,14 +881,14 @@ fn ExprId? Parser.indexed(Parser* p) {
                 SourceSpan coordinate_span = p.ast.expressions[index].span;
                 coordinate_span.end = p.previous.span.end;
                 index = p.push_expr({ .kind = COORDINATE, .span = coordinate_span,
-                    .data.coordinate_expr = { index, row } });
+                    .coordinate_expr = { index, row } });
             }
             Token end = p.consume(R_BRACKET, "expected ']' after index.")!;
             span.end = end.span.end;
             Expression* selector = &p.ast.expressions[index];
             if (selector.kind == RANGE) {
                 expr = p.push_expr({ .kind = SLICE, .span = span,
-                    .data.slice_expr = { .base = expr, .range = selector.data.range_expr } });
+                    .slice_expr = { .base = expr, .range = selector.range_expr } });
             } else {
                 expr = p.new_index_expr(span, expr, index);
             }
@@ -944,6 +911,12 @@ fn ExprId? Parser.indexed(Parser* p) {
 
 //---------------------------------------------------------
 fn ExprId? Parser.primary(Parser* p) {
+    if (p.check_any_basic_type()) {
+        if (p.check_namespace()!) return p.qualified_call();
+        ExprId type = p.parse_type()!;
+        return p.push_expr({ .kind = TYPE_VALUE, .span = p.ast.expressions[type].span,
+            .type_inspection.subject = type });
+    }
     switch (p.next.kind) {
         case INTEGER:
         case FLOAT:
@@ -959,20 +932,7 @@ fn ExprId? Parser.primary(Parser* p) {
             p.consume(L_PAREN, "expected '(' after typeof.")!;
             ExprId subject = p.expression()!;
             span.end = p.consume(R_PAREN, "expected ')' after the inspected expression.")!.span.end;
-            return p.push_expr({ .kind = TYPEOF, .span = span, .data.type_inspection.subject = subject });
-        case VAR_BOOL:
-        case VAR_ENUM:
-        case VAR_FLOAT:
-        case VAR_INT:
-        case VAR_LIST:
-        case VAR_OBJ:
-        case VAR_STRING:
-        case VAR_VAR:
-        case VAR_VECTOR:
-            if (p.check_namespace()!) return p.qualified_call();
-            ExprId type = p.parse_type()!;
-            return p.push_expr({ .kind = TYPE_VALUE, .span = p.ast.expressions[type].span,
-                .data.type_inspection.subject = type });
+            return p.push_expr({ .kind = TYPEOF, .span = span, .type_inspection.subject = subject });
         case L_PAREN:
             SourceSpan span = p.advance()!.span;
             ExprId expr = p.expression()!;
@@ -1002,7 +962,7 @@ fn ExprId? Parser.list_literal(Parser* p) {
     }
     Token end = p.consume(R_BRACKET, "expected ']' after list literal.")!;
     span.end = end.span.end;
-    return p.push_expr({ .kind = LIST_LITERAL, .span = span, .data.list_expr = { .items = items } });
+    return p.push_expr({ .kind = LIST_LITERAL, .span = span, .list_expr = { .items = items } });
 }
 
 
@@ -1013,7 +973,7 @@ fn ExprId? Parser.list_method(Parser* p, SourceSpan span, ExprId receiver) {
     Token end = p.previous;
     span.end = end.span.end;
     return p.push_expr({
-        .kind = LIST_METHOD, .span = span, .data.list_method_expr = { .native_symbol = SYMBOL_INVALID, .receiver = receiver, .name = name, .args = args },
+        .kind = LIST_METHOD, .span = span, .list_method_expr = { .native_symbol = SYMBOL_INVALID, .receiver = receiver, .name = name, .args = args },
     });
 }
 
@@ -1069,7 +1029,7 @@ fn ExprId? Parser.qualified_call(Parser* p) {
         span.end = p.previous.span.end;
         name.span.start = family.span.start;
         return p.push_expr({ .kind = CALL, .span = span,
-            .data.call_expr = { .id = name, .qualifier = qualifier, .args = args } });
+            .call_expr = { .id = name, .qualifier = qualifier, .args = args } });
     }
 
     if (!p.check(L_PAREN)) {
@@ -1083,17 +1043,17 @@ fn ExprId? Parser.qualified_call(Parser* p) {
     foreach (i, arg : args) {
         if (arg.name.text != receiver_name && (i != 0 || arg.name.text.len)) continue;
         Expression* marker = &p.ast.expressions[p.ast.ungroup(arg.value)];
-        if (marker.kind != UNARY || marker.data.unary_expr.op.kind != AMPERSAND) {
+        if (marker.kind != UNARY || marker.unary_expr.op.kind != AMPERSAND) {
             p.diagnostics.error(PARSER, marker.span, "an explicit reference argument is required.");
             return SRC_ERROR~;
         }
-        receiver = marker.data.unary_expr.rhs;
+        receiver = marker.unary_expr.rhs;
         break;
     }
     span.end = p.previous.span.end;
     return p.push_expr({
         .kind = LIST_METHOD, .span = span,
-        .data.list_method_expr = { .native_symbol = SYMBOL_INVALID, .namespace_kind = family.kind, .receiver = receiver, .name = name, .args = args },
+        .list_method_expr = { .native_symbol = SYMBOL_INVALID, .namespace_kind = family.kind, .receiver = receiver, .name = name, .args = args },
     });
 }
 
@@ -1127,7 +1087,7 @@ fn ExprId? Parser.call_expr(Parser* p) {
     List{CallArgument} args = p.call_arguments()!;
     Expression expr = {
         .kind = CALL,
-        .data = { .call_expr = { .id = id, .args = args } },
+        .call_expr = { .id = id, .args = args },
         .span = id.span,
     };
     return p.push_expr(expr);
@@ -1139,7 +1099,7 @@ fn ExprId? Parser.var_expr(Parser* p) {
     Token id = p.advance()!;
     Expression expr = {
         .kind = VAR,
-        .data = { .var_expr = { .id = id } },
+        .var_expr = { .id = id },
         .span = id.span,
     };
     return p.push_expr(expr);
@@ -1163,7 +1123,7 @@ fn ExprId Parser.push_expr(Parser* p, Expression expr) {
 fn ExprId Parser.new_binary_expr(Parser* p, SourceSpan span, ExprId lhs, Token op, ExprId rhs) {
     Expression expr = {
         .kind = BINARY,
-        .data = { .binary_expr = { lhs, op, rhs } },
+        .binary_expr = { lhs, op, rhs },
         .span = span,
     };
     return p.push_expr(expr);
@@ -1175,7 +1135,7 @@ fn ExprId Parser.new_cast_expr(Parser* p, SourceSpan span, ExprId expr, ExprId t
     return p.push_expr({
         .kind = CAST,
         .span = span,
-        .data = { .cast_expr = { expr, target } },
+        .cast_expr = { expr, target },
     });
 }
 
@@ -1185,7 +1145,7 @@ fn ExprId Parser.new_cast_expr(Parser* p, SourceSpan span, ExprId expr, ExprId t
 fn ExprId Parser.new_group_expr(Parser* p, SourceSpan span, ExprId value) {
     Expression expr = {
         .kind = GROUP,
-        .data = { .group_expr = { .expr = value } },
+        .group_expr = { .expr = value },
     };
     return p.push_expr(expr);
 }
@@ -1196,7 +1156,7 @@ fn ExprId Parser.new_index_expr(Parser* p, SourceSpan span, ExprId expr, ExprId 
     return p.push_expr({
         .kind = INDEX,
         .span = span,
-        .data = { .index_expr = { expr, index } },
+        .index_expr = { expr, index },
     });
 }
 
@@ -1206,7 +1166,7 @@ fn ExprId Parser.new_index_expr(Parser* p, SourceSpan span, ExprId expr, ExprId 
 fn ExprId Parser.new_literal_expr(Parser* p, Token value) {
     Expression expr = {
         .kind = LITERAL,
-        .data = { .literal_expr = { value } },
+        .literal_expr = { value },
         .span = value.span,
     };
     return p.push_expr(expr);
@@ -1217,7 +1177,7 @@ fn ExprId Parser.new_literal_expr(Parser* p, Token value) {
 fn ExprId Parser.new_logical_expr(Parser* p, SourceSpan span, ExprId lhs, Token op, ExprId rhs) {
     Expression expr = {
         .kind = LOGICAL,
-        .data = { .logical_expr = { lhs, op, rhs } },
+        .logical_expr = { lhs, op, rhs },
         .span = span,
     };
     return p.push_expr(expr);
@@ -1238,7 +1198,7 @@ fn ExprId Parser.new_pi_expr(Parser* p, Token value) {
 fn ExprId Parser.new_unary_expr(Parser* p, Token op, ExprId rhs) {
     Expression expr = {
         .kind = UNARY,
-        .data = { .unary_expr = { op, rhs } },
+        .unary_expr = { op, rhs },
         .span = op.span,
     };
     return p.push_expr(expr);

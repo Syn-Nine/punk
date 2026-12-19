@@ -154,11 +154,11 @@ union VmValueData {
 
 
 struct VmValue (Printable) {
+    inline VmValueData data;
     ulong revision;
     VmValueKind kind;
     VectorShape vector;
     bool wide;
-    VmValueData data;
 }
 
 
@@ -363,7 +363,7 @@ fn void Vm.unwind_frames(Vm* self) {
 //---------------------------------------------------------
 fn void? Vm.validate_call_references(Vm* self, SourceSpan span, VmValue[] args) {
     foreach (arg : args) {
-        if (arg.kind == REFERENCE) self.resolve_reference(span, arg.data.reference)!;
+        if (arg.kind == REFERENCE) self.resolve_reference(span, arg.reference)!;
     }
 }
 
@@ -450,21 +450,21 @@ fn VmValue*? Vm.global_at(Vm* self, int idx) {
 fn sz? VmValue.to_format(&self, Formatter* formatter) @dynamic {
     DString out = dstring::new(mem); defer out.free();
     switch (self.kind) {
-        case BOOL: out.appendf(self.data.bval ? "true" : "false");
+        case BOOL: out.appendf(self.bval ? "true" : "false");
         case INT: out.appendf("%d", self.integer());
         case FLOAT: out.appendf("%.8f", self.floating());
         case STRING:
-        case TYPE_VALUE: out.append(self.data.sval.text);
-        case ENUM: out.append(self.data.eval.spelling);
+        case TYPE_VALUE: out.append(self.sval.text);
+        case ENUM: out.append(self.eval.spelling);
         case OBJ:
             out.append("{");
-            foreach (i, member : self.data.object.members) {
+            foreach (i, member : self.object.members) {
                 if (i > 0) out.append(", ");
                 out.appendf("%s: %s", member.key, member.value);
             }
             out.append("}");
         case MATRIX:
-            VmMatrix* matrix = self.data.matrix;
+            VmMatrix* matrix = self.matrix;
             out.appendf("mat<%d,%d>[", matrix.shape.columns, matrix.shape.rows);
             for (int i = 0; i < matrix.cells.len; i++) {
                 if (i) out.append(", ");
@@ -480,7 +480,7 @@ fn sz? VmValue.to_format(&self, Formatter* formatter) @dynamic {
             out.append("]");
         case LIST:
             out.append("[");
-            foreach (i, item : self.data.list.items) {
+            foreach (i, item : self.list.items) {
                 if (i > 0) out.append(", ");
                 out.appendf("%s", item);
             }

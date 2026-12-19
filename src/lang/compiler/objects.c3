@@ -39,7 +39,7 @@ fn ExprId? Parser.object_literal(Parser* p) {
         while (p.match(EOL)!) {}
     }
     span.end = p.consume(R_BRACE, "expected '}' after the object literal.")!.span.end;
-    return p.push_expr({ .kind = OBJECT_LITERAL, .span = span, .data.object_expr.fields = fields });
+    return p.push_expr({ .kind = OBJECT_LITERAL, .span = span, .object_expr.fields = fields });
 }
 
 
@@ -119,15 +119,15 @@ fn void Checker.join_object_shapes(Checker* self, List{int}* snapshot) {
 //---------------------------------------------------------
 fn ObjectKeyFact? Ast.literal_object_key(Ast* self, ExprId id) {
     Expression* expr = &self.expressions[self.ungroup(id)];
-    if (expr.kind == UNARY && expr.data.unary_expr.op.kind == MINUS) {
-        if (self.is_int_min_magnitude(expr.data.unary_expr.rhs)) return { .numeric = true, .number = int::min };
-        ObjectKeyFact key = self.literal_object_key(expr.data.unary_expr.rhs)!;
+    if (expr.kind == UNARY && expr.unary_expr.op.kind == MINUS) {
+        if (self.is_int_min_magnitude(expr.unary_expr.rhs)) return { .numeric = true, .number = int::min };
+        ObjectKeyFact key = self.literal_object_key(expr.unary_expr.rhs)!;
         if (!key.numeric || key.number == int::min) return SRC_ERROR~;
         key.number = -key.number;
         return key;
     }
     if (expr.kind != LITERAL) return SRC_ERROR~;
-    Token token = expr.data.literal_expr.value;
+    Token token = expr.literal_expr.value;
     switch (token.kind) {
         case STRING: return { .text = token.text };
         case ENUM: return { .text = token.text[1:token.text.len - 1] };
@@ -150,7 +150,7 @@ fn void? Checker.check_object_key(Checker* self, ExprId id, TypeId type) {
 fn TypeId? Checker.check_object_literal(Checker* self, Expression* expr) {
     ObjectShape shape = { .complete = true };
     defer (catch err) shape.fields.free();
-    foreach (&field : expr.data.object_expr.fields) {
+    foreach (&field : expr.object_expr.fields) {
         ObjectKeyFact key = { .text = field.name.text };
         if (shape.find(key) >= 0) {
             self.diagnostics.error(CHECKER, field.name.span, "duplicate object key.");
@@ -174,7 +174,7 @@ fn TypeId? Checker.check_object_literal(Checker* self, Expression* expr) {
 
 //---------------------------------------------------------
 fn TypeId? Checker.check_object_index(Checker* self, Expression* expression, TypeId index) {
-    ExprIndex expr = expression.data.index_expr;
+    ExprIndex expr = expression.index_expr;
     self.check_object_key(expr.index, index)!;
     expression.shape = 0;
     int shape_id = self.ast.expressions[expr.base].shape;
@@ -198,10 +198,10 @@ fn TypeId? Checker.check_object_index(Checker* self, Expression* expression, Typ
 // current binding when updating shape facts so earlier stores are preserved.
 fn int Checker.current_object_shape(Checker* self, ExprId id) {
     Expression* expr = &self.ast.expressions[self.ast.ungroup(id)];
-    if (expr.kind == VAR) return self.symbols.symbols[expr.data.var_expr.symbol_id].object_shape;
+    if (expr.kind == VAR) return self.symbols.symbols[expr.var_expr.symbol_id].object_shape;
     if (expr.kind != INDEX) return 0;
 
-    ExprIndex index = expr.data.index_expr;
+    ExprIndex index = expr.index_expr;
     int parent = self.current_object_shape(index.base);
     if (!parent) return 0;
     ObjectKeyFact? key = self.ast.literal_object_key(index.index);
@@ -216,13 +216,13 @@ fn int Checker.current_object_shape(Checker* self, ExprId id) {
 fn void Checker.set_object_shape(Checker* self, ExprId id, int shape) {
     Expression* expr = &self.ast.expressions[self.ast.ungroup(id)];
     if (expr.kind == VAR) {
-        self.symbols.symbols[expr.data.var_expr.symbol_id].object_shape = shape;
+        self.symbols.symbols[expr.var_expr.symbol_id].object_shape = shape;
         return;
     }
     if (expr.kind != INDEX) return;
-    int parent = self.current_object_shape(expr.data.index_expr.base);
+    int parent = self.current_object_shape(expr.index_expr.base);
     if (!parent) return;
-    ObjectKeyFact? key = self.ast.literal_object_key(expr.data.index_expr.index);
+    ObjectKeyFact? key = self.ast.literal_object_key(expr.index_expr.index);
     ObjectShape before = self.object_shapes[(sz)parent - 1];
     if (catch err = key) {
         // Computed replacement preserves membership and declared field types.
@@ -232,7 +232,7 @@ fn void Checker.set_object_shape(Checker* self, ExprId id, int shape) {
             field.shape = 0;
             updated.fields.push(field);
         }
-        self.set_object_shape(expr.data.index_expr.base, self.save_object_shape(updated));
+        self.set_object_shape(expr.index_expr.base, self.save_object_shape(updated));
         return;
     }
     int index = before.find(key);
@@ -242,7 +242,7 @@ fn void Checker.set_object_shape(Checker* self, ExprId id, int shape) {
         if (i == index) field.shape = shape;
         updated.fields.push(field);
     }
-    self.set_object_shape(expr.data.index_expr.base, self.save_object_shape(updated));
+    self.set_object_shape(expr.index_expr.base, self.save_object_shape(updated));
 }
 
 
@@ -305,7 +305,7 @@ fn TypeId? Checker.check_object_method(Checker* self, ExprListMethod* expr, bool
 fn void Checker.forget_target_shape(Checker* self, ExprId target) {
     ExprId root = self.ast.index_root(target);
     Expression* expr = &self.ast.expressions[self.ast.ungroup(root)];
-    if (expr.kind == VAR) self.symbols.symbols[expr.data.var_expr.symbol_id].object_shape = 0;
+    if (expr.kind == VAR) self.symbols.symbols[expr.var_expr.symbol_id].object_shape = 0;
 }
 
 
@@ -314,18 +314,18 @@ fn void Checker.forget_loop_writes(Checker* self, StmtId id) {
     Statement* stmt = &self.ast.statements[id];
     switch (stmt.kind) {
         case BLOCK:
-            foreach (child : stmt.data.block_stmt.body) self.forget_loop_writes(child);
+            foreach (child : stmt.block_stmt.body) self.forget_loop_writes(child);
         case IF:
-            self.forget_loop_writes(stmt.data.if_stmt.then_branch);
-            if (stmt.data.if_stmt.else_branch != STMT_INVALID) self.forget_loop_writes(stmt.data.if_stmt.else_branch);
-        case WHILE: self.forget_loop_writes(stmt.data.while_stmt.body);
-        case FOR: self.forget_loop_writes(stmt.data.for_stmt.body);
+            self.forget_loop_writes(stmt.if_stmt.then_branch);
+            if (stmt.if_stmt.else_branch != STMT_INVALID) self.forget_loop_writes(stmt.if_stmt.else_branch);
+        case WHILE: self.forget_loop_writes(stmt.while_stmt.body);
+        case FOR: self.forget_loop_writes(stmt.for_stmt.body);
         case ASSIGN:
-            foreach (target : stmt.data.assign_stmt.targets) self.forget_target_shape(target);
+            foreach (target : stmt.assign_stmt.targets) self.forget_target_shape(target);
         case EXPRESSION:
-            Expression* expr = &self.ast.expressions[stmt.data.expr_stmt.expr];
-            if (expr.kind == LIST_METHOD && expr.data.list_method_expr.name.text == "insert") {
-                ExprId receiver = expr.data.list_method_expr.receiver;
+            Expression* expr = &self.ast.expressions[stmt.expr_stmt.expr];
+            if (expr.kind == LIST_METHOD && expr.list_method_expr.name.text == "insert") {
+                ExprId receiver = expr.list_method_expr.receiver;
                 if (receiver != EXPR_INVALID) self.forget_target_shape(receiver);
             }
         default: break;
@@ -343,6 +343,5 @@ fn int? Compiler.codegen_object_literal(Compiler* self, SourceSpan span, ExprObj
         operands.push(self.expr_codegen(field.value)!);
         operands.push(b.make_int(field.name.span, field.type_id));
     }
-    return b.emit_value(OBJ, { .op = OBJECT_NEW, .span = span,
-        .src2 = b.pack_operands(operands.array_view()), .src3 = (int)operands.len() });
+    return b.emit_value(OBJ, OBJECT_NEW, span, 0, b.pack_operands(operands.array_view()), (int)operands.len());
 }

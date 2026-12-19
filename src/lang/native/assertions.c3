@@ -6,16 +6,16 @@ fn void Compiler.register_assertion_natives(Compiler* self) {
     self.register_builtin("expect_eq", { variable, variable }, TYPE_INVALID, &native_expect_eq);
 }
 
-fn VmValue native_expect_eq(Vm* vm, VmValue[]* args) {
-    VmValue left = (*args)[0];
-    VmValue right = (*args)[1];
+fn VmValue? native_expect_eq(Vm* vm, VmValue[] args) {
+    VmValue left = args[0];
+    VmValue right = args[1];
     if (VmValue.content_equals(left, right)) return {};
 
     bool left_numeric = left.kind == INT || left.kind == FLOAT;
     bool right_numeric = right.kind == INT || right.kind == FLOAT;
     if (left_numeric && right_numeric && (left.kind == FLOAT || right.kind == FLOAT)) {
-        float a = left.kind == FLOAT ? left.data.fval : (float)left.data.ival;
-        float b = right.kind == FLOAT ? right.data.fval : (float)right.data.ival;
+        float a = left.kind == FLOAT ? left.fval : (float)left.ival;
+        float b = right.kind == FLOAT ? right.fval : (float)right.ival;
         // A positive tolerance check rejects unordered comparisons involving NaN.
         if (math::abs(a - b) <= 1e-6f) return {};
     }

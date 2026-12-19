@@ -3,6 +3,7 @@
 //---------------------------------------------------------
 module punk;
 import std::io;
+import std::core::string::conv;
 
 //---------------------------------------------------------
 // STRUCTURES
@@ -181,40 +182,24 @@ fn bool is_whitespace(char c) {
 
 //---------------------------------------------------------
 fn Token? Lexer.scan_block_comment(Lexer* lex) {
-    bool saw_newline = false;
-    int newline_start = lex.current;
+    int newline_start = -1;
     int comment_start = lex.start;
     int comment_line = lex.line;
 
     while (!lex.is_at_end()) {
         char c = lex.advance();
         if (c == '\n') {
-            saw_newline = true;
             newline_start = lex.current - 1;
             lex.line++;
         }
         if (c == '*' && lex.peek() == '/') {
             lex.advance(); // consume slash
-            if (saw_newline) {
-                SourceSpan span = {
-                    .file_id = lex.file,
-                    .line = lex.line,
-                    .start = newline_start,
-                    .end = newline_start + 1
-                };
-                return { EOL, "\n", span };
-            }
-            lex.start = lex.current;
-            return lex.scan_token()!; // keep going after /* ... */ on the same line
+            if (newline_start < 0) return { .kind = INVALID };
+            return { EOL, "\n", { lex.file, lex.line, newline_start, newline_start + 1 } };
         }
     }
 
-    SourceSpan span = {
-        .file_id = lex.file,
-        .line = comment_line,
-        .start = comment_start,
-        .end = lex.current
-    };    
+    SourceSpan span = { lex.file, comment_line, comment_start, lex.current };
     lex.diagnostics.report_lexer_unexpected_end_of_file(span, "Did you forget a closing */?");
     return SRC_ERROR~;
 }
@@ -223,39 +208,9 @@ fn Token? Lexer.scan_block_comment(Lexer* lex) {
 // returns the width of a valid non-ASCII UTF-8 scalar, or zero for malformed input.
 //---------------------------------------------------------
 fn int Lexer.string_scalar_width(Lexer* lex) {
-    int start = lex.current;
-    uint lead = (uint)lex.buffer.bytes[start] & 0xff;
-
-    int width;
-    uint scalar;
-    uint minimum;
-    if (lead >= 0xc2 && lead <= 0xdf) {
-        width = 2;
-        scalar = lead & 0x1f;
-        minimum = 0x80;
-    } else if (lead >= 0xe0 && lead <= 0xef) {
-        width = 3;
-        scalar = lead & 0x0f;
-        minimum = 0x800;
-    } else if (lead >= 0xf0 && lead <= 0xf4) {
-        width = 4;
-        scalar = lead & 0x07;
-        minimum = 0x10000;
-    } else {
-        return 0;
-    }
-
-    if (width > (int)lex.buffer.bytes.len - start) return 0;
-
-    for (int i = 1; i < width; i++) {
-        uint byte = (uint)lex.buffer.bytes[start + i] & 0xff;
-        if (byte < 0x80 || byte > 0xbf) return 0;
-        scalar = (scalar << 6) | (byte & 0x3f);
-    }
-
-    if (scalar < minimum || scalar > 0x10ffff) return 0;
-    if (scalar >= 0xd800 && scalar <= 0xdfff) return 0;
-    return width;
+    sz width = (sz)(lex.buffer.bytes.len - lex.current);
+    if (catch err = conv::utf8_to_char32(lex.buffer.bytes.ptr + lex.current, &width)) return 0;
+    return (int)width;
 }
 
 
@@ -302,82 +257,78 @@ fn Token? Lexer.scan_string(Lexer* lex) {
 
 //---------------------------------------------------------
 fn Token? Lexer.scan_token(Lexer* lex) {
+    while (true) {
+        if (lex.is_at_end()) return lex.new_token(EOF);
 
-    if (lex.is_at_end()) return lex.new_token(EOF);
+        // strip whitespace
+        char c = '\0';
+        do { c = lex.advance(); }
+        while (!lex.is_at_end() && is_whitespace(c));
+        lex.start = lex.current-1;
 
-    // strip whitespace
-    char c = '\0';
-    do { c = lex.advance(); }
-    while (!lex.is_at_end() && is_whitespace(c));
-    lex.start = lex.current-1;
-    
-    switch (c) {
-        case '@': return lex.new_token(AT);
-        case ',': return lex.new_token(COMMA);
-        case '(': return lex.new_token(L_PAREN);
-        case ')': return lex.new_token(R_PAREN);
-        case '{': return lex.new_token(L_BRACE);
-        case '}': return lex.new_token(R_BRACE);
-        case '[': return lex.new_token(L_BRACKET);
-        case ']': return lex.new_token(R_BRACKET);
-        case ';': return lex.new_token(EOL);
-        case '+': return lex.new_token(lex.match('=') ? PLUS_EQUAL : PLUS);
-        case '*': return lex.new_token(lex.match('=') ? STAR_EQUAL : STAR);
-        case '^': return lex.new_token(lex.match('=') ? HAT_EQUAL : HAT);
-        case '%': return lex.new_token(lex.match('=') ? PERCENT_EQUAL : PERCENT);
-        case '=': return lex.new_token(lex.match('=') ? EQUAL_EQUAL : EQUAL);
-        case '!': return lex.new_token(lex.match('=') ? BANG_EQUAL : BANG);
-        case '<': return lex.new_token(lex.match('=') ? LESS_EQUAL : LESS);
-        case '>': return lex.new_token(lex.match('=') ? GREATER_EQUAL : GREATER);
-        case '?': return lex.new_token(QUESTION);
-        case ':': return lex.new_token(COLON);
-        case '-':
-            if (lex.match('>')) return lex.new_token(ARROW);
-            return lex.new_token(lex.match('=') ? MINUS_EQUAL : MINUS);
-        case '.':
-            if (lex.match('.')) return lex.new_token(lex.match('=') ? RANGE_INCLUSIVE : RANGE);
-            return is_digit(lex.peek()) ? lex.decimal() : lex.new_token(DOT);
-        case '&':
-            return lex.new_token(lex.match('&') ? AND : AMPERSAND);
-        case '|':
-            if (lex.match('|')) return lex.new_token(OR);
-            nextcase default;
-        case '\n': 
-            lex.line++;
-            return lex.new_token(EOL);
-        
-        case '/':
-            if (lex.match('/')) {
-                while (!lex.is_at_end() && lex.peek() != '\n') {
-                    lex.advance();
+        switch (c) {
+            case '@': return lex.new_token(AT);
+            case ',': return lex.new_token(COMMA);
+            case '(': return lex.new_token(L_PAREN);
+            case ')': return lex.new_token(R_PAREN);
+            case '{': return lex.new_token(L_BRACE);
+            case '}': return lex.new_token(R_BRACE);
+            case '[': return lex.new_token(L_BRACKET);
+            case ']': return lex.new_token(R_BRACKET);
+            case ';': return lex.new_token(EOL);
+            case '+': return lex.new_token(lex.match('=') ? PLUS_EQUAL : PLUS);
+            case '*': return lex.new_token(lex.match('=') ? STAR_EQUAL : STAR);
+            case '^': return lex.new_token(lex.match('=') ? HAT_EQUAL : HAT);
+            case '%': return lex.new_token(lex.match('=') ? PERCENT_EQUAL : PERCENT);
+            case '=': return lex.new_token(lex.match('=') ? EQUAL_EQUAL : EQUAL);
+            case '!': return lex.new_token(lex.match('=') ? BANG_EQUAL : BANG);
+            case '<': return lex.new_token(lex.match('=') ? LESS_EQUAL : LESS);
+            case '>': return lex.new_token(lex.match('=') ? GREATER_EQUAL : GREATER);
+            case '?': return lex.new_token(QUESTION);
+            case ':': return lex.new_token(COLON);
+            case '-':
+                if (lex.match('>')) return lex.new_token(ARROW);
+                return lex.new_token(lex.match('=') ? MINUS_EQUAL : MINUS);
+            case '.':
+                if (lex.match('.')) return lex.new_token(lex.match('=') ? RANGE_INCLUSIVE : RANGE);
+                return is_digit(lex.peek()) ? lex.decimal() : lex.new_token(DOT);
+            case '&':
+                return lex.new_token(lex.match('&') ? AND : AMPERSAND);
+            case '|':
+                if (lex.match('|')) return lex.new_token(OR);
+                nextcase default;
+            case '\n':
+                lex.line++;
+                return lex.new_token(EOL);
+
+            case '/':
+                if (lex.match('/')) {
+                    while (!lex.is_at_end() && lex.peek() != '\n') lex.advance();
+                    lex.start = lex.current;
+                    continue;
                 }
-                lex.start = lex.current;
-                return lex.scan_token()!;
-            }
-            if (lex.match('*')) {
-                return lex.scan_block_comment()!;
-            }
-            return lex.new_token(lex.match('=') ? SLASH_EQUAL : SLASH);
+                if (lex.match('*')) {
+                    Token separator = lex.scan_block_comment()!;
+                    if (separator.kind == EOL) return separator;
+                    lex.start = lex.current;
+                    continue;
+                }
+                return lex.new_token(lex.match('=') ? SLASH_EQUAL : SLASH);
 
-        case '"': return lex.scan_string();
+            case '"': return lex.scan_string();
 
-        default:
-            if (is_digit(c)) {
-                return lex.number()!;
-            }
-            else if (is_alpha(c)) {
-                return lex.identifier();
-            }
+            default:
+                if (is_digit(c)) {
+                    return lex.number()!;
+                }
+                else if (is_alpha(c)) {
+                    return lex.identifier();
+                }
 
-            // unexpected character
-            SourceSpan span = {
-                .file_id = 0,
-                .line = lex.line,
-                .start = lex.start,
-                .end = lex.current
-            };
-            lex.diagnostics.report_lexer_unexpected_character(span, c);
-            return SRC_ERROR~;
+                // unexpected character
+                SourceSpan span = { 0, lex.line, lex.start, lex.current };
+                lex.diagnostics.report_lexer_unexpected_character(span, c);
+                return SRC_ERROR~;
+        }
     }
-   
 }

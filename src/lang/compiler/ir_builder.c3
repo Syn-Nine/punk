@@ -2,7 +2,6 @@
 // structures and utilities for the intermediate representation
 //---------------------------------------------------------
 module punk;
-import std::io;
 import std::collections;
 
 //---------------------------------------------------------
@@ -28,15 +27,13 @@ enum IrTermKind {
 
 alias IrInst = VmInst;
 
-union IrValueData {
-    int ival;
-    float fval;
-    String sval;
-}
-
 struct IrValue {
     IrValueKind kind;
-    IrValueData data;
+    union {
+        int ival;
+        float fval;
+        String sval;
+    }
     bool constant;
 }
 
@@ -67,7 +64,6 @@ struct IrBuilder {
     List{IrBlock} blocks;
     List{IrFunction} funcs;
     List{IrValue} statics;
-    ProgramImage* image;
     Diagnostics* diagnostics;
     SymbolTable* symbols;
     int block_ptr;
@@ -80,31 +76,11 @@ struct IrBuilder {
 //---------------------------------------------------------
 
 //---------------------------------------------------------
-fn void IrBuilder.init(IrBuilder* self, Diagnostics* diagnostics, SymbolTable* symbols, ProgramImage* image) {
+fn void IrBuilder.init(IrBuilder* self, Diagnostics* diagnostics, SymbolTable* symbols) {
     self.diagnostics = diagnostics;
     self.symbols = symbols;
-    self.image = image;
 }
     
-
-//---------------------------------------------------------
-fn void IrBuilder.destroy(IrBuilder* b) {
-    // b.constants.free();
-    
-    // foreach (b : b.blocks) {
-    //     b.inst.free();
-    // }
-    // b.blocks.free();
-    
-    // foreach (f : b.funcs) {    
-    //     f.values.free();
-    //     f.block_ptrs.free();
-    // }
-    // b.funcs.free();
-    
-    // b.operands.free();
-}
-
 
 //---------------------------------------------------------
 fn IrBlock* IrBuilder.get_bp(IrBuilder* b) {
@@ -126,15 +102,10 @@ fn int IrFunction.next_addr(IrFunction* fp) {
 
 
 //---------------------------------------------------------
-fn int IrBuilder.make_basic_block(IrBuilder* b, int func_ptr = -1) {
+fn int IrBuilder.make_basic_block(IrBuilder* b) {
     int idx = (int)b.blocks.len();
-    b.blocks.push({
-        .ftn = func_ptr,
-        .term = { .kind = OPEN }
-    });
-    if (func_ptr > -1) {
-        b.funcs[func_ptr].block_ptrs.push(idx);
-    }
+    b.blocks.push({ .ftn = b.func_ptr, .term.kind = OPEN });
+    b.get_fp().block_ptrs.push(idx);
     return idx;
 }
 
@@ -142,7 +113,6 @@ fn int IrBuilder.make_basic_block(IrBuilder* b, int func_ptr = -1) {
 //---------------------------------------------------------
 fn int IrBuilder.make_binary(IrBuilder* b, SourceSpan span, IrOp op, int lhs, int rhs) {
     IrFunction* fp = b.get_fp();
-    IrBlock* bp = b.get_bp();
     IrValueKind k0 = fp.values[lhs].kind;
     IrValueKind k1 = fp.values[rhs].kind;
     IrValueKind kind = INT;
@@ -162,12 +132,7 @@ fn int IrBuilder.make_binary(IrBuilder* b, SourceSpan span, IrOp op, int lhs, in
         case CMP_GE: kind = BOOL;
         default: break;
     }
-    IrValue v = { .kind = kind };
-    int addr = fp.next_addr();
-    fp.values.push(v);
-    IrInst inst = { .op = op, .dst = addr, .src1 = lhs, .src2 = rhs, .span = span };
-    bp.inst.push(inst);
-    return addr;
+    return b.emit_value(kind, op, span, lhs, rhs);
 }
 
 
@@ -188,41 +153,34 @@ fn int IrBuilder.make_comparison(IrBuilder* b, SourceSpan span, IrOp op, int lhs
     // Match the VM: int pairs compare exactly, mixed pairs promote to float.
     double lhs_value, rhs_value;
     if (left.kind == FLOAT || right.kind == FLOAT) {
-        lhs_value = left.kind == FLOAT ? left.data.fval : (float)left.data.ival;
-        rhs_value = right.kind == FLOAT ? right.data.fval : (float)right.data.ival;
+        lhs_value = left.kind == FLOAT ? left.fval : (float)left.ival;
+        rhs_value = right.kind == FLOAT ? right.fval : (float)right.ival;
     } else {
-        lhs_value = (double)left.data.ival;
-        rhs_value = (double)right.data.ival;
+        lhs_value = (double)left.ival;
+        rhs_value = (double)right.ival;
     }
 
     bool? value = compare_numbers(op, lhs_value, rhs_value);
     if (catch err = value) return dst;
     function.values[dst].constant = true;
-    function.values[dst].data.ival = (int)value;
+    function.values[dst].ival = (int)value;
     return dst;
 }
 
 
 //---------------------------------------------------------
 fn int IrBuilder.make_bool(IrBuilder* b, SourceSpan span, bool value) {
-    IrFunction* fp = b.get_fp();
-    IrBlock* bp = b.get_bp();
-    
-    IrValue v = { .kind = BOOL, .constant = true, .data.ival = (int)value };
-    int addr = fp.next_addr();
-    fp.values.push(v);
-
-    IrOp op = value ? LOAD_TRUE : LOAD_FALSE;    
-    IrInst inst = { .op = op, .dst = addr, .span = span };
-    bp.inst.push(inst);
-    return addr;
+    IrOp op = value ? LOAD_TRUE : LOAD_FALSE;
+    int dst = b.emit_value(BOOL, op, span);
+    b.get_fp().values[dst] = { .kind = BOOL, .constant = true, .ival = (int)value };
+    return dst;
 }
 
 
 //---------------------------------------------------------
 fn int IrBuilder.pack_operands(IrBuilder* b, int[] operands) {
     int start = (int)b.operands.len();
-    foreach (operand : operands) b.operands.push(operand);
+    b.operands.push_all(operands);
     return start;
 }
 
@@ -255,12 +213,12 @@ fn int IrBuilder.make_call(IrBuilder* b, SourceSpan span, IrOp op, int id, List{
 
 //---------------------------------------------------------
 fn int IrBuilder.make_float(IrBuilder* b, SourceSpan span, float value) {
-    return b.load_static(span, LOAD_FLOAT, { .kind = FLOAT, .data.fval = value }, true);
+    return b.load_static(span, LOAD_FLOAT, { .kind = FLOAT, .fval = value }, true);
 }
 
 
 //---------------------------------------------------------
-fn int IrBuilder.make_function(IrBuilder* b, SourceSpan span, String name) {
+fn int IrBuilder.make_function(IrBuilder* b, String name) {
     int ftn = (int)b.funcs.len();
     b.funcs.push({ .name = name });
     return ftn;
@@ -269,13 +227,13 @@ fn int IrBuilder.make_function(IrBuilder* b, SourceSpan span, String name) {
 
 //---------------------------------------------------------
 fn int IrBuilder.make_load_var(IrBuilder* b, IrOp op, IrValueKind kind, SourceSpan span, int slot) {
-    return b.emit_value(kind, { .op = op, .span = span, .src1 = slot });
+    return b.emit_value(kind, op, span, slot);
 }
 
 
 //---------------------------------------------------------
 fn int IrBuilder.make_int(IrBuilder* b, SourceSpan span, int value) {
-    return b.load_static(span, LOAD_INT, { .kind = INT, .data.ival = value }, true);
+    return b.load_static(span, LOAD_INT, { .kind = INT, .ival = value }, true);
 }
 
 
@@ -284,17 +242,18 @@ fn int IrBuilder.load_static(IrBuilder* b, SourceSpan span, IrOp op, IrValue val
     int slot = (int)b.statics.len();
     value.constant = true;
     b.statics.push(value);
-    int reg = b.emit_value(value.kind, { .op = op, .span = span, .src1 = slot });
+    int reg = b.emit_value(value.kind, op, span, slot);
     if (track_value) b.get_fp().values[reg] = value;
     return reg;
 }
 
 
 //---------------------------------------------------------
-fn int IrBuilder.emit_value(IrBuilder* b, IrValueKind kind, IrInst inst) {
-    inst.dst = b.reserve_value(kind);
-    b.get_bp().inst.push(inst);
-    return inst.dst;
+fn int IrBuilder.emit_value(IrBuilder* b, IrValueKind kind, IrOp op, SourceSpan span,
+    int src1 = 0, int src2 = 0, int src3 = 0) {
+    int dst = b.reserve_value(kind);
+    b.get_bp().inst.push({ .op = op, .span = span, .dst = dst, .src1 = src1, .src2 = src2, .src3 = src3 });
+    return dst;
 }
 
 
@@ -308,12 +267,12 @@ fn int IrBuilder.make_neg(IrBuilder* b, SourceSpan span, int expr) {
     int addr = fp.next_addr();
     IrValue operand = fp.values[expr];
     if (operand.constant) {
-        if (kind == INT && operand.data.ival != int::min) {
+        if (kind == INT && operand.ival != int::min) {
             v.constant = true;
-            v.data.ival = -operand.data.ival;
+            v.ival = -operand.ival;
         } else if (kind == FLOAT) {
             v.constant = true;
-            v.data.fval = -operand.data.fval;
+            v.fval = -operand.fval;
         }
     }
     fp.values.push(v);
@@ -326,18 +285,10 @@ fn int IrBuilder.make_neg(IrBuilder* b, SourceSpan span, int expr) {
 //---------------------------------------------------------
 fn int IrBuilder.make_not(IrBuilder* b, SourceSpan span, int expr) {
     IrFunction* fp = b.get_fp();
-    IrBlock* bp = b.get_bp();
-    IrValueKind kind = fp.values[expr].kind;
-    IrValue v = { .kind = kind };
-    int addr = fp.next_addr();
-    fp.values.push(v);
-    if (fp.values[expr].constant) {
-        fp.values[addr].constant = true;
-        fp.values[addr].data.ival = (int)!fp.values[expr].data.ival;
-    }
-    IrInst inst = { .op = NOT, .dst = addr, .src1 = expr, .span = span };
-    bp.inst.push(inst);
-    return addr;
+    IrValue operand = fp.values[expr];
+    int dst = b.emit_value(operand.kind, NOT, span, expr);
+    if (operand.constant) fp.values[dst] = { .kind = operand.kind, .constant = true, .ival = (int)!operand.ival };
+    return dst;
 }
 
 
@@ -383,32 +334,26 @@ fn void IrBuilder.make_ret_void(IrBuilder* b, SourceSpan span) {
 
 //---------------------------------------------------------
 fn int IrBuilder.make_enum(IrBuilder* b, SourceSpan span, String spelling) {
-    return b.load_static(span, LOAD_ENUM, { .kind = ENUM, .data.sval = spelling });
+    return b.load_static(span, LOAD_ENUM, { .kind = ENUM, .sval = spelling });
 }
 
 
 //---------------------------------------------------------
 fn int IrBuilder.make_static_string(IrBuilder* b, SourceSpan span, String value) {
-    return b.load_static(span, LOAD_STRING, { .kind = STRING, .data.sval = value });
+    return b.load_static(span, LOAD_STRING, { .kind = STRING, .sval = value });
 }
 
 
 //---------------------------------------------------------
 fn void IrBuilder.make_stop(IrBuilder* b, SourceSpan span) {
     // io::printfn("make_halt");
-    IrBlock* bp = b.get_bp();
-    IrInst inst = { .op = STOP, .span = span };
-    bp.inst.push(inst);
+    b.get_bp().inst.push({ .op = STOP, .span = span });
 }
 
 
 //---------------------------------------------------------
 fn void IrBuilder.make_store_var(IrBuilder* b, IrOp op, SourceSpan span, int slot, int src) {
-    IrFunction* fp = b.get_fp();
-    IrBlock* bp = b.get_bp();
-
-    IrInst inst = { .op = op, .dst = slot, .src1 = src, .span = span };
-    bp.inst.push(inst);
+    b.get_bp().inst.push({ .op = op, .dst = slot, .src1 = src, .span = span });
 }
 
 
@@ -435,18 +380,14 @@ fn void IrBuilder.set_function(IrBuilder* b, int idx) {
 
 //---------------------------------------------------------
 fn void? IrBuilder.verify_func(IrBuilder* b, int ftn) {
-    // make sure all basic blocks are closed
-    for (int i = 0; i < b.funcs[ftn].block_ptrs.len(); i++) {
-        int bidx = b.funcs[ftn].block_ptrs[i];
-        if (b.blocks[bidx].term.kind == OPEN) {
-            b.diagnostics.report_irbuilder_func_failed_bb_closed_check(
-                b.funcs[ftn].name,
-                bidx
-            );
+    IrFunction* function = &b.funcs[ftn];
+    foreach (bidx : function.block_ptrs) {
+        IrTerm term = b.blocks[bidx].term;
+        if (term.kind == OPEN) {
+            b.diagnostics.report_irbuilder_func_failed_bb_closed_check(function.name, bidx);
             return IR_ERROR~;
         }
 
-        IrTerm term = b.blocks[bidx].term;
         if (term.kind == JUMP || term.kind == BRANCH) {
             if (!b.valid_target(ftn, term.jmp_tgt)) {
                 b.diagnostics.report_irbuilder_func_failed_invalid_branch_jump_target(term.span);
@@ -458,9 +399,9 @@ fn void? IrBuilder.verify_func(IrBuilder* b, int ftn) {
                 b.diagnostics.report_irbuilder_func_failed_invalid_false_target(term.span);
                 return IR_ERROR~;
             }
-            if (term.condition < 0 || term.condition >= b.funcs[ftn].values.len() ||
-                (b.funcs[ftn].values[term.condition].kind != BOOL &&
-                 b.funcs[ftn].values[term.condition].kind != DYNAMIC)) {
+            if (term.condition < 0 || term.condition >= function.values.len() ||
+                (function.values[term.condition].kind != BOOL &&
+                 function.values[term.condition].kind != DYNAMIC)) {
                 b.diagnostics.report_irbuilder_func_failed_invalid_branch_condition(term.span);
                 return IR_ERROR~;
             }
@@ -472,88 +413,4 @@ fn void? IrBuilder.verify_func(IrBuilder* b, int ftn) {
 //---------------------------------------------------------
 fn bool IrBuilder.valid_target(IrBuilder* b, int ftn, int target) {
     return target >= 0 && target < b.blocks.len() && b.blocks[target].ftn == ftn;
-}
-
-
-//---------------------------------------------------------
-fn void? IrBuilder.dump(IrBuilder* b) {
-
-    io::printn("\nIR Builder Dump:");
-    b.dump_statics()!;
-    
-    for (int i = 0; i < b.funcs.len(); i++) {
-        b.dump_func(i)!;
-    }
-
-    io::printn("");
-}
-
-
-//---------------------------------------------------------
-fn void? IrBuilder.dump_block(IrBuilder* b, int ftn, int bidx) {
-    
-    io::printfn("BB_%d:", bidx);
-    
-    foreach (i : b.blocks[bidx].inst) {
-        switch (i.op) {
-            case LOAD_INT:   io::printfn("  %%%d = LOAD_INT %d", i.dst, b.statics[i.src1].data.ival);
-            case LOAD_FLOAT: io::printfn("  %%%d = LOAD_FLOAT %f", i.dst, b.statics[i.src1].data.fval);
-            case LOAD_ENUM: io::printfn("  %%%d = LOAD_ENUM %s", i.dst, b.statics[i.src1].data.sval);
-            case LOAD_STRING: io::printfn("  %%%d = LOAD_STRING \"%s\"", i.dst, b.statics[i.src1].data.sval);
-            //
-            //
-            //
-            //
-            //
-            //
-            case MOV: io::printfn("  %%%d = MOV %%%d", i.dst, i.src1);
-            //
-            case STOP: io::printn("  STOP");
-            //
-            case CALL_NATIVE: io::printfn("  CALL_NATIVE %s, operand=%d, count=%d", b.image.native_funcs[i.src1].name, i.src2, i.src3);
-            //
-            case CALL_USER: io::printfn("  CALL_USER %d, operand=%d, count=%d", i.src1, i.src2, i.src3);
-            //
-            default:
-                if (!dump_shared_instruction(i)) {
-                    b.diagnostics.report_irbuilder_dump_unknown_instruction(i);
-                    return IR_ERROR~;
-                }
-        }
-    }
-
-    IrTerm term = b.blocks[bidx].term;
-    switch (term.kind) {
-        case JUMP: io::printfn("  JUMP BB_%d", term.jmp_tgt);
-        case BRANCH:
-            io::printfn("  BRANCH %%%d, BB_%d, BB_%d", term.condition, term.jmp_tgt, term.false_tgt);
-        default: break;
-    }
-}
-
-
-//---------------------------------------------------------
-fn void? IrBuilder.dump_func(IrBuilder* b, int ftn) {
-    
-    io::printfn("\nFunction: %s", b.funcs[ftn].name);
-
-    for (int i = 0; i < b.funcs[ftn].block_ptrs.len(); i++) {
-        b.dump_block(ftn, b.funcs[ftn].block_ptrs[i])!;
-    }
-}
-
-
-//---------------------------------------------------------
-fn void? IrBuilder.dump_statics(IrBuilder* b) {
-    io::printn("Static Registers:");
-    for (int i = 0; i < b.statics.len(); i++) {
-        IrValue entry = b.statics[i];
-        switch (entry.kind) {
-            case INT: io::printfn("  %d: INT:   %d", i, entry.data.ival);
-            case FLOAT: io::printfn("  %d: FLOAT: %f", i, entry.data.fval);
-            case STRING: io::printfn("  %d: STRING: %s", i, entry.data.sval);
-            case ENUM: io::printfn("  %d: ENUM: %s", i, entry.data.sval);
-            default: break;
-        }
-    }
 }

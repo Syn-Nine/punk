@@ -30,12 +30,12 @@ fn void? BcBuilder.codegen(BcBuilder* self) {
     foreach (src : self.ir.statics) {
         VmValue value;
         switch (src.kind) {
-            case INT: value = { .kind = INT, .data.ival = src.data.ival };
-            case FLOAT: value = { .kind = FLOAT, .data.fval = src.data.fval };
-            case STRING: value = { .kind = STRING, .data.sval.text = src.data.sval };
-            case TYPE_VALUE: value = { .kind = TYPE_VALUE, .data.sval.text = src.data.sval };
+            case INT: value = { .kind = INT, .data.ival = src.ival };
+            case FLOAT: value = { .kind = FLOAT, .data.fval = src.fval };
+            case STRING: value = { .kind = STRING, .data.sval.text = src.sval };
+            case TYPE_VALUE: value = { .kind = TYPE_VALUE, .data.sval.text = src.sval };
             case ENUM:
-                String spelling = src.data.sval;
+                String spelling = src.sval;
                 int id = enum_ids.get(spelling) ?? -1;
                 if (id < 0) {
                     id = (int)enum_ids.len();
@@ -122,15 +122,7 @@ fn int? BcBuilder.resolve_block_start(BcBuilder* self, HashMap{int, int}* starts
 fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, int* operand_count) {
 
     foreach (ir_inst : self.ir.blocks[bidx].inst) {
-        VmInst vm_inst = {
-            .op = ir_inst.op,
-            .dst = ir_inst.dst,
-            .src1 = ir_inst.src1,
-            .src2 = ir_inst.src2,
-            .src3 = ir_inst.src3,
-            .span = ir_inst.span,
-        };
-
+        VmInst vm_inst = ir_inst;
         switch (ir_inst.op) {
             case CALL:
             case JUMP:

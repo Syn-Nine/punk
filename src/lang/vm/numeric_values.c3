@@ -1,15 +1,19 @@
 module punk;
 
+fn VmValue int_value(int value) => { .kind = INT, .ival = value };
+fn VmValue float_value(float value) => { .kind = FLOAT, .fval = value };
+fn VmValue bool_value(bool value) => { .kind = BOOL, .bval = value };
+
 
 //---------------------------------------------------------
 fn long VmValue.integer(VmValue self) {
-    return self.wide ? self.data.wide_int : self.data.ival;
+    return self.wide ? self.wide_int : self.ival;
 }
 
 
 //---------------------------------------------------------
 fn double VmValue.floating(VmValue self) {
-    return self.wide ? self.data.wide_float : self.data.fval;
+    return self.wide ? self.wide_float : self.fval;
 }
 
 
@@ -21,14 +25,14 @@ fn double VmValue.numeric_float(VmValue self) {
 
 //---------------------------------------------------------
 fn VmValue integer_result(long value) {
-    if (fits_int(value)) return { .kind = INT, .data.ival = (int)value };
-    return { .kind = INT, .wide = true, .data.wide_int = value };
+    if (fits_int(value)) return int_value((int)value);
+    return { .kind = INT, .wide = true, .wide_int = value };
 }
 
 
 //---------------------------------------------------------
 fn VmValue float_result(double value) {
-    return { .kind = FLOAT, .wide = true, .data.wide_float = value };
+    return { .kind = FLOAT, .wide = true, .wide_float = value };
 }
 
 
@@ -36,12 +40,12 @@ fn VmValue float_result(double value) {
 // Locals, globals, container members and call slots keep binary32/int32 data.
 fn VmValue? Vm.narrow_value(Vm* vm, SourceSpan span, VmValue value) {
     if (!value.wide) return value;
-    if (value.kind == FLOAT) return { .kind = FLOAT, .data.fval = (float)value.data.wide_float };
-    if (!fits_int(value.data.wide_int)) {
+    if (value.kind == FLOAT) return float_value((float)value.wide_float);
+    if (!fits_int(value.wide_int)) {
         vm.diagnostics.error(VM, span, "integer value is outside the range of int.");
         return VM_ERROR~;
     }
-    return { .kind = INT, .data.ival = (int)value.data.wide_int };
+    return int_value((int)value.wide_int);
 }
 
 

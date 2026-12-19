@@ -110,79 +110,74 @@ fn double Vm.random_unit(Vm* self) => (double)(self.next_random() >> 11) * (1.0 
 
 
 //---------------------------------------------------------
-fn VmValue random_error(Vm* vm, String message) {
-    vm.diagnostics.error(VM, *vm.cursor_span, message);
-    return { .kind = INVALID };
-}
-
 
 //---------------------------------------------------------
-fn VmValue native_srand(Vm* vm, VmValue[]* args) {
-    vm.random_state = (ulong)(long)(*args)[0].data.ival;
+fn VmValue? native_srand(Vm* vm, VmValue[] args) {
+    vm.random_state = (ulong)(long)args[0].ival;
     return {};
 }
 
 
 //---------------------------------------------------------
-fn VmValue native_rand(Vm* vm, VmValue[]* args) {
-    VmValue lower = (*args)[0];
-    VmValue upper = (*args)[1];
+fn VmValue? native_rand(Vm* vm, VmValue[] args) {
+    VmValue lower = args[0];
+    VmValue upper = args[1];
     if (lower.kind == INVALID && upper.kind == INVALID) {
         // Use exactly the number of random bits that a float can represent.
         float unit = (float)(vm.next_random() >> 40) * (1.0f / 16777216.0f);
-        return { .kind = FLOAT, .data.fval = unit };
+        return float_value(unit);
     }
     if (lower.kind == INVALID || upper.kind == INVALID) {
         VmValue bound = lower.kind == INVALID ? upper : lower;
         if (bound.kind == LIST) {
-            VmList* list = bound.data.list;
-            if (list.items.is_empty()) return random_error(vm, "cannot select a random value from an empty list.");
+            VmList* list = bound.list;
+            if (list.items.is_empty()) return vm.native_error("cannot select a random value from an empty list.");
             VmValue chosen = { .kind = INVALID };
             chosen.copy_value(list.items[(sz)vm.random_below((ulong)list.items.len())]);
             return chosen;
         }
-        lower = { .kind = INT, .data.ival = 0 };
+        lower = int_value(0);
         upper = bound;
     }
     if (lower.kind == INT && upper.kind == INT) {
-        long width = (long)upper.data.ival - lower.data.ival;
-        if (width <= 0) return random_error(vm, "rand requires the upper bound to be greater than the lower bound.");
-        int result = (int)(lower.data.ival + (long)vm.random_below((ulong)width));
-        return { .kind = INT, .data.ival = result };
+        long width = (long)upper.ival - lower.ival;
+        if (width <= 0) return vm.native_error("rand requires the upper bound to be greater than the lower bound.");
+        int result = (int)(lower.ival + (long)vm.random_below((ulong)width));
+        return int_value(result);
     }
     if ((lower.kind != INT && lower.kind != FLOAT) || (upper.kind != INT && upper.kind != FLOAT)) {
-        return random_error(vm, "rand requires numeric bounds or one list argument.");
+        return vm.native_error("rand requires numeric bounds or one list argument.");
     }
-    float lo = lower.kind == INT ? (float)lower.data.ival : lower.data.fval;
-    float hi = upper.kind == INT ? (float)upper.data.ival : upper.data.fval;
+    float lo = lower.kind == INT ? (float)lower.ival : lower.fval;
+    float hi = upper.kind == INT ? (float)upper.ival : upper.fval;
     if (math::is_nan(lo) || math::is_nan(hi) || math::is_inf(lo) || math::is_inf(hi)) {
-        return random_error(vm, "rand requires finite floating-point bounds.");
+        return vm.native_error("rand requires finite floating-point bounds.");
     }
-    if (lo >= hi) return random_error(vm, "rand requires the upper bound to be greater than the lower bound.");
+    if (lo >= hi) return vm.native_error("rand requires the upper bound to be greater than the lower bound.");
     float result = (float)((double)lo + ((double)hi - lo) * vm.random_unit());
     if (result >= hi) {
         // Rounding to float can land on the excluded endpoint.
         uint previous = hi == 0.0f ? 0x80000001u : hi > 0.0f ? hi.word() - 1 : hi.word() + 1;
         result = bitcast(previous, float);
     }
-    return { .kind = FLOAT, .data.fval = result };
+    return float_value(result);
 }
 
 
 //---------------------------------------------------------
-fn VmValue native_chance(Vm* vm, VmValue[]* args) {
-    float probability = (*args)[0].data.fval;
+fn VmValue? native_chance(Vm* vm, VmValue[] args) {
+    float probability = args[0].fval;
     if (math::is_nan(probability) || probability < 0.0f || probability > 1.0f) {
-        return random_error(vm, "chance requires a probability between 0 and 1, inclusive.");
+        return vm.native_error("chance requires a probability between 0 and 1, inclusive.");
     }
     bool success = probability == 1.0f || (probability > 0.0f && vm.random_unit() < probability);
-    return { .kind = BOOL, .data.bval = success };
+    return bool_value(success);
 }
 
 
 //---------------------------------------------------------
-fn VmValue native_shuffle(Vm* vm, VmValue[]* args) {
-    VmReference* target = (*args)[0].data.reference;
+fn VmValue? native_shuffle(Vm* vm, VmValue[] args) {
+    VmReference* target = args[0].reference;
     if (catch err = vm.write_resolved_storage(*vm.cursor_span, target.address,
         target.path.array_view(), { .kind = SHUFFLE })) return { .kind = INVALID };
     return {};

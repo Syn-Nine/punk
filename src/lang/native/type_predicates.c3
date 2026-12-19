@@ -13,11 +13,11 @@ fn void Compiler.register_type_predicates(Compiler* self) {
     self.register_builtin("is_mat", &param, result, &native_unavailable_kind);
 }
 
-fn VmValue native_is_int(Vm* vm, VmValue[]* args) => { .kind = BOOL, .data.bval = (*args)[0].kind == INT };
-fn VmValue native_is_float(Vm* vm, VmValue[]* args) => { .kind = BOOL, .data.bval = (*args)[0].kind == FLOAT };
-fn VmValue native_is_bool(Vm* vm, VmValue[]* args) => { .kind = BOOL, .data.bval = (*args)[0].kind == BOOL };
-fn VmValue native_is_string(Vm* vm, VmValue[]* args) => { .kind = BOOL, .data.bval = (*args)[0].kind == STRING };
-fn VmValue native_is_enum(Vm* vm, VmValue[]* args) => { .kind = BOOL, .data.bval = (*args)[0].kind == ENUM };
-fn VmValue native_is_list(Vm* vm, VmValue[]* args) => { .kind = BOOL, .data.bval = (*args)[0].kind == LIST };
-fn VmValue native_is_obj(Vm* vm, VmValue[]* args) => { .kind = BOOL, .data.bval = (*args)[0].kind == OBJ };
-fn VmValue native_unavailable_kind(Vm* vm, VmValue[]* args) => { .kind = BOOL, .data.bval = false };
+fn VmValue? native_is_int(Vm* vm, VmValue[] args) => bool_value(args[0].kind == INT);
+fn VmValue? native_is_float(Vm* vm, VmValue[] args) => bool_value(args[0].kind == FLOAT);
+fn VmValue? native_is_bool(Vm* vm, VmValue[] args) => bool_value(args[0].kind == BOOL);
+fn VmValue? native_is_string(Vm* vm, VmValue[] args) => bool_value(args[0].kind == STRING);
+fn VmValue? native_is_enum(Vm* vm, VmValue[] args) => bool_value(args[0].kind == ENUM);
+fn VmValue? native_is_list(Vm* vm, VmValue[] args) => bool_value(args[0].kind == LIST);
+fn VmValue? native_is_obj(Vm* vm, VmValue[] args) => bool_value(args[0].kind == OBJ);
+fn VmValue? native_unavailable_kind(Vm* vm, VmValue[] args) => bool_value(false);

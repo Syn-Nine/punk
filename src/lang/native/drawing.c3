@@ -42,19 +42,17 @@ fn void? Vm.draw_error(Vm* vm, String message) {
 
 
 //---------------------------------------------------------
-fn bool Vm.in_draw(Vm* vm) {
-    if (vm.game != null && vm.game.drawing) return true;
-    vm.diagnostics.error(VM, *vm.cursor_span, "drawing commands may only run during draw.");
-    return false;
+fn void? Vm.require_draw(Vm* vm) {
+    if (vm.game == null || !vm.game.drawing) vm.draw_error("drawing commands may only run during draw.")!;
 }
 
 
 //---------------------------------------------------------
 fn Color? Vm.drawing_color(Vm* vm, VmValue value) {
-    if (value.data.ival < 0 || value.data.ival >= Palette::len) {
+    if (value.ival < 0 || value.ival >= Palette::len) {
         vm.draw_error("palette color is out of range.")!;
     }
-    return (Color)value.data.ival;
+    return (Color)value.ival;
 }
 
 
@@ -65,7 +63,7 @@ fn bool finite_coordinate(float value) => !math::is_nan(value) && !math::is_inf(
 //---------------------------------------------------------
 fn float? Vm.drawing_alpha(Vm* self, VmValue value) {
     if (value.kind == INVALID) return 1.0f;
-    float alpha = value.kind == INT ? (float)value.data.ival : value.data.fval;
+    float alpha = value.kind == INT ? (float)value.ival : value.fval;
     if (!(alpha >= 0.0f && alpha <= 1.0f)) {
         self.draw_error("drawing alpha must be a finite number between 0 and 1.")!;
     }
@@ -80,7 +78,7 @@ fn Vec2? Vm.drawing_point(Vm* vm, VmValue value) {
     float[2] coordinates;
     foreach (i, item : list.items) {
         if (item.kind != INT && item.kind != FLOAT) vm.draw_error("drawing coordinates must be a pair of finite numbers.")!;
-        coordinates[i] = item.kind == INT ? (float)item.data.ival : item.data.fval;
+        coordinates[i] = item.kind == INT ? (float)item.ival : item.fval;
         if (!finite_coordinate(coordinates[i])) vm.draw_error("drawing coordinates must be a pair of finite numbers.")!;
     }
     return { coordinates[0], coordinates[1] };
@@ -88,43 +86,34 @@ fn Vec2? Vm.drawing_point(Vm* vm, VmValue value) {
 
 
 //---------------------------------------------------------
-fn VmValue native_clear(Vm* vm, VmValue[]* args) {
-    if (!vm.in_draw()) return {};
-    Color? color = vm.drawing_color((*args)[0]);
-    if (catch err = color) return {};
+fn VmValue? native_clear(Vm* vm, VmValue[] args) {
+    vm.require_draw()!;
+    Color color = vm.drawing_color(args[0])!;
     vm.game.graphics.queue.draw({ .kind = CLEAR, .data.clear = { color, 1.0f } });
     return {};
 }
 
 
 //---------------------------------------------------------
-fn VmValue native_pixel(Vm* vm, VmValue[]* args) {
-    if (!vm.in_draw()) return {};
-    Vec2? point = vm.drawing_point((*args)[0]);
-    if (catch err = point) return {};
-    Color? color = vm.drawing_color((*args)[1]);
-    if (catch err = color) return {};
-    float? alpha = vm.drawing_alpha((*args)[2]);
-    if (catch err = alpha) return {};
+fn VmValue? native_pixel(Vm* vm, VmValue[] args) {
+    vm.require_draw()!;
+    Vec2 point = vm.drawing_point(args[0])!;
+    Color color = vm.drawing_color(args[1])!;
+    float alpha = vm.drawing_alpha(args[2])!;
     if (alpha > 0 && color != (Color)Palette.BLANK) vm.game.graphics.draw_pixel(point.x, point.y, color, alpha);
     return {};
 }
 
 
 //---------------------------------------------------------
-fn VmValue native_rect(Vm* vm, VmValue[]* args) {
-    if (!vm.in_draw()) return {};
-    Vec2? pos = vm.drawing_point((*args)[0]);
-    if (catch err = pos) return {};
-    Vec2? size = vm.drawing_point((*args)[1]);
-    if (catch err = size) return {};
-    Color? color = vm.drawing_color((*args)[2]);
-    if (catch err = color) return {};
-    float? alpha = vm.drawing_alpha((*args)[3]);
-    if (catch err = alpha) return {};
+fn VmValue? native_rect(Vm* vm, VmValue[] args) {
+    vm.require_draw()!;
+    Vec2 pos = vm.drawing_point(args[0])!;
+    Vec2 size = vm.drawing_point(args[1])!;
+    Color color = vm.drawing_color(args[2])!;
+    float alpha = vm.drawing_alpha(args[3])!;
     if (size.x < 0 || size.y < 0) {
-        @catch(vm.draw_error("rectangle extents cannot be negative."));
-        return {};
+        vm.draw_error("rectangle extents cannot be negative.")!;
     }
     if (size.x > 0 && size.y > 0 && alpha > 0 && color != (Color)Palette.BLANK) {
         vm.game.graphics.draw_rect(pos.x, pos.y, size.x, size.y, color, alpha);
@@ -134,34 +123,26 @@ fn VmValue native_rect(Vm* vm, VmValue[]* args) {
 
 
 //---------------------------------------------------------
-fn VmValue native_line(Vm* vm, VmValue[]* args) {
-    if (!vm.in_draw()) return {};
-    Vec2? from = vm.drawing_point((*args)[0]);
-    if (catch err = from) return {};
-    Vec2? to = vm.drawing_point((*args)[1]);
-    if (catch err = to) return {};
-    Color? color = vm.drawing_color((*args)[2]);
-    if (catch err = color) return {};
-    float? alpha = vm.drawing_alpha((*args)[3]);
-    if (catch err = alpha) return {};
+fn VmValue? native_line(Vm* vm, VmValue[] args) {
+    vm.require_draw()!;
+    Vec2 from = vm.drawing_point(args[0])!;
+    Vec2 to = vm.drawing_point(args[1])!;
+    Color color = vm.drawing_color(args[2])!;
+    float alpha = vm.drawing_alpha(args[3])!;
     if (alpha > 0 && color != (Color)Palette.BLANK) vm.game.graphics.draw_line(from.x, from.y, to.x, to.y, color, alpha);
     return {};
 }
 
 
 //---------------------------------------------------------
-fn VmValue native_circle(Vm* vm, VmValue[]* args) {
-    if (!vm.in_draw()) return {};
-    Vec2? center = vm.drawing_point((*args)[0]);
-    if (catch err = center) return {};
-    int radius = (*args)[1].data.ival;
-    Color? color = vm.drawing_color((*args)[2]);
-    if (catch err = color) return {};
-    float? alpha = vm.drawing_alpha((*args)[3]);
-    if (catch err = alpha) return {};
+fn VmValue? native_circle(Vm* vm, VmValue[] args) {
+    vm.require_draw()!;
+    Vec2 center = vm.drawing_point(args[0])!;
+    int radius = args[1].ival;
+    Color color = vm.drawing_color(args[2])!;
+    float alpha = vm.drawing_alpha(args[3])!;
     if (radius < 0) {
-        @catch(vm.draw_error("circle radius cannot be negative."));
-        return {};
+        vm.draw_error("circle radius cannot be negative.")!;
     }
     if (alpha > 0 && color != (Color)Palette.BLANK) {
         vm.game.graphics.queue.draw({ .kind = CIRCLE, .data.circle = { center, radius, color, alpha } });
@@ -171,38 +152,31 @@ fn VmValue native_circle(Vm* vm, VmValue[]* args) {
 
 
 //---------------------------------------------------------
-fn VmValue native_text(Vm* vm, VmValue[]* args) {
-    if (!vm.in_draw()) return {};
-    String label = (*args)[0].data.sval.text;
-    float x = (*args)[1].data.fval;
-    float y = (*args)[2].data.fval;
-    Color? color = vm.drawing_color((*args)[3]);
-    if (catch err = color) return {};
-    float? alpha = vm.drawing_alpha((*args)[5]);
-    if (catch err = alpha) return {};
+fn VmValue? native_text(Vm* vm, VmValue[] args) {
+    vm.require_draw()!;
+    String label = args[0].sval.text;
+    float x = args[1].fval;
+    float y = args[2].fval;
+    Color color = vm.drawing_color(args[3])!;
+    float alpha = vm.drawing_alpha(args[5])!;
     if (!finite_coordinate(x) || !finite_coordinate(y)) {
-        @catch(vm.draw_error("text position must be finite."));
-        return {};
+        vm.draw_error("text position must be finite.")!;
     }
-    VmValue value = (*args)[4];
+    VmValue value = args[4];
     TextAlign align = LEFT;
     if (value.kind == ENUM) {
-        switch (value.data.eval.spelling) {
+        switch (value.eval.spelling) {
             case ":LEFT": break;
             case ":CENTER": align = CENTER;
             case ":RIGHT": align = RIGHT;
             default:
-                @catch(vm.draw_error("text alignment must be :LEFT, :CENTER, or :RIGHT."));
-                return {};
+                vm.draw_error("text alignment must be :LEFT, :CENTER, or :RIGHT.")!;
         }
     }
     if (!label.len || alpha == 0 || color == (Color)Palette.BLANK) return {};
     Scratch* scratch = &vm.game.scratch;
     int? address = scratch.clone_text(label);
-    if (catch err = address) {
-        @catch(vm.draw_error("draw text buffer is full."));
-        return {};
-    }
+    if (catch err = address) return vm.native_error("draw text buffer is full.");
     vm.game.graphics.draw_text(address, (int)label.len, x, y, color, alpha, align);
     return {};
 }

@@ -13,7 +13,6 @@ enum StmtKind : int {
     COMPOUND_ASSIGN,
     BLOCK,
     BREAK,
-    CALL,
     CONST,
     CONTINUE,
     EXPRESSION,
@@ -126,24 +125,21 @@ struct StmtFunction {
     SymbolId symbol;
 }
 
-union StmtData {
-    StmtFunction function_stmt;
-    ExprId return_expr;
-    StmtFor for_stmt;
-    StmtAssign assign_stmt;
-    StmtCompoundAssign compound_assign_stmt;
-    StmtBlock block_stmt;
-    ExprCall call_stmt;
-    StmtExpr expr_stmt;
-    StmtHandler handler_stmt;
-    StmtVarDeclGroup   var_decl_group_stmt;
-    StmtIf if_stmt;
-    StmtWhile while_stmt;
-}
-
 struct Statement {
     StmtKind kind;
-    StmtData data;
+    union {
+        StmtFunction function_stmt;
+        ExprId return_expr;
+        StmtFor for_stmt;
+        StmtAssign assign_stmt;
+        StmtCompoundAssign compound_assign_stmt;
+        StmtBlock block_stmt;
+        StmtExpr expr_stmt;
+        StmtHandler handler_stmt;
+        StmtVarDeclGroup   var_decl_group_stmt;
+        StmtIf if_stmt;
+        StmtWhile while_stmt;
+    }
     SourceSpan span;
 }
 

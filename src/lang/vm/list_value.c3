@@ -16,7 +16,7 @@ fn VmList* allocate_list(TypeId type_id) {
 fn VmValue wrap_list_items(TypeId type_id, VmValue[] items) {
     VmList* list = allocate_list(type_id);
     list.items.init_wrapping_array(mem, items);
-    return { .kind = LIST, .data.list = list };
+    return { .kind = LIST, .list = list };
 }
 
 
@@ -29,13 +29,13 @@ fn VmValue new_list_value(TypeId type_id, VmValue[] items) {
         retained.copy_value(item);
         list.items.push(retained);
     }
-    return { .kind = LIST, .data.list = list };
+    return { .kind = LIST, .list = list };
 }
 
 
 //---------------------------------------------------------
 fn VmList*? Vm.require_list(Vm* vm, SourceSpan span, VmValue value) {
-    if (value.kind == LIST) return value.data.list;
+    if (value.kind == LIST) return value.list;
     vm.diagnostics.report_vm_list_error(span, "expected a list.");
     return VM_ERROR~;
 }
@@ -59,13 +59,13 @@ fn VmList*? Vm.writable_list(Vm* vm, SourceSpan span, VmValue* slot) {
     VmValue copy = new_list_value(list.type_id, list.items.array_view());
     copy.revision = slot.revision;
     slot.replace_value(copy);
-    return copy.data.list;
+    return copy.list;
 }
 
 
 //---------------------------------------------------------
 fn int? Vm.index_int(Vm* vm, SourceSpan span, VmValue index) {
-    if (index.kind == INT) return vm.narrow_value(span, index)!.data.ival;
+    if (index.kind == INT) return vm.narrow_value(span, index)!.ival;
     vm.diagnostics.report_vm_list_error(span, "index must have type int.");
     return VM_ERROR~;
 }
@@ -93,14 +93,14 @@ fn VmValue? Vm.read_index(Vm* vm, SourceSpan span, VmValue base, VmValue index_v
     }
     if (base.kind == VECTOR) return vm.read_vector_index(span, base, index_value);
     if (base.kind == OBJ) {
-        int index = vm.object_member(span, base.data.object, index_value)!;
+        int index = vm.object_member(span, base.object, index_value)!;
         VmValue retained;
-        retained.copy_value(base.data.object.members[index].value);
+        retained.copy_value(base.object.members[index].value);
         return retained;
     }
     int index = vm.index_int(span, index_value)!;
     if (base.kind == STRING) {
-        String scalar = vm.string_scalar_at(span, base.data.sval.text, index)!;
+        String scalar = vm.string_scalar_at(span, base.sval.text, index)!;
         return vm.build_string(span, { scalar });
     }
     VmList* list = vm.require_list(span, base)!;
@@ -139,7 +139,7 @@ fn void? Vm.update_storage_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[
             vm.diagnostics.report_vm_list_error(span, "string replacement must have type string.");
             return VM_ERROR~;
         }
-        VmValue replacement = vm.replace_string_scalar(span, slot.data.sval.text, index, write.value.data.sval.text)!;
+        VmValue replacement = vm.replace_string_scalar(span, slot.sval.text, index, write.value.sval.text)!;
         slot.store_value(replacement);
         return;
     }
@@ -161,13 +161,13 @@ fn void? Vm.update_storage_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[
 fn VmValue? Vm.coerce_value(Vm* vm, SourceSpan span, VmValue value, TypeId target, bool explicit_vector_cast = false) {
     VmType type = vm.image.value_types[target];
     if (type.kind == FLOAT && value.kind == INT) {
-        return { .kind = FLOAT, .data.fval = (float)value.integer() };
+        return float_value((float)value.integer());
     }
-    if (type.kind == LIST && value.kind == LIST && value.data.list.type_id != target) {
+    if (type.kind == LIST && value.kind == LIST && value.list.type_id != target) {
         VmValue result = new_list_value(target, {});
         defer (catch err) result.clear_value();
-        foreach (item : value.data.list.items) {
-            result.data.list.items.push(vm.coerce_value(span, item, type.child_id)!);
+        foreach (item : value.list.items) {
+            result.list.items.push(vm.coerce_value(span, item, type.child_id)!);
         }
         return result;
     }
@@ -203,23 +203,23 @@ fn bool VmValue.content_equals(VmValue left, VmValue right) {
         return false;
     }
     switch (left.kind) {
-        case BOOL: return left.data.bval == right.data.bval;
+        case BOOL: return left.bval == right.bval;
         case INT: return left.integer() == right.integer();
         case FLOAT: return left.floating() == right.floating();
-        case ENUM: return left.data.eval.id == right.data.eval.id;
+        case ENUM: return left.eval.id == right.eval.id;
         case STRING:
-        case TYPE_VALUE: return left.data.sval.text == right.data.sval.text;
+        case TYPE_VALUE: return left.sval.text == right.sval.text;
         case VECTOR:
             if (!left.vector.same_dimensions(right.vector)) return false;
             for (int i = 0; i < left.vector.lanes; i++) {
                 if (!VmValue.content_equals(vector_lane_value(left, i), vector_lane_value(right, i))) return false;
             }
             return true;
-        case OBJ: return left.data.object.content_equals(right.data.object);
-        case MATRIX: return left.data.matrix.content_equals(right.data.matrix);
+        case OBJ: return left.object.content_equals(right.object);
+        case MATRIX: return left.matrix.content_equals(right.matrix);
         case LIST:
-            VmList* a = left.data.list;
-            VmList* b = right.data.list;
+            VmList* a = left.list;
+            VmList* b = right.list;
             if (a.items.len() != b.items.len()) return false;
             foreach (i, item : a.items) {
                 if (!VmValue.content_equals(item, b.items[i])) return false;

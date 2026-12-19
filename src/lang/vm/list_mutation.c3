@@ -84,7 +84,7 @@ fn void? Vm.validate_list_order(Vm* self, SourceSpan span, VmList* list) {
     bool strings = list.items[0].kind == STRING;
     foreach (item : list.items) {
         bool compatible = strings ? item.kind == STRING :
-            item.kind == INT || (item.kind == FLOAT && !math::is_nan(item.data.fval));
+            item.kind == INT || (item.kind == FLOAT && !math::is_nan(item.fval));
         if (compatible) continue;
         self.diagnostics.report_vm_list_error(span, "list sort requires either all numbers without NaN or all strings.");
         return VM_ERROR~;
@@ -94,9 +94,9 @@ fn void? Vm.validate_list_order(Vm* self, SourceSpan span, VmList* list) {
 
 //---------------------------------------------------------
 fn int compare_list_items(VmValue left, VmValue right) {
-    if (left.kind == STRING) return left.data.sval.text.compare_to(right.data.sval.text);
+    if (left.kind == STRING) return left.sval.text.compare_to(right.sval.text);
     // Preserve integer distinctions even in a mixed int/float list.
-    double lhs = left.kind == INT ? (double)left.data.ival : (double)left.data.fval;
-    double rhs = right.kind == INT ? (double)right.data.ival : (double)right.data.fval;
+    double lhs = left.kind == INT ? (double)left.ival : (double)left.fval;
+    double rhs = right.kind == INT ? (double)right.ival : (double)right.fval;
     return lhs < rhs ? -1 : (lhs > rhs ? 1 : 0);
 }

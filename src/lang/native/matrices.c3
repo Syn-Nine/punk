@@ -10,13 +10,13 @@ fn void Compiler.register_matrix_natives(Compiler* self) {
 
 
 //---------------------------------------------------------
-fn VmValue native_matrix_eye(Vm* vm, VmValue[]* args) {
-    int size = (*args)[0].data.ival;
+fn VmValue? native_matrix_eye(Vm* vm, VmValue[] args) {
+    int size = args[0].ival;
     MatrixShape shape = { size, size, false };
-    if (!shape.valid()) return math_error(vm, "matrix dimensions must be positive and contain at most 65536 cells.");
+    if (!shape.valid()) return vm.native_error("matrix dimensions must be positive and contain at most 65536 cells.");
     VmValue value = new_matrix_value(shape);
     for (int i = 0; i < size; i++) {
-        set_matrix_component(&value, i * size + i, { .kind = FLOAT, .data.fval = 1.0 });
+        set_matrix_component(&value, i * size + i, float_value(1.0));
     }
     return value;
 }

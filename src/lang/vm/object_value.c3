@@ -16,7 +16,7 @@ fn VmValue new_object() {
     VmObject* object = mem::new(VmObject);
     *object = { .refs = 1 };
     object.members.init(mem, 0);
-    return { .kind = OBJ, .data.object = object };
+    return { .kind = OBJ, .object = object };
 }
 
 fn void VmObject.release(VmObject* self) {
@@ -32,7 +32,7 @@ fn void VmObject.release(VmObject* self) {
 fn VmObject* VmObject.detach(VmObject* self, VmValue* slot) {
     if (self.refs == 1) return self;
     VmValue value = new_object();
-    VmObject* copy = value.data.object;
+    VmObject* copy = value.object;
     foreach (entry : self.members) {
         VmMember member = { .type_id = entry.type_id };
         member.key.copy_value(entry.key);
@@ -45,7 +45,7 @@ fn VmObject* VmObject.detach(VmObject* self, VmValue* slot) {
 }
 
 fn VmObject*? Vm.require_object(Vm* vm, SourceSpan span, VmValue value) {
-    if (value.kind == OBJ) return value.data.object;
+    if (value.kind == OBJ) return value.object;
     vm.diagnostics.error(VM, span, "expected an object.");
     return VM_ERROR~;
 }
@@ -53,8 +53,8 @@ fn VmObject*? Vm.require_object(Vm* vm, SourceSpan span, VmValue value) {
 // Enum keys use their spelling, while enum payloads retain their own kind.
 fn VmValue normalize_object_key(VmValue value) {
     if (value.kind == ENUM) {
-        String name = value.data.eval.spelling;
-        return { .kind = STRING, .data.sval.text = name[1:name.len - 1] };
+        String name = value.eval.spelling;
+        return { .kind = STRING, .sval.text = name[1:name.len - 1] };
     }
     return value;
 }
@@ -72,10 +72,10 @@ fn bool object_keys_equal(VmValue left, VmValue right) {
     if (left.kind != right.kind) return false;
     if (left.kind == INT) return left.integer() == right.integer();
     if (left.kind == MATRIX_CELL) {
-        return left.data.coordinate.column == right.data.coordinate.column &&
-            left.data.coordinate.row == right.data.coordinate.row;
+        return left.coordinate.column == right.coordinate.column &&
+            left.coordinate.row == right.coordinate.row;
     }
-    return left.kind == STRING && left.data.sval.text == right.data.sval.text;
+    return left.kind == STRING && left.sval.text == right.sval.text;
 }
 
 fn int VmObject.find(VmObject* self, VmValue key) {
@@ -112,7 +112,7 @@ fn void? Vm.insert_member(Vm* vm, SourceSpan span, VmValue* slot, VmValue key, V
 }
 
 fn void? Vm.update_object_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[] path, StorageWrite write) {
-    VmObject* object = slot.data.object;
+    VmObject* object = slot.object;
     int index = vm.object_member(span, object, path[0])!;
     object = object.detach(slot);
     VmMember* member = &object.members[index];

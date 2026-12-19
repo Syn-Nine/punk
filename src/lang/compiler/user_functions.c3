@@ -41,7 +41,7 @@ fn StmtId? Parser.function_stmt(Parser* p) {
     StmtId body = p.block_stmt()!;
     span.end = p.ast.statements[body].span.end;
     return p.push_stmt({ .kind = FUNCTION, .span = span,
-        .data.function_stmt = {
+        .function_stmt = {
         .name = name,
         .params = params,
         .result = result,
@@ -61,7 +61,7 @@ fn StmtId? Parser.return_stmt(Parser* p) {
         span.end = p.previous.span.end;
     }
     p.consume_eol()!;
-    return p.push_stmt({ .kind = RETURN, .span = span, .data.return_expr = value });
+    return p.push_stmt({ .kind = RETURN, .span = span, .return_expr = value });
 }
 
 
@@ -79,7 +79,7 @@ fn void? Resolver.declare_function(Resolver* self, StmtId id, StmtFunction* func
 
 //---------------------------------------------------------
 fn void? Resolver.resolve_function(Resolver* self, StmtId id) {
-    StmtFunction* function = &self.ast.statements[id].data.function_stmt;
+    StmtFunction* function = &self.ast.statements[id].function_stmt;
     self.storage_root = id;
     self.table.init_storage(id);
     self.table.enter_scope();
@@ -97,7 +97,7 @@ fn void? Resolver.resolve_function(Resolver* self, StmtId id) {
         param.symbol = declared.id;
         self.table.symbols[declared.id].reference = param.reference;
     }
-    return self.resolve_block(&self.ast.statements[function.body].data.block_stmt);
+    return self.resolve_block(&self.ast.statements[function.body].block_stmt);
 }
 
 
@@ -181,7 +181,7 @@ fn void? Checker.check_return(Checker* self, SourceSpan span, ExprId value) {
         self.diagnostics.error(CHECKER, span, "return requires an enclosing function.");
         return SRC_ERROR~;
     }
-    StmtFunction* function = &self.ast.statements[self.active_function].data.function_stmt;
+    StmtFunction* function = &self.ast.statements[self.active_function].function_stmt;
     if (function.result == EXPR_INVALID) {
         if (value == EXPR_INVALID) return;
         self.diagnostics.error(CHECKER, span, "a procedure cannot return a value.");
@@ -211,7 +211,7 @@ fn void? Compiler.return_codegen(Compiler* self, SourceSpan span, ExprId value) 
         builder.make_ret_void(span);
         return;
     }
-    StmtFunction* function = &self.ast.statements[self.active_frame_root].data.function_stmt;
+    StmtFunction* function = &self.ast.statements[self.active_frame_root].function_stmt;
     TypeId expected = self.ast.expressions[function.result].type_id;
     int reg = self.expr_codegen(value)!;
     reg = self.codegen_store_coercion(span, reg, self.ast.expressions[value].type_id, expected)!;
@@ -223,12 +223,12 @@ fn void? Compiler.return_codegen(Compiler* self, SourceSpan span, ExprId value) 
 
 //---------------------------------------------------------
 fn void? Compiler.function_codegen(Compiler* self, StmtId id) {
-    StmtFunction* function = &self.ast.statements[id].data.function_stmt;
+    StmtFunction* function = &self.ast.statements[id].function_stmt;
     Symbol* symbol = self.resolver.table.get_symbol_by_ref(function.symbol)!!;
     IrBuilder* builder = &self.ir_builder;
     builder.set_function(symbol.func_id);
     builder.reserve_slots(self.resolver.table.storage.alloca_count.get(id)!!);
-    int entry = builder.make_basic_block(symbol.func_id);
+    int entry = builder.make_basic_block();
     builder.set_block(entry);
 
     self.active_frame_root = id;
@@ -269,9 +269,9 @@ fn void? Compiler.codegen_parameter_default(Compiler* self, FunctionParameter pa
     Expression* expr = &self.ast.expressions[param.default_value];
     SourceSpan span = expr.span;
     int slot = self.variable_storage(param.name, param.symbol)!.slot;
-    int missing = builder.emit_value(BOOL, { .op = LOCAL_IS_UNSET, .span = span, .src1 = slot });
-    int initialize = builder.make_basic_block(builder.func_ptr);
-    int done = builder.make_basic_block(builder.func_ptr);
+    int missing = builder.emit_value(BOOL, LOCAL_IS_UNSET, span, slot);
+    int initialize = builder.make_basic_block();
+    int done = builder.make_basic_block();
     builder.end_branch(span, missing, initialize, done);
 
     builder.set_block(initialize);
@@ -302,7 +302,7 @@ fn bool IrBuilder.block_reachable(IrBuilder* self, int entry, int target) {
         if (term.kind == BRANCH) {
             IrValue condition = self.get_fp().values[term.condition];
             if (condition.constant) {
-                pending.push(condition.data.ival ? term.jmp_tgt : term.false_tgt);
+                pending.push(condition.ival ? term.jmp_tgt : term.false_tgt);
             } else {
                 pending.push(term.jmp_tgt);
                 pending.push(term.false_tgt);

@@ -11,9 +11,9 @@ fn VmValue make_vector(VectorShape shape, VmValue[] components) {
     VmValue vector = { .kind = VECTOR, .vector = shape };
     foreach (i, component : components) {
         if (shape.integral) {
-            vector.data.ivec[i] = component.data.ival;
+            vector.ivec[i] = component.ival;
         } else {
-            vector.data.fvec[i] = component.data.fval;
+            vector.fvec[i] = component.fval;
         }
     }
     return vector;
@@ -22,8 +22,8 @@ fn VmValue make_vector(VectorShape shape, VmValue[] components) {
 
 //---------------------------------------------------------
 fn VmValue vector_lane_value(VmValue value, int index) {
-    if (value.vector.integral) return { .kind = INT, .data.ival = value.data.ivec[index] };
-    return { .kind = FLOAT, .data.fval = value.data.fvec[index] };
+    if (value.vector.integral) return int_value(value.ivec[index]);
+    return float_value(value.fvec[index]);
 }
 
 
@@ -31,7 +31,7 @@ fn VmValue vector_lane_value(VmValue value, int index) {
 fn int? Vm.vector_lane(Vm* self, SourceSpan span, VmValue value, VmValue key) {
     int index = -1;
     if (key.kind == INT) index = self.index_int(span, key)!;
-    if (key.kind == STRING && key.data.sval.text.len == 1) index = vector_component(key.data.sval.text[0]);
+    if (key.kind == STRING && key.sval.text.len == 1) index = vector_component(key.sval.text[0]);
     if (index >= 0 && index < value.vector.lanes) return index;
     self.diagnostics.error(VM, span, "vector component index is out of range or is not a single component.");
     return VM_ERROR~;
@@ -40,10 +40,10 @@ fn int? Vm.vector_lane(Vm* self, SourceSpan span, VmValue value, VmValue key) {
 
 //---------------------------------------------------------
 fn VmValue? Vm.read_vector_index(Vm* self, SourceSpan span, VmValue value, VmValue key) {
-    if (key.kind != STRING || key.data.sval.text.len <= 1) {
+    if (key.kind != STRING || key.sval.text.len <= 1) {
         return vector_lane_value(value, self.vector_lane(span, value, key)!);
     }
-    String mask = key.data.sval.text;
+    String mask = key.sval.text;
     if (!valid_vector_selector(mask, value.vector.lanes)) {
         self.diagnostics.error(VM, span, "invalid vector component or swizzle for this shape.");
         return VM_ERROR~;
@@ -64,9 +64,9 @@ fn void? Vm.write_vector_lane(Vm* self, SourceSpan span, VmValue* slot, VmValue[
     int index = self.vector_lane(span, *slot, path[0])!;
     VmValue value = self.narrow_value(span, write.value)!;
     if (slot.vector.integral && value.kind == INT) {
-        slot.data.ivec[index] = value.data.ival;
+        slot.ivec[index] = value.ival;
     } else if (!slot.vector.integral && (value.kind == FLOAT || value.kind == INT)) {
-        slot.data.fvec[index] = value.kind == INT ? (float)value.data.ival : value.data.fval;
+        slot.fvec[index] = value.kind == INT ? (float)value.ival : value.fval;
     } else {
         self.diagnostics.error(VM, span, "value is incompatible with the vector component type.");
         return VM_ERROR~;
@@ -76,17 +76,17 @@ fn void? Vm.write_vector_lane(Vm* self, SourceSpan span, VmValue* slot, VmValue[
 
 //---------------------------------------------------------
 fn WideVectorInts vector_wide_ints(VmValue value) {
-    if (value.kind == INT) return (WideVectorInts)value.data.ival;
-    return (WideVectorInts)value.data.ivec;
+    if (value.kind == INT) return (WideVectorInts)value.ival;
+    return (WideVectorInts)value.ivec;
 }
 
 
 //---------------------------------------------------------
 fn WideVectorFloats vector_wide_floats(VmValue value) {
     switch (value.kind) {
-        case INT: return (WideVectorFloats)value.data.ival;
-        case FLOAT: return (WideVectorFloats)value.data.fval;
-        default: return value.vector.integral ? (WideVectorFloats)value.data.ivec : (WideVectorFloats)value.data.fvec;
+        case INT: return (WideVectorFloats)value.ival;
+        case FLOAT: return (WideVectorFloats)value.fval;
+        default: return value.vector.integral ? (WideVectorFloats)value.ivec : (WideVectorFloats)value.fvec;
     }
 }
 
@@ -99,14 +99,14 @@ fn VmValue? Vm.pack_integer_vector(Vm* self, SourceSpan span, VectorShape shape,
         return VM_ERROR~;
     }
     for (int lane = shape.lanes; lane < 4; lane++) result[lane] = 0;
-    return { .kind = VECTOR, .vector = shape, .data.ivec = (VectorInts)result };
+    return { .kind = VECTOR, .vector = shape, .ivec = (VectorInts)result };
 }
 
 
 //---------------------------------------------------------
 fn VmValue pack_float_vector(VectorShape shape, WideVectorFloats result) {
     for (int lane = shape.lanes; lane < 4; lane++) result[lane] = 0.0;
-    return { .kind = VECTOR, .vector = shape, .data.fvec = (VectorFloats)result };
+    return { .kind = VECTOR, .vector = shape, .fvec = (VectorFloats)result };
 }
 
 
@@ -152,5 +152,5 @@ fn VmValue? Vm.narrow_vector(Vm* self, SourceSpan span, VectorShape shape, VmVal
         self.diagnostics.error(VM, span, "float vector component cannot be converted to int.");
         return VM_ERROR~;
     }
-    return { .kind = VECTOR, .vector = shape, .data.ivec = (VectorInts)lanes };
+    return { .kind = VECTOR, .vector = shape, .ivec = (VectorInts)lanes };
 }

@@ -19,18 +19,18 @@ fn void Compiler.register_chrono_natives(Compiler* self) {
 
 
 //---------------------------------------------------------
-fn VmValue native_chrono_ticks(Vm* vm, VmValue[]* args) =>
-    { .kind = INT, .data.ival = vm.simulation_ticks };
+fn VmValue? native_chrono_ticks(Vm* vm, VmValue[] args) =>
+    int_value(vm.simulation_ticks);
 
 
 //---------------------------------------------------------
-fn VmValue native_chrono_elapsed(Vm* vm, VmValue[]* args) =>
-    { .kind = FLOAT, .data.fval = (float)(vm.simulation_ticks * CLOCK_STEP_SECONDS) };
+fn VmValue? native_chrono_elapsed(Vm* vm, VmValue[] args) =>
+    float_value((float)(vm.simulation_ticks * CLOCK_STEP_SECONDS));
 
 
 //---------------------------------------------------------
-fn VmValue native_chrono_monotonic(Vm* vm, VmValue[]* args) =>
-    { .kind = FLOAT, .data.fval = (float)((double)(long)(clock::now() - vm.monotonic_start) / 1_000_000_000.0) };
+fn VmValue? native_chrono_monotonic(Vm* vm, VmValue[] args) =>
+    float_value((float)((double)(long)(clock::now() - vm.monotonic_start) / 1_000_000_000.0));
 
 
 //---------------------------------------------------------
@@ -42,9 +42,9 @@ fn VmValue chrono_date_object(Vm* vm, int year, int month, int day, DateTime* ti
         time == null ? 0 : time.min, time == null ? 0 : time.sec };
     int count = time == null ? 3 : (int)names.len;
     for (int i = 0; i < count; i++) {
-        result.data.object.members.push({
-            .key = { .kind = STRING, .data.sval.text = names[i] },
-            .value = { .kind = INT, .data.ival = fields[i] },
+        result.object.members.push({
+            .key = { .kind = STRING, .sval.text = names[i] },
+            .value = int_value(fields[i]),
             .type_id = integer_type,
         });
     }
@@ -53,17 +53,17 @@ fn VmValue chrono_date_object(Vm* vm, int year, int month, int day, DateTime* ti
 
 
 //---------------------------------------------------------
-fn VmValue native_chrono_utc(Vm* vm, VmValue[]* args) {
+fn VmValue? native_chrono_utc(Vm* vm, VmValue[] args) {
     DateTime time = datetime::now();
     return chrono_date_object(vm, time.year, (int)time.month + 1, time.day, &time);
 }
 
 
 //---------------------------------------------------------
-fn VmValue native_chrono_date(Vm* vm, VmValue[]* args) {
-    int year = (*args)[0].data.ival;
-    int month = (*args)[1].data.ival;
-    int day = (*args)[2].data.ival;
+fn VmValue? native_chrono_date(Vm* vm, VmValue[] args) {
+    int year = args[0].ival;
+    int month = args[1].ival;
+    int day = args[2].ival;
     int[*] days = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
     bool leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
     if (year < 1 || year > 9999 || month < 1 || month > 12 ||
