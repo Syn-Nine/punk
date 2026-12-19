@@ -248,8 +248,7 @@ fn void? Compiler.function_codegen(Compiler* self, StmtId id) {
     }
     self.stmt_codegen(function.body)!;
     if (builder.get_bp().term.kind == OPEN) {
-        SourceSpan span = self.ast.statements[function.body].span;
-        span.start = span.end - 1;
+        SourceSpan span = self.ast.statements[function.body].block_stmt.closing;
         if (function.result != EXPR_INVALID && builder.block_reachable(entry, builder.block_ptr)) {
             TypeId result = self.ast.expressions[function.result].type_id;
             self.diagnostics.error(CHECKER, span, string::format(mem,

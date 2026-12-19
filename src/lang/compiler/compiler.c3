@@ -255,7 +255,7 @@ fn void? Compiler.stmt_codegen_if(Compiler* self, SourceSpan span, StmtIf branch
     int join_block = b.make_basic_block();
     bool has_else = branch.else_branch != STMT_INVALID;
     int else_block = has_else ? b.make_basic_block() : join_block;
-    b.end_branch(span, condition, then_block, else_block);
+    b.end_branch(self.ast.expressions[branch.condition].span, condition, then_block, else_block);
 
     b.set_block(then_block);
     self.stmt_codegen(branch.then_branch)!;
@@ -760,7 +760,7 @@ fn int? Compiler.expr_codegen_ternary(Compiler* self, SourceSpan span, ExprTerna
     int then_block = b.make_basic_block();
     int else_block = b.make_basic_block();
     int join_block = b.make_basic_block();
-    b.end_branch(span, condition, then_block, else_block);
+    b.end_branch(self.ast.expressions[branch.condition].span, condition, then_block, else_block);
 
     ExprId[2] arms = { branch.then_expr, branch.else_expr };
     int[2] blocks = { then_block, else_block };

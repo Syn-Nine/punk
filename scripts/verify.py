@@ -1281,6 +1281,44 @@ def check_lifetimes_cli(executable, work, timeout):
     return 0
 
 
+def check_diagnostic_spans(executable, work, timeout):
+    cases = (
+        ("second-target",
+         'game "Span"\nupdate {\n    int first = 0; list<int> xs = [0]; first, xs[1] = 5, 6\n}\n',
+         "VM", 3, 47, 5, "list index is out of bounds."),
+        ("utf8-and-crlf",
+         'game "Span"\r\nupdate {\r\n    string title = "é"; int value = "é"\r\n}\r\n',
+         "CHECKER", 3, 37, 3, "assignment type is incompatible with target type `int`."),
+        ("missing-expression-at-eof",
+         'game "Span"\nconst int VALUE',
+         "PARSER", 2, 16, 1, "expected a constant initializer."),
+        ("missing-return",
+         'game "Span"\nfn score() -> int {\n    int points = 1\n}\n',
+         "CHECKER", 4, 1, 1, "function `score` can reach its end without returning int."),
+        ("dynamic-condition",
+         'game "Span"\nupdate {\n    var ready = 0; if ready { int points = 1 }\n}\n',
+         "VM", 3, 23, 5, "expected a bool operand."),
+    )
+    for name, source, component, line, column, width, message in cases:
+        path = work / f"span-{name}.punk"
+        path.write_bytes(source.encode("utf-8"))
+        result = subprocess.run(
+            [executable, "run", path.name, "--headless", "--ticks", "1"],
+            cwd=work, capture_output=True, text=True, timeout=timeout,
+        )
+        # Check the caret beneath the intended source line and its diagnostic header.
+        gutter = " " * (len(str(line)) + 1)
+        source_line = source.splitlines()[line - 1]
+        rendered = f" {line} │ {source_line}\n{gutter} │ {' ' * (column - 1)}{'^' * width}\n"
+        rendered += f"{gutter} └🞂ERROR({component}):{path.name}:{line}:{column}: {message}"
+        if result.returncode != 1 or result.stdout or rendered not in result.stderr:
+            print(f"{path.name}: expected diagnostic location and carets:\n{rendered}\n"
+                  f"Received exit {result.returncode}:\n{result.stderr}", file=sys.stderr)
+            return 1
+    print("Diagnostic span CLI tests passed.")
+    return 0
+
+
 def check_game_paths_and_examples(executable, work, timeout):
     print("== game paths and examples ==", flush=True)
 
@@ -1371,9 +1409,10 @@ def main():
             vectors_cli = check_vectors_cli(executable, work, options.timeout)
             matrices_cli = check_matrices_cli(executable, work, options.timeout)
             lifetimes_cli = check_lifetimes_cli(executable, work, options.timeout)
+            diagnostic_spans = check_diagnostic_spans(executable, work, options.timeout)
             paths = check_game_paths_and_examples(executable, work, options.timeout)
             return (language or symbols or headless or input_drawing or math_cli or vectors_cli
-                    or matrices_cli or lifetimes_cli or paths)
+                    or matrices_cli or lifetimes_cli or diagnostic_spans or paths)
         except (OSError, ValueError) as error:
             print(f"Headless verification failed: {error}", file=sys.stderr)
             return 1

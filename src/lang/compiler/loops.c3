@@ -41,7 +41,7 @@ fn void? Compiler.codegen_while(Compiler* self, SourceSpan span, StmtWhile stmt)
         // The bool stays live through the branch.
         b.release_temps(span, first, condition);
         b.release_temps(span, condition + 1, b.get_fp().next_addr());
-        b.end_branch(span, condition, body, exit);
+        b.end_branch(self.ast.expressions[stmt.condition].span, condition, body, exit);
     }
 
     b.set_block(body);
@@ -141,6 +141,7 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
         }
     }
 
+    SourceSpan step_span = step < 0 ? span : self.ast.expressions[source.range_expr.step].span;
     int one = step < 0 ? b.make_int(span, 1) : -1;
     int check = b.make_basic_block();
     int body = b.make_basic_block();
@@ -151,7 +152,7 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
     b.set_block(check);
     int condition = step < 0
         ? b.make_binary(span, inclusive ? CMP_LE : CMP_LT, cursor, end)
-        : b.emit_value(BOOL, RANGE_TEST, span, cursor, end, inclusive ? ~step : step);
+        : b.emit_value(BOOL, RANGE_TEST, step_span, cursor, end, inclusive ? ~step : step);
     b.end_branch(span, condition, body, exit);
 
     b.set_block(body);
@@ -184,7 +185,7 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
 
     b.set_block(advance);
     if (step >= 0) {
-        int more = b.emit_value(BOOL, RANGE_ADVANCE, span, cursor, end, inclusive ? ~step : step);
+        int more = b.emit_value(BOOL, RANGE_ADVANCE, step_span, cursor, end, inclusive ? ~step : step);
         b.end_branch(span, more, body, exit);
     } else {
         if (inclusive) {

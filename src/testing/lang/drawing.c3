@@ -23,15 +23,15 @@ fn SuiteResult run_drawing_suite() {
         "draw_depth_order",
     };
     RuntimeErrorSpec[*] runtime_errors = {
-        { "clear_requires_draw_handler", "drawing commands may only run during draw." },
-        { "rect_requires_draw_handler", "drawing commands may only run during draw." },
-        { "sprite_loading_requires_game", "sprite loading requires a game and may not run during draw." },
+        { "clear_requires_draw_handler", "drawing commands may only run during draw.", { 202, 5, 5 } },
+        { "rect_requires_draw_handler", "drawing commands may only run during draw.", { 206, 5, 4 } },
+        { "sprite_loading_requires_game", "sprite loading requires a game and may not run during draw.", { 210, 5, 11 } },
     };
     CompilerErrorSpec[*] errors = {
-        { "enum_color_rejected", CHECKER, "assignment type is incompatible with target type `int`." },
-        { "rectangle_position_must_be_list", CHECKER, "expected argument type `list`." },
-        { "text_alignment_must_be_enum", CHECKER, "expected argument type `enum`." },
-        { "sprite_flip_must_be_bool", CHECKER, "expected argument type `bool`." },
+        { "enum_color_rejected", CHECKER, "assignment type is incompatible with target type `int`.", { 2, 17, 4 } },
+        { "rectangle_position_must_be_list", CHECKER, "expected argument type `list`.", { 2, 10, 1 } },
+        { "text_alignment_must_be_enum", CHECKER, "expected argument type `enum`.", { 2, 40, 7 } },
+        { "sprite_flip_must_be_bool", CHECKER, "expected argument type `bool`.", { 2, 35, 5 } },
     };
     return run_suite("drawing", &cases, &runtime_errors, &errors);
 }

@@ -49,22 +49,22 @@ fn SuiteResult run_variables_suite() {
         "redeclared-list-snapshot",
     };
     RuntimeErrorSpec[*] runtime_errors = {
-        { "dynamic-replacement-checks-nested-fixed-type", "value is incompatible with the destination type." },
-        { "invalid-unicode-scalar-on-owned-copy", "invalid string replacement scalar." },
-        { "dynamic-assignment-type-fault", "value is incompatible with the destination type." },
-        { "redeclaration-feeds-runtime-index", "list index is out of bounds." },
+        { "dynamic-replacement-checks-nested-fixed-type", "value is incompatible with the destination type.", { 498, 18, 7 } },
+        { "invalid-unicode-scalar-on-owned-copy", "invalid string replacement scalar.", { 504, 5, 10 } },
+        { "dynamic-assignment-type-fault", "value is incompatible with the destination type.", { 220, 14, 11 } },
+        { "redeclaration-feeds-runtime-index", "list index is out of bounds.", { 228, 18, 11 } },
     };
     CompilerErrorSpec[*] compiler_errors = {
-        { "constant-snapshot-source-remains-read-only", CHECKER, "cannot assign to constant `SAVED_TITLE`." },
-        { "copied-nested-list-retains-element-constraint", CHECKER, "assignment type is incompatible with target type `int`." },
-        { "replaced-sibling-shape-rejects-old-field", CHECKER, "object key does not exist." },
-        { "quoted-count", CHECKER, "assignment type is incompatible with target type `int`." },
-        { "unseen-room", RESOLVER, "failed to resolve identifier `current_room`." },
-        { "invalid-flag", CHECKER, "assignment type is incompatible with target type `bool`." },
-        { "missing-count", PARSER, "assignment count mismatch." },
-        { "room-order", RESOLVER, "failed to resolve identifier `start_room`." },
-        { "constant-write", CHECKER, "cannot assign to constant `STARTING_LIVES`." },
-        { "missing-constant-type", PARSER, "expected an explicit constant type." },
+        { "constant-snapshot-source-remains-read-only", CHECKER, "cannot assign to constant `SAVED_TITLE`.", { 5, 5, 11 } },
+        { "copied-nested-list-retains-element-constraint", CHECKER, "assignment type is incompatible with target type `int`.", { 4, 18, 6 } },
+        { "replaced-sibling-shape-rejects-old-field", CHECKER, "object key does not exist.", { 4, 20, 14 } },
+        { "quoted-count", CHECKER, "assignment type is incompatible with target type `int`.", { 2, 22, 4 } },
+        { "unseen-room", RESOLVER, "failed to resolve identifier `current_room`.", { 2, 27, 12 } },
+        { "invalid-flag", CHECKER, "assignment type is incompatible with target type `bool`.", { 3, 14, 8 } },
+        { "missing-count", PARSER, "assignment count mismatch.", { 2, 5, 27 } },
+        { "room-order", RESOLVER, "failed to resolve identifier `start_room`.", { 2, 42, 10 } },
+        { "constant-write", CHECKER, "cannot assign to constant `STARTING_LIVES`.", { 3, 5, 14 } },
+        { "missing-constant-type", PARSER, "expected an explicit constant type.", { 2, 11, 11 } },
     };
     return run_suite("variables", &cases, &runtime_errors, &compiler_errors);
 }

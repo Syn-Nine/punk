@@ -42,29 +42,29 @@ fn SuiteResult run_chrono_suite() {
         "review_gregorian_century_and_year_rollover",
     };
     CompilerErrorSpec[*] errors = {
-        { "readonly_dt", CHECKER, "cannot assign to constant `dt`." },
-        { "nonconstant_period", CHECKER, "constant initializer requires an earlier constant." },
-        { "zero_period", CHECKER, "every period must be positive, finite, and representable in nanoseconds." },
-        { "nonboolean_update_guard", CHECKER, "condition must have type bool." },
-        { "unsupported_input_action", PARSER, "unknown input action." },
-        { "duplicate_update", PARSER, "game handler is already declared." },
-        { "reference_to_dt", CHECKER, "cannot assign to constant `dt`." },
-        { "wrong_date_argument", CHECKER, "expected argument type `int`." },
-        { "review_nested_legacy_update", PARSER, "game handlers must be declared at module scope." },
-        { "review_nested_legacy_test", PARSER, "game handlers must be declared at module scope." },
-        { "review_duplicate_legacy_and_plain_draw", PARSER, "game handler is already declared." },
-        { "review_subnanosecond_period", CHECKER, "every period must be positive, finite, and representable in nanoseconds." },
-        { "review_nonfinite_period", CHECKER, "every period must be positive, finite, and representable in nanoseconds." },
-        { "review_input_guard_must_be_boolean", CHECKER, "condition must have type bool." },
+        { "readonly_dt", CHECKER, "cannot assign to constant `dt`.", { 4, 5, 2 } },
+        { "nonconstant_period", CHECKER, "constant initializer requires an earlier constant.", { 2, 7, 6 } },
+        { "zero_period", CHECKER, "every period must be positive, finite, and representable in nanoseconds.", { 1, 7, 3 } },
+        { "nonboolean_update_guard", CHECKER, "condition must have type bool.", { 1, 11, 2 } },
+        { "unsupported_input_action", PARSER, "unknown input action.", { 1, 12, 8 } },
+        { "duplicate_update", PARSER, "game handler is already declared.", { 3, 1, 6 } },
+        { "reference_to_dt", CHECKER, "cannot assign to constant `dt`.", { 2, 20, 2 } },
+        { "wrong_date_argument", CHECKER, "expected argument type `int`.", { 2, 24, 5 } },
+        { "review_nested_legacy_update", PARSER, "game handlers must be declared at module scope.", { 2, 5, 1 } },
+        { "review_nested_legacy_test", PARSER, "game handlers must be declared at module scope.", { 2, 5, 1 } },
+        { "review_duplicate_legacy_and_plain_draw", PARSER, "game handler is already declared.", { 3, 1, 4 } },
+        { "review_subnanosecond_period", CHECKER, "every period must be positive, finite, and representable in nanoseconds.", { 1, 7, 12 } },
+        { "review_nonfinite_period", CHECKER, "every period must be positive, finite, and representable in nanoseconds.", { 1, 7, 11 } },
+        { "review_input_guard_must_be_boolean", CHECKER, "condition must have type bool.", { 1, 23, 2 } },
     };
     String date_error = "chrono::date requires a valid Gregorian date in years 1 through 9999.";
     RuntimeErrorSpec[*] runtime_errors = {
-        { "invalid_calendar_century", date_error },
-        { "invalid_calendar_month", date_error },
-        { "invalid_calendar_day", date_error },
-        { "out_of_range_calendar_year", date_error },
-        { "review_date_rejects_zero_day", date_error },
-        { "review_date_rejects_dynamic_fractional_day", "value is incompatible with the destination type." },
+        { "invalid_calendar_century", date_error, { 537, 5, 25 } },
+        { "invalid_calendar_month", date_error, { 541, 5, 24 } },
+        { "invalid_calendar_day", date_error, { 545, 5, 25 } },
+        { "out_of_range_calendar_year", date_error, { 549, 5, 25 } },
+        { "review_date_rejects_zero_day", date_error, { 567, 5, 45 } },
+        { "review_date_rejects_dynamic_fractional_day", "value is incompatible with the destination type.", { 572, 27, 3 } },
     };
     SuiteResult result = run_suite("chrono", &cases, &runtime_errors, &errors);
     TimedInput[*] pause = { { .tick = 8, .action = START, .down = true }, { .tick = 9, .action = START } };
@@ -87,8 +87,9 @@ fn SuiteResult run_chrono_suite() {
     run_chrono_game(&result, "repeatable_run", "repeatable_run_restarted", 6, &restart);
     run_chrono_game(&result, "callback_order", "callback_order", 3, &edges);
     run_chrono_game(&result, "named_functions", "only_declared_handlers_dispatch", 3);
-    run_chrono_game(&result, "runtime_failure", "", 6, expected_error: date_error, completed: 2);
-    run_chrono_game(&result, "instruction_limit", "", 1, expected_error: "headless instruction limit exceeded.", limit: 500);
+    run_chrono_game(&result, "runtime_failure", "", 6, expected_error: date_error, expected_span: { 5, 9, 25 }, completed: 2);
+    run_chrono_game(&result, "instruction_limit", "", 1, expected_error: "headless instruction limit exceeded.",
+        expected_span: { 3, 5, 7 }, limit: 500);
     TimedInput[*] pending_restart_input = { { .tick = 1, .action = FIRE, .down = true } };
     TimedInput[*] hold_period = {
         { .tick = 4, .action = START, .down = true }, { .tick = 5, .action = START },
@@ -111,7 +112,7 @@ fn SuiteResult run_chrono_suite() {
 
 // Run the same scheduler as the desktop and CLI before inspecting live state.
 fn void run_chrono_game(SuiteResult* result, String fixture, String test, int ticks,
-    TimedInput[] events = {}, String expected_error = "", int completed = 0,
+    TimedInput[] events = {}, String expected_error = "", ExpectedSpan expected_span = {}, int completed = 0,
     long limit = punk::DEFAULT_HEADLESS_INSTRUCTIONS, int seed = 0) {
     Session session = { .diagnostics.quiet = true };
     defer session.close_headless();
@@ -122,7 +123,7 @@ fn void run_chrono_game(SuiteResult* result, String fixture, String test, int ti
         observed = @catch(session.game.run_headless(ticks, events));
         if (expected_error.len) {
             if (observed && session.platform.vm.simulation_ticks == completed &&
-                has_expected_error(&session.diagnostics, VM, expected_error)) return;
+                has_expected_error(&session.diagnostics, VM, expected_error, expected_span)) return;
         } else if (!observed && !session.diagnostics.has_errors) {
             String name = string::tformat("chrono/%s", test);
             if (!@catch(session.platform.vm.dispatch_test(name)) && !session.diagnostics.has_errors) return;

@@ -214,7 +214,7 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
     span.end = p.previous.span.end;
     Statement stmt = {
         .kind = BLOCK,
-        .block_stmt = { global },
+        .block_stmt = { .body = global },
         .span = span,
     };
     return p.push_stmt(stmt);
@@ -273,13 +273,13 @@ fn StmtId? Parser.block_stmt(Parser* p, bool consume_end = true) {
         if (STMT_INVALID < id) body.push(id);
     }
     
-    span.end = p.peek().span.end;
-    p.consume(R_BRACE, "expected '}' for block.")!;
+    SourceSpan closing = p.consume(R_BRACE, "expected '}' for block.")!.span;
+    span.end = closing.end;
     if (consume_end) p.consume_eol()!;
 
     Statement stmt = {
         .kind = BLOCK,
-        .block_stmt = { body },
+        .block_stmt = { body, closing },
         .span = span
     };
     return p.push_stmt(stmt);
@@ -416,7 +416,7 @@ fn StmtId? Parser.handler_stmt(Parser* p) {
         });
         StmtIdList statements;
         statements.push(guarded);
-        handler.body = p.push_stmt({ .kind = BLOCK, .span = body_span, .block_stmt = { statements } });
+        handler.body = p.push_stmt({ .kind = BLOCK, .span = body_span, .block_stmt = { .body = statements } });
     }
     return p.push_stmt({ .kind = HANDLER, .span = id.span, .handler_stmt = handler });
 }
@@ -1142,6 +1142,7 @@ fn ExprId Parser.new_cast_expr(Parser* p, SourceSpan span, ExprId expr, ExprId t
 fn ExprId Parser.new_group_expr(Parser* p, SourceSpan span, ExprId value) {
     return p.push_expr({
         .kind = GROUP,
+        .span = span,
         .grouped = value,
     });
 }

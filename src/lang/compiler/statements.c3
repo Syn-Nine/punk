@@ -43,6 +43,7 @@ enum HandlerKind : int {
 
 struct StmtBlock {
     StmtIdList body;
+    SourceSpan closing;
 }
 
 struct StmtHandler {

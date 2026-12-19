@@ -147,13 +147,13 @@ fn void append_diagnostic(DString* out, Diagnostic* d, String source, String pat
         return;
     }
 
-    if (start < 0 || end < start || end > source.len || start == end) {
+    if (start < 0 || end < start || end > source.len) {
         out.appendf("%s(%s):%s:%d: %s\n", d.severity, d.component, path, d.span.line, d.message);
         return;
     }
 
     int line_start = find_line_start(source, start);
-    int line_end = find_line_end(source, start);
+    int line_end = find_line_end(source, line_start);
 
     // reserve one leading space plus the digits in the line number.
     int gutter = 2;
@@ -176,18 +176,25 @@ fn void append_diagnostic(DString* out, Diagnostic* d, String source, String pat
     // clip a multiline span to its first line. An empty span gets one caret.
     int caret_start = start < line_end ? start : line_end;
     int caret_end = end < line_end ? end : line_end;
-    int caret_count = caret_end > caret_start ? caret_end - caret_start : 1;
+    // Spans are byte offsets. Count UTF-8 leading bytes for display columns.
+    int caret_count = 0;
+    for (int i = caret_start; i < caret_end; i++) {
+        if ((source[i] & 0xc0) != 0x80) caret_count++;
+    }
+    int column = 1;
 
     out.append_char_repeat(' ', gutter);
     out.append_string(" │ ");
     for (int i = line_start; i < caret_start; i++) {
+        if ((source[i] & 0xc0) == 0x80) continue;
         out.append_char(source[i] == '\t' ? '\t' : ' ');
+        column++;
     }
-    out.append_char_repeat('^', caret_count);
+    out.append_char_repeat('^', max(caret_count, 1));
 
     out.append_char('\n');
     out.append_char_repeat(' ', gutter);
-    out.appendf(" └🞂%s(%s):%s:%d:%d: %s", d.severity, d.component, path, d.span.line, caret_start - line_start + 1, d.message);
+    out.appendf(" └🞂%s(%s):%s:%d:%d: %s", d.severity, d.component, path, d.span.line, column, d.message);
     if (d.help.len > 0) out.appendf(" %s", d.help);
     out.append_char('\n');
 }

@@ -8,15 +8,24 @@ import std::io;
 // STRUCTURES
 //---------------------------------------------------------
 
+// Byte columns and lengths match SourceSpan's half-open byte offsets.
+struct ExpectedSpan {
+    int line;
+    int byte_column;
+    int byte_length;
+}
+
 struct RuntimeErrorSpec {
     String name;
     String message;
+    ExpectedSpan span;
 }
 
 struct CompilerErrorSpec {
     String name;
     DiagnosticComponent component;
     String message;
+    ExpectedSpan span;
 }
 
 struct TestSession {
@@ -116,14 +125,39 @@ fn SuiteResult run_suite(String suite, String[] cases, RuntimeErrorSpec[] runtim
 
 
 //---------------------------------------------------------
-fn bool has_expected_error(Diagnostics* diagnostics, DiagnosticComponent component, String message) {
+fn bool has_expected_error(Diagnostics* diagnostics, DiagnosticComponent component, String message, ExpectedSpan expected) {
     bool matched = false;
     foreach (entry : diagnostics.entries) {
         if (entry.severity != ERROR) continue;
         if (entry.component != component || entry.message != message) return false;
+        if (!matches_span(diagnostics, entry.span, expected)) return false;
         matched = true;
     }
     return matched;
+}
+
+
+// The test fixture owns file ID 0. Check both the reported line and the byte range.
+fn bool matches_span(Diagnostics* diagnostics, SourceSpan actual, ExpectedSpan expected) {
+    if (diagnostics.file_bytes == null || expected.line < 1 || expected.byte_column < 1 ||
+        expected.byte_length < 0) return false;
+
+    char[] source = diagnostics.file_bytes.bytes;
+    int line_start = 0;
+    for (int line = 1; line < expected.line; line++) {
+        while (line_start < source.len && source[line_start] != '\n') line_start++;
+        if (line_start == source.len) return false;
+        line_start++;
+    }
+    int start = line_start + expected.byte_column - 1;
+    int end = start + expected.byte_length;
+    if (end <= source.len && actual.file_id == 0 && actual.line == expected.line &&
+        actual.start == start && actual.end == end) return true;
+
+    io::printfn("Expected %s:%d:%d (byte width %d, offsets %d..%d), got file ID %d, line %d, offsets %d..%d.",
+        diagnostics.file_path, expected.line, expected.byte_column, expected.byte_length, start, end,
+        actual.file_id, actual.line, actual.start, actual.end);
+    return false;
 }
 
 
@@ -153,7 +187,7 @@ fn bool expect_compiler_error(String suite, CompilerErrorSpec expected) {
     defer compiler.destroy();
 
     if (catch err = compiler.compile(input)) {
-        if (has_expected_error(&diagnostics, expected.component, expected.message)) return true;
+        if (has_expected_error(&diagnostics, expected.component, expected.message, expected.span)) return true;
     }
     diagnostics.report();
     io::printfn("Expected %s error in %s: %s", expected.component, path, expected.message);
@@ -179,18 +213,18 @@ fn void? execute_cases(SuiteResult* result, String[] cases, RuntimeErrorSpec[] r
         run_case(result, &session, name);
     }
     foreach (expected : runtime_errors) {
-        run_case(result, &session, expected.name, expected.message);
+        run_case(result, &session, expected.name, expected.message, expected.span);
         if (recovery_case.len) run_case(result, &session, recovery_case);
     }
 }
 
 
 //---------------------------------------------------------
-fn void run_case(SuiteResult* result, TestSession* session, String name, String expected_error = "") {
+fn void run_case(SuiteResult* result, TestSession* session, String name, String expected_error = "", ExpectedSpan expected_span = {}) {
     String full_name = string::tformat("%s/%s", result.name, name);
     session.diagnostics.info(string::tformat("Running Case: %s", full_name));
     result.cases_run++;
-    if (!execute_case(session, full_name, expected_error)) {
+    if (!execute_case(session, full_name, expected_error, expected_span)) {
         result.failures++;
         io::printfn("Failed Case: %s", full_name);
         session.diagnostics.report();
@@ -199,7 +233,7 @@ fn void run_case(SuiteResult* result, TestSession* session, String name, String 
 }
 
 //---------------------------------------------------------
-fn bool execute_case(TestSession* session, String name, String expected_error) {
+fn bool execute_case(TestSession* session, String name, String expected_error, ExpectedSpan expected_span = {}) {
     Vm* vm = &session.platform.vm;
     if (catch err = vm.initialize_game()) return false;
     if (session.diagnostics.has_errors) return false;
@@ -217,7 +251,7 @@ fn bool execute_case(TestSession* session, String name, String expected_error) {
 
     // Native functions can report a VM diagnostic without returning a fault.
     if ((!result || result == punk::VM_ERROR) &&
-        has_expected_error(&session.diagnostics, VM, expected_error)) return true;
+        has_expected_error(&session.diagnostics, VM, expected_error, expected_span)) return true;
     io::printfn("Expected runtime error in %s: %s", name, expected_error);
     return false;
 }
@@ -247,7 +281,7 @@ fn void run_lifecycle_cases(SuiteResult* result, String path, RuntimeErrorSpec[]
         fault observed = @catch(session.platform.vm.dispatch_test(name));
         // Like isolated cases, accept a native VM diagnostic with no fault code.
         bool passed = test.message.len
-            ? (!observed || observed == punk::VM_ERROR) && has_expected_error(&session.diagnostics, VM, test.message)
+            ? (!observed || observed == punk::VM_ERROR) && has_expected_error(&session.diagnostics, VM, test.message, test.span)
             : !observed && !session.diagnostics.has_errors;
         if (!passed) {
             result.failures++;
@@ -264,12 +298,12 @@ enum StartupPhase {
     GLOBAL_INIT, START_HANDLER,
 }
 
-fn void run_startup_error(SuiteResult* result, String fixture, StartupPhase phase, String message) {
+fn void run_startup_error(SuiteResult* result, String fixture, StartupPhase phase, String message, ExpectedSpan expected_span) {
     result.cases_run++;
-    if (!expect_startup_error(fixture, phase, message)) result.failures++;
+    if (!expect_startup_error(fixture, phase, message, expected_span)) result.failures++;
 }
 
-fn bool expect_startup_error(String fixture, StartupPhase phase, String message) {
+fn bool expect_startup_error(String fixture, StartupPhase phase, String message, ExpectedSpan expected_span) {
     TestSession session;
     defer session.diagnostics.destroy();
     session.diagnostics.file_path = fixture;
@@ -289,7 +323,7 @@ fn bool expect_startup_error(String fixture, StartupPhase phase, String message)
         }
         observed = @catch(session.platform.vm.dispatch_game_handler(START));
     }
-    if ((!observed || observed == punk::VM_ERROR) && has_expected_error(&session.diagnostics, VM, message)) {
+    if ((!observed || observed == punk::VM_ERROR) && has_expected_error(&session.diagnostics, VM, message, expected_span)) {
         return true;
     }
     io::printfn("Expected %s error in %s: %s", phase, fixture, message);

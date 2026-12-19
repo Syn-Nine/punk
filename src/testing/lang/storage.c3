@@ -15,8 +15,8 @@ fn SuiteResult run_storage_suite() {
         "owned-global-string-and-list-copies",
     };
     RuntimeErrorSpec[*] runtime_errors = {
-        { "invalid-global-write", "value is incompatible with the destination type." },
-        { "global-reset-after-error", "list index is out of bounds." },
+        { "invalid-global-write", "value is incompatible with the destination type.", { 144, 19, 8 } },
+        { "global-reset-after-error", "list index is out of bounds.", { 150, 5, 13 } },
     };
     return run_suite("storage", &cases, &runtime_errors);
 }

@@ -20,14 +20,14 @@ fn SuiteResult run_input_suite() {
         "game_rules_can_reuse_native_names_as_local_bindings",
     };
     RuntimeErrorSpec[*] runtime_errors = {
-        { "unknown_action_at_runtime", "unknown input action." },
-        { "unknown_gamepad_axis_at_runtime", "gamepad axis must be :X or :Y." },
-        { "action_type_check_for_dynamic_values", "value is incompatible with the destination type." },
+        { "unknown_action_at_runtime", "unknown input action.", { 195, 5, 4 } },
+        { "unknown_gamepad_axis_at_runtime", "gamepad axis must be :X or :Y.", { 200, 5, 12 } },
+        { "action_type_check_for_dynamic_values", "value is incompatible with the destination type.", { 205, 13, 6 } },
     };
     CompilerErrorSpec[*] errors = {
-        { "action_must_be_enum", CHECKER, "expected argument type `enum`." },
-        { "unknown_mouse_binding", PARSER, "unknown input action." },
-        { "direction_rejects_arguments", CHECKER, "parameter count mismatch for function `direction`." },
+        { "action_must_be_enum", CHECKER, "expected argument type `enum`.", { 2, 10, 6 } },
+        { "unknown_mouse_binding", PARSER, "unknown input action.", { 1, 12, 13 } },
+        { "direction_rejects_arguments", CHECKER, "parameter count mismatch for function `direction`.", { 2, 5, 9 } },
     };
     return run_suite("input", &cases, &runtime_errors, &errors);
 }

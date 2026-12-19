@@ -42,23 +42,23 @@ fn SuiteResult run_decisions_suite() {
         "branch-updates-only-selected-copy",
     };
     RuntimeErrorSpec[*] runtime_errors = {
-        { "non-boolean-dynamic-conditional", "expected a bool operand." },
-        { "selected-empty-inventory-faults", "list index is out of bounds." },
-        { "selected-nested-cast-faults", "cannot convert value to int." },
+        { "non-boolean-dynamic-conditional", "expected a bool operand.", { 557, 20, 4 } },
+        { "selected-empty-inventory-faults", "list index is out of bounds.", { 563, 35, 8 } },
+        { "selected-nested-cast-faults", "cannot convert value to int.", { 570, 38, 14 } },
     };
     CompilerErrorSpec[*] compiler_errors = {
-        { "reject-a-numeric-condition", CHECKER, "condition must have type bool." },
-        { "reject-a-block-in-a-branch", PARSER, "a ternary branch requires an expression in place of a brace block." },
-        { "reject-false-arm-block", PARSER, "a ternary branch requires an expression in place of a brace block." },
-        { "reject-unknown-name-in-dead-arm", RESOLVER, "failed to resolve identifier `missing_reward`." },
-        { "reject-mismatched-dead-arm", CHECKER, "ternary branches have incompatible types `int` and `string`." },
-        { "reject-missing-branch-delimiter", PARSER, "expected ':' after the true branch." },
-        { "conditional-guard-may-fall-through", CHECKER, "function `maybe_reward` can reach its end without returning int." },
-        { "folded-false-guard-falls-through", CHECKER, "function `never_reward` can reach its end without returning int." },
-        { "non-boolean-condition", CHECKER, "condition must have type bool." },
-        { "missing-braces", PARSER, "expected '{' to start block." },
-        { "out-of-scope-damage", RESOLVER, "failed to resolve identifier `damage`." },
-        { "ternary-assignment", PARSER, "expected ')' after expression." },
+        { "reject-a-numeric-condition", CHECKER, "condition must have type bool.", { 3, 20, 4 } },
+        { "reject-a-block-in-a-branch", PARSER, "a ternary branch requires an expression in place of a brace block.", { 3, 25, 1 } },
+        { "reject-false-arm-block", PARSER, "a ternary branch requires an expression in place of a brace block.", { 1, 69, 1 } },
+        { "reject-unknown-name-in-dead-arm", RESOLVER, "failed to resolve identifier `missing_reward`.", { 1, 77, 14 } },
+        { "reject-mismatched-dead-arm", CHECKER, "ternary branches have incompatible types `int` and `string`.", { 1, 62, 19 } },
+        { "reject-missing-branch-delimiter", PARSER, "expected ':' after the true branch.", { 1, 75, 1 } },
+        { "conditional-guard-may-fall-through", CHECKER, "function `maybe_reward` can reach its end without returning int.", { 3, 1, 1 } },
+        { "folded-false-guard-falls-through", CHECKER, "function `never_reward` can reach its end without returning int.", { 3, 1, 1 } },
+        { "non-boolean-condition", CHECKER, "condition must have type bool.", { 4, 8, 10 } },
+        { "missing-braces", PARSER, "expected '{' to start block.", { 4, 16, 5 } },
+        { "out-of-scope-damage", RESOLVER, "failed to resolve identifier `damage`.", { 7, 15, 6 } },
+        { "ternary-assignment", PARSER, "expected ')' after expression.", { 5, 34, 2 } },
     };
     return run_suite("decisions", &cases, &runtime_errors, &compiler_errors);
 }

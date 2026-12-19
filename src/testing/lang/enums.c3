@@ -19,12 +19,12 @@ fn SuiteResult run_enums_suite() {
         "typed-inventory-selects-palette",
     };
     CompilerErrorSpec[*] compiler_errors = {
-        { "string-not-enum", CHECKER, "assignment type is incompatible with target type `enum`." },
-        { "ordering", CHECKER, "binary operation has incompatible types `enum` and `enum`." },
-        { "mixed-comparison", CHECKER, "binary operation has incompatible types `enum` and `int`." },
-        { "numeric-cast", CHECKER, "cannot cast `enum` to `int`." },
-        { "missing-initializer", CHECKER, "enum declarations require an initializer." },
-        { "numeric-negation", CHECKER, "negation requires a numeric operand." },
+        { "string-not-enum", CHECKER, "assignment type is incompatible with target type `enum`.", { 3, 13, 9 } },
+        { "ordering", CHECKER, "binary operation has incompatible types `enum` and `enum`.", { 1, 15, 14 } },
+        { "mixed-comparison", CHECKER, "binary operation has incompatible types `enum` and `int`.", { 1, 15, 11 } },
+        { "numeric-cast", CHECKER, "cannot cast `enum` to `int`.", { 1, 17, 12 } },
+        { "missing-initializer", CHECKER, "enum declarations require an initializer.", { 1, 1, 14 } },
+        { "numeric-negation", CHECKER, "negation requires a numeric operand.", { 1, 18, 1 } },
     };
     return run_suite("enums", &cases, {}, &compiler_errors);
 }

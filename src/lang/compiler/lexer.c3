@@ -195,7 +195,7 @@ fn Token? Lexer.scan_block_comment(Lexer* lex) {
         if (c == '*' && lex.peek() == '/') {
             lex.advance(); // consume slash
             if (newline_start < 0) return { .kind = INVALID };
-            return { EOL, "\n", { lex.file, lex.line, newline_start, newline_start + 1 } };
+            return { EOL, "\n", { lex.file, lex.line - 1, newline_start, newline_start + 1 } };
         }
     }
 
@@ -219,13 +219,11 @@ fn Token? Lexer.scan_string(Lexer* lex) {
     int opening_line = lex.line;
     int content_start = lex.current;
 
-    int codepoints = 0;
     while (!lex.is_at_end()) {
         char c = lex.buffer.bytes[lex.current];
         if (c == '"') break;
         if (c == '\\' && (lex.peek_next() == '\\' || lex.peek_next() == '"')) {
             lex.current += 2;
-            codepoints += 2;
             continue;
         }
         int width = c <= 0x7f ? 1 : lex.string_scalar_width();
@@ -236,7 +234,6 @@ fn Token? Lexer.scan_string(Lexer* lex) {
         }
         if (c == '\n') lex.line++;
         lex.current += width;
-        codepoints++;
     }
 
     SourceSpan span = { lex.file, opening_line, lex.start, lex.current };
@@ -249,7 +246,7 @@ fn Token? Lexer.scan_string(Lexer* lex) {
 
     String text = (String)lex.buffer.bytes[content_start : lex.current - content_start];
     lex.current++; // closing quote
-    span.end = span.start + codepoints + 2;
+    span.end = lex.current;
 
     return { STRING, text, span };
 }
@@ -258,7 +255,7 @@ fn Token? Lexer.scan_string(Lexer* lex) {
 //---------------------------------------------------------
 fn Token? Lexer.scan_token(Lexer* lex) {
     while (true) {
-        if (lex.is_at_end()) return lex.new_token(EOF);
+        if (lex.is_at_end()) return { EOF, "", { lex.file, lex.line, lex.current, lex.current } };
 
         // strip whitespace
         char c = '\0';
@@ -298,8 +295,9 @@ fn Token? Lexer.scan_token(Lexer* lex) {
                 if (lex.match('|')) return lex.new_token(OR);
                 nextcase default;
             case '\n':
+                Token newline = lex.new_token(EOL);
                 lex.line++;
-                return lex.new_token(EOL);
+                return newline;
 
             case '/':
                 if (lex.match('/')) {
