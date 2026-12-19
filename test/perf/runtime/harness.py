@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Build or sample a Punk headless runtime benchmark."""
+"""Build or sample a Punk runtime benchmark."""
 
 import argparse
 import json
 from pathlib import Path
 import runpy
+import shutil
 import subprocess
 
 
@@ -15,6 +16,17 @@ def build(args):
     stage = runpy.run_path(str(args.checkout / "scripts/verify.py"))["stage"]
     args.work.mkdir(parents=True, exist_ok=False)
     stage(args.checkout, args.work, bindings)
+    if args.drawing:
+        # Restore the SDL link for the off-screen renderer and add a test-only CLI.
+        shutil.copy2(bindings / "manifest.json", args.work / "lib/sdl3.c3l/manifest.json")
+        shutil.copy2(Path(__file__).with_name("draw_harness.c3"), args.work / "src/app")
+        entry = args.work / "src/app/app.c3"
+        source = entry.read_text(encoding="utf-8")
+        main = "fn int main(String[] argv) {\n"
+        if source.count(main) != 1:
+            raise ValueError("could not add the drawing benchmark to the staged Punk CLI")
+        dispatch = '    if (argv.len > 1 && argv[1] == "perf-draw") return perf_draw_cli(argv[2..]);\n'
+        entry.write_text(source.replace(main, main + dispatch, 1), encoding="utf-8")
     result = subprocess.run(
         [args.c3c, "build", "-O2"], cwd=args.work, capture_output=True, text=True, timeout=180
     )
@@ -25,23 +37,52 @@ def build(args):
 
 def sample(args):
     ticks = args.warmup + args.executions
-    result = subprocess.run(
-        [str(args.executable), "run", str(args.fixture), "--headless", "--ticks", str(ticks),
-         "--inspect", "perf_seconds", "--inspect", "perf_calls", "--inspect", "perf_bad"],
-        cwd=args.executable.parent.parent, capture_output=True, text=True, timeout=30,
-    )
-    if result.returncode:
-        raise ValueError(result.stdout + result.stderr)
-    snapshot = json.loads(result.stdout)
+    if args.drawing:
+        command = [str(args.executable), "perf-draw", str(args.fixture), str(ticks)]
+        if args.screenshot:
+            command.append(str(args.screenshot))
+        data = run_sample(args.executable, command)
+        if len(data["frames"]) != ticks:
+            raise ValueError("unexpected number of drawing benchmark frames")
+        submission, flush, presentation = zip(*data["frames"][args.warmup:])
+        print(json.dumps({
+            "calls_per_execution": data["calls_per_execution"],
+            "seconds": submission,
+            "extra_seconds": {
+                "renderer_flush_seconds": flush,
+                "presentation_seconds": presentation,
+            },
+        }, allow_nan=False))
+        return
+
+    command = [str(args.executable), "run", str(args.fixture), "--headless", "--ticks", str(ticks),
+               "--inspect", "perf_seconds", "--inspect", "perf_calls", "--inspect", "perf_bad"]
+    if args.control:
+        command.extend(["--inspect", "perf_control_seconds"])
+    snapshot = run_sample(args.executable, command)
     state = snapshot["state"]
     if snapshot["simulation_ticks"] != ticks or len(state["perf_seconds"]) != ticks:
         raise ValueError("unexpected number of completed benchmark executions")
     if state["perf_bad"] != 0:
         raise ValueError("benchmark fixture failed its runtime result check")
-    print(json.dumps({
+    output = {
         "calls_per_execution": state["perf_calls"],
         "seconds": state["perf_seconds"][args.warmup:],
-    }, allow_nan=False))
+    }
+    if args.control:
+        if len(state["perf_control_seconds"]) != ticks:
+            raise ValueError("unexpected number of control timings")
+        output["extra_seconds"] = {"control_seconds": state["perf_control_seconds"][args.warmup:]}
+    print(json.dumps(output, allow_nan=False))
+
+
+def run_sample(executable, command):
+    result = subprocess.run(
+        command, cwd=executable.parent.parent, capture_output=True, text=True, timeout=30,
+    )
+    if result.returncode:
+        raise ValueError(result.stdout + result.stderr)
+    return json.loads(result.stdout)
 
 
 def main():
@@ -52,11 +93,16 @@ def main():
     builder.add_argument("--work", required=True, type=Path)
     builder.add_argument("--c3c", required=True)
     builder.add_argument("--bindings", type=Path)
+    builder.add_argument("--drawing", action="store_true")
     sampler = modes.add_parser("sample")
     sampler.add_argument("--executable", required=True, type=Path)
     sampler.add_argument("--fixture", required=True, type=Path)
     sampler.add_argument("--warmup", required=True, type=int)
     sampler.add_argument("--executions", required=True, type=int)
+    sample_modes = sampler.add_mutually_exclusive_group()
+    sample_modes.add_argument("--drawing", action="store_true")
+    sample_modes.add_argument("--control", action="store_true")
+    sampler.add_argument("--screenshot", type=Path)
     args = parser.parse_args()
     try:
         if args.mode == "build":
