@@ -142,7 +142,7 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
     }
 
     SourceSpan step_span = step < 0 ? span : self.ast.expressions[source.range_expr.step].span;
-    int one = step < 0 ? b.make_int(span, 1) : -1;
+    int one = step < 0 && inclusive ? b.make_int(span, 1) : -1;
     int check = b.make_basic_block();
     int body = b.make_basic_block();
     int advance = b.make_basic_block();
@@ -187,14 +187,14 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
     if (step >= 0) {
         int more = b.emit_value(BOOL, RANGE_ADVANCE, step_span, cursor, end, inclusive ? ~step : step);
         b.end_branch(span, more, body, exit);
+    } else if (!inclusive) {
+        b.end_range_next(span, cursor, end, body, exit);
     } else {
-        if (inclusive) {
-            // Exit before incrementing an inclusive endpoint at int::max.
-            int at_end = b.make_binary(span, CMP_EQ, cursor, end);
-            int increment = b.make_basic_block();
-            b.end_branch(span, at_end, exit, increment);
-            b.set_block(increment);
-        }
+        // Exit before incrementing an inclusive endpoint at int::max.
+        int at_end = b.make_binary(span, CMP_EQ, cursor, end);
+        int increment = b.make_basic_block();
+        b.end_branch(span, at_end, exit, increment);
+        b.set_block(increment);
         int next = b.make_binary(span, ADD, cursor, one);
         b.emit_mov(span, cursor, next);
         b.end_jump(span, check);

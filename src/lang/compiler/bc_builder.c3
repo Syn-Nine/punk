@@ -82,6 +82,12 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
             case JUMP:
                 fixups.push((int)self.image.code.len());
                 self.image.code.push({ .op = JUMP, .span = term.span, .src1 = term.jmp_tgt });
+            case RANGE_NEXT:
+                fixups.push((int)self.image.code.len());
+                self.image.code.push({
+                    .op = RANGE_NEXT, .span = term.span, .dst = term.condition, .src1 = term.range_end,
+                    .src2 = term.jmp_tgt, .src3 = term.false_tgt,
+                });
             case BRANCH:
                 fixups.push((int)self.image.code.len());
                 self.image.code.push({
@@ -99,6 +105,12 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
         } else {
             inst.src2 = self.resolve_block_start(&block_starts, inst.span, inst.src2)!;
             inst.src3 = self.resolve_block_start(&block_starts, inst.span, inst.src3)!;
+            if (inst.op == RANGE_NEXT) {
+                VmInst* first_body_inst = &self.image.code[inst.src2];
+                if (first_body_inst.op == STORE_LOCAL && first_body_inst.src1 == inst.dst) {
+                    inst.op = RANGE_NEXT_LOCAL;
+                }
+            }
         }
     }
 
@@ -128,9 +140,14 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
             case CALL:
             case JUMP:
             case BRANCH_BOOL:
+            case RANGE_NEXT:
+            case RANGE_NEXT_LOCAL:
                 // Branches are lowered from block terminators, never from IR instructions.
                 self.diagnostics.report_bcbuilder_unknown_instruction({}, ir_inst.op);
                 return IR_ERROR~;
+            case CALL_NATIVE_TEMP:
+                vm_inst.src2 = self.ir.operands[ir_inst.src2];
+                break;
             case CALL_NATIVE:
             case CALL_USER:
             case ENTER_FOR_STORAGE:

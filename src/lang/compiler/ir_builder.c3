@@ -17,7 +17,7 @@ enum IrValueKind {
 }
 
 enum IrTermKind {
-    OPEN, JUMP, BRANCH, RET_VALUE, RET_VOID,
+    OPEN, JUMP, BRANCH, RANGE_NEXT, RET_VALUE, RET_VOID,
 }
 
 
@@ -40,7 +40,8 @@ struct IrValue {
 struct IrTerm {
     IrTermKind kind;
     SourceSpan span;
-    int condition;
+    int condition; // Cursor register for RANGE_NEXT.
+    int range_end;
     int jmp_tgt;
     int false_tgt;
 }
@@ -312,6 +313,15 @@ fn void IrBuilder.end_branch(IrBuilder* b, SourceSpan span, int condition, int t
 
 
 //---------------------------------------------------------
+fn void IrBuilder.end_range_next(IrBuilder* b, SourceSpan span, int cursor, int end, int body, int exit) {
+    b.get_bp().term = {
+        .kind = RANGE_NEXT, .span = span, .condition = cursor, .range_end = end,
+        .jmp_tgt = body, .false_tgt = exit,
+    };
+}
+
+
+//---------------------------------------------------------
 fn void IrBuilder.make_ret_void(IrBuilder* b, SourceSpan span) {
     // io::printfn("make_ret_void");
     IrBlock* bp = b.get_bp();
@@ -377,20 +387,26 @@ fn void? IrBuilder.verify_func(IrBuilder* b, int ftn) {
             return IR_ERROR~;
         }
 
-        if (term.kind == JUMP || term.kind == BRANCH) {
+        if (term.kind == JUMP || term.kind == BRANCH || term.kind == RANGE_NEXT) {
             if (!b.valid_target(ftn, term.jmp_tgt)) {
                 b.diagnostics.report_irbuilder_func_failed_invalid_branch_jump_target(term.span);
                 return IR_ERROR~;
             }
         }
-        if (term.kind == BRANCH) {
+        if (term.kind == BRANCH || term.kind == RANGE_NEXT) {
             if (!b.valid_target(ftn, term.false_tgt)) {
                 b.diagnostics.report_irbuilder_func_failed_invalid_false_target(term.span);
                 return IR_ERROR~;
             }
-            if (term.condition < 0 || term.condition >= function.values.len() ||
-                (function.values[term.condition].kind != BOOL &&
-                 function.values[term.condition].kind != DYNAMIC)) {
+            bool valid = term.condition >= 0 && term.condition < function.values.len();
+            if (valid) {
+                IrValueKind kind = function.values[term.condition].kind;
+                valid = term.kind == RANGE_NEXT
+                    ? kind == INT && term.range_end >= 0 && term.range_end < function.values.len() &&
+                        function.values[term.range_end].kind == INT
+                    : kind == BOOL || kind == DYNAMIC;
+            }
+            if (!valid) {
                 b.diagnostics.report_irbuilder_func_failed_invalid_branch_condition(term.span);
                 return IR_ERROR~;
             }

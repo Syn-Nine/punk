@@ -298,6 +298,10 @@ fn bool IrBuilder.block_reachable(IrBuilder* self, int entry, int target) {
         visited.set(block, true);
         IrTerm term = self.blocks[block].term;
         if (term.kind == JUMP) pending.push(term.jmp_tgt);
+        if (term.kind == RANGE_NEXT) {
+            pending.push(term.jmp_tgt);
+            pending.push(term.false_tgt);
+        }
         if (term.kind == BRANCH) {
             IrValue condition = self.get_fp().values[term.condition];
             if (condition.constant) {

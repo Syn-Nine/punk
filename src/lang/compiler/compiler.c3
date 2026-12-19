@@ -441,7 +441,13 @@ fn void? Compiler.stmt_codegen_compound_assign(Compiler* self, StmtCompoundAssig
     Expression* target = &self.ast.expressions[self.ast.ungroup(stmt.target)];
     List{int} path;
     defer path.free();
-    int old_value = self.codegen_for_path(stmt.target, &path)!;
+    int old_value = stmt.op.kind == PLUS ? self.plain_int_local(stmt.target)! : -1;
+    if (old_value >= 0 && stmt.result_type == target.type_id) {
+        // The following store is the only consumer of this result.
+        int result = self.ir_builder.emit_value(INT, ADD_STORE_LOCAL, stmt.op.span, old_value, rhs);
+        return self.store_variable(target.var_expr.id, target.var_expr.symbol_id, result);
+    }
+    if (old_value < 0) old_value = self.codegen_for_path(stmt.target, &path)!;
     int result = self.codegen_binary_operation(stmt.op, target.type_id, old_value, rhs)!;
     int value = self.codegen_store_coercion(stmt.op.span, result, stmt.result_type, target.type_id)!;
     if (target.kind == VAR) {
@@ -569,6 +575,12 @@ fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, Symbo
     }
     int end_temp = self.ir_builder.get_fp().next_addr();
     IrOp call_op = user_call ? CALL_USER : CALL_NATIVE;
+    if (!user_call && values.len() == 1 && values[0] >= first_temp &&
+        self.ir_builder.get_fp().values[values[0]].kind == INT) {
+        // A fresh scalar temporary can serve as a one-element argument slice.
+        // Only the cleanup below can observe it after the call.
+        call_op = CALL_NATIVE_TEMP;
+    }
     int result = self.ir_builder.make_call(span, call_op, callee.func_id, values, kind);
     self.ir_builder.release_temps(span, first_temp, end_temp);
     if (signature.infer_result != null && kind == LIST) {
@@ -826,10 +838,29 @@ fn int? Compiler.expr_codegen_logical(Compiler* self, SourceSpan span, ExprBinar
 fn int? Compiler.expr_codegen_binary(Compiler* self, SourceSpan span, ExprBinary expr) {
     bool? inspected = self.ast.type_comparison(expr);
     if (try inspected) return self.ir_builder.make_bool(expr.op.span, inspected);
+    if (expr.op.kind == PLUS) {
+        int left = self.plain_int_local(expr.lhs)!;
+        int right = self.plain_int_local(expr.rhs)!;
+        // Two ordinary local reads can feed the addition directly. Neither read
+        // has a side effect, and no intervening expression can change the slots.
+        if (left >= 0 && right >= 0) return self.ir_builder.make_binary(expr.op.span, ADD, left, right);
+    }
     int lhs = self.expr_codegen(expr.lhs)!;
     int rhs = self.expr_codegen(expr.rhs)!;
     TypeId lhs_type = self.ast.expressions[expr.lhs].type_id;
     return self.codegen_binary_operation(expr.op, lhs_type, lhs, rhs);
+}
+
+
+//---------------------------------------------------------
+fn int? Compiler.plain_int_local(Compiler* self, ExprId id) {
+    Expression* expr = &self.ast.expressions[self.ast.ungroup(id)];
+    if (expr.kind != VAR || expr.type_id != self.checker.basic_types.type_int) return -1;
+    ExprVar variable = expr.var_expr;
+    Symbol* symbol = self.resolver.table.require_symbol(variable.symbol_id, variable.id, self.diagnostics)!;
+    if (symbol.reference || (symbol.kind != LOCAL_VAR && symbol.kind != FUNCTION_PARAM)) return -1;
+    StorageLocation location = self.checked_storage_location(variable.id, symbol)!;
+    return location.kind == FRAME_SLOT ? location.slot : -1;
 }
 
 

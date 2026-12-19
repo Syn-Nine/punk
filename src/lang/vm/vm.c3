@@ -27,7 +27,7 @@ enum VmOp {
     LIST_NEW, VECTOR_NEW, MATRIX_NEW, MATRIX_COORDINATE,
     OBJECT_NEW, OBJECT_INSERT, OBJECT_LENGTH, OBJECT_KEY,
     LIST_LENGTH,
-    RANGE_LIST, RANGE_TEST, RANGE_ADVANCE, SLICE_VALUE,
+    RANGE_LIST, RANGE_TEST, RANGE_ADVANCE, RANGE_NEXT, RANGE_NEXT_LOCAL, SLICE_VALUE,
     ENTER_FOR_STORAGE, FOR_STORAGE_VALUE,
     LEAVE_FOR_STORAGE,
     MAKE_REFERENCE,
@@ -54,7 +54,7 @@ enum VmOp {
     CAST_TO_INT,
     CAST_TO_STRING,
 
-    ADD,
+    ADD, ADD_STORE_LOCAL,
     SUB,
     MUL,
     DIV,
@@ -75,7 +75,7 @@ enum VmOp {
 
     STOP,
 
-    CALL, CALL_NATIVE, CALL_USER, VALIDATE_PARAMETERS,
+    CALL, CALL_NATIVE, CALL_NATIVE_TEMP, CALL_USER, VALIDATE_PARAMETERS,
     MOV,
 
     RET,
@@ -421,18 +421,30 @@ fn VmFrame* Vm.current_frame(Vm* self) {
 
 
 //---------------------------------------------------------
+fn VmValue[] Vm.frame_registers(Vm* self) @inline {
+    if (self.frame_ptr < 0) return {};
+    VmFrame* frame = self.current_frame();
+    return self.stack.data[frame.register_base:frame.register_count];
+}
+
+
+//---------------------------------------------------------
+fn VmValue*? Vm.frame_register(Vm* self, VmValue[] registers, int idx) @inline {
+    if ((uint)idx >= registers.len) {
+        self.diagnostics.report_vm_invalid_register_address(idx, (int)registers.len);
+        return VM_ERROR~;
+    }
+    return &registers[idx];
+}
+
+
+//---------------------------------------------------------
 fn VmValue*? Vm.reg(Vm* self, int idx) @inline {
     if (self.frame_ptr < 0) {
         self.diagnostics.report_vm_invalid_frame_ptr();
         return VM_ERROR~;
     }
-
-    VmFrame* frame = self.current_frame();
-    if (idx < 0 || idx >= frame.register_count) {
-        self.diagnostics.report_vm_invalid_register_address(idx, frame.register_count);
-        return VM_ERROR~;
-    }
-    return &self.stack.data[frame.register_base + idx];
+    return self.frame_register(self.frame_registers(), idx);
 }
 
 
