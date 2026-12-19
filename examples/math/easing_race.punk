@@ -1,35 +1,85 @@
-// Compare linear, cubic, and quintic interpolation over one second.
-// Controls: Press Enter or pad Start to replay the race.
+// Race a linear marker against every Chapter 28 easing family.
+// Controls: Left / Right or the D-pad selects a family. Enter / Start replays.
 
 game "Easing Race"
-int elapsed_ticks = 60
-float linear_x = 262.0
-float cubic_x = 262.0
-float quintic_x = 262.0
+const int duration_ticks = 60
+const float track_start = 90.0
+const float track_finish = 248.0
+list<string> families = ["QUADRATIC", "CUBIC", "QUARTIC", "QUINTIC", "SINE", "EXPONENTIAL", "CIRCULAR", "BACK", "ELASTIC", "BOUNCE", "SMOOTHING"]
+int page = 0
+int elapsed_ticks = 0
+list<float> marker_x = [track_start, track_start, track_start, track_start]
+
+on pressed(:LEFT) {
+    page = (page + len(families) - 1) % len(families)
+    elapsed_ticks = 0
+}
+
+on pressed(:RIGHT) {
+    page = (page + 1) % len(families)
+    elapsed_ticks = 0
+}
 
 on pressed(:START) {
     elapsed_ticks = 0
 }
 
+fn race_factors(int family, float t) -> list<float> {
+    if family == 0 {
+        return [math::easing::in_quad(t), math::easing::out_quad(t), math::easing::in_out_quad(t)]
+    }
+    if family == 1 {
+        return [math::easing::in_cubic(t), math::easing::out_cubic(t), math::easing::in_out_cubic(t)]
+    }
+    if family == 2 {
+        return [math::easing::in_quart(t), math::easing::out_quart(t), math::easing::in_out_quart(t)]
+    }
+    if family == 3 {
+        return [math::easing::in_quint(t), math::easing::out_quint(t), math::easing::in_out_quint(t)]
+    }
+    if family == 4 {
+        return [math::easing::in_sine(t), math::easing::out_sine(t), math::easing::in_out_sine(t)]
+    }
+    if family == 5 {
+        return [math::easing::in_expo(t), math::easing::out_expo(t), math::easing::in_out_expo(t)]
+    }
+    if family == 6 {
+        return [math::easing::in_circ(t), math::easing::out_circ(t), math::easing::in_out_circ(t)]
+    }
+    if family == 7 {
+        return [math::easing::in_back(t), math::easing::out_back(t), math::easing::in_out_back(t)]
+    }
+    if family == 8 {
+        return [math::easing::in_elastic(t), math::easing::out_elastic(t), math::easing::in_out_elastic(t)]
+    }
+    if family == 9 {
+        return [math::easing::in_bounce(t), math::easing::out_bounce(t), math::easing::in_out_bounce(t)]
+    }
+    return [math::easing::smoothstep(0, 1, t), math::easing::smootherstep(0, 1, t)]
+}
+
 update {
-    elapsed_ticks = math::clamp(elapsed_ticks + 1, 0, 60)
-    float progress = elapsed_ticks / 60
-    linear_x = math::mix(58, 262, progress)
-    cubic_x = math::mix(58, 262, math::smoothstep(0, 1, progress))
-    quintic_x = math::mix(58, 262, math::smootherstep(0, 1, progress))
+    elapsed_ticks = math::clamp(elapsed_ticks + 1, 0, duration_ticks)
+    float t = elapsed_ticks / duration_ticks
+    list<float> positions = [math::mix(track_start, track_finish, math::easing::linear(t))]
+    list<float> factors = race_factors(page, t)
+    for factor in factors {
+        positions.push(math::mix(track_start, track_finish, factor))
+    }
+    marker_x = positions
 }
 
 draw {
     clear(INK)
-    text("EASING RACE", 160, 8, WHITE, align = :CENTER)
-    text("ENTER / START TO REPLAY", 160, 28, MINT, align = :CENTER)
-    text("LINEAR", 4, 62, WHITE)
-    text("CUBIC", 4, 98, WHITE)
-    text("QUINTIC", 4, 134, WHITE)
-    line([58, 78], [262, 78], DENIM)
-    line([58, 114], [262, 114], DENIM)
-    line([58, 150], [262, 150], DENIM)
-    circle([linear_x, 78], 5, WHITE)
-    circle([cubic_x, 114], 5, MINT)
-    circle([quintic_x, 150], 5, GOLD)
+    text("EASING RACE / " + families[page], 160, 6, WHITE, align = :CENTER)
+    text("LEFT / RIGHT: FAMILY   ENTER: REPLAY", 160, 24, MINT, align = :CENTER)
+    list<string> labels = page == len(families) - 1 ? ["LINEAR", "SMOOTH", "SMOOTHER"] : ["LINEAR", "IN", "OUT", "IN-OUT"]
+    list<int> colors = [WHITE, MINT, GOLD, PALE_BLUE]
+    for i in 0..len(labels) {
+        int y = 66 + 27 * i
+        text(labels[i], 4, y - 9, colors[i])
+        line([track_start, y], [track_finish, y], DENIM)
+        circle([marker_x[i], y], 4, colors[i])
+    }
+    text("COMPARE EACH CURVE TO LINEAR", 160, 156, WHITE, align = :CENTER)
 }

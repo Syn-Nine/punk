@@ -98,8 +98,8 @@
     expect_eq(math::mix(1, 3, 0.5), 2.0)                  // math::mix(a, b, ratio)
     expect_eq(math::mix(0, 1, 0.25), 0.25)
     expect_eq(math::mix(-7, 3, 0.95), 2.5)
-    expect_eq(math::smoothstep(1, 2, 1.7), 0.784)         // math::smoothstep(a, b, x)
-    expect_eq(math::smootherstep(1, 2, 1.7), 0.83692)     // math::smootherstep(a, b, x)
+    expect_eq(math::easing::smoothstep(1, 2, 1.7), 0.784)         // math::easing::smoothstep(a, b, x)
+    expect_eq(math::easing::smootherstep(1, 2, 1.7), 0.83692)     // math::easing::smootherstep(a, b, x)
     expect_eq(math::clamp(3, 2, 4), 3)                    // math::clamp(x, low, high)
     expect_eq(math::clamp(1, 2, 4), 2)
     expect_eq(math::clamp(5, 2, 4), 4)
@@ -150,10 +150,10 @@
 @test "math/interpolation-boundaries" {
     expect_eq(math::mix(10, 20, -0.5), 5.0)
     expect_eq(math::mix(10, 20, 1.5), 25.0)
-    expect_eq(math::smoothstep(10, 20, 5), 0.0)
-    expect_eq(math::smoothstep(10, 20, 25), 1.0)
-    expect_eq(math::smootherstep(10, 20, 5), 0.0)
-    expect_eq(math::smootherstep(10, 20, 25), 1.0)
+    expect_eq(math::easing::smoothstep(10, 20, 5), 0.0)
+    expect_eq(math::easing::smoothstep(10, 20, 25), 1.0)
+    expect_eq(math::easing::smootherstep(10, 20, 5), 0.0)
+    expect_eq(math::easing::smootherstep(10, 20, 25), 1.0)
     expect_eq(math::clamp(8, 4, 4), 4)
 }
 
@@ -198,11 +198,11 @@
 }
 
 @test "math/smoothstep-equal-bounds" {
-    math::smoothstep(4, 4, 1)
+    math::easing::smoothstep(4, 4, 1)
 }
 
 @test "math/smootherstep-reversed-bounds" {
-    math::smootherstep(4, 2, 1)
+    math::easing::smootherstep(4, 2, 1)
 }
 
 @test "math/dynamic-float-argument" {
@@ -268,8 +268,8 @@ fn default_math_distance(int distance = -9, int magnitude = math::abs(x = distan
 
 @test "math/interpolation_named_parameters_preserve_meaning" {
     expect_eq(math::mix(ratio = 0.25, b = 30, a = 10), 15.0)
-    expect_eq(math::smoothstep(x = 1.5, high = 2, low = 1), 0.5)
-    expect_eq(math::smootherstep(x = 1.5, high = 2, low = 1), 0.5)
+    expect_eq(math::easing::smoothstep(x = 1.5, high = 2, low = 1), 0.5)
+    expect_eq(math::easing::smootherstep(x = 1.5, high = 2, low = 1), 0.5)
 }
 
 @test "math/qualified_named_numeric_calls_keep_declared_and_runtime_types" {
@@ -313,11 +313,11 @@ fn default_math_distance(int distance = -9, int magnitude = math::abs(x = distan
 
 
 // Chapter 28: Mathematics for Games
-@test "math/ch28_pi_alias" {
-    float a = pi
-    float b = pi
-    expect_eq(math::abs(a - 3.14159265) < 0.00001, true)
-    expect_eq(math::abs(a - b) < 0.000001, true)
+const float ch28_half_turn = pi
+
+@test "math/ch28_pi_constant" {
+    expect_eq(math::abs(ch28_half_turn - 3.14159265) < 0.00001, true)
+    expect_eq(math::abs(math::rad2deg(ch28_half_turn) - 180.0) < 0.0001, true)
 }
 
 @test "math/ch28_pi_circumference" {
@@ -644,9 +644,9 @@ fn ease_quintic(float progress) -> float {
 }
 
 @test "math/ch28_smooth_library" {
-    expect_eq(math::abs(math::smoothstep(0.0, 1.0, 0.25) - 0.15625) < 0.00001, true)
-    expect_eq(math::abs(math::smootherstep(0.0, 1.0, 0.25) - 0.103515625) < 0.00001, true)
-    expect_eq(math::abs(math::smoothstep(0.0, 1.0, 0.5) - 0.5) < 0.00001, true)
+    expect_eq(math::abs(math::easing::smoothstep(0.0, 1.0, 0.25) - 0.15625) < 0.00001, true)
+    expect_eq(math::abs(math::easing::smootherstep(0.0, 1.0, 0.25) - 0.103515625) < 0.00001, true)
+    expect_eq(math::abs(math::easing::smoothstep(0.0, 1.0, 0.5) - 0.5) < 0.00001, true)
 }
 
 fn eased_panel(float progress) -> float {
@@ -731,7 +731,7 @@ fn toward(float x, float y, float tx, float ty, float budget) -> list<float> {
 // Chapter 28 interactions and numerical boundaries
 const float ch28_full_turn = 2.0 * pi
 
-@test "math/ch28_qualified_pi_in_constants_and_ternary" {
+@test "math/ch28_pi_in_constants_and_ternary" {
     float half_turn = false?1.0:pi
     expect_eq(half_turn, pi)
     expect_eq(typeof(pi) == float, true)
@@ -748,17 +748,17 @@ const float ch28_full_turn = 2.0 * pi
 
 @test "math/ch28_easing_across_wide_finite_interval" {
     float large = 3.0 * (10.0 ^ 38)
-    expect_eq(math::smoothstep(-large, large, 0.0), 0.5)
-    expect_eq(math::smootherstep(-large, large, 0.0), 0.5)
-    expect_eq(math::smootherstep(-large, large, large), 1.0)
+    expect_eq(math::easing::smoothstep(-large, large, 0.0), 0.5)
+    expect_eq(math::easing::smootherstep(-large, large, 0.0), 0.5)
+    expect_eq(math::easing::smootherstep(-large, large, large), 1.0)
 }
 
 @test "math/ch28_easing_symmetry_and_extrapolation" {
-    float entry = math::smootherstep(x = 12.0, high = 16.0, low = 10.0)
-    float exit = math::smootherstep(x = 14.0, high = 16.0, low = 10.0)
+    float entry = math::easing::smootherstep(x = 12.0, high = 16.0, low = 10.0)
+    float exit = math::easing::smootherstep(x = 14.0, high = 16.0, low = 10.0)
     expect_eq(math::abs(entry + exit - 1.0) < 0.00001, true)
-    expect_eq(math::smoothstep(10, 16, 9), 0.0)
-    expect_eq(math::smoothstep(10, 16, 17), 1.0)
+    expect_eq(math::easing::smoothstep(10, 16, 9), 0.0)
+    expect_eq(math::easing::smoothstep(10, 16, 17), 1.0)
     expect_eq(math::mix(10, 16, -0.5), 7.0)
     expect_eq(math::mix(10, 16, 1.5), 19.0)
 }
@@ -776,7 +776,7 @@ const float ch28_full_turn = 2.0 * pi
 @test "math/ch28_eased_normalized_motion_stops_at_target" {
     list<float> position = [0.0, 0.0]
     for tick in 1..=5 {
-        float budget = math::mix(1.0, 2.0, math::smoothstep(0, 4, tick))
+        float budget = math::mix(1.0, 2.0, math::easing::smoothstep(0, 4, tick))
         list<float> next = toward(position[0], position[1], 3.0, 4.0, budget)
         expect_eq(distance2d(next[0], next[1], 3.0, 4.0) <= distance2d(position[0], position[1], 3.0, 4.0), true)
         position = next
@@ -799,9 +799,250 @@ const float ch28_full_turn = 2.0 * pi
 
 @test "math/ch28_quintic_degenerate_interval" {
     float edge = math::min(5, 5)
-    math::smootherstep(low = edge, high = edge, x = 5)
+    math::easing::smootherstep(low = edge, high = edge, x = 5)
 }
 
 @test "math/ch28_exponential_result_cannot_narrow" {
     int score = math::exp(100.0) as int
+}
+
+
+// Chapter 28 easing curves
+@test "math/ch28_ease_linear" {
+    expect_eq(math::easing::linear(0.0), 0.0)
+    expect_eq(math::easing::linear(0.25), 0.25)
+    expect_eq(math::easing::linear(0.5), 0.5)
+    expect_eq(math::easing::linear(1.0), 1.0)
+    expect_eq(math::mix(0.0, 200.0, math::easing::linear(0.25)), 50.0)
+}
+
+@test "math/ch28_ease_quad" {
+    expect_eq(math::abs(math::easing::in_quad(0.25) - (0.0625)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::out_quad(0.25) - (0.4375)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_quad(0.25) - (0.125)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_quad(0.5) - (0.5)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_quad(0.75) - (0.875)) < 0.00001, true)
+}
+
+@test "math/ch28_ease_cubic" {
+    expect_eq(math::abs(math::easing::in_cubic(0.25) - (0.015625)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::out_cubic(0.25) - (0.578125)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_cubic(0.25) - (0.0625)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_cubic(0.5) - (0.5)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_cubic(0.75) - (0.9375)) < 0.00001, true)
+}
+
+@test "math/ch28_ease_quart" {
+    expect_eq(math::abs(math::easing::in_quart(0.25) - (0.00390625)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::out_quart(0.25) - (0.68359375)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_quart(0.25) - (0.03125)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_quart(0.5) - (0.5)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_quart(0.75) - (0.96875)) < 0.00001, true)
+}
+
+@test "math/ch28_ease_quint" {
+    expect_eq(math::abs(math::easing::in_quint(0.25) - (0.0009765625)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::out_quint(0.25) - (0.7626953125)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_quint(0.25) - (0.015625)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_quint(0.5) - (0.5)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_quint(0.75) - (0.984375)) < 0.00001, true)
+}
+
+@test "math/ch28_ease_sine" {
+    expect_eq(math::abs(math::easing::in_sine(0.5) - (0.2928932188)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::out_sine(0.5) - (0.7071067812)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_sine(0.25) - (0.1464466094)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_sine(0.5) - (0.5)) < 0.00001, true)
+}
+
+@test "math/ch28_ease_expo" {
+    expect_eq(math::abs(math::easing::in_expo(0.5) - (0.03125)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::out_expo(0.5) - (0.96875)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_expo(0.25) - (0.015625)) < 0.00001, true)
+    expect_eq(math::easing::in_expo(0.0), 0.0)
+    expect_eq(math::easing::out_expo(1.0), 1.0)
+}
+
+@test "math/ch28_ease_circ" {
+    expect_eq(math::abs(math::easing::in_circ(0.5) - (0.1339745962)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::out_circ(0.5) - (0.8660254038)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_circ(0.25) - (0.06698729811)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_circ(0.75) - (0.9330127019)) < 0.00001, true)
+}
+
+@test "math/ch28_ease_back" {
+    expect_eq(math::abs(math::easing::in_back(0.5) - (-0.0876975)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::out_back(0.5) - (1.0876975)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_back(0.25) - (-0.09968184375)) < 0.00001, true)
+    expect_eq(math::easing::in_out_back(0.75) > 1.0, true)
+}
+
+@test "math/ch28_ease_elastic" {
+    expect_eq(math::abs(math::easing::in_elastic(0.9) - (-0.25)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::out_elastic(0.1) - (1.25)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_elastic(0.25) - (0.01196944442)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_elastic(0.75) - (0.9880305556)) < 0.00001, true)
+    expect_eq(math::easing::out_elastic(0.1) > 1.0, true)
+}
+
+@test "math/ch28_ease_bounce" {
+    expect_eq(math::abs(math::easing::out_bounce(0.25) - (0.47265625)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::out_bounce(0.5) - (0.765625)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::out_bounce(0.8) - (0.94)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::out_bounce(0.95) - (0.98453125)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_bounce(0.25) - (0.02734375)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_bounce(0.25) - (0.1171875)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::in_out_bounce(0.75) - (0.8828125)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::out_bounce(1.0 / 2.75) - (1.0)) < 0.00001, true)
+}
+
+@test "math/ch28_ease_endpoints_basic" {
+    expect_eq(math::easing::in_quad(0.0), 0.0)
+    expect_eq(math::easing::in_quad(1.0), 1.0)
+    expect_eq(math::easing::out_quad(0.0), 0.0)
+    expect_eq(math::easing::out_quad(1.0), 1.0)
+    expect_eq(math::easing::in_out_quad(0.0), 0.0)
+    expect_eq(math::easing::in_out_quad(1.0), 1.0)
+    expect_eq(math::easing::in_cubic(0.0), 0.0)
+    expect_eq(math::easing::in_cubic(1.0), 1.0)
+    expect_eq(math::easing::out_cubic(0.0), 0.0)
+    expect_eq(math::easing::out_cubic(1.0), 1.0)
+    expect_eq(math::easing::in_out_cubic(0.0), 0.0)
+    expect_eq(math::easing::in_out_cubic(1.0), 1.0)
+    expect_eq(math::easing::in_quart(0.0), 0.0)
+    expect_eq(math::easing::in_quart(1.0), 1.0)
+    expect_eq(math::easing::out_quart(0.0), 0.0)
+    expect_eq(math::easing::out_quart(1.0), 1.0)
+    expect_eq(math::easing::in_out_quart(0.0), 0.0)
+    expect_eq(math::easing::in_out_quart(1.0), 1.0)
+    expect_eq(math::easing::in_quint(0.0), 0.0)
+    expect_eq(math::easing::in_quint(1.0), 1.0)
+    expect_eq(math::easing::out_quint(0.0), 0.0)
+    expect_eq(math::easing::out_quint(1.0), 1.0)
+    expect_eq(math::easing::in_out_quint(0.0), 0.0)
+    expect_eq(math::easing::in_out_quint(1.0), 1.0)
+    expect_eq(math::easing::in_sine(0.0), 0.0)
+    expect_eq(math::easing::in_sine(1.0), 1.0)
+    expect_eq(math::easing::out_sine(0.0), 0.0)
+    expect_eq(math::easing::out_sine(1.0), 1.0)
+    expect_eq(math::easing::in_out_sine(0.0), 0.0)
+    expect_eq(math::easing::in_out_sine(1.0), 1.0)
+}
+
+@test "math/ch28_ease_endpoints_expressive" {
+    expect_eq(math::easing::in_expo(0.0), 0.0)
+    expect_eq(math::easing::in_expo(1.0), 1.0)
+    expect_eq(math::easing::out_expo(0.0), 0.0)
+    expect_eq(math::easing::out_expo(1.0), 1.0)
+    expect_eq(math::easing::in_out_expo(0.0), 0.0)
+    expect_eq(math::easing::in_out_expo(1.0), 1.0)
+    expect_eq(math::easing::in_circ(0.0), 0.0)
+    expect_eq(math::easing::in_circ(1.0), 1.0)
+    expect_eq(math::easing::out_circ(0.0), 0.0)
+    expect_eq(math::easing::out_circ(1.0), 1.0)
+    expect_eq(math::easing::in_out_circ(0.0), 0.0)
+    expect_eq(math::easing::in_out_circ(1.0), 1.0)
+    expect_eq(math::easing::in_back(0.0), 0.0)
+    expect_eq(math::easing::in_back(1.0), 1.0)
+    expect_eq(math::easing::out_back(0.0), 0.0)
+    expect_eq(math::easing::out_back(1.0), 1.0)
+    expect_eq(math::easing::in_out_back(0.0), 0.0)
+    expect_eq(math::easing::in_out_back(1.0), 1.0)
+    expect_eq(math::easing::in_elastic(0.0), 0.0)
+    expect_eq(math::easing::in_elastic(1.0), 1.0)
+    expect_eq(math::easing::out_elastic(0.0), 0.0)
+    expect_eq(math::easing::out_elastic(1.0), 1.0)
+    expect_eq(math::easing::in_out_elastic(0.0), 0.0)
+    expect_eq(math::easing::in_out_elastic(1.0), 1.0)
+    expect_eq(math::easing::in_bounce(0.0), 0.0)
+    expect_eq(math::easing::in_bounce(1.0), 1.0)
+    expect_eq(math::easing::out_bounce(0.0), 0.0)
+    expect_eq(math::easing::out_bounce(1.0), 1.0)
+    expect_eq(math::easing::in_out_bounce(0.0), 0.0)
+    expect_eq(math::easing::in_out_bounce(1.0), 1.0)
+}
+
+@test "math/ch28_ease_elapsed" {
+    float t = math::clamp(1.0 / 2.0, 0.0, 1.0)
+    float position = math::mix(20.0, 280.0, math::easing::out_cubic(t))
+    expect_eq(position, 247.5)
+    float late = math::clamp(3.0 / 2.0, 0.0, 1.0)
+    expect_eq(math::mix(20.0, 280.0, math::easing::out_cubic(late)), 280.0)
+}
+
+@test "math/ch28_ease_clamp_property" {
+    float ratio = math::easing::out_back(0.5)
+    float position = math::mix(0.0, 100.0, ratio)
+    float alpha = math::clamp(ratio, 0.0, 1.0)
+    expect_eq(position > 100.0, true)
+    expect_eq(alpha, 1.0)
+    expect_eq(ratio > 1.0, true)
+}
+
+@test "math/ch28_easing_smoothing_edges" {
+    expect_eq(math::abs(math::easing::smoothstep(10.0, 30.0, 15.0) - (0.15625)) < 0.00001, true)
+    expect_eq(math::abs(math::easing::smootherstep(10.0, 30.0, 15.0) - (0.103515625)) < 0.00001, true)
+    expect_eq(math::easing::smoothstep(10.0, 30.0, 5.0), 0.0)
+    expect_eq(math::easing::smootherstep(10.0, 30.0, 40.0), 1.0)
+}
+
+// Easing regression cases beyond the chapter examples.
+fn ease_default(float t, float ratio = math::easing::out_cubic(t)) -> float {
+    return math::mix(0, 80, ratio)
+}
+
+@test "math/ease_default_and_named_progress" {
+    expect_eq(ease_default(0.5), 70.0)
+    expect_eq(math::easing::in_quad(t = 0.5), 0.25)
+    expect_eq(typeof(math::easing::linear(1)) == float, true)
+}
+
+@test "math/ease_nested_namespace_in_compact_ternary" {
+    float value = true?math::easing::in_quad(0.5):math::easing::out_quad(0.5)
+    expect_eq(value, 0.25)
+    expect_eq(math:: easing:: ease_linear(0.125), 0.125)
+}
+
+@test "math/ease_symmetric_curves_across_both_halves" {
+    for step in 1..16 {
+        float t = step / 16
+        expect_eq(math::abs(math::easing::in_out_expo(t) + math::easing::in_out_expo(1.0 - t) - 1.0) < 0.00001, true)
+        expect_eq(math::abs(math::easing::in_out_elastic(t) + math::easing::in_out_elastic(1.0 - t) - 1.0) < 0.00001, true)
+        expect_eq(math::abs(math::easing::in_out_bounce(t) + math::easing::in_out_bounce(1.0 - t) - 1.0) < 0.00001, true)
+    }
+}
+
+@test "math/ease_bounce_continuous_at_segment_joins" {
+    list<float> joins = [1.0 / 2.75, 2.0 / 2.75, 2.5 / 2.75]
+    for join in joins {
+        float left = math::easing::out_bounce(join - 0.00001)
+        float right = math::easing::out_bounce(join + 0.00001)
+        expect_eq(math::abs(left - right) < 0.0001, true)
+        expect_eq(math::abs(math::easing::out_bounce(join) - 1.0) < 0.00001, true)
+    }
+}
+
+@test "math/ease_bounce_rebounds_between_contacts" {
+    float after_first = math::easing::out_bounce(1.5 / 2.75)
+    float after_second = math::easing::out_bounce(2.25 / 2.75)
+    float after_third = math::easing::out_bounce(2.625 / 2.75)
+    expect_eq(after_first < after_second && after_second < after_third && after_third < 1.0, true)
+}
+
+@test "math/ease_rejects_negative_progress" {
+    math::easing::in_circ(-0.001)
+}
+
+@test "math/ease_rejects_progress_above_one" {
+    math::easing::linear(1.001)
+}
+
+@test "math/ease_rejects_infinite_progress" {
+    float zero = 0.0
+    math::easing::out_expo(1.0 / zero)
+}
+
+@test "math/ease_rejects_nan_progress" {
+    float zero = 0.0
+    math::easing::in_out_back(zero / zero)
 }

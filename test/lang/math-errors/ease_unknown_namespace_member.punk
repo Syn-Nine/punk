@@ -1,0 +1,3 @@
+@test "math/ease_unknown_namespace_member" {
+    math::easing::missing(0.5)
+}

@@ -1,0 +1,3 @@
+@test "math/ease_old_smoothing_namespace" {
+    math::smoothstep(0, 1, 0.5)
+}

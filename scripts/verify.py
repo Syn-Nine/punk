@@ -830,18 +830,44 @@ def check_math_cli(executable, work, timeout):
                         "--input", "8:START:down", inspect=fields)
         require(reset == {"heading": 0, "tip_x": 214, "tip_y": 98}, f"orbit reset differed: {reset}")
 
-        fields = ("elapsed_ticks", "linear_x", "cubic_x", "quintic_x")
-        for ticks, elapsed, positions in [
-            (15, 15, (109, 89.875, 79.1171875)),
-            (30, 30, (160, 160, 160)),
-            (90, 60, (262, 262, 262)),
-        ]:
-            easing, commands = demo("easing_race", ticks, "--input", "1:START:down", inspect=fields)
+        fields = ("page", "elapsed_ticks", "marker_x")
+        quarter_factors = [
+            ("QUADRATIC", (0.0625, 0.4375, 0.125)),
+            ("CUBIC", (0.015625, 0.578125, 0.0625)),
+            ("QUARTIC", (0.00390625, 0.68359375, 0.03125)),
+            ("QUINTIC", (0.0009765625, 0.7626953125, 0.015625)),
+            ("SINE", (0.0761204675, 0.3826834324, 0.1464466094)),
+            ("EXPONENTIAL", (0.0055242717, 0.8232233047, 0.015625)),
+            ("CIRCULAR", (0.0317541634, 0.6614378278, 0.0669872981)),
+            ("BACK", (-0.0641365625, 0.8174096875, -0.09968184375)),
+            ("ELASTIC", (-0.0055242717, 0.9116116524, 0.0119694444)),
+            ("BOUNCE", (0.02734375, 0.47265625, 0.1171875)),
+            ("SMOOTHING", (0.15625, 0.103515625)),
+        ]
+
+        def check_race(ticks, replay, page, elapsed, factors):
+            state, commands = demo("easing_race", ticks, *replay, inspect=fields)
+            family = quarter_factors[page][0]
             markers = [cmd["pos"][0] for cmd in commands if cmd["op"] == "circle"]
-            require(easing["elapsed_ticks"] == elapsed and len(markers) == 3 and all(
-                    close(easing[name], expected) and close(actual, expected)
-                    for name, actual, expected in zip(fields[1:], markers, positions)),
-                    f"easing at tick {ticks}: {easing}, render markers {markers}")
+            positions = [90 + 158 * value for value in factors]
+            require(state["page"] == page and state["elapsed_ticks"] == elapsed
+                    and any(cmd.get("label") == f"EASING RACE / {family}" for cmd in commands)
+                    and len(markers) == len(positions) == len(state["marker_x"])
+                    and all(close(actual, expected) and close(saved, expected)
+                            for actual, saved, expected in zip(markers, state["marker_x"], positions)),
+                    f"{family} at tick {ticks}: {state}, draw markers {markers}")
+
+        for page, (_, factors) in enumerate(quarter_factors):
+            replay = tuple(value for i in range(page) for value in (
+                "--input", f"{2 * i + 1}:RIGHT:down", "--input", f"{2 * i + 2}:RIGHT:up"))
+            check_race(max(1, 2 * page - 1) + 14, replay, page, 15, (0.25, *factors))
+
+        check_race(15, ("--input", "1:LEFT:down"), 10, 15, (0.25, 0.15625, 0.103515625))
+        check_race(17, ("--input", "1:LEFT:down", "--input", "2:LEFT:up", "--input", "3:RIGHT:down"),
+                   0, 15, (0.25, *quarter_factors[0][1]))
+        check_race(95, ("--input", "80:START:down"), 0, 16,
+                   (16 / 60, (16 / 60)**2, 1 - (1 - 16 / 60)**2, 2 * (16 / 60)**2))
+        check_race(90, (), 0, 60, (1, 1, 1, 1))
 
         fields = ("x", "y", "target_x", "target_y", "distance")
         diagonal, _ = demo("target_chase", 1, "--input", "1:RIGHT:down", "--input", "1:UP:down",
@@ -870,7 +896,12 @@ def check_math_cli(executable, work, timeout):
                 "square-root fault occurred before the invalid update")
         require(run_game("test/lang/math-games/draw_domain_error", 1).returncode == 0,
                 "logarithm ran without a draw request")
+        require(run_game("test/lang/math-games/easing_draw_error", 2, draw=True).returncode == 0,
+                "easing rejected the exact final endpoint")
+        require(run_game("test/lang/math-games/easing_draw_error", 3).returncode == 0,
+                "easing ran without a draw request")
         for name, ticks, draw, diagnostic in (
+            ("easing_draw_error", 3, True, "easing progress must be finite and between 0 and 1."),
             ("update_domain_error", 3, False, "sqrt requires a nonnegative value."),
             ("draw_domain_error", 1, True, "log requires a positive value."),
         ):

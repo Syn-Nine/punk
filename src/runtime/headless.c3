@@ -15,7 +15,7 @@ struct TimedInput {
 
 //---------------------------------------------------------
 fn void? Session.launch_headless(Session* self, String path, int seed = 0, long limit = DEFAULT_HEADLESS_INSTRUCTIONS) {
-	self.platform.init_headless(&self.diagnostics);
+    self.platform.init_headless(&self.diagnostics);
     self.diagnostics.file_path = path;
     self.platform.load_cart(&self.cart, path)!;
     self.initialized = true;

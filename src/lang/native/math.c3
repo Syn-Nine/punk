@@ -12,6 +12,8 @@ fn void Compiler.register_math_natives(Compiler* self) {
         { .type = real, .name = "low" }, { .type = real, .name = "high" }, { .type = real, .name = "x" },
     };
 
+    self.register_easing_natives();
+
     self.register_named_builtin("math::div", {
         { .type = integer, .name = "dividend" },
         { .type = integer, .name = "divisor" },
@@ -51,8 +53,8 @@ fn void Compiler.register_math_natives(Compiler* self) {
         { .type = real, .name = "b" },
         { .type = real, .name = "ratio" },
     }, real, &native_mix);
-    self.register_named_builtin("math::smoothstep", edges, real, &native_smoothstep);
-    self.register_named_builtin("math::smootherstep", edges, real, &native_smootherstep);
+    self.register_named_builtin("math::easing::smoothstep", edges, real, &native_smoothstep);
+    self.register_named_builtin("math::easing::smootherstep", edges, real, &native_smootherstep);
     self.register_named_builtin("math::clamp", {
         { .type = numeric, .name = "x" },
         { .type = numeric, .name = "low" },

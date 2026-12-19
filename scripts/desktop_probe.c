@@ -114,9 +114,13 @@ static void verify_math_demo(SDL_Surface *surface, const char *mode) {
     if (!strcmp(mode, "math-orbit")) {
         expect_pixel(surface, 213, 97, white);
     } else if (!strcmp(mode, "math-easing")) {
-        expect_pixel(surface, 261, 77, white);
-        expect_pixel(surface, 261, 113, mint);
-        expect_pixel(surface, 261, 149, 0xf5cf5a);
+        for (int y = 66; y <= 147; y += 27) {
+            int track_pixels = 0;
+            for (int x = 110; x < 240; x++) {
+                if (pixel(surface, x, y) == 0x214776) track_pixels++;
+            }
+            if (track_pixels < 100) fail("easing track did not render");
+        }
     } else if (!strcmp(mode, "math-chase")) {
         expect_pixel(surface, 95, 99, white);
         expect_pixel(surface, 90, 99, 0xe85454);

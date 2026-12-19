@@ -1,0 +1,3 @@
+@test "math/ease_wrong_named_argument" {
+    math::easing::linear(ratio = 0.5)
+}

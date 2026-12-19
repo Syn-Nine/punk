@@ -997,19 +997,25 @@ fn ExprId? Parser.list_method(Parser* p, SourceSpan span, ExprId receiver) {
 
 
 //---------------------------------------------------------
+fn bool Parser.namespace_separator(Parser* p, Token part, Token colon) {
+    int after = colon.span.end;
+    return colon.kind == COLON && part.span.end == colon.span.start &&
+        after < p.lexer.buffer.bytes.len && p.lexer.buffer.bytes[after] == ':';
+}
+
 fn bool? Parser.check_namespace(Parser* p) {
-    if (!p.check_next(COLON) || !p.check_any(TokenKind.IDENTIFIER, TokenKind.VAR_LIST, TokenKind.VAR_OBJ)) return false;
-    // A compact ternary can have the same two colons before an enum arm.
-    // Only a following function call disambiguates namespace qualification.
-    int after = p.next_next.span.end;
-    if (p.next.span.end != p.next_next.span.start ||
-        after >= p.lexer.buffer.bytes.len || p.lexer.buffer.bytes[after] != ':') return false;
+    if (!p.check_any(TokenKind.IDENTIFIER, TokenKind.VAR_LIST, TokenKind.VAR_OBJ) ||
+        !p.namespace_separator(p.next, p.next_next)) return false;
+    // A compact ternary can also put two colons before an enum arm.
+    // Only a chain ending in a function call is a namespace here.
     Lexer lookahead = p.lexer;
-    lookahead.scan_token()!; // second colon
-    Token member = lookahead.scan_token()!;
-    if (member.kind != IDENTIFIER) return false;
-    Token opening = lookahead.scan_token()!;
-    return opening.kind == L_PAREN;
+    for (;;) {
+        lookahead.scan_token()!; // second colon
+        Token member = lookahead.scan_token()!;
+        if (member.kind != IDENTIFIER) return false;
+        Token next = lookahead.scan_token()!;
+        if (!p.namespace_separator(member, next)) return next.kind == L_PAREN;
+    }
 }
 
 
@@ -1019,9 +1025,16 @@ fn ExprId? Parser.qualified_call(Parser* p) {
     p.advance()!;
     p.consume(COLON, "expected '::' after the namespace.")!;
     Token name = p.consume(IDENTIFIER, "expected a function name after the namespace.")!;
+    String qualifier = family.text;
+    while (p.namespace_separator(p.previous, p.next)) {
+        qualifier = string::tformat("%s::%s", qualifier, name.text);
+        p.advance()!;
+        p.consume(COLON, "expected '::' after the namespace.")!;
+        name = p.consume(IDENTIFIER, "expected a function name after the namespace.")!;
+    }
     StorageWriteKind operation = collection_write_kind(name.text);
-    bool mutates = family.kind == VAR_OBJ ? operation == INSERT_MEMBER :
-        family.kind == VAR_LIST && operation != REPLACE && operation != INSERT_MEMBER;
+    bool mutates = qualifier == family.text && (family.kind == VAR_OBJ ? operation == INSERT_MEMBER :
+        family.kind == VAR_LIST && operation != REPLACE && operation != INSERT_MEMBER);
     SourceSpan span = family.span;
     span.end = name.span.end;
     if (!mutates) {
@@ -1033,7 +1046,7 @@ fn ExprId? Parser.qualified_call(Parser* p) {
         span.end = p.previous.span.end;
         name.span.start = family.span.start;
         return p.push_expr({ .kind = CALL, .span = span,
-            .data.call_expr = { .id = name, .qualifier = family.text, .args = args } });
+            .data.call_expr = { .id = name, .qualifier = qualifier, .args = args } });
     }
 
     if (!p.check(L_PAREN)) {

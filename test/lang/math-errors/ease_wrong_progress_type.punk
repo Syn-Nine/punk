@@ -1,0 +1,3 @@
+@test "math/ease_wrong_progress_type" {
+    math::easing::out_sine("half")
+}
