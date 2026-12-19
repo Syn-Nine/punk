@@ -38,6 +38,11 @@ def build(args):
         inject(args.work / "src/lang/native/native.c3",
                "fn void Compiler.register_punk_natives(Compiler* self) {\n",
                "    self.register_perf_call_natives();\n")
+    if args.native_workloads:
+        shutil.copy2(Path(__file__).with_name("native_workloads.c3"), args.work / "src/app")
+        inject(args.work / "src/lang/native/native.c3",
+               "fn void Compiler.register_punk_natives(Compiler* self) {\n",
+               "    self.register_perf_workload_natives();\n")
     if dispatch:
         inject(args.work / "src/app/app.c3", "fn int main(String[] argv) {\n", "".join(dispatch))
     result = subprocess.run(
@@ -133,6 +138,7 @@ def main():
     builder.add_argument("--allocations", action="store_true")
     builder.add_argument("--native-baseline", action="store_true")
     builder.add_argument("--native-calls", action="store_true")
+    builder.add_argument("--native-workloads", action="store_true")
     sampler = modes.add_parser("sample")
     sampler.add_argument("--executable", required=True, type=Path)
     sampler.add_argument("--fixture", required=True, type=Path)
