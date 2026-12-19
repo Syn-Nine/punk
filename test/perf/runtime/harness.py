@@ -57,8 +57,9 @@ def sample(args):
 
     command = [str(args.executable), "run", str(args.fixture), "--headless", "--ticks", str(ticks),
                "--inspect", "perf_seconds", "--inspect", "perf_calls", "--inspect", "perf_bad"]
-    if args.control:
-        command.extend(["--inspect", "perf_control_seconds"])
+    timings = ["control_seconds"] if args.control else args.timing
+    for name in timings:
+        command.extend(["--inspect", f"perf_{name}"])
     snapshot = run_sample(args.executable, command)
     state = snapshot["state"]
     if snapshot["simulation_ticks"] != ticks or len(state["perf_seconds"]) != ticks:
@@ -69,10 +70,13 @@ def sample(args):
         "calls_per_execution": state["perf_calls"],
         "seconds": state["perf_seconds"][args.warmup:],
     }
-    if args.control:
-        if len(state["perf_control_seconds"]) != ticks:
-            raise ValueError("unexpected number of control timings")
-        output["extra_seconds"] = {"control_seconds": state["perf_control_seconds"][args.warmup:]}
+    if timings:
+        output["extra_seconds"] = {}
+        for name in timings:
+            seconds = state[f"perf_{name}"]
+            if len(seconds) != ticks:
+                raise ValueError(f"unexpected number of {name} timings")
+            output["extra_seconds"][name] = seconds[args.warmup:]
     print(json.dumps(output, allow_nan=False))
 
 
@@ -102,6 +106,8 @@ def main():
     sample_modes = sampler.add_mutually_exclusive_group()
     sample_modes.add_argument("--drawing", action="store_true")
     sample_modes.add_argument("--control", action="store_true")
+    sample_modes.add_argument("--timing", action="append", default=[],
+                              help="extra timed fixture series, read from perf_<name>")
     sampler.add_argument("--screenshot", type=Path)
     args = parser.parse_args()
     try:
