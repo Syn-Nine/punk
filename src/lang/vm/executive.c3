@@ -469,6 +469,15 @@ fn void? Vm.execute(Vm* vm) {
             case CALL_USER:
                 vm.call_user(*inst)!;
 
+            case VALIDATE_PARAMETERS:
+                VmValue[] parameters = vm.instruction_operands(inst.span, 0, inst.src1)!;
+                SourceSpan call_span = inst.span;
+                int call_ip = vm.current_frame().return_ip - 1;
+                if (call_ip >= 0 && call_ip < vm.image.code.len() && vm.image.code[call_ip].op == CALL_USER) {
+                    call_span = vm.image.code[call_ip].span;
+                }
+                vm.validate_call_references(call_span, parameters)!;
+
             //---------------------------------------------
             case STOP:
                 vm.unwind_frames();

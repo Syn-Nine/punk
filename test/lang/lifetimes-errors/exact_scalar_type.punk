@@ -1,0 +1,4 @@
+@test "lifetimes/exact_scalar_type" {
+    int coordinate = 5
+    float& position = &coordinate // Expected compile-time error: reference requires exact target type.
+}

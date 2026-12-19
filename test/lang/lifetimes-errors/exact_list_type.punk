@@ -1,0 +1,4 @@
+@test "lifetimes/exact_list_type" {
+    list<int> scores = [10, 20]
+    list& mixed = &scores // Expected compile-time error: reference target type does not match.
+}

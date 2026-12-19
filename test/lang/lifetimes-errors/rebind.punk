@@ -1,0 +1,6 @@
+@test "lifetimes/rebind" {
+    int player_hp = 20
+    int enemy_hp = 30
+    int& selected = &player_hp
+    selected = &enemy_hp // Expected compile-time error: reference bindings are permanent.
+}

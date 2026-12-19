@@ -1,0 +1,4 @@
+@test "lifetimes/constant_target" {
+    const int MAX_HP = 100
+    int& health = &MAX_HP // Expected compile-time error: constant is not writable.
+}

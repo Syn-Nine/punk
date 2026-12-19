@@ -1,0 +1,21 @@
+game "Default Reference Fault"
+obj status = { .hp = 10 }
+int ticks = 0
+
+fn refresh() -> int {
+    status = { .hp = 20 }
+    print("default ran")
+    return 3
+}
+
+fn apply_reward(int& hp, int amount = refresh()) {
+    print("body ran")
+    hp += amount
+}
+
+update {
+    ticks += 1
+    if ticks == 2 {
+        apply_reward(&status.hp)
+    }
+}

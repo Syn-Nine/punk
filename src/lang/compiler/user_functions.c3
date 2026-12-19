@@ -232,8 +232,19 @@ fn void? Compiler.function_codegen(Compiler* self, StmtId id) {
     builder.set_block(entry);
 
     self.active_frame_root = id;
+    bool has_reference = false;
+    bool has_default = false;
     foreach (param : function.params) {
-        if (param.default_value != EXPR_INVALID) self.codegen_parameter_default(param)!;
+        has_reference |= param.reference;
+        if (param.default_value == EXPR_INVALID) continue;
+        has_default = true;
+        self.codegen_parameter_default(param)!;
+    }
+    if (has_reference && has_default) {
+        // Default expressions can replace storage captured by a supplied reference.
+        builder.get_bp().inst.push({
+            .op = VALIDATE_PARAMETERS, .span = function.name.span, .src1 = (int)function.params.len(),
+        });
     }
     self.stmt_codegen(function.body)!;
     if (builder.get_bp().term.kind == OPEN) {

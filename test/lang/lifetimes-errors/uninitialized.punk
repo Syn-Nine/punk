@@ -1,0 +1,3 @@
+@test "lifetimes/uninitialized" {
+    int& selected // Expected compile-time error: references require initialization.
+}

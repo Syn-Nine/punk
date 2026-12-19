@@ -1,0 +1,4 @@
+@test "lifetimes/reference_to_vector_swizzle" {
+    vec2 point = [1, 2]
+    vec2& alias_view = &point.yx
+}

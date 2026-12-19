@@ -1,0 +1,4 @@
+@test "lifetimes/slice_target" {
+    list<int> scores = [3, 5, 7]
+    list<int>& prefix = &scores[0..2] // Expected compile-time error: slice expression is a temporary value.
+}

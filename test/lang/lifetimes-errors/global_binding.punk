@@ -1,0 +1,2 @@
+int score = 0
+int& active = &score // Expected compile-time error: global reference binding prohibited.

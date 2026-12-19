@@ -1,0 +1,3 @@
+fn read_health(int& health) -> int {
+    return &health // Expected compile-time error: explicit reference result prohibited.
+}

@@ -1,0 +1,64 @@
+// Run in a single VM so each follow-up sees the state left by the previous fault.
+obj loadout = { list<int> .items = [10, 20] }
+int defaults_run = 0
+int body_runs = 0
+
+fn replace_loadout() -> int {
+    defaults_run += 1
+    loadout = { list<int> .items = [30, 40] }
+    return 4
+}
+
+fn count_default() -> int {
+    defaults_run += 1
+    return 2
+}
+
+fn use_reference(int& entry, int delta = replace_loadout(), int extra = count_default()) {
+    body_runs += 1
+    entry += delta + extra
+}
+
+fn never_read_reference(int& entry, int delta = replace_loadout()) {
+    body_runs += delta
+}
+
+@test "lifetimes/default_failure_before_body" {
+    use_reference(&loadout.items[0])
+}
+
+@test "lifetimes/omitted_defaults_finish_before_validation" {
+    expect_eq(defaults_run, 2)
+    expect_eq(loadout.items, [30, 40])
+    expect_eq(body_runs, 0)
+}
+
+@test "lifetimes/unused_stale_reference_rejects_call" {
+    never_read_reference(&loadout.items[1])
+}
+
+@test "lifetimes/fresh_reference_recovers_after_default_fault" {
+    expect_eq(defaults_run, 3)
+    expect_eq(body_runs, 0)
+    use_reference(&loadout.items[1], extra = 3, delta = 2)
+    expect_eq(loadout.items, [30, 45])
+    expect_eq(defaults_run, 3)
+    expect_eq(body_runs, 1)
+}
+
+obj panel = { vec2 .point = [5, 6], list<int> .energy = [7, 8] }
+
+@test "lifetimes/rollback_vector_store_after_stale_alias" {
+    int& old = &panel.energy[0]
+    panel.energy.push(9)
+    panel.point.y, old = 100.0, 30
+}
+
+@test "lifetimes/failed_store_leaves_point_and_prior_append" {
+    expect_eq(panel.point.x, 5.0)
+    expect_eq(panel.point.y, 6.0)
+    expect_eq(panel.energy, [7, 8, 9])
+    int& fresh = &panel.energy[0]
+    fresh -= 1
+    expect_eq(panel.energy, [6, 8, 9])
+}

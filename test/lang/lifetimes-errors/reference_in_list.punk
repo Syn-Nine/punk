@@ -1,0 +1,4 @@
+@test "lifetimes/reference_in_list" {
+    int score = 7
+    list queue = [&score] // Expected compile-time error: collections cannot store references.
+}

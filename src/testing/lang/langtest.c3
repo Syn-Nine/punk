@@ -60,6 +60,7 @@ fn int run_lang_tests() {
         &run_objects_suite,
         &run_factories_suite,
         &run_reftypes_suite,
+        &run_lifetimes_suite,
         &run_traversal_suite,
         &run_ranges_slices_suite,
         &run_namespaces_suite,

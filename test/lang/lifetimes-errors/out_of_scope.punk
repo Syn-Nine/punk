@@ -1,0 +1,8 @@
+@test "lifetimes/out_of_scope" {
+    int score = 7
+    if true {
+        int& active = &score
+        active += 1
+    }
+    active += 2 // Expected compile-time error: local reference is out of scope.
+}

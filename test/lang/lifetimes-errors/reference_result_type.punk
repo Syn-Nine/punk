@@ -1,0 +1,4 @@
+fn make_health() -> int& { // Expected compile-time error: reference returns are prohibited.
+    int hp = 20
+    return hp
+}

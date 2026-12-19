@@ -1,0 +1,605 @@
+// Chapter 30: Reference Lifetimes and Safety
+
+@test "lifetimes/addressable_scalar" {
+    int hp = 20
+    int& remaining = &hp
+    remaining -= 6
+    expect_eq(hp, 14)
+    expect_eq(remaining, 14)
+}
+
+@test "lifetimes/materialize_computation" {
+    int base = 8
+    int bonus = 4
+    int total = base + bonus
+    int& modified = &total
+    modified += 2
+    expect_eq(total, 14)
+    expect_eq(base, 8)
+    expect_eq(bonus, 4)
+}
+
+@test "lifetimes/typed_list_binding" {
+    list<int> charges = [2, 4]
+    list<int>& shared = &charges
+    shared[0] += 1
+    expect_eq(charges, [3, 4])
+    expect_eq(shared, [3, 4])
+}
+
+@test "lifetimes/read_copy" {
+    int total = 10
+    int& live = &total
+    int prior = live
+    live += 5
+    expect_eq(total, 15)
+    expect_eq(prior, 10)
+}
+
+@test "lifetimes/whole_variable_replacement" {
+    obj loadout = { .hp = 10 }
+    obj& active = &loadout
+    active = { .hp = 20, .armor = 3 }
+    active.hp += 4
+    expect_eq(loadout.hp, 24)
+    expect_eq(loadout.armor, 3)
+    expect_eq(active.hp, 24)
+}
+
+@test "lifetimes/whole_list_replace" {
+    list<int> scores = [1, 2]
+    list<int> snapshot = scores
+    list<int>& live = &scores
+    scores = [7, 8]
+    live.push(9)
+    expect_eq(scores, [7, 8, 9])
+    expect_eq(live, [7, 8, 9])
+    expect_eq(snapshot, [1, 2])
+}
+
+@test "lifetimes/fresh_selection" {
+    list<int> energy = [10, 20]
+    int selected = 0
+    if true {
+        int& charge = &energy[selected]
+        charge += 3
+    }
+    selected = 1
+    if true {
+        int& charge = &energy[selected]
+        charge += 5
+    }
+    expect_eq(energy, [13, 25])
+}
+
+@test "lifetimes/enclosing_target" {
+    int score = 10
+    bool collected = true
+    if collected {
+        int& active_score = &score
+        active_score += 5
+    }
+    expect_eq(score, 15)
+}
+
+@test "lifetimes/loop_local" {
+    list<int> energy = [2, 4, 6]
+    for i in 0..3 {
+        int& charge = &energy[i]
+        charge += 2
+    }
+    expect_eq(energy, [4, 6, 8])
+}
+
+@test "lifetimes/short_borrow" {
+    list<int> charges = [5]
+    if true {
+        int& first = &charges[0]
+        first -= 2
+    }
+    charges.push(9)
+    expect_eq(charges, [3, 9])
+}
+
+fn reward_value(int base) -> int {
+    int amount = base
+    int& value = &amount
+    value += 2
+    return value
+}
+
+@test "lifetimes/return_value_read" {
+    int first = reward_value(6)
+    int second = reward_value(10)
+    expect_eq(first, 8)
+    expect_eq(second, 12)
+}
+
+fn subtract_damage(int& health, int amount) {
+    health -= amount
+}
+
+fn hit(int& target, int damage) {
+    subtract_damage(&target, damage)
+}
+
+@test "lifetimes/forward_reference" {
+    int hp = 15
+    int amount = 4
+    hit(&hp, amount)
+    expect_eq(hp, 11)
+    expect_eq(amount, 4)
+}
+
+fn predict(int score) -> int {
+    score += 3
+    return score
+}
+
+fn apply_bonus(int& score) {
+    score += 3
+}
+
+@test "lifetimes/value_vs_ref_parameter" {
+    int score = 10
+    int preview = predict(score)
+    expect_eq(preview, 13)
+    expect_eq(score, 10)
+    apply_bonus(&score)
+    expect_eq(score, 13)
+}
+
+fn inspect_first(list<int>& items) {
+    for item in items {
+        expect_eq(item, 9)
+        return
+    }
+}
+
+@test "lifetimes/early_return_guard" {
+    list<int> inventory = [9, 10]
+    inspect_first(&inventory)
+    inventory.push(11)
+    expect_eq(inventory, [9, 10, 11])
+}
+
+obj later_argument_target = { .hp = 20 }
+
+fn replace_target() -> int {
+    later_argument_target = { .hp = 30 }
+    return 5
+}
+
+fn spend(int& hp, int amount) {
+    hp -= amount
+}
+
+@test "lifetimes/later_argument_invalidation" {
+    spend(&later_argument_target.hp, replace_target()) // Expected runtime error: earlier reference argument invalidated before call.
+}
+
+obj default_target = { .hp = 10 }
+
+fn reset_for_reward() -> int {
+    default_target = { .hp = 20 }
+    return 3
+}
+
+fn heal(int& hp, int amount = reset_for_reward()) {
+    hp += amount
+}
+
+@test "lifetimes/default_invalidation" {
+    heal(&default_target.hp) // Expected runtime error: default evaluation invalidates reference argument.
+}
+
+@test "lifetimes/two_aliases" {
+    int hp = 12
+    int& damage_target = &hp
+    int& healing_target = &hp
+    damage_target -= 4
+    expect_eq(healing_target, 8)
+    healing_target += 3
+    expect_eq(damage_target, 11)
+    expect_eq(hp, 11)
+}
+
+fn transfer(int& from_balance, int& to_balance, int amount) {
+    from_balance -= amount
+    to_balance += amount
+}
+
+@test "lifetimes/same_target_transfer" {
+    int source = 10
+    int destination = 2
+    transfer(&source, &destination, 3)
+    expect_eq(source, 7)
+    expect_eq(destination, 5)
+    transfer(&source, &source, 3)
+    expect_eq(source, 7)
+    expect_eq(destination, 5)
+}
+
+@test "lifetimes/alias_vs_snapshot" {
+    obj enemy = { .hp = 20, .loot = [:COIN] }
+    obj& live = &enemy
+    obj snapshot = live
+    live.hp -= 5
+    snapshot.loot.push(:GEM)
+    expect_eq(enemy.hp, 15)
+    expect_eq(snapshot.hp, 20)
+    expect_eq(enemy.loot, [:COIN])
+    expect_eq(snapshot.loot, [:COIN, :GEM])
+}
+
+fn share_energy(list<int>& units, int source, int target) {
+    if source == target {
+        return
+    }
+    units[source] -= 3
+    units[target] += 3
+}
+
+@test "lifetimes/distinct_units" {
+    list<int> energy = [10, 4]
+    share_energy(&energy, 0, 0)
+    expect_eq(energy, [10, 4])
+    share_energy(&energy, 0, 1)
+    expect_eq(energy, [7, 7])
+}
+
+@test "lifetimes/member_key_alias" {
+    obj item = { .charges = 5 }
+    int& first = &item.charges
+    int& second = &item["charges"]
+    first -= 2
+    expect_eq(second, 3)
+    second = 4
+    expect_eq(first, 4)
+    expect_eq(item[:charges], 4)
+}
+
+@test "lifetimes/member_runtime_key" {
+    obj unit = { .health = 30, .shield = 8 }
+    string key = "health"
+    int& selected = &unit[key]
+    key = "shield"
+    selected -= 3
+    expect_eq(unit.health, 27)
+    expect_eq(unit.shield, 8)
+}
+
+@test "lifetimes/member_sibling_write" {
+    obj unit = { .hp = 20, .armor = 2 }
+    int& health = &unit.hp
+    unit.armor += 3
+    health -= 4
+    expect_eq(unit.hp, 16)
+    expect_eq(unit.armor, 5)
+}
+
+@test "lifetimes/member_value_replace" {
+    obj unit = { list<int> .hotbar = [1, 2] }
+    list<int>& slots = &unit.hotbar
+    unit.hotbar = [7, 8]
+    slots.push(9)
+    expect_eq(unit.hotbar, [7, 8, 9])
+    expect_eq(slots, [7, 8, 9])
+}
+
+fn select_member(string key) {
+    obj unit = { .hp = 20 }
+    int& selected = &unit[key] // Expected runtime error: requested member does not exist.
+}
+
+@test "lifetimes/missing_runtime_member" {
+    select_member("missing")
+}
+
+@test "lifetimes/element_index_capture" {
+    list<int> charges = [3, 5, 7]
+    int index = 0
+    int& charge = &charges[index]
+    index = 2
+    charge -= 1
+    expect_eq(charges, [2, 5, 7])
+    expect_eq(index, 2)
+}
+
+@test "lifetimes/unaffected_nested_element" {
+    list<obj> units = [{ .hp = 6 }, { .hp = 7 }]
+    list<obj> checkpoint = units
+    obj& second = &units[1]
+    int& health = &second.hp
+    units[0] = { .hp = 1 }
+    health += 3
+    expect_eq(units[0].hp, 1)
+    expect_eq(units[1].hp, 10)
+    expect_eq(checkpoint[1].hp, 7)
+}
+
+@test "lifetimes/element_slot_replace" {
+    list<obj> units = [{ .hp = 10 }]
+    obj& active = &units[0]
+    active = { .hp = 20, .armor = 2 }
+    active.hp += 1
+    expect_eq(units[0].hp, 21)
+    expect_eq(units[0].armor, 2)
+}
+
+@test "lifetimes/vector_component" {
+    vec2 velocity = [4.0, -3.0]
+    float& horizontal = &velocity.x
+    horizontal = 0.0
+    expect_eq(velocity.x, 0.0)
+    expect_eq(velocity.y, -3.0)
+}
+
+fn increase_at(int index) {
+    list<int> scores = [2, 4]
+    int& score = &scores[index] // Expected runtime error: element index outside list bounds.
+    score += 1
+}
+
+@test "lifetimes/invalid_element" {
+    increase_at(3)
+}
+
+@test "lifetimes/append_then_bind" {
+    list<int> scores = [6]
+    scores.push(8)
+    int& first = &scores[0]
+    first += 3
+    expect_eq(scores, [9, 8])
+}
+
+@test "lifetimes/insert_then_bind" {
+    obj player = { .hp = 20 }
+    player.insert("armor", 4)
+    int& hp = &player.hp
+    hp -= 5
+    expect_eq(player.hp, 15)
+    expect_eq(player.armor, 4)
+}
+
+@test "lifetimes/copy_traversal" {
+    list<int> scores = [1, 2]
+    list<int> report = scores
+    for score in scores {
+        report.push(score + 2)
+    }
+    expect_eq(scores, [1, 2])
+    expect_eq(report, [1, 2, 3, 4])
+}
+
+fn append_item(list<int>& items, int value) {
+    items.push(value)
+}
+
+@test "lifetimes/alias_traversal_guard" {
+    list<int> items = [6]
+    list<int>& current = &items
+    for item in items {
+        append_item(&current, item) // Expected runtime error: structural modification of traversed list.
+    }
+}
+
+fn add_armor(obj& unit) {
+    unit.insert("armor", 3)
+}
+
+@test "lifetimes/nested_object_guard" {
+    obj roster = { .unit = { .hp = 20 } }
+    obj& selected = &roster[:unit]
+    for key, value in roster.unit {
+        add_armor(&selected) // Expected runtime error: insertion into traversed object.
+    }
+}
+
+fn append_score(list<int>& scores) {
+    scores.push(8)
+}
+
+@test "lifetimes/stale_after_append" {
+    list<int> scores = [6]
+    int& selected = &scores[0]
+    append_score(&scores)
+    int result = selected // Expected runtime error: stale list element reference.
+}
+
+fn equip(obj& player) {
+    player.insert("armor", 4)
+}
+
+@test "lifetimes/stale_after_insert" {
+    obj player = { .hp = 20 }
+    int& hp = &player.hp
+    equip(&player)
+    hp -= 1 // Expected runtime error: stale object member reference.
+}
+
+fn restore(obj& target, obj snapshot) {
+    target = snapshot
+}
+
+@test "lifetimes/equal_value_replacement" {
+    obj actor = { .hp = 8 }
+    obj checkpoint = actor
+    int& hp = &actor.hp
+    restore(&actor, checkpoint)
+    int prior = hp // Expected runtime error: reference into replaced object.
+}
+
+fn replace_first(list<obj>& roster) {
+    roster[0] = { .hp = 30 }
+}
+
+@test "lifetimes/stale_nested_element" {
+    list<obj> roster = [{ .hp = 10 }]
+    int& hp = &roster[0].hp
+    replace_first(&roster)
+    hp += 2 // Expected runtime error: reference into replaced element.
+}
+
+fn rank(list<int>& scores) {
+    scores.sort()
+}
+
+@test "lifetimes/stale_after_sort" {
+    list<int> scores = [30, 10, 20]
+    int& first = &scores[0]
+    rank(&scores)
+    first += 5 // Expected runtime error: reference invalidated by list reordering.
+}
+
+fn use_charge(list<int>& items, bool add_item) {
+    if add_item {
+        items.push(9)
+    }
+    if !items.is_empty() {
+        int& first = &items[0]
+        first -= 1
+    }
+}
+
+@test "lifetimes/fresh_after_branch" {
+    list<int> a = [5]
+    list<int> b = [5]
+    use_charge(&a, false)
+    use_charge(&b, true)
+    expect_eq(a, [4])
+    expect_eq(b, [4, 9])
+}
+
+int total_score = 0
+
+fn apply_global_bonus() {
+    int& score = &total_score
+    score += 2
+}
+
+@test "lifetimes/local_to_global" {
+    total_score = 10
+    apply_global_bonus()
+    apply_global_bonus()
+    expect_eq(total_score, 14)
+}
+
+fn take_snapshot(obj& player) -> obj {
+    return player
+}
+
+@test "lifetimes/return_snapshot" {
+    obj player = { .hp = 20, .items = [:KEY] }
+    obj snapshot = take_snapshot(&player)
+    player.hp -= 5
+    snapshot.items.push(:MAP)
+    expect_eq(player.hp, 15)
+    expect_eq(snapshot.hp, 20)
+    expect_eq(player.items, [:KEY])
+    expect_eq(snapshot.items, [:KEY, :MAP])
+}
+
+fn hit_by_id(list<obj>& units, int id) -> bool {
+    for i in 0..len(units) {
+        if units[i].id == id {
+            int& hp = &units[i].hp
+            hp -= 1
+            return true
+        }
+    }
+    return false
+}
+
+@test "lifetimes/stable_unit_id" {
+    list<obj> units = [{ .id = 42, .hp = 10 }, { .id = 7, .hp = 20 }]
+    expect_eq(hit_by_id(&units, 42), true)
+    units = [units[1], units[0]]
+    expect_eq(hit_by_id(&units, 42), true)
+    expect_eq(hit_by_id(&units, 99), false)
+    expect_eq(units[0].id, 7)
+    expect_eq(units[0].hp, 20)
+    expect_eq(units[1].id, 42)
+    expect_eq(units[1].hp, 8)
+}
+
+// Call, traversal, and ownership interactions beyond the chapter examples.
+fn advance_lane(vec2& point, float amount = point.x) {
+    float& lane = &point.x
+    lane += amount
+    point.y += 1.0
+}
+
+@test "lifetimes/default_reads_from_forwarded_vector" {
+    list<vec2> points = [[2, 3], [5, 7]]
+    list<vec2> snapshot = points
+    vec2& point = &points[0]
+    float& y = &point.y
+    points[1] = [11, 13]
+    advance_lane(&point)
+    expect_eq(points[0].x, 4.0)
+    expect_eq(y, 4.0)
+    expect_eq(points[1].x, 11.0)
+    expect_eq(snapshot[0].x, 2.0)
+    expect_eq(snapshot[0].y, 3.0)
+}
+
+fn charge_and_visit(list<int>& slots) {
+    for i in 0..len(slots) {
+        int& charge = &slots[i]
+        if charge == 0 {
+            continue
+        }
+        charge -= 1
+        if charge == 1 {
+            break
+        }
+    }
+}
+
+@test "lifetimes/continue_break_release_iteration_aliases" {
+    list<int> energy = [0, 4, 2, 5]
+    charge_and_visit(&energy)
+    energy.push(6)
+    expect_eq(energy, [0, 3, 1, 5, 6])
+}
+
+@test "lifetimes/list_erase_before_selection_reacquires" {
+    list<int> energy = [10, 20, 30]
+    int saved = 0
+    if true {
+        int& old = &energy[1]
+        saved = old
+    }
+    energy.erase_at(0)
+    int& fresh = &energy[0]
+    fresh += 2
+    expect_eq(saved, 20)
+    expect_eq(energy, [22, 30])
+}
+
+@test "lifetimes/independent_sibling_reordering_preserves_reference" {
+    obj station = { list<int> .primary = [8, 9], list<int> .spare = [2, 1] }
+    int& selected = &station.primary[1]
+    station.spare.sort()
+    selected += 2
+    expect_eq(station.primary, [8, 11])
+    expect_eq(station.spare, [1, 2])
+}
+
+@test "lifetimes/negative_computed_index_rejected_on_capture" {
+    list<int> queue = [5, 8]
+    int index = -1
+    int& invalid = &queue[index]
+}
+
+fn read_component_reference(float& lane) -> float {
+    return lane
+}
+
+@test "lifetimes/call_rejects_component_of_replaced_vector" {
+    obj piece = { vec2 .position = [1, 2] }
+    float& lane = &piece.position.x
+    piece.position = [1, 2]
+    float current = read_component_reference(&lane)
+}

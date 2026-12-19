@@ -1,0 +1,4 @@
+@test "lifetimes/conversion_target" {
+    int tile = 4
+    float& coordinate = &(tile as float) // Expected compile-time error: conversion is not writable storage.
+}

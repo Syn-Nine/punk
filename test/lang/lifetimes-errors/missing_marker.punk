@@ -1,0 +1,4 @@
+@test "lifetimes/missing_marker" {
+    int score = 9
+    int& live = score // Expected compile-time error: explicit reference initializer required.
+}

@@ -1068,6 +1068,59 @@ def check_vectors_cli(executable, work, timeout):
     return 0
 
 
+def check_lifetimes_cli(executable, work, timeout):
+    print("== lifetimes-cli ==", flush=True)
+
+    def run(fixture, ticks, *options):
+        command = [executable, "run", f"test/lang/lifetimes-games/{fixture}.punk",
+                   "--headless", "--ticks", str(ticks), *options]
+        return subprocess.run(command, cwd=work, capture_output=True, text=True, timeout=timeout)
+
+    def require(condition, message):
+        if not condition:
+            raise ValueError(message)
+
+    def snapshot(result):
+        require(result.returncode == 0, result.stderr)
+        return json.loads(result.stdout)
+
+    stale = "reference target was invalidated by replacement or structural mutation."
+    try:
+        inspect = ("--inspect", "roster", "--inspect", "hits", "--draw")
+        one = snapshot(run("stable_selection", 1, "--input", "1:START:down", *inspect))
+        require(one["state"] == {"roster": [{"id": 30, "hp": 7}, {"id": 44, "hp": 12}], "hits": 1},
+                f"first reference targeted the wrong unit: {one}")
+        two = snapshot(run("stable_selection", 4, "--input", "1:START:down",
+                           "--input", "2:RIGHT:down", "--input", "3:START:up",
+                           "--input", "4:START:down", *inspect))
+        bars = [(command["pos"], command["size"]) for command in two["draw"] if command["op"] == "rect"]
+        require(two["state"] == {"roster": [{"id": 44, "hp": 12}, {"id": 30, "hp": 6}], "hits": 2}
+                and bars == [([50, 50], [120, 8]), ([50, 90], [60, 8])],
+                f"reordering targeted the prior slot or rendered stale state: {two}")
+
+        before_fault = run("default_fault", 1, "--inspect", "status", "--inspect", "ticks")
+        require(snapshot(before_fault)["state"] == {"status": {"hp": 10}, "ticks": 1}
+                and "default ran" not in before_fault.stderr,
+                f"the default ran before the scheduled call: {before_fault.stderr}")
+        failed_call = run("default_fault", 2, "--inspect", "status")
+        require(failed_call.returncode == 1 and not failed_call.stdout
+                and stale in failed_call.stderr
+                and "apply_reward(&status.hp)" in failed_call.stderr
+                and "default ran" in failed_call.stderr and "body ran" not in failed_call.stderr,
+                f"default invalidation affected the function body or diagnostic: {failed_call.stderr}")
+
+        undrawn = snapshot(run("draw_fault", 3, "--inspect", "points"))
+        require(undrawn["state"] == {"points": [[30, 40]]}, f"draw ran without --draw: {undrawn}")
+        failed_draw = run("draw_fault", 3, "--draw", "--inspect", "points")
+        require(failed_draw.returncode == 1 and not failed_draw.stdout and stale in failed_draw.stderr,
+                f"a vector lane survived a structural change during draw: {failed_draw.stderr}")
+    except (ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
+        print(f"Lifetime CLI verification failed: {error}", file=sys.stderr)
+        return 1
+    print("Lifetime CLI tests passed.")
+    return 0
+
+
 def check_game_paths_and_examples(executable, work, timeout):
     print("== game paths and examples ==", flush=True)
 
@@ -1156,8 +1209,9 @@ def main():
             input_drawing = check_input_drawing_cli(executable, work, options.timeout)
             math_cli = check_math_cli(executable, work, options.timeout)
             vectors_cli = check_vectors_cli(executable, work, options.timeout)
+            lifetimes_cli = check_lifetimes_cli(executable, work, options.timeout)
             paths = check_game_paths_and_examples(executable, work, options.timeout)
-            return language or symbols or headless or input_drawing or math_cli or vectors_cli or paths
+            return language or symbols or headless or input_drawing or math_cli or vectors_cli or lifetimes_cli or paths
         except (OSError, ValueError) as error:
             print(f"Headless verification failed: {error}", file=sys.stderr)
             return 1

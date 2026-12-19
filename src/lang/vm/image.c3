@@ -39,6 +39,7 @@ struct ProgramImage {
 //---------------------------------------------------------
 fn bool dump_shared_instruction(VmInst i) {
     switch (i.op) {
+        case VALIDATE_PARAMETERS: io::printfn("  VALIDATE_PARAMETERS %d", i.src1);
         case LOAD_TYPE: io::printfn("  LOAD_TYPE %d", i.src1);
         case CAST_INT_TO_FLOAT:
         case CAST_TO_STRING:

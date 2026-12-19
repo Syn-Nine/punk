@@ -1,0 +1,8 @@
+fn preview(int score) {
+    score += 1
+}
+
+@test "lifetimes/reference_to_value_param" {
+    int score = 7
+    preview(&score) // Expected compile-time error: ordinary parameter does not accept explicit reference argument.
+}
