@@ -85,7 +85,7 @@ def sample(args):
     command = [str(args.executable), mode, str(args.fixture), "--headless", "--ticks", str(ticks),
                "--inspect", "perf_seconds", "--inspect", "perf_calls", "--inspect", "perf_bad"]
     timings = ["control_seconds"] if args.control else args.timing
-    for name in timings + args.allocation_series + args.peak_live_series:
+    for name in timings + args.allocation_series + args.peak_live_series + args.observation:
         command.extend(["--inspect", f"perf_{name}"])
     snapshot = run_sample(args.executable, command)
     state = snapshot["state"]
@@ -104,6 +104,8 @@ def sample(args):
         output["seconds"] = state["perf_seconds"][args.warmup:]
         if timings:
             output["extra_seconds"] = snapshot_series(state, timings, ticks, args.warmup)
+    if args.observation:
+        output["observations"] = snapshot_series(state, args.observation, ticks, args.warmup)
     print(json.dumps(output, allow_nan=False))
 
 
@@ -153,10 +155,14 @@ def main():
                               help="counted fixture series, read from perf_<name>")
     sampler.add_argument("--peak-live-series", action="append", default=[],
                          help="peak live byte series, read from perf_<name> in the allocation pass")
+    sampler.add_argument("--observation", action="append", default=[],
+                         help="non-timing fixture series, read from perf_<name>")
     sampler.add_argument("--screenshot", type=Path)
     args = parser.parse_args()
     if args.mode == "sample" and args.peak_live_series and (args.drawing or args.control or args.timing):
         sampler.error("--peak-live-series is only available for allocation profiling")
+    if args.mode == "sample" and args.observation and (args.drawing or args.allocation_series or args.peak_live_series):
+        sampler.error("--observation requires a headless timing run")
     try:
         if args.mode == "build":
             build(args)
