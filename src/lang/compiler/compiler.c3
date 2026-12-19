@@ -76,7 +76,7 @@ fn void? Compiler.compile(Compiler* self, ByteBuffer bytes) {
     if (self.diagnostics.has_errors) return SRC_ERROR~;
     self.checker.check(&self.ast, self.image, global_block)!;
     foreach (type : self.checker.table.types) {
-        self.image.value_types.push({ .kind = type.kind, .child_id = type.child_id });
+        self.image.value_types.push({ .kind = type.kind, .child_id = type.child_id, .vector = type.vector });
     }
 
     self.ir_builder.init(self.diagnostics, &self.resolver.table, self.image);  
@@ -493,7 +493,8 @@ fn int? Compiler.codegen_default_value(Compiler* self, SourceSpan span, TypeId t
         case INT:    return self.ir_builder.make_int(span, 0);
         case STRING: return self.ir_builder.make_static_string(span, "");
         case OBJ:    return self.codegen_object_literal(span, {});
-        case LIST:   return self.ir_builder.emit_value(LIST, { .op = LIST_NEW, .span = span, .src1 = type });
+        case LIST: return self.ir_builder.emit_value(LIST, { .op = LIST_NEW, .span = span, .src1 = type });
+        case VECTOR: return self.ir_builder.emit_value(VECTOR, { .op = VECTOR_NEW, .span = span, .src1 = type });
         default:
             self.diagnostics.report_compiler_cannot_make_default_value(span);
             break;
@@ -515,7 +516,8 @@ fn int? Compiler.codegen_store_coercion(Compiler* self, SourceSpan span, int val
 
     if (dst_type.kind == VAR || dst_type.kind == NUMERIC ||
         dst_type.kind == SIZED || dst_type.kind == LIST_INPUT) return value;
-    if (src_type.kind == VAR || (src_type.kind == LIST && dst_type.kind == LIST)) {
+    if (src_type.kind == VAR || (src_type.kind == LIST && dst_type.kind == LIST) ||
+        (src_type.kind == VECTOR && dst_type.kind == VECTOR)) {
         IrValueKind kind = self.ir_value_kind(span, dst_type.kind)!;
         return self.ir_builder.emit_value(kind, { .op = COERCE_VALUE, .span = span, .src1 = value, .src2 = dst });
     }
@@ -618,6 +620,8 @@ fn int? Compiler.expr_codegen_cast(Compiler* self, SourceSpan span, ExprCast exp
         case LIST:
         case OBJ:
         case FLOAT:  return self.codegen_store_coercion(span, value, source, type);
+        case VECTOR: return self.ir_builder.emit_value(VECTOR,
+            { .op = COERCE_VALUE, .span = span, .src1 = value, .src2 = type, .src3 = 1 });
         case STRING: return self.ir_builder.emit_value(STRING, { .op = CAST_TO_STRING, .span = span, .src1 = value });
         default:
             self.diagnostics.report_compiler_unexpected_ir_type_kind(span, self.checker.table.types[type].kind);
@@ -662,8 +666,9 @@ fn int? Compiler.codegen_list_literal(Compiler* self, SourceSpan span, TypeId ty
         items.push(self.codegen_store_coercion(item.span, value, item.type_id, element)!);
     }
     int start = self.ir_builder.pack_operands(items.array_view());
-    return self.ir_builder.emit_value(LIST, {
-        .op = LIST_NEW, .span = span, .src1 = type, .src2 = start, .src3 = (int)items.len(),
+    bool vector = self.checker.table.types[type].kind == VECTOR;
+    return self.ir_builder.emit_value(vector ? VECTOR : LIST, {
+        .op = vector ? VECTOR_NEW : LIST_NEW, .span = span, .src1 = type, .src2 = start, .src3 = (int)items.len(),
     });
 }
 
@@ -944,6 +949,7 @@ fn IrValueKind? Compiler.ir_value_kind(Compiler* self, SourceSpan span, TypeKind
         case STRING: return STRING;
         case ENUM: return ENUM;
         case LIST: return LIST;
+        case VECTOR: return VECTOR;
         case OBJ: return OBJ;
         case VAR: return DYNAMIC;
         default:

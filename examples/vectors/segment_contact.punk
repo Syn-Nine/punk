@@ -1,0 +1,39 @@
+// Use dot products to project a point onto a finite segment and test contact.
+// Controls: Hold arrows or the D-pad to move the circle. Enter resets.
+
+game "Segment Contact"
+vec2 endpoint_a = [80, 103]
+vec2 endpoint_b = [232, 103]
+vec2 position = [155, 75]
+vec2 closest = [155, 103]
+bool contact = false
+
+on pressed(:START) {
+    position = [155, 75]
+}
+
+update {
+    auto direction_pair = direction()
+    vec2 step = [direction_pair[0], direction_pair[1]]
+    position += step * 2
+    position.x = math::clamp(position.x, 10, 310)
+    position.y = math::clamp(position.y, 55, 145)
+    vec2 edge = endpoint_b - endpoint_a
+    float t = math::clamp(dot(position - endpoint_a, edge) / dot(edge, edge), 0.0, 1.0)
+    closest = endpoint_a + edge * t
+    vec2 gap = position - closest
+    contact = dot(gap, gap) <= 12 * 12
+}
+
+draw {
+    clear(INK)
+    text("SEGMENT CONTACT", 160, 6, WHITE, align = :CENTER)
+    text("ARROWS MOVE THE CIRCLE", 160, 24, MINT, align = :CENTER)
+    line([endpoint_a.x, endpoint_a.y], [endpoint_b.x, endpoint_b.y], MINT)
+    circle([endpoint_a.x, endpoint_a.y], 3, MINT)
+    circle([endpoint_b.x, endpoint_b.y], 3, MINT)
+    line([position.x, position.y], [closest.x, closest.y], CADET_BLUE)
+    circle([position.x, position.y], 12, contact ? RED : PALE_BLUE)
+    circle([closest.x, closest.y], 3, WHITE)
+    text(contact ? "CONTACT" : "WHITE DOT = CLOSEST POINT", 160, 155, WHITE, align = :CENTER)
+}

@@ -1,0 +1,661 @@
+// Chapter 29: Vectors and Movement
+
+@test "vectors/position_2d" {
+    vec2 position = [32.25, 48.5]
+    expect_eq(position.x, 32.25)
+    expect_eq(position.y, 48.5)
+}
+
+@test "vectors/position_velocity" {
+    vec2 position = [40.0, 20.0]
+    vec2 velocity = [3.0, -2.0]
+    position = position + velocity
+    expect_eq(position.x, 43.0)
+    expect_eq(position.y, 18.0)
+    expect_eq(velocity.x, 3.0)
+    expect_eq(velocity.y, -2.0)
+}
+
+@test "vectors/displacement_2d" {
+    vec2 player = [12.0, 14.0]
+    vec2 target = [20.0, 8.0]
+    vec2 delta = target - player
+    vec2 reverse = player - target
+    expect_eq(delta.x, 8.0)
+    expect_eq(delta.y, -6.0)
+    expect_eq(reverse.x, -8.0)
+    expect_eq(reverse.y, 6.0)
+}
+
+@test "vectors/checkpoint_copy" {
+    vec2 player = [16.0, 24.0]
+    vec2 checkpoint = player
+    player.x = 40.0
+    expect_eq(checkpoint.x, 16.0)
+    expect_eq(checkpoint.y, 24.0)
+    expect_eq(player.x, 40.0)
+    expect_eq(player.y, 24.0)
+}
+
+@test "vectors/jump_3d" {
+    vec3 position = [10.0, 0.0, 8.0]
+    vec3 displacement = [2.0, 3.0, -1.0]
+    vec3 next = position + displacement
+    expect_eq(next.x, 12.0)
+    expect_eq(next.y, 3.0)
+    expect_eq(next.z, 7.0)
+}
+
+@test "vectors/drone_target" {
+    vec3 drone = [9.0, 6.0, 2.0]
+    vec3 pad = [4.0, 2.0, 14.0]
+    vec3 offset = pad - drone
+    expect_eq(offset.x, -5.0)
+    expect_eq(offset.y, -4.0)
+    expect_eq(offset.z, 12.0)
+}
+
+@test "vectors/ground_projection" {
+    vec3 world = [20.0, 9.0, 30.0]
+    vec2 map_pos = [world.x, world.z]
+    world.y = 15.0
+    expect_eq(map_pos.x, 20.0)
+    expect_eq(map_pos.y, 30.0)
+    expect_eq(world.y, 15.0)
+}
+
+@test "vectors/homogeneous_translation" {
+    vec4 position = [2.0, 3.0, 4.0, 1.0]
+    vec4 displacement = [5.0, -1.0, 2.0, 0.0]
+    vec4 next = position + displacement
+    expect_eq(next.x, 7.0)
+    expect_eq(next.y, 2.0)
+    expect_eq(next.z, 6.0)
+    expect_eq(next.w, 1.0)
+    expect_eq(displacement.w, 0.0)
+}
+
+@test "vectors/four_channel_scaling" {
+    vec4 factors = [1.0, 0.5, 0.25, 0.75]
+    vec4 faded = factors * 0.5
+    expect_eq(faded.x, 0.5)
+    expect_eq(faded.y, 0.25)
+    expect_eq(faded.z, 0.125)
+    expect_eq(faded.w, 0.375)
+}
+
+@test "vectors/homogeneous_difference" {
+    vec4 origin = [2.0, 3.0, 4.0, 1.0]
+    vec4 finish = [5.0, 5.0, 3.0, 1.0]
+    vec4 difference = finish - origin
+    expect_eq(difference.x, 3.0)
+    expect_eq(difference.y, 2.0)
+    expect_eq(difference.z, -1.0)
+    expect_eq(difference.w, 0.0)
+}
+
+@test "vectors/grid_steps" {
+    ivec2 cell = [4, 7]
+    ivec2 right = [1, 0]
+    ivec2 up = [0, -1]
+    cell = cell + right
+    expect_eq(cell.x, 5)
+    expect_eq(cell.y, 7)
+    cell = cell + up
+    expect_eq(cell.x, 5)
+    expect_eq(cell.y, 6)
+}
+
+@test "vectors/voxel_neighbor" {
+    ivec3 block = [3, 6, 9]
+    ivec3 face = [0, 0, -1]
+    ivec3 neighbor = block + face
+    expect_eq(neighbor.x, 3)
+    expect_eq(neighbor.y, 6)
+    expect_eq(neighbor.z, 8)
+}
+
+@test "vectors/integer_four" {
+    ivec4 stock = [10, 5, 8, 3]
+    ivec4 change = [-2, 3, 0, -1]
+    ivec4 result = stock + change
+    expect_eq(result.x, 8)
+    expect_eq(result.y, 8)
+    expect_eq(result.z, 8)
+    expect_eq(result.w, 2)
+}
+
+@test "vectors/floor_to_grid" {
+    vec2 position = [-0.5, 17.5]
+    ivec2 cell = [math::floor(position.x / 8.0) as int, math::floor(position.y / 8.0) as int]
+    expect_eq(cell.x, -1)
+    expect_eq(cell.y, 2)
+}
+
+@test "vectors/component_write" {
+    vec3 position = [9.0, -0.5, 12.0]
+    position.y = 0.0
+    expect_eq(position.x, 9.0)
+    expect_eq(position.y, 0.0)
+    expect_eq(position.z, 12.0)
+}
+
+fn stop_axis(float& speed) {
+    speed = 0.0
+}
+
+@test "vectors/component_ref" {
+    vec2 velocity = [4.0, -8.0]
+    stop_axis(&velocity.y)
+    expect_eq(velocity.x, 4.0)
+    expect_eq(velocity.y, 0.0)
+}
+
+@test "vectors/swizzle_copy" {
+    vec2 original = [2.0, 7.0]
+    vec2 exchanged = original.yx
+    expect_eq(exchanged.x, 7.0)
+    expect_eq(exchanged.y, 2.0)
+    exchanged.x = 9.0
+    expect_eq(original.x, 2.0)
+    expect_eq(original.y, 7.0)
+    expect_eq(exchanged.x, 9.0)
+}
+
+@test "vectors/swizzle_xyz" {
+    vec4 homogeneous = [6.0, 8.0, 10.0, 2.0]
+    vec3 spatial = homogeneous.xyz
+    expect_eq(spatial.x, 6.0)
+    expect_eq(spatial.y, 8.0)
+    expect_eq(spatial.z, 10.0)
+    expect_eq(homogeneous.w, 2.0)
+}
+
+@test "vectors/combined_velocity" {
+    vec2 propulsion = [6.0, 2.0]
+    vec2 current = [-2.0, 1.0]
+    vec2 actual = propulsion + current
+    expect_eq(actual.x, 4.0)
+    expect_eq(actual.y, 3.0)
+    expect_eq(propulsion.x, 6.0)
+    expect_eq(current.y, 1.0)
+}
+
+@test "vectors/reverse_displacement" {
+    vec2 origin = [16.0, 20.0]
+    vec2 delta = [5.0, -2.0]
+    vec2 reverse = -delta
+    vec2 restored = (origin + delta) + reverse
+    expect_eq(reverse.x, -5.0)
+    expect_eq(reverse.y, 2.0)
+    expect_eq(restored.x, origin.x)
+    expect_eq(restored.y, origin.y)
+}
+
+@test "vectors/timestep_scaling" {
+    vec2 position = [10.0, 12.0]
+    vec2 velocity = [8.0, 4.0]
+    float step_seconds = 0.25
+    vec2 displacement = velocity * step_seconds
+    position = position + displacement
+    expect_eq(displacement.x, 2.0)
+    expect_eq(displacement.y, 1.0)
+    expect_eq(position.x, 12.0)
+    expect_eq(position.y, 13.0)
+    expect_eq(velocity.x, 8.0)
+}
+
+@test "vectors/integer_scaling" {
+    ivec2 direction_step = [0, -1]
+    ivec2 advance = direction_step * 3
+    ivec2 none = direction_step * 0
+    expect_eq(advance.x, 0)
+    expect_eq(advance.y, -3)
+    expect_eq(none.x, 0)
+    expect_eq(none.y, 0)
+}
+
+@test "vectors/length_2d" {
+    vec2 delta = [3.0, 4.0]
+    float squared = delta.x * delta.x + delta.y * delta.y
+    float distance = math::sqrt(squared)
+    expect_eq(squared, 25.0)
+    expect_eq(distance, 5.0)
+}
+
+fn distance_3d(vec3 v) -> float {
+    return math::sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+}
+
+@test "vectors/length_3d" {
+    vec3 delta = [8.0, -4.0, 1.0]
+    expect_eq(distance_3d(delta), 9.0)
+    expect_eq(delta.y, -4.0)
+}
+
+@test "vectors/normalize_diagonal" {
+    vec2 direction_input = [1.0, 1.0]
+    float length = math::sqrt(direction_input.x * direction_input.x + direction_input.y * direction_input.y)
+    vec2 unit = direction_input * (1.0 / length)
+    expect_eq(math::abs(unit.x - 0.70710678) < 0.00001, true)
+    expect_eq(math::abs(unit.y - 0.70710678) < 0.00001, true)
+    expect_eq(math::abs(unit.x * unit.x + unit.y * unit.y - 1.0) < 0.00001, true)
+}
+
+fn unit_or_zero(vec2 v) -> vec2 {
+    float length = math::sqrt(v.x * v.x + v.y * v.y)
+    if length == 0.0 {
+        return [0.0, 0.0]
+    }
+    return v * (1.0 / length)
+}
+
+@test "vectors/normalize_zero" {
+    vec2 idle = [0.0, 0.0]
+    vec2 left = [-8.0, 0.0]
+    vec2 zero = unit_or_zero(idle)
+    vec2 unit = unit_or_zero(left)
+    expect_eq(zero.x, 0.0)
+    expect_eq(zero.y, 0.0)
+    expect_eq(unit.x, -1.0)
+    expect_eq(unit.y, 0.0)
+}
+
+fn in_range(vec2 delta, float radius) -> bool {
+    float squared = delta.x * delta.x + delta.y * delta.y
+    return squared <= radius * radius
+}
+
+@test "vectors/squared_proximity" {
+    expect_eq(in_range([3.0, 4.0], 5.0), true)
+    expect_eq(in_range([4.0, 4.0], 5.0), false)
+    expect_eq(in_range([0.0, 0.0], 5.0), true)
+}
+
+@test "vectors/dot_integer" {
+    ivec3 a = [1, 2, 3]
+    ivec3 b = [4, 5, 6]
+    int result = dot(a, b)
+    expect_eq(result, 32)
+    expect_eq(typeof(dot(a, b)) == int, true)
+}
+
+@test "vectors/dot_length" {
+    vec2 delta = [3.0, 4.0]
+    vec2 reverse = [-3.0, 4.0]
+    float squared = dot(delta, delta)
+    expect_eq(squared, 25.0)
+    expect_eq(math::sqrt(squared), 5.0)
+    expect_eq(dot(reverse, reverse), squared)
+}
+
+@test "vectors/dot_facing" {
+    vec2 facing = [1.0, 0.0]
+    vec2 front = [5.0, 2.0]
+    vec2 side = [0.0, 7.0]
+    vec2 behind = [-3.0, 1.0]
+    expect_eq(dot(facing, front) > 0.0, true)
+    expect_eq(dot(facing, side), 0.0)
+    expect_eq(dot(facing, behind) < 0.0, true)
+}
+
+fn can_see(vec2 facing, vec2 offset) -> bool {
+    float length_squared = dot(offset, offset)
+    if length_squared == 0.0 {
+        return false
+    }
+    vec2 direction_to_target = offset * (1.0 / math::sqrt(length_squared))
+    return dot(facing, direction_to_target) >= 0.5
+}
+
+@test "vectors/dot_view_cone" {
+    vec2 forward = [1.0, 0.0]
+    expect_eq(can_see(forward, [9.0, 0.0]), true)
+    expect_eq(can_see(forward, [0.0, 9.0]), false)
+    expect_eq(can_see(forward, [-9.0, 0.0]), false)
+    expect_eq(can_see(forward, [0.0, 0.0]), false)
+}
+
+@test "vectors/dot_projection" {
+    vec2 rail = [1.0, 0.0]
+    vec2 requested = [4.0, 3.0]
+    vec2 along = rail * dot(requested, rail)
+    vec2 removed = requested - along
+    expect_eq(along.x, 4.0)
+    expect_eq(along.y, 0.0)
+    expect_eq(removed.y, 3.0)
+    expect_eq(dot(removed, rail), 0.0)
+}
+
+@test "vectors/cross_basis" {
+    vec3 a = [1.0, 0.0, 0.0]
+    vec3 b = [0.0, 1.0, 0.0]
+    vec3 c = cross(a, b)
+    vec3 reversed = cross(b, a)
+    expect_eq(c.x, 0.0)
+    expect_eq(c.y, 0.0)
+    expect_eq(c.z, 1.0)
+    expect_eq(reversed.x, 0.0)
+    expect_eq(reversed.y, 0.0)
+    expect_eq(reversed.z, -1.0)
+}
+
+@test "vectors/cross_triangle" {
+    vec3 a = [1.0, 1.0, 1.0]
+    vec3 b = [3.0, 1.0, 1.0]
+    vec3 c = [1.0, 4.0, 1.0]
+    vec3 edge1 = b - a
+    vec3 edge2 = c - a
+    vec3 normal = cross(edge1, edge2)
+    expect_eq(normal.x, 0.0)
+    expect_eq(normal.y, 0.0)
+    expect_eq(normal.z, 6.0)
+    expect_eq(dot(normal, edge1), 0.0)
+    expect_eq(dot(normal, edge2), 0.0)
+    expect_eq(math::sqrt(dot(normal, normal)) * 0.5, 3.0)
+}
+
+@test "vectors/cross_parallel" {
+    vec3 a = [2.0, 4.0, 6.0]
+    vec3 b = [1.0, 2.0, 3.0]
+    vec3 normal = cross(a, b)
+    expect_eq(normal.x, 0.0)
+    expect_eq(normal.y, 0.0)
+    expect_eq(normal.z, 0.0)
+    expect_eq(dot(normal, normal), 0.0)
+}
+
+fn turn_sign(vec2 from_dir, vec2 to_dir) -> float {
+    return from_dir.x * to_dir.y - from_dir.y * to_dir.x
+}
+
+@test "vectors/turn_determinant" {
+    vec2 east = [1.0, 0.0]
+    expect_eq(turn_sign(east, [0.0, 1.0]), 1.0)
+    expect_eq(turn_sign(east, [0.0, -1.0]), -1.0)
+    expect_eq(turn_sign(east, [3.0, 0.0]), 0.0)
+}
+
+@test "vectors/integrate_motion" {
+    vec2 position = [10.0, 20.0]
+    vec2 velocity = [2.0, 0.0]
+    vec2 acceleration = [4.0, 8.0]
+    float step_seconds = 0.25
+    velocity = velocity + acceleration * step_seconds
+    position = position + velocity * step_seconds
+    expect_eq(velocity.x, 3.0)
+    expect_eq(velocity.y, 2.0)
+    expect_eq(position.x, 10.75)
+    expect_eq(position.y, 20.5)
+}
+
+fn move_toward(vec2 position, vec2 target, float step_distance) -> vec2 {
+    vec2 delta = target - position
+    float squared = dot(delta, delta)
+    if squared <= step_distance * step_distance {
+        return target
+    }
+    return position + delta * (step_distance / math::sqrt(squared))
+}
+
+@test "vectors/move_toward" {
+    vec2 origin = [0.0, 0.0]
+    vec2 target = [5.0, 0.0]
+    vec2 near = move_toward(origin, target, 2.0)
+    vec2 arrived = move_toward(near, target, 4.0)
+    vec2 stationary = move_toward(target, target, 1.0)
+    expect_eq(near.x, 2.0)
+    expect_eq(near.y, 0.0)
+    expect_eq(arrived.x, 5.0)
+    expect_eq(arrived.y, 0.0)
+    expect_eq(stationary.x, 5.0)
+    expect_eq(stationary.y, 0.0)
+}
+
+fn limit_input(vec2 request) -> vec2 {
+    float squared = dot(request, request)
+    if squared > 1.0 {
+        return request * (1.0 / math::sqrt(squared))
+    }
+    return request
+}
+
+@test "vectors/limit_input" {
+    vec2 diagonal = limit_input([1.0, 1.0])
+    vec2 gentle = limit_input([0.5, 0.0])
+    vec2 idle = limit_input([0.0, 0.0])
+    expect_eq(math::abs(dot(diagonal, diagonal) - 1.0) < 0.00001, true)
+    expect_eq(diagonal.x > 0.0, true)
+    expect_eq(diagonal.y > 0.0, true)
+    expect_eq(gentle.x, 0.5)
+    expect_eq(gentle.y, 0.0)
+    expect_eq(dot(idle, idle), 0.0)
+}
+
+fn circle_hits(vec2 a, float ra, vec2 b, float rb) -> bool {
+    vec2 delta = b - a
+    float radius = ra + rb
+    return dot(delta, delta) <= radius * radius
+}
+
+@test "vectors/circle_collision" {
+    vec2 origin = [0.0, 0.0]
+    expect_eq(circle_hits(origin, 2.0, [3.0, 4.0], 3.0), true)
+    expect_eq(circle_hits(origin, 2.0, [4.0, 4.0], 3.0), false)
+    expect_eq(circle_hits(origin, 2.0, origin, 3.0), true)
+}
+
+fn closest_point(vec2 a, vec2 b, vec2 p) -> vec2 {
+    vec2 edge = b - a
+    float squared = dot(edge, edge)
+    if squared == 0.0 {
+        return a
+    }
+    float t = math::clamp(dot(p - a, edge) / squared, 0.0, 1.0)
+    return a + edge * t
+}
+
+@test "vectors/closest_segment" {
+    vec2 a = [0.0, 0.0]
+    vec2 b = [8.0, 0.0]
+    vec2 middle = closest_point(a, b, [4.0, 3.0])
+    vec2 beyond = closest_point(a, b, [10.0, 2.0])
+    vec2 degenerate = closest_point(b, b, [2.0, 3.0])
+    expect_eq(middle.x, 4.0)
+    expect_eq(middle.y, 0.0)
+    expect_eq(beyond.x, 8.0)
+    expect_eq(beyond.y, 0.0)
+    expect_eq(degenerate.x, 8.0)
+    expect_eq(degenerate.y, 0.0)
+}
+
+fn reflect_incoming(vec2 velocity, vec2 normal) -> vec2 {
+    float approach = dot(velocity, normal)
+    if approach >= 0.0 {
+        return velocity
+    }
+    return velocity - normal * (2.0 * approach)
+}
+
+@test "vectors/reflect_velocity" {
+    vec2 normal = [1.0, 0.0]
+    vec2 inbound = [-4.0, 3.0]
+    vec2 bounced = reflect_incoming(inbound, normal)
+    vec2 outbound = reflect_incoming(bounced, normal)
+    expect_eq(bounced.x, 4.0)
+    expect_eq(bounced.y, 3.0)
+    expect_eq(outbound.x, 4.0)
+    expect_eq(outbound.y, 3.0)
+    expect_eq(dot(bounced, bounced), dot(inbound, inbound))
+}
+
+fn slide_against(vec2 velocity, vec2 normal) -> vec2 {
+    float inward = dot(velocity, normal)
+    if inward < 0.0 {
+        return velocity - normal * inward
+    }
+    return velocity
+}
+
+@test "vectors/slide_velocity" {
+    vec2 normal = [1.0, 0.0]
+    vec2 moving = slide_against([-3.0, 2.0], normal)
+    vec2 leaving = slide_against([3.0, 2.0], normal)
+    expect_eq(moving.x, 0.0)
+    expect_eq(moving.y, 2.0)
+    expect_eq(dot(moving, normal), 0.0)
+    expect_eq(leaving.x, 3.0)
+    expect_eq(leaving.y, 2.0)
+}
+
+@test "vectors/render_position" {
+    vec2 position = [20.75, 12.25]
+    list<int> pixel_pos = [math::round(position.x) as int, math::round(position.y) as int]
+    expect_eq(pixel_pos[0], 21)
+    expect_eq(pixel_pos[1], 12)
+    expect_eq(position.x, 20.75)
+    expect_eq(position.y, 12.25)
+}
+
+// Chapter 29 interactions and error boundaries.
+@test "vectors/row_column_products" {
+    mat<3, 1, int> row = [1, 2, 3]
+    mat<1, 3, int> column = [4, 5, 6]
+    expect_eq(typeof(column) == ivec3, true)
+    expect_eq(typeof(row) == mat<3, 1, int>, true)
+    expect_eq(dot(b = column, a = row), 32)
+    ivec3 perpendicular = cross(column, row)
+    expect_eq(perpendicular.x, 3)
+    expect_eq(perpendicular.y, -6)
+    expect_eq(perpendicular.z, 3)
+    expect_eq(typeof(cross(row, column)) == mat<3, 1, int>, true)
+    expect_eq(dot(row, perpendicular), 0)
+}
+
+@test "vectors/mixed_promotion_and_scaling" {
+    ivec2 tile = [6, -2]
+    vec2 offset = [-0.5, 0.5]
+    vec2 mixed = 0.5 * tile + offset
+    expect_eq(mixed.x, 2.5)
+    expect_eq(mixed.y, -0.5)
+    expect_eq(typeof(dot(tile, offset)) == float, true)
+    expect_eq(dot(tile, offset), -4.0)
+}
+
+@test "vectors/widen_and_explicitly_narrow" {
+    ivec3 original = [7, -9, 0]
+    vec3 widened = original
+    vec3 fraction = widened * 0.25
+    ivec3 truncated = fraction as ivec3
+    expect_eq(truncated.x, 1)
+    expect_eq(truncated.y, -2)
+    expect_eq(truncated.z, 0)
+    expect_eq(original.x, 7)
+}
+
+@test "vectors/default_and_repeated_masks" {
+    vec3 zeroed
+    expect_eq(dot(zeroed, zeroed), 0.0)
+    vec2 source = [2, 5]
+    vec4 mask = source.yyxx
+    expect_eq(mask.x, 5.0)
+    expect_eq(mask.y, 5.0)
+    expect_eq(mask.z, 2.0)
+    expect_eq(mask.w, 2.0)
+}
+
+@test "vectors/copied_lists_and_component_references" {
+    list<vec2> positions = [[1, 2], [3, 4]]
+    list<vec2> copied = positions
+    float& x = &positions[0].x
+    float& y = &positions[0].y
+    x += 10
+    y *= 2
+    expect_eq(x, 11.0)
+    expect_eq(y, 4.0)
+    expect_eq(copied[0].x, 1.0)
+    expect_eq(copied[0].y, 2.0)
+    expect_eq(positions[1].x, 3.0)
+}
+
+@test "vectors/vector_object_fields_and_dynamic_cast" {
+    obj player = { vec2 .position = [8, 12] }
+    player.position.y += 2
+    var generic = player.position
+    vec2 copied = generic as vec2
+    copied.x = 0
+    expect_eq(copied.y, 14.0)
+    expect_eq(player.position.x, 8.0)
+}
+
+@test "vectors/large_integer_dot_cancels_exactly" {
+    ivec4 a = [2147483647, 2147483647, 2147483647, 2147483647]
+    ivec4 b = [2147483647, 2147483647, -2147483647, -2147483647]
+    expect_eq(dot(a, b), 0)
+}
+
+@test "vectors/arithmetic_overflow" {
+    ivec2 maximum = [2147483647, 0]
+    ivec2 one = [1, 0]
+    ivec2 overflow = maximum + one
+}
+
+@test "vectors/negation_overflow" {
+    ivec2 minimum = [-2147483648, 0]
+    ivec2 overflow = -minimum
+}
+
+@test "vectors/dot_overflow" {
+    ivec4 value = [-2147483648, -2147483648, -2147483648, -2147483648]
+    dot(value, value)
+}
+
+@test "vectors/cross_overflow" {
+    ivec3 a = [2147483647, 0, 0]
+    ivec3 b = [0, 2, 0]
+    cross(a, b)
+}
+
+@test "vectors/dynamic_product_shape" {
+    vec2 a = [1, 2]
+    vec3 b = [1, 2, 3]
+    var dynamic = b
+    dot(a, dynamic)
+}
+
+@test "vectors/component_index_out_of_range" {
+    ivec2 cell = [3, 4]
+    int index = 2
+    int component = cell[index]
+}
+
+@test "vectors/replaced_vector_invalidates_lane_reference" {
+    vec2 position = [1, 2]
+    float& component = &position.x
+    position = [3, 4]
+    component = 8
+}
+
+@test "vectors/invalid_explicit_cast" {
+    vec2 source = [2147483648.0, 1]
+    ivec2 target = source as ivec2
+}
+
+@test "vectors/mixed_cross_preserves_first_orientation" {
+    mat<3, 1, int> a = [2, 0, 0]
+    vec3 b = [0, 2.25, 0]
+    mat<3, 1> product = cross(a, b)
+    expect_eq(product.z, 4.5)
+    expect_eq(typeof(cross(b, a)) == vec3, true)
+    expect_eq(cross(b, a).z, -4.5)
+}
+
+@test "vectors/normalize_finite_scales" {
+    vec2 small = [0.0000000003, 0.0000000004]
+    vec2 large = [300000000000000.0, 400000000000000.0]
+    vec2 small_direction = unit_or_zero(small)
+    vec2 large_direction = unit_or_zero(large)
+    expect_eq(math::abs(small_direction.x - 0.6) < 0.00001, true)
+    expect_eq(math::abs(large_direction.y - 0.8) < 0.00001, true)
+    expect_eq(math::abs(dot(small_direction, large_direction) - 1.0) < 0.00001, true)
+}

@@ -104,7 +104,8 @@ fn bool Parser.check_any_basic_type(Parser* p) {
         TokenKind.VAR_LIST,
         TokenKind.VAR_OBJ,
         TokenKind.VAR_STRING,
-        TokenKind.VAR_VAR
+        TokenKind.VAR_VAR,
+        TokenKind.VAR_VECTOR
     );
 }
         
@@ -484,7 +485,10 @@ fn ExprId? Parser.parse_type(Parser* p, bool allow_element = true) {
     ExprId child = EXPR_INVALID;
     SourceSpan span = family.span;
 
-    if (allow_element && p.match(LESS)!) {
+    VectorShape vector;
+    if (family.kind == VAR_VECTOR) {
+        vector = p.vector_type_shape(family)!;
+    } else if (allow_element && p.match(LESS)!) {
         if (!p.check_any_basic_type()) {
             p.diagnostics.report_parser_consume_error(p.next.span, "expected child type.");
             return SRC_ERROR~;
@@ -502,6 +506,7 @@ fn ExprId? Parser.parse_type(Parser* p, bool allow_element = true) {
             .type_expr = {
                 .family = family,
                 .child = child,
+                .vector = vector,
             },
         },
     };
@@ -791,7 +796,13 @@ fn bool range_operand_can_start(TokenKind kind) {
         case IDENTIFIER: case INTEGER: case FLOAT: case STRING: case TRUE: case FALSE:
         case L_PAREN: case L_BRACKET: case L_BRACE: case COLON: case PI: case TYPEOF:
         case MINUS: case BANG: case AMPERSAND:
-        case VAR_BOOL: case VAR_ENUM: case VAR_FLOAT: case VAR_INT: case VAR_LIST: case VAR_OBJ:
+        case VAR_BOOL:
+	case VAR_ENUM:
+	case VAR_FLOAT:
+	case VAR_INT:
+	case VAR_LIST:
+	case VAR_OBJ:
+	case VAR_VECTOR:
         case VAR_STRING: case VAR_VAR:
             return true;
         default: return false;
@@ -947,6 +958,7 @@ fn ExprId? Parser.primary(Parser* p) {
         case VAR_OBJ:
         case VAR_STRING:
         case VAR_VAR:
+        case VAR_VECTOR:
             if (p.check_namespace()!) return p.qualified_call();
             ExprId type = p.parse_type()!;
             return p.push_expr({ .kind = TYPE_VALUE, .span = p.ast.expressions[type].span,

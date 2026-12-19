@@ -14,7 +14,7 @@ const TypeId TYPE_INVALID = -1;
 
 
 enum TypeKind {
-    BOOL, ENUM, FLOAT, INT, LIST, OBJ, STRING, VAR,
+    BOOL, ENUM, FLOAT, INT, LIST, OBJ, STRING, VAR, VECTOR,
     NUMERIC, SIZED, LIST_INPUT, TYPE_VALUE,
     INVALID,
 }
@@ -31,6 +31,7 @@ struct Type {
     TypeKind kind;
     TypeKind child_kind;
     TypeId child_id;
+    VectorShape vector;
 }
 
 struct TypeTable {

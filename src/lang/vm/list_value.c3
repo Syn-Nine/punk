@@ -87,6 +87,7 @@ fn VmValue*? Vm.list_element(Vm* vm, SourceSpan span, VmList* list, int index) {
 
 //---------------------------------------------------------
 fn VmValue? Vm.read_index(Vm* vm, SourceSpan span, VmValue base, VmValue index_value) {
+    if (base.kind == VECTOR) return vm.read_vector_index(span, base, index_value);
     if (base.kind == OBJ) {
         int index = vm.object_member(span, base.data.object, index_value)!;
         VmValue retained;
@@ -126,6 +127,7 @@ fn void? Vm.update_storage_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[
         return vm.update_object_path(span, slot, path, write);
     }
 
+    if (slot.kind == VECTOR) return vm.write_vector_lane(span, slot, path, write);
     int index = vm.index_int(span, path[0])!;
     bool replace_element = path.len == 1 && write.kind == REPLACE;
     if (slot.kind == STRING && replace_element) {
@@ -152,7 +154,7 @@ fn void? Vm.update_storage_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[
 
 
 //---------------------------------------------------------
-fn VmValue? Vm.coerce_value(Vm* vm, SourceSpan span, VmValue value, TypeId target) {
+fn VmValue? Vm.coerce_value(Vm* vm, SourceSpan span, VmValue value, TypeId target, bool explicit_vector_cast = false) {
     VmType type = vm.image.value_types[target];
     if (type.kind == FLOAT && value.kind == INT) {
         return { .kind = FLOAT, .data.fval = (float)value.data.ival };
@@ -164,6 +166,11 @@ fn VmValue? Vm.coerce_value(Vm* vm, SourceSpan span, VmValue value, TypeId targe
             result.data.list.items.push(vm.coerce_value(span, item, type.child_id)!);
         }
         return result;
+    }
+    if (type.kind == VECTOR && value.kind == VECTOR && type.vector.same_dimensions(value.vector)) {
+        if (type.vector.integral == value.vector.integral) return value;
+        if (!type.vector.integral) return pack_float_vector(type.vector, vector_wide_floats(value));
+        if (explicit_vector_cast) return vm.narrow_vector(span, type.vector, value);
     }
     bool compatible = type.kind == VAR ||
         (type.kind == INT && value.kind == INT) ||
@@ -197,6 +204,12 @@ fn bool VmValue.content_equals(VmValue left, VmValue right) {
         case ENUM: return left.data.eval.id == right.data.eval.id;
         case STRING:
         case TYPE_VALUE: return left.data.sval.text == right.data.sval.text;
+        case VECTOR:
+            if (!left.vector.same_dimensions(right.vector)) return false;
+            for (int i = 0; i < left.vector.lanes; i++) {
+                if (!VmValue.content_equals(vector_lane_value(left, i), vector_lane_value(right, i))) return false;
+            }
+            return true;
         case OBJ: return left.data.object.content_equals(right.data.object);
         case LIST:
             VmList* a = left.data.list;

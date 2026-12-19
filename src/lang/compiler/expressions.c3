@@ -113,6 +113,7 @@ struct ExprTernary {
 struct ExprType {
     Token family;
     ExprId child;
+    VectorShape vector;
 }
 
 struct ExprUnary {

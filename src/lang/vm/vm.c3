@@ -24,7 +24,7 @@ enum VmOp {
     LOAD_STRING, LOAD_TYPE,
     LOAD_ENUM,
     CONCAT_STRING,
-    LIST_NEW,
+    LIST_NEW, VECTOR_NEW,
     OBJECT_NEW, OBJECT_INSERT, OBJECT_LENGTH, OBJECT_KEY,
     LIST_LENGTH,
     RANGE_LIST, RANGE_TEST, RANGE_ADVANCE, SLICE_VALUE,
@@ -83,7 +83,7 @@ enum VmOp {
 }
 
 enum VmValueKind {
-    BOOL, INT, FLOAT, STRING, ENUM, LIST, OBJ, TYPE_VALUE, REFERENCE,
+    BOOL, INT, FLOAT, STRING, ENUM, LIST, OBJ, TYPE_VALUE, REFERENCE, VECTOR,
     INVALID,
 }
 
@@ -130,6 +130,7 @@ struct VmList {
 struct VmType {
     TypeKind kind;
     TypeId child_id;
+    VectorShape vector;
 }
 
 
@@ -142,12 +143,15 @@ union VmValueData {
     VmList* list;
     VmObject* object;
     VmReference* reference;
+    VectorInts ivec;
+    VectorFloats fvec;
 }
 
 
 struct VmValue (Printable) {
     ulong revision;
     VmValueKind kind;
+    VectorShape vector;
     VmValueData data;
 }
 
@@ -177,6 +181,7 @@ struct Handler {
 }
 
 struct Vm {
+    VmValue reference_lane; // Scalar materialized by a component reference read.
     ProgramImage* image;
     Game* game;
     Diagnostics* diagnostics;
@@ -451,6 +456,13 @@ fn sz? VmValue.to_format(&self, Formatter* formatter) @dynamic {
                 out.appendf("%s: %s", member.key, member.value);
             }
             out.append("}");
+        case VECTOR:
+            out.append("[");
+            for (int i = 0; i < self.vector.lanes; i++) {
+                if (i) out.append(", ");
+                out.appendf("%s", vector_lane_value(*self, i));
+            }
+            out.append("]");
         case LIST:
             out.append("[");
             foreach (i, item : self.data.list.items) {

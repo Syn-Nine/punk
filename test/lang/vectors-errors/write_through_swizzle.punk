@@ -1,0 +1,4 @@
+@test "vectors/write_through_swizzle" {
+    vec2 value = [1, 2]
+    value.xy.x = 3
+}

@@ -29,6 +29,9 @@ def main():
         "easing_graph": "math-easing-graph",
         "target_chase": "math-chase",
         "signal_decay": "math-decay",
+        "normalized_drive": "math-vector-drive",
+        "segment_contact": "math-vector-contact",
+        "cross_product": "math-vector-cross",
     }
     with tempfile.TemporaryDirectory(prefix="punk-desktop-test-") as temporary:
         probe = Path(temporary) / "probe.so"

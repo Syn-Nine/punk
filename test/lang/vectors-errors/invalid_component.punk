@@ -1,0 +1,2 @@
+vec2 velocity = [3.0, 4.0]
+float depth = velocity.z // Expected compile-time error: vec2 has no third component

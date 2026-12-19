@@ -1,0 +1,3 @@
+vec2 a = [1.0, 0.0]
+vec2 b = [0.0, 1.0]
+vec3 perpendicular = cross(a, b) // Expected compile-time error: cross requires three components

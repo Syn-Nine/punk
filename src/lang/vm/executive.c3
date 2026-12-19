@@ -191,10 +191,12 @@ fn void? Vm.execute(Vm* vm) {
 
             //---------------------------------------------
             case LIST_NEW:
+            case VECTOR_NEW:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue[] items = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
                 defer foreach (&operand : items) operand.clear_value();
-                dst.replace_value(new_list_value(inst.src1, items));
+                dst.replace_value(inst.op == VECTOR_NEW ? make_vector(vm.image.value_types[inst.src1].vector, items)
+                                                        : new_list_value(inst.src1, items));
 
             //---------------------------------------------
             case INDEX_VALUE:
@@ -255,7 +257,7 @@ fn void? Vm.execute(Vm* vm) {
             case COERCE_VALUE:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;
-                dst.replace_value(vm.coerce_value(inst.span, *src, inst.src2)!);
+                dst.replace_value(vm.coerce_value(inst.span, *src, inst.src2, explicit_vector_cast: inst.src3 != 0)!);
 
             //---------------------------------------------
             case BEGIN_STATIC:
@@ -320,6 +322,10 @@ fn void? Vm.execute(Vm* vm) {
                 VmValue* rhs = vm.reg(inst.src2)!;
                 if (inst.op == ADD && lhs.kind == STRING && rhs.kind == STRING) {
                     dst.replace_value(vm.concat_string_values(inst.span, lhs.data.sval.text, rhs.data.sval.text)!);
+                    break;
+                }
+                if (lhs.kind == VECTOR || rhs.kind == VECTOR) {
+                    dst.replace_value(vm.vector_arithmetic(inst.span, inst.op, *lhs, *rhs)!);
                     break;
                 }
                 if ((lhs.kind != INT && lhs.kind != FLOAT) || (rhs.kind != INT && rhs.kind != FLOAT)) {
@@ -406,6 +412,10 @@ fn void? Vm.execute(Vm* vm) {
             case NEG:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;
+                if (src.kind == VECTOR) {
+                    dst.replace_value(vm.negate_vector(inst.span, *src)!);
+                    break;
+                }
                 if (src.kind != INT && src.kind != FLOAT) {
                     vm.diagnostics.report_vm_negation_requires_numeric_operand(inst.span);
                     return VM_ERROR~;

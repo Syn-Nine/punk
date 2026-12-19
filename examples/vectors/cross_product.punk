@@ -1,0 +1,31 @@
+// Show how swapping vector order flips the sign of a cross product.
+// Controls: Up and Down move the second arrow. Enter swaps the operands.
+
+game "Cross Product"
+vec3 baseline = [70, 0, 0]
+vec3 moving = [46, 30, 0]
+vec3 normal = cross(baseline, moving)
+bool swapped = false
+
+on pressed(:START) {
+    swapped = !swapped
+}
+
+update {
+    auto axes = direction()
+    moving.y = math::clamp(moving.y + axes[1] * 2, -42, 42)
+    normal = swapped ? cross(moving, baseline) : cross(baseline, moving)
+}
+
+draw {
+    clear(INK)
+    text("CROSS PRODUCT", 160, 6, WHITE, align = :CENTER)
+    text("UP/DOWN MOVE  /  ENTER SWAPS", 160, 25, MINT, align = :CENTER)
+    line([86, 100], [264, 100], DENIM)
+    line([122, 100], [122 + baseline.x, 100 + baseline.y], GOLD)
+    line([122, 100], [122 + moving.x, 100 + moving.y], MINT)
+    circle([122 + baseline.x, 100 + baseline.y], 4, GOLD)
+    circle([122 + moving.x, 100 + moving.y], 4, MINT)
+    text(swapped ? "MINT X GOLD" : "GOLD X MINT", 75, 154, WHITE, align = :CENTER)
+    text("NORMAL Z " + (normal.z as int as string), 233, 154, WHITE, align = :CENTER)
+}

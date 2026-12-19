@@ -1,0 +1,2 @@
+list<int> coordinates = [2, 7]
+vec2 reversed = coordinates.yx // Expected compile-time error: lists do not support swizzles

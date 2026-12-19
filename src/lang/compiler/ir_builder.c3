@@ -13,7 +13,7 @@ import std::collections;
 alias IrOp = VmOp;
 
 enum IrValueKind {
-    BOOL, INT, FLOAT, STRING, ENUM, LIST, OBJ, DYNAMIC, TYPE_VALUE, REFERENCE,
+    BOOL, INT, FLOAT, STRING, ENUM, LIST, OBJ, DYNAMIC, TYPE_VALUE, REFERENCE, VECTOR,
     INVALID,
 }
 
@@ -149,6 +149,7 @@ fn int IrBuilder.make_binary(IrBuilder* b, SourceSpan span, IrOp op, int lhs, in
     if (k0 == FLOAT || k1 == FLOAT) kind = FLOAT;
     if (op == DIV) kind = FLOAT;
     if (op == CONCAT_STRING) kind = STRING;
+    if (k0 == VECTOR || k1 == VECTOR) kind = VECTOR;
     switch (op) {
         case CMP_EQ:
         case CMP_NE:

@@ -127,6 +127,15 @@ static void verify_math_demo(SDL_Surface *surface, const char *mode) {
     } else if (!strcmp(mode, "math-chase")) {
         expect_pixel(surface, 95, 99, white);
         expect_pixel(surface, 90, 99, 0xe85454);
+    } else if (!strcmp(mode, "math-vector-drive")) {
+        expect_pixel(surface, 159, 99, white);
+        expect_pixel(surface, 20, 60, 0x113054);
+    } else if (!strcmp(mode, "math-vector-contact")) {
+        expect_pixel(surface, 154, 74, 0x9cc7f7);
+        expect_pixel(surface, 154, 102, white);
+    } else if (!strcmp(mode, "math-vector-cross")) {
+        expect_pixel(surface, 191, 99, 0xf5cf5a);
+        expect_pixel(surface, 167, 129, mint);
     } else if (!strcmp(mode, "math-decay")) {
         expect_pixel(surface, 46, 104, mint);
         expect_pixel(surface, 160, 104, white);

@@ -1,0 +1,7 @@
+game "Vector Overflow"
+ivec2 cursor = [2147483646, 0]
+ivec2 step = [1, 0]
+
+update {
+    cursor += step
+}

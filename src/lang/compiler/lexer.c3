@@ -146,6 +146,9 @@ fn TokenKind keyword_kind(String text) {
         case "enum": return VAR_ENUM;
         case "float": return VAR_FLOAT;
         case "int": return VAR_INT;
+        case "vec2": case "vec3": case "vec4":
+        case "ivec2": case "ivec3": case "ivec4":
+        case "mat": return VAR_VECTOR;
         case "list": return VAR_LIST;
         case "obj": return VAR_OBJ;
         case "string": return VAR_STRING;

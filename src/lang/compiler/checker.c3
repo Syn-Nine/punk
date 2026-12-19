@@ -688,7 +688,7 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx, TypeId expected = TYPE_
             if (type_id == self.basic_types.type_obj) {
                 expr.shape = self.ast.expressions[expr.data.cast_expr.value].shape;
             }
-        case LIST_LITERAL: type_id = self.check_list_literal(expr.data.list_expr, expected)!;
+        case LIST_LITERAL: type_id = self.check_list_literal(span, expr.data.list_expr, expected)!;
         case LIST_METHOD: type_id = self.check_list_method(&expr.data.list_method_expr, true)!;
         case INDEX: type_id = self.check_index(expr)!;
         case GROUP:
@@ -780,7 +780,10 @@ fn void? Checker.check_bool_operand(Checker* self, ExprId id) {
 
 
 //---------------------------------------------------------
-fn TypeId? Checker.check_list_literal(Checker* self, ExprList expr, TypeId expected) {
+fn TypeId? Checker.check_list_literal(Checker* self, SourceSpan span, ExprList expr, TypeId expected) {
+    if (expected != TYPE_INVALID && self.table.types[expected].kind == VECTOR) {
+        return self.check_vector_literal(span, expr, expected);
+    }
     TypeId type = self.basic_types.type_list;
     if (expected != TYPE_INVALID && self.table.types[expected].kind == LIST) type = expected;
     TypeId element = self.table.types[type].child_id;
@@ -868,6 +871,7 @@ fn TypeId? Checker.check_index(Checker* self, Expression* expression) {
     TypeId base = self.check_expr(expr.base)!;
     TypeId index = self.check_expr(expr.index)!;
     Type container = self.table.types[base];
+    if (container.kind == VECTOR) return self.check_vector_index(expression, container, index);
     if (container.kind == OBJ) return self.check_object_index(expression, index);
     if (container.kind == VAR) return base;
     if (container.kind != STRING && container.kind != LIST) {
@@ -891,14 +895,27 @@ fn TypeId? Checker.check_writable_target(Checker* self, ExprId id) {
     }
     ExprVar variable = base.data.var_expr;
     self.writable_target_type(variable.id, variable.symbol_id)!;
-    return self.check_expr(id);
+    TypeId type = self.check_expr(id)!;
+    ExprId place = self.ast.ungroup(id);
+    while (self.ast.expressions[place].kind == INDEX) {
+        ExprIndex access = self.ast.expressions[place].data.index_expr;
+        if (self.table.types[self.ast.expressions[access.base].type_id].kind == VECTOR &&
+            self.table.types[self.ast.expressions[place].type_id].kind == VECTOR) {
+            self.diagnostics.error(CHECKER, self.ast.expressions[place].span, "a vector swizzle is a value and cannot be written through.");
+            return SRC_ERROR~;
+        }
+        place = self.ast.ungroup(access.base);
+    }
+    return type;
 }
 
 
 //---------------------------------------------------------
 fn TypeId? Checker.check_cast(Checker* self, SourceSpan span, ExprCast expr) {
-    TypeId input = self.check_expr(expr.value)!;
     TypeId target = self.check_expr(expr.target)!;
+    bool vector_literal = self.table.types[target].kind == VECTOR &&
+        self.ast.expressions[self.ast.ungroup(expr.value)].kind == LIST_LITERAL;
+    TypeId input = self.check_expr(expr.value, vector_literal ? target : TYPE_INVALID)!;
     if (input == target) return target;
 
     TypeKind from = self.table.types[input].kind;
@@ -915,6 +932,9 @@ fn TypeId? Checker.check_cast(Checker* self, SourceSpan span, ExprCast expr) {
         case LIST:
         case OBJ:
             if (from == VAR) return target;
+        case VECTOR:
+            if (from == VAR || (from == VECTOR &&
+                self.table.types[input].vector.same_dimensions(self.table.types[target].vector))) return target;
         default: break;
     }
     self.diagnostics.report_checker_invalid_cast(span,
@@ -943,6 +963,9 @@ fn TypeId? Checker.check_expr_logical(Checker* self, SourceSpan span, ExprLogica
 fn TypeId? Checker.check_binary_types(Checker* self, SourceSpan span, TokenKind op, TypeId lhs_id, TypeId rhs_id) {
     Type* lhs = &self.table.types[lhs_id];
     Type* rhs = &self.table.types[rhs_id];
+    if (lhs.kind == VECTOR || rhs.kind == VECTOR) {
+        return self.check_vector_binary(span, op, *lhs, *rhs);
+    }
     bool lhs_numeric = lhs.kind == INT || lhs.kind == FLOAT;
     bool rhs_numeric = rhs.kind == INT || rhs.kind == FLOAT;
     bool numeric = lhs_numeric && rhs_numeric;
@@ -1026,7 +1049,7 @@ fn TypeId? Checker.check_expr_unary(Checker* self, ExprUnary expr) {
     }
     TypeId operand = self.check_expr(expr.rhs)!;
     TypeKind kind = self.table.types[operand].kind;
-    if (kind != INT && kind != FLOAT) {
+    if (kind != INT && kind != FLOAT && kind != VECTOR) {
         self.diagnostics.report_checker_expected_numeric_negation(expr.op.span);
         return SRC_ERROR~;
     }
@@ -1040,6 +1063,7 @@ fn TypeId? Checker.check_expr_type(Checker* self, SourceSpan span, ExprType expr
     TypeKind kind = INVALID;
 
     switch (expr.family.kind) {
+        case VAR_VECTOR: return self.vector_type(expr.vector);
         case VAR_BOOL: kind = BOOL;
         case VAR_ENUM: kind = ENUM;
         case VAR_FLOAT: kind = FLOAT;
@@ -1098,9 +1122,12 @@ fn bool Checker.can_coerce(Checker* self, TypeId src_id, TypeId dst_id) {
     if (dst.kind == LIST_INPUT) return src.kind == LIST || src.kind == VAR;
     if (src.kind == VAR) {
         return dst.kind == BOOL || dst.kind == ENUM || dst.kind == FLOAT ||
-            dst.kind == INT || dst.kind == STRING || dst.kind == LIST || dst.kind == OBJ;
+            dst.kind == INT || dst.kind == STRING || dst.kind == LIST || dst.kind == OBJ || dst.kind == VECTOR;
     }
     if (src.kind == LIST && dst.kind == LIST) return self.can_coerce(src.child_id, dst.child_id);
+    if (src.kind == VECTOR && dst.kind == VECTOR) {
+        return src.vector.same_dimensions(dst.vector) && (src.vector.integral || !dst.vector.integral);
+    }
 
     return false;
 }

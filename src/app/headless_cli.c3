@@ -173,6 +173,13 @@ fn void? write_snapshot_value(DString* out, VmValue value, int depth) {
         case BOOL: out.append(value.data.bval ? "true" : "false");
         case STRING: write_snapshot_string(out, value.data.sval.text)!;
         case ENUM: write_snapshot_string(out, value.data.eval.spelling)!;
+        case VECTOR:
+            out.append_char('[');
+            for (int i = 0; i < value.vector.lanes; i++) {
+                if (i) out.append_char(',');
+                write_snapshot_value(out, vector_lane_value(value, i), depth + 1)!;
+            }
+            out.append_char(']');
         case LIST:
             out.append_char('[');
             foreach (index, item : value.data.list.items) {

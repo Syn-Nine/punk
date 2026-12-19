@@ -962,6 +962,88 @@ def check_math_cli(executable, work, timeout):
     return 0
 
 
+def check_vectors_cli(executable, work, timeout):
+    print("== vectors-cli ==", flush=True)
+
+    def run(path, ticks, events=(), fields=(), draw=False):
+        command = [executable, "run", f"{path}.punk", "--headless", "--ticks", str(ticks)]
+        for event in events:
+            command.extend(("--input", event))
+        for field in fields:
+            command.extend(("--inspect", field))
+        if draw:
+            command.append("--draw")
+        return subprocess.run(command, cwd=work, capture_output=True, text=True, timeout=timeout)
+
+    def require(condition, message):
+        if not condition:
+            raise ValueError(message)
+
+    def demo(name, ticks, events, fields):
+        result = run(f"examples/vectors/{name}", ticks, events, fields, draw=True)
+        require(result.returncode == 0, f"{name}: {result.stderr}")
+        frame = json.loads(result.stdout)
+        require(frame["simulation_ticks"] == ticks and any(cmd["op"] == "text" for cmd in frame["draw"]),
+                f"{name}: missing expected tick count or on-screen text")
+        return frame["state"], frame["draw"]
+
+    def close(actual, expected):
+        return math.isclose(actual, expected, rel_tol=0.0, abs_tol=0.001)
+
+    try:
+        fields = ("position", "movement", "speed")
+        cardinal, _ = demo("normalized_drive", 30, ("1:RIGHT:down",), fields)
+        diagonal, commands = demo("normalized_drive", 30, ("1:RIGHT:down", "1:DOWN:down"), fields)
+        require(cardinal == {"position": [205, 100], "movement": [90, 0], "speed": 90},
+                f"cardinal movement differed: {cardinal}")
+        require(close(diagonal["speed"], 90)
+                and all(close(a, b) for a, b in zip(diagonal["position"], (160 + 45 / math.sqrt(2),
+                                                                           100 + 45 / math.sqrt(2))))
+                and any(cmd["op"] == "circle" and cmd["pos"] == diagonal["position"] for cmd in commands),
+                f"diagonal normalization or rendered position differed: {diagonal}")
+        reset, _ = demo("normalized_drive", 12,
+                        ("1:RIGHT:down", "11:RIGHT:up", "12:START:down"), fields)
+        require(reset == {"position": [160, 100], "movement": [0, 0], "speed": 0},
+                f"movement reset differed: {reset}")
+
+        fields = ("position", "closest", "contact")
+        outside, _ = demo("segment_contact", 7, ("1:DOWN:down",), fields)
+        contact, commands = demo("segment_contact", 8, ("1:DOWN:down",), fields)
+        require(outside["contact"] is False
+                and contact == {"position": [155, 91], "closest": [155, 103], "contact": True}
+                and any(cmd.get("label") == "CONTACT" for cmd in commands),
+                f"exact contact rule differed: {outside}, {contact}")
+        beyond, _ = demo("segment_contact", 40, ("1:LEFT:down",), fields)
+        require(beyond["closest"] == [80, 103] and beyond["contact"] is False,
+                f"projection failed to clamp to the endpoint: {beyond}")
+
+        fields = ("normal", "swapped")
+        normal, _ = demo("cross_product", 0, (), fields)
+        swapped, commands = demo("cross_product", 1, ("1:START:down",), fields)
+        require(normal == {"normal": [0, 0, 2100], "swapped": False}
+                and swapped == {"normal": [0, 0, -2100], "swapped": True}
+                and any(cmd.get("label") == "NORMAL Z -2100" for cmd in commands),
+                f"cross product orientation differed: {normal}, {swapped}")
+
+        before = run("test/lang/vectors-games/overflow", 1, fields=("cursor",))
+        require(before.returncode == 0 and json.loads(before.stdout)["state"]["cursor"] == [2147483647, 0],
+                "the last representable integer update failed")
+        require(run("test/lang/vectors-games/draw_product_error", 1).returncode == 0,
+                "the vector draw handler ran without --draw")
+        for fixture, ticks, draw, diagnostic in (
+            ("overflow", 2, False, "integer vector component is outside the range of int."),
+            ("draw_product_error", 1, True, "dot requires equal vector component counts."),
+        ):
+            result = run(f"test/lang/vectors-games/{fixture}", ticks, draw=draw)
+            require(result.returncode == 1 and not result.stdout and diagnostic in result.stderr,
+                    f"{fixture}: expected {diagnostic!r}, got {result.returncode}: {result.stderr}")
+    except (ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
+        print(f"Vector CLI verification failed: {error}", file=sys.stderr)
+        return 1
+    print("Vector CLI tests passed.")
+    return 0
+
+
 def check_game_paths_and_examples(executable, work, timeout):
     print("== game paths and examples ==", flush=True)
 
@@ -1049,8 +1131,9 @@ def main():
             headless = check_headless_cli(executable, work, options.timeout)
             input_drawing = check_input_drawing_cli(executable, work, options.timeout)
             math_cli = check_math_cli(executable, work, options.timeout)
+            vectors_cli = check_vectors_cli(executable, work, options.timeout)
             paths = check_game_paths_and_examples(executable, work, options.timeout)
-            return language or symbols or headless or input_drawing or math_cli or paths
+            return language or symbols or headless or input_drawing or math_cli or vectors_cli or paths
         except (OSError, ValueError) as error:
             print(f"Headless verification failed: {error}", file=sys.stderr)
             return 1
