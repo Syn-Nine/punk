@@ -1,0 +1,5 @@
+@test "matrices/dot_shape_error" {
+    vec2 weights = [1, 2]
+    vec3 measurement = [3, 4, 5]
+    auto score = dot(weights, measurement)
+}

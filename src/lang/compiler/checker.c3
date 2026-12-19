@@ -23,6 +23,7 @@ struct BasicTypeIds {
     TypeId type_list_input;
     TypeId type_sized;
     TypeId type_obj;
+    TypeId type_matrix;
     TypeId type_inspection;
 }
 
@@ -89,6 +90,7 @@ fn void Checker.init(Checker* self, Diagnostics* diagnostics, SymbolTable* symbo
     self.basic_types.type_list = self.table.list_of(self.basic_types.type_var);
     self.basic_types.type_list_input = self.table.insert_leaf(LIST_INPUT, "list");
     self.basic_types.type_obj = self.table.insert_leaf(OBJ, "obj");
+    self.basic_types.type_matrix = self.table.insert_leaf(MATRIX, "mat");
     self.basic_types.type_sized = self.table.insert_leaf(SIZED, "string or list");
     self.basic_types.type_inspection = self.table.insert_leaf(TYPE_VALUE, "TypeKind");
 }
@@ -635,6 +637,10 @@ fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
         self.diagnostics.error(CHECKER, stmt.span, "a static var requires an initializer.");
         return SRC_ERROR~;
     }
+    if (tgt == self.basic_types.type_matrix && vdg.exprs.is_empty()) {
+        self.diagnostics.error(CHECKER, stmt.span, "a runtime-shaped matrix requires an initializer.");
+        return SRC_ERROR~;
+    }
     if (kind == ENUM && vdg.exprs.is_empty()) {
         self.diagnostics.report_checker_enum_requires_initializer(stmt.span);
         return SRC_ERROR~;
@@ -803,7 +809,9 @@ fn TypeId? Checker.check_expr_ternary(Checker* self, SourceSpan span, ExprTernar
             self.can_coerce(then_type, expected) && self.can_coerce(else_type, expected)) return expected;
         return self.basic_types.type_list;
     }
-    if (self.table.types[then_type].kind == VECTOR && self.table.types[else_type].kind == VECTOR) {
+    if (self.table.types[then_type].kind.matrix_like() && self.table.types[else_type].kind.matrix_like()) {
+        if (expected == self.basic_types.type_matrix ||
+            then_type == self.basic_types.type_matrix || else_type == self.basic_types.type_matrix) return self.basic_types.type_matrix;
         if (self.can_coerce(then_type, else_type)) return else_type;
         if (self.can_coerce(else_type, then_type)) return then_type;
     }
@@ -833,6 +841,9 @@ fn void? Checker.check_bool_operand(Checker* self, ExprId id) {
 fn TypeId? Checker.check_list_literal(Checker* self, SourceSpan span, ExprList expr, TypeId expected) {
     if (expected != TYPE_INVALID && self.table.types[expected].kind == VECTOR) {
         return self.check_vector_literal(span, expr, expected);
+    }
+    if (expected != TYPE_INVALID && self.table.types[expected].kind == MATRIX) {
+        return self.check_matrix_literal(span, expr, expected);
     }
     TypeId type = self.basic_types.type_list;
     if (expected != TYPE_INVALID && self.table.types[expected].kind == LIST) type = expected;
@@ -919,8 +930,20 @@ fn TypeId? Checker.check_list_method(Checker* self, ExprListMethod* expr, bool v
 fn TypeId? Checker.check_index(Checker* self, Expression* expression) {
     ExprIndex expr = expression.data.index_expr;
     TypeId base = self.check_expr(expr.base)!;
-    TypeId index = self.check_expr(expr.index)!;
     Type container = self.table.types[base];
+    Expression* selector = &self.ast.expressions[expr.index];
+    if (selector.kind == COORDINATE) {
+        self.check_coordinate(selector.data.coordinate_expr)!;
+        if (container.kind == VAR || base == self.basic_types.type_matrix) return self.basic_types.type_var;
+        if (container.kind.matrix_like()) return container.child_id;
+        self.diagnostics.error(CHECKER, expression.span, "two-coordinate indexing requires a matrix.");
+        return SRC_ERROR~;
+    }
+    if (container.kind == MATRIX) {
+        self.diagnostics.error(CHECKER, expression.span, "matrix indexing requires a column and row.");
+        return SRC_ERROR~;
+    }
+    TypeId index = self.check_expr(expr.index)!;
     if (container.kind == VECTOR) return self.check_vector_index(expression, container, index);
     if (container.kind == OBJ) return self.check_object_index(expression, index);
     if (container.kind == VAR) return base;
@@ -963,7 +986,7 @@ fn TypeId? Checker.check_writable_target(Checker* self, ExprId id) {
 //---------------------------------------------------------
 fn TypeId? Checker.check_cast(Checker* self, SourceSpan span, ExprCast expr) {
     TypeId target = self.check_expr(expr.target)!;
-    bool vector_literal = self.table.types[target].kind == VECTOR &&
+    bool vector_literal = self.table.types[target].kind.matrix_like() &&
         self.ast.expressions[self.ast.ungroup(expr.value)].kind == LIST_LITERAL;
     TypeId input = self.check_expr(expr.value, vector_literal ? target : TYPE_INVALID)!;
     if (input == target) return target;
@@ -983,8 +1006,8 @@ fn TypeId? Checker.check_cast(Checker* self, SourceSpan span, ExprCast expr) {
         case OBJ:
             if (from == VAR) return target;
         case VECTOR:
-            if (from == VAR || (from == VECTOR &&
-                self.table.types[input].vector.same_dimensions(self.table.types[target].vector))) return target;
+        case MATRIX:
+            if (from == VAR || matrix_can_convert(self.table.types[input], self.table.types[target], true)) return target;
         default: break;
     }
     self.diagnostics.report_checker_invalid_cast(span,
@@ -1017,6 +1040,10 @@ fn TypeId? Checker.check_expr_logical(Checker* self, SourceSpan span, ExprLogica
 fn TypeId? Checker.check_binary_types(Checker* self, SourceSpan span, TokenKind op, TypeId lhs_id, TypeId rhs_id) {
     Type* lhs = &self.table.types[lhs_id];
     Type* rhs = &self.table.types[rhs_id];
+    if (lhs.kind == MATRIX || rhs.kind == MATRIX ||
+        (op == STAR && lhs.kind == VECTOR && rhs.kind == VECTOR)) {
+        return self.check_matrix_binary(span, op, *lhs, *rhs);
+    }
     if (lhs.kind == VECTOR || rhs.kind == VECTOR) {
         return self.check_vector_binary(span, op, *lhs, *rhs);
     }
@@ -1110,7 +1137,7 @@ fn TypeId? Checker.check_expr_unary(Checker* self, ExprUnary expr) {
     }
     TypeId operand = self.check_expr(expr.rhs)!;
     TypeKind kind = self.table.types[operand].kind;
-    if (kind != INT && kind != FLOAT && kind != VECTOR) {
+    if (kind != INT && kind != FLOAT && !kind.matrix_like()) {
         self.diagnostics.report_checker_expected_numeric_negation(expr.op.span);
         return SRC_ERROR~;
     }
@@ -1124,7 +1151,7 @@ fn TypeId? Checker.check_expr_type(Checker* self, SourceSpan span, ExprType expr
     TypeKind kind = INVALID;
 
     switch (expr.family.kind) {
-        case VAR_VECTOR: return self.vector_type(expr.vector);
+        case VAR_VECTOR: return self.matrix_type(expr.matrix);
         case VAR_BOOL: kind = BOOL;
         case VAR_ENUM: kind = ENUM;
         case VAR_FLOAT: kind = FLOAT;
@@ -1183,13 +1210,9 @@ fn bool Checker.can_coerce(Checker* self, TypeId src_id, TypeId dst_id) {
     if (dst.kind == LIST_INPUT) return src.kind == LIST || src.kind == VAR;
     if (src.kind == VAR) {
         return dst.kind == BOOL || dst.kind == ENUM || dst.kind == FLOAT ||
-            dst.kind == INT || dst.kind == STRING || dst.kind == LIST || dst.kind == OBJ || dst.kind == VECTOR;
+            dst.kind == INT || dst.kind == STRING || dst.kind == LIST || dst.kind == OBJ || dst.kind.matrix_like();
     }
     if (src.kind == LIST && dst.kind == LIST) return self.can_coerce(src.child_id, dst.child_id);
-    if (src.kind == VECTOR && dst.kind == VECTOR) {
-        return src.vector.same_dimensions(dst.vector) && (src.vector.integral || !dst.vector.integral);
-    }
-
-    return false;
+    return matrix_can_convert(*src, *dst);
 }
 

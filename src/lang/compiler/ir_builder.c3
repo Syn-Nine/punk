@@ -13,7 +13,7 @@ import std::collections;
 alias IrOp = VmOp;
 
 enum IrValueKind {
-    BOOL, INT, FLOAT, STRING, ENUM, LIST, OBJ, DYNAMIC, TYPE_VALUE, REFERENCE, VECTOR,
+    BOOL, INT, FLOAT, STRING, ENUM, LIST, OBJ, DYNAMIC, TYPE_VALUE, REFERENCE, VECTOR, MATRIX,
     INVALID,
 }
 
@@ -149,6 +149,8 @@ fn int IrBuilder.make_binary(IrBuilder* b, SourceSpan span, IrOp op, int lhs, in
     if (k0 == FLOAT || k1 == FLOAT) kind = FLOAT;
     if (op == DIV) kind = FLOAT;
     if (k0 == VECTOR || k1 == VECTOR) kind = VECTOR;
+    // A product of two vectors can also produce a heap-backed matrix.
+    if (k0 == MATRIX || k1 == MATRIX || (op == MUL && k0 == VECTOR && k1 == VECTOR)) kind = MATRIX;
     if (k0 == DYNAMIC || k1 == DYNAMIC) kind = DYNAMIC;
     if (op == CONCAT_STRING) kind = STRING;
     switch (op) {
@@ -230,7 +232,7 @@ fn void IrBuilder.release_temps(IrBuilder* b, SourceSpan span, int first, int en
     IrFunction* func = b.get_fp();
     for (int reg = first; reg < end; reg++) {
         IrValueKind kind = func.values[reg].kind;
-        if (kind == LIST || kind == OBJ || kind == STRING || kind == DYNAMIC || kind == REFERENCE) {
+        if (kind == LIST || kind == OBJ || kind == STRING || kind == DYNAMIC || kind == REFERENCE || kind == MATRIX) {
             b.get_bp().inst.push({ .op = RELEASE_TEMPS, .span = span, .src1 = reg, .src2 = end - reg });
             return;
         }

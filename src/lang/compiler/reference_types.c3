@@ -26,7 +26,7 @@ fn void? Checker.check_reference(Checker* self, ExprId marker, TypeId expected) 
             self.diagnostics.error(CHECKER, place.span, "a string character cannot be referenced.");
             return SRC_ERROR~;
         }
-        dynamic_member = actual == self.basic_types.type_var && (kind == OBJ || kind == VAR);
+        dynamic_member = actual == self.basic_types.type_var && (kind == OBJ || kind == VAR || kind == MATRIX);
         int shape = self.ast.expressions[place.data.index_expr.base].shape;
         if (dynamic_member && shape) {
             ObjectKeyFact? key = self.ast.literal_object_key(place.data.index_expr.index);

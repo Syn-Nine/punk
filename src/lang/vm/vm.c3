@@ -24,7 +24,7 @@ enum VmOp {
     LOAD_STRING, LOAD_TYPE,
     LOAD_ENUM,
     CONCAT_STRING,
-    LIST_NEW, VECTOR_NEW,
+    LIST_NEW, VECTOR_NEW, MATRIX_NEW, MATRIX_COORDINATE,
     OBJECT_NEW, OBJECT_INSERT, OBJECT_LENGTH, OBJECT_KEY,
     LIST_LENGTH,
     RANGE_LIST, RANGE_TEST, RANGE_ADVANCE, SLICE_VALUE,
@@ -83,7 +83,7 @@ enum VmOp {
 }
 
 enum VmValueKind {
-    BOOL, INT, FLOAT, STRING, ENUM, LIST, OBJ, TYPE_VALUE, REFERENCE, VECTOR,
+    BOOL, INT, FLOAT, STRING, ENUM, LIST, OBJ, TYPE_VALUE, REFERENCE, VECTOR, MATRIX, MATRIX_CELL,
     INVALID,
 }
 
@@ -131,6 +131,7 @@ struct VmType {
     TypeKind kind;
     TypeId child_id;
     VectorShape vector;
+    MatrixShape matrix;
 }
 
 
@@ -144,6 +145,8 @@ union VmValueData {
     VmEnum eval;
     VmList* list;
     VmObject* object;
+    VmMatrix* matrix;
+    MatrixCoordinate coordinate;
     VmReference* reference;
     VectorInts ivec;
     VectorFloats fvec;
@@ -460,6 +463,14 @@ fn sz? VmValue.to_format(&self, Formatter* formatter) @dynamic {
                 out.appendf("%s: %s", member.key, member.value);
             }
             out.append("}");
+        case MATRIX:
+            VmMatrix* matrix = self.data.matrix;
+            out.appendf("mat<%d,%d>[", matrix.shape.columns, matrix.shape.rows);
+            for (int i = 0; i < matrix.cells.len; i++) {
+                if (i) out.append(", ");
+                out.appendf("%s", matrix_component(*self, i));
+            }
+            out.append("]");
         case VECTOR:
             out.append("[");
             for (int i = 0; i < self.vector.lanes; i++) {

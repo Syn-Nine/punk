@@ -13,36 +13,6 @@ fn bool VectorShape.same_dimensions(VectorShape self, VectorShape other) =>
 
 
 //---------------------------------------------------------
-fn VectorShape? Parser.vector_type_shape(Parser* self, Token family) {
-    if (family.text != "mat") {
-        return { (char)(family.text[family.text.len - 1] - '0'), false, family.text[0] == 'i' };
-    }
-    self.consume(LESS, "expected '<' after mat.")!;
-    Token columns_token = self.consume(INTEGER, "expected a literal column count.")!;
-    self.consume(COMMA, "expected ',' between matrix dimensions.")!;
-    Token rows_token = self.consume(INTEGER, "expected a literal row count.")!;
-    bool integral = false;
-    if (self.match(COMMA)!) {
-        if (self.match(VAR_INT)!) {
-            integral = true;
-        } else {
-            self.consume(VAR_FLOAT, "expected int or float for the component type.")!;
-        }
-    }
-    self.consume(GREATER, "expected '>' after matrix dimensions.")!;
-    int columns = columns_token.text.to_int() ?? 0;
-    int rows = rows_token.text.to_int() ?? 0;
-    bool row = rows == 1;
-    int lanes = row ? columns : rows;
-    if ((rows != 1 && columns != 1) || lanes < 2 || lanes > 4) {
-        self.diagnostics.error(PARSER, family.span, "expected a row or column vector with two to four components.");
-        return SRC_ERROR~;
-    }
-    return { (char)lanes, row, integral };
-}
-
-
-//---------------------------------------------------------
 fn TypeId Checker.vector_type(Checker* self, VectorShape shape) {
     String[3] column = { "vec2", "vec3", "vec4" };
     String[3] int_column = { "ivec2", "ivec3", "ivec4" };

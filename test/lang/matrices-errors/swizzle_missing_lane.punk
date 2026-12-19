@@ -1,0 +1,4 @@
+@test "matrices/swizzle_missing_lane" {
+    vec2 v = [1, 2]
+    auto invalid = v.xz
+}

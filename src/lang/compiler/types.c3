@@ -14,7 +14,7 @@ const TypeId TYPE_INVALID = -1;
 
 
 enum TypeKind {
-    BOOL, ENUM, FLOAT, INT, LIST, OBJ, STRING, VAR, VECTOR,
+    BOOL, ENUM, FLOAT, INT, LIST, OBJ, STRING, VAR, VECTOR, MATRIX,
     NUMERIC, SIZED, LIST_INPUT, TYPE_VALUE,
     INVALID,
 }
@@ -32,13 +32,14 @@ struct Type {
     TypeKind child_kind;
     TypeId child_id;
     VectorShape vector;
+    MatrixShape matrix;
 }
 
 struct TypeTable {
     List{Type} types;
     HashMap{String, TypeId} full_name_to_id;
     HashMap{TypeId, TypeId} list_types;
-    List{String} list_type_names;
+    List{String} owned_type_names;
 }
 
 
@@ -49,8 +50,8 @@ struct TypeTable {
 
 //---------------------------------------------------------
 fn void TypeTable.destroy(TypeTable* self) {
-    foreach (name : self.list_type_names) free(name.ptr);
-    self.list_type_names.free();
+    foreach (name : self.owned_type_names) free(name.ptr);
+    self.owned_type_names.free();
     self.list_types.free();
     self.types.free();
     self.full_name_to_id.free();
@@ -91,6 +92,6 @@ fn TypeId TypeTable.list_of(TypeTable* self, TypeId child) {
         .child_kind = element.kind, .child_id = child,
     });
     self.list_types.set(child, id);
-    self.list_type_names.push(name);
+    self.owned_type_names.push(name);
     return id;
 }

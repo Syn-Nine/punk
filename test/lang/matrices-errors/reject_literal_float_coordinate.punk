@@ -1,0 +1,4 @@
+@test "matrices/reject_literal_float_coordinate" {
+    mat<2,2> grid
+    float invalid = grid[0.5, 0]
+}

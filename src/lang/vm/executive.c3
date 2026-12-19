@@ -192,14 +192,28 @@ fn void? Vm.execute(Vm* vm) {
                 })!;
 
             //---------------------------------------------
+            case MATRIX_COORDINATE:
+                int column = vm.index_int(inst.span, *vm.reg(inst.src1)!)!;
+                int row = vm.index_int(inst.span, *vm.reg(inst.src2)!)!;
+                vm.reg(inst.dst)!.replace_value({ .kind = MATRIX_CELL, .data.coordinate = { column, row } });
+
+            //---------------------------------------------
             case LIST_NEW:
+            case MATRIX_NEW:
             case VECTOR_NEW:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue[] items = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
                 defer foreach (&operand : items) operand.clear_value();
                 vm.narrow_operands(inst.span, items)!;
-                dst.replace_value(inst.op == VECTOR_NEW ? make_vector(vm.image.value_types[inst.src1].vector, items)
-                                                        : new_list_value(inst.src1, items));
+                if (inst.op == MATRIX_NEW) {
+                    VmValue matrix = new_matrix_value(vm.image.value_types[inst.src1].matrix);
+                    foreach (i, item : items) set_matrix_component(&matrix, (int)i, item);
+                    dst.replace_value(matrix);
+                } else if (inst.op == VECTOR_NEW) {
+                    dst.replace_value(make_vector(vm.image.value_types[inst.src1].vector, items));
+                } else {
+                    dst.replace_value(new_list_value(inst.src1, items));
+                }
 
             //---------------------------------------------
             case INDEX_VALUE:
@@ -327,6 +341,12 @@ fn void? Vm.execute(Vm* vm) {
                     dst.replace_value(vm.concat_string_values(inst.span, lhs.data.sval.text, rhs.data.sval.text)!);
                     break;
                 }
+                if (lhs.kind == MATRIX || rhs.kind == MATRIX || (inst.op == MUL && lhs.kind == VECTOR && rhs.kind == VECTOR)) {
+                    VmValue left = vm.narrow_value(inst.span, *lhs)!;
+                    VmValue right = vm.narrow_value(inst.span, *rhs)!;
+                    dst.replace_value(vm.matrix_arithmetic(inst.span, inst.op, left, right)!);
+                    break;
+                }
                 if (lhs.kind == VECTOR || rhs.kind == VECTOR) {
                     VmValue left = vm.narrow_value(inst.span, *lhs)!;
                     VmValue right = vm.narrow_value(inst.span, *rhs)!;
@@ -380,6 +400,11 @@ fn void? Vm.execute(Vm* vm) {
             case NEG:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;
+                if (src.kind == MATRIX) {
+                    VmValue negative = { .kind = INT, .data.ival = -1 };
+                    dst.replace_value(vm.matrix_arithmetic(inst.span, MUL, *src, negative)!);
+                    break;
+                }
                 if (src.kind == VECTOR) {
                     dst.replace_value(vm.negate_vector(inst.span, *src)!);
                     break;

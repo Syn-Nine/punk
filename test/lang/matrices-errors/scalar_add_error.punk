@@ -1,0 +1,4 @@
+@test "matrices/scalar_add_error" {
+    vec2 position = [2.0, 4.0]
+    auto result = position + 1.0
+}

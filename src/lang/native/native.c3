@@ -28,6 +28,7 @@ struct NativeFn {
 fn void Compiler.register_punk_natives(Compiler* self) {
     self.register_math_natives();
     self.register_vector_natives();
+    self.register_matrix_natives();
     self.register_collection_natives();
     self.register_string_natives();
     self.register_random_natives();

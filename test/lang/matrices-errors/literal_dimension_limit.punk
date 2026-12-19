@@ -1,0 +1,3 @@
+@test "matrices/literal_dimension_limit" {
+    mat<257,256> grid
+}

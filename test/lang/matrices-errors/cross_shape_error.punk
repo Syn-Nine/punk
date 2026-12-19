@@ -1,0 +1,5 @@
+@test "matrices/cross_shape_error" {
+    vec2 a = [1, 0]
+    vec2 b = [0, 1]
+    auto normal = cross(a, b)
+}

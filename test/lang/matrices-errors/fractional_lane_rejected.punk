@@ -1,0 +1,3 @@
+@test "matrices/fractional_lane_rejected" {
+    ivec2 cell = [6.6, 2]
+}

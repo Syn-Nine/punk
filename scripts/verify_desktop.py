@@ -34,6 +34,8 @@ def main():
         "normalized_drive": "math-vector-drive",
         "segment_contact": "math-vector-contact",
         "cross_product": "math-vector-cross",
+        "wireframe_cube": "math-matrix-cube",
+        "transform_order": "math-matrix-order",
     }
     with tempfile.TemporaryDirectory(prefix="punk-desktop-test-") as temporary:
         probe = Path(temporary) / "probe.so"

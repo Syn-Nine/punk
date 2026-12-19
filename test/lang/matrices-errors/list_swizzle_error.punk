@@ -1,0 +1,4 @@
+@test "matrices/list_swizzle_error" {
+    list<int> values = [1, 2, 3]
+    auto invalid = values.xy
+}

@@ -1,0 +1,5 @@
+@test "matrices/known_product_mismatch" {
+    mat<2,2> a = [1, 0, 0, 1]
+    mat<2,3> b = [1, 2, 3, 4, 5, 6]
+    auto product = a * b
+}

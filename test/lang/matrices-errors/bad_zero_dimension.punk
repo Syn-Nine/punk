@@ -1,0 +1,3 @@
+@test "matrices/bad_zero_dimension" {
+    mat<0,2> grid
+}

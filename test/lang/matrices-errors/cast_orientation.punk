@@ -1,0 +1,4 @@
+@test "matrices/cast_orientation" {
+    mat<3,1> row = [1, 2, 3]
+    vec3 col = row as vec3
+}

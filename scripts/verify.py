@@ -1068,6 +1068,120 @@ def check_vectors_cli(executable, work, timeout):
     return 0
 
 
+def check_matrices_cli(executable, work, timeout):
+    print("== matrices-cli ==", flush=True)
+
+    def run(path, ticks, *options):
+        return subprocess.run(
+            [executable, "run", f"{path}.punk", "--headless", "--ticks", str(ticks), *options],
+            cwd=work, capture_output=True, text=True, timeout=timeout,
+        )
+
+    def require(condition, message):
+        if not condition:
+            raise ValueError(message)
+
+    def snapshot(result):
+        require(result.returncode == 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def multiply(left, right):
+        return [[sum(row[k] * column[k] for k in range(3)) for column in zip(*right)] for row in left]
+
+    try:
+        games = "test/lang/matrices-games"
+        frame = snapshot(run(f"{games}/matrix_playback", 4, "--inspect", "scale",
+                             "--inspect", "transformed", "--inspect", "updates", "--draw"))
+        expected_scale = {"columns": 2, "rows": 2, "components": [5, 0, 0, 1]}
+        require(frame["state"] == {"scale": expected_scale, "transformed": [10, 3], "updates": 4}
+                and any(cmd["op"] == "circle" and cmd["pos"] == [20, 23] for cmd in frame["draw"]),
+                f"matrix reference update did not reach the transform and draw: {frame}")
+
+        cube = "examples/matrices/wireframe_cube"
+        fields = ("--inspect", "pitch", "--inspect", "yaw", "--inspect", "roll",
+                  "--inspect", "orientation", "--inspect", "paused", "--draw")
+        spinning = snapshot(run(cube, 24, *fields))
+        state = spinning["state"]
+        angles = [state[axis] for axis in ("pitch", "yaw", "roll")]
+        require(all(math.isclose(angle, speed * 24 / 60, abs_tol=1e-6)
+                    for angle, speed in zip(angles, (0.73, 1.07, 0.43))),
+                f"three independent cube angles expected: {angles}")
+        x, y, z = angles
+        cx, sx = math.cos(x), math.sin(x)
+        cy, sy = math.cos(y), math.sin(y)
+        cz, sz = math.cos(z), math.sin(z)
+        pitch = ((1, 0, 0), (0, cx, -sx), (0, sx, cx))
+        yaw = ((cy, 0, sy), (0, 1, 0), (-sy, 0, cy))
+        roll = ((cz, -sz, 0), (sz, cz, 0), (0, 0, 1))
+        orientation = multiply(multiply(roll, yaw), pitch)
+        actual = state["orientation"]
+        require(actual["columns"] == actual["rows"] == 3 and len(actual["components"]) == 9
+                and all(math.isclose(a, b, abs_tol=1e-6)
+                        for a, b in zip(actual["components"], (v for row in orientation for v in row))),
+                f"cube rotation order differed: {actual}")
+
+        points = []
+        for vertex in ((-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1),
+                       (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)):
+            a, b, depth = [sum(v * component for v, component in zip(row, vertex)) for row in orientation]
+            perspective = 106 / (depth + 4.5)
+            points.append((160 + a * perspective, 96 + b * perspective))
+        lines = [cmd for cmd in spinning["draw"] if cmd["op"] == "line"]
+
+        def identify(point):
+            return next((i for i, expected in enumerate(points)
+                         if all(math.isclose(a, b, abs_tol=0.001) for a, b in zip(point, expected))), -1)
+
+        connections = {tuple(sorted((identify(line["from"]), identify(line["to"])))) for line in lines}
+        require(len(lines) == 12 and connections ==
+                {(0, 1), (1, 2), (2, 3), (0, 3), (4, 5), (5, 6), (6, 7), (4, 7),
+                 (0, 4), (1, 5), (2, 6), (3, 7)},
+                f"cube projected incorrect wireframe edges: {connections}")
+        require(any(cmd["op"] == "text" and "ENTER PAUSES" in cmd["label"] for cmd in spinning["draw"]),
+                "cube did not render its controls")
+        pause = ("--input", "25:START:down", "--input", "26:START:up")
+        frozen = snapshot(run(cube, 40, *pause, *fields))
+        require(frozen["state"]["paused"] and frozen["state"]["orientation"] == actual,
+                f"cube kept rotating after pause: {frozen['state']}")
+        resumed = snapshot(run(cube, 41, *pause, "--input", "41:START:down", *fields))
+        require(not resumed["state"]["paused"] and resumed["state"]["orientation"] != actual,
+                f"cube did not resume: {resumed['state']}")
+
+        order = "examples/matrices/transform_order"
+        initial = snapshot(run(order, 1, "--inspect", "swapped", "--draw"))
+        switched = snapshot(run(order, 1, "--input", "1:START:down", "--inspect", "swapped", "--draw"))
+        before = [cmd for cmd in initial["draw"] if cmd["op"] == "line"]
+        after = [cmd for cmd in switched["draw"] if cmd["op"] == "line"]
+        require(initial["state"] == {"swapped": False} and switched["state"] == {"swapped": True}
+                and len(before) == len(after) == 7 and before[0] == after[0],
+                "transform demo did not swap its two triangles")
+        for source, target, shift in ((before[1:4], after[4:7], 160), (before[4:7], after[1:4], -160)):
+            require(all(math.isclose(a[endpoint][0] + shift, b[endpoint][0], abs_tol=0.001)
+                        and math.isclose(a[endpoint][1], b[endpoint][1], abs_tol=0.001)
+                        for a, b in zip(source, target) for endpoint in ("from", "to")),
+                    "transform demo did not exchange the two composition orders")
+        require(any(cmd["op"] == "text" and "ENTER SWAPS" in cmd["label"] for cmd in initial["draw"]),
+                "transform demo did not render its controls")
+
+        require(snapshot(run(f"{games}/runtime_product_error", 1, "--inspect", "updates"))["state"] ==
+                {"updates": 1}, "matrix error occurred before reaching the failing update")
+        require(run(f"{games}/draw_row_error", 1).returncode == 0, "matrix draw ran without --draw")
+        for fixture, ticks, flags, phase, diagnostic in (
+            ("runtime_product_error", 2, (), "VM", "matrix multiplication requires left columns to equal right rows."),
+            ("draw_row_error", 1, ("--draw",), "VM", "matrix row is out of bounds."),
+            ("known_product_error", 0, (), "CHECKER", "matrix multiplication requires left columns to equal right rows."),
+        ):
+            result = run(f"{games}/{fixture}", ticks, *flags)
+            require(result.returncode == 1 and not result.stdout
+                    and f"ERROR({phase})" in result.stderr and diagnostic in result.stderr,
+                    f"{fixture}: expected {diagnostic!r}, got {result.returncode}: {result.stderr}")
+    except (ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
+        print(f"Matrix CLI verification failed: {error}", file=sys.stderr)
+        return 1
+    print("Matrix CLI tests passed.")
+    return 0
+
+
 def check_lifetimes_cli(executable, work, timeout):
     print("== lifetimes-cli ==", flush=True)
 
@@ -1223,9 +1337,11 @@ def main():
             input_drawing = check_input_drawing_cli(executable, work, options.timeout)
             math_cli = check_math_cli(executable, work, options.timeout)
             vectors_cli = check_vectors_cli(executable, work, options.timeout)
+            matrices_cli = check_matrices_cli(executable, work, options.timeout)
             lifetimes_cli = check_lifetimes_cli(executable, work, options.timeout)
             paths = check_game_paths_and_examples(executable, work, options.timeout)
-            return language or symbols or headless or input_drawing or math_cli or vectors_cli or lifetimes_cli or paths
+            return (language or symbols or headless or input_drawing or math_cli or vectors_cli
+                    or matrices_cli or lifetimes_cli or paths)
         except (OSError, ValueError) as error:
             print(f"Headless verification failed: {error}", file=sys.stderr)
             return 1

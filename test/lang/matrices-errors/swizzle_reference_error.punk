@@ -1,0 +1,4 @@
+@test "matrices/swizzle_reference_error" {
+    vec3 source = [1, 2, 3]
+    vec2& alias = &source.xy
+}

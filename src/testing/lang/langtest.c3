@@ -47,6 +47,7 @@ fn int run_lang_tests() {
         &run_constants_suite,
         &run_math_suite,
         &run_vectors_suite,
+        &run_matrices_suite,
         &run_expressions_suite,
         &run_decisions_suite,
         &run_strings_suite,

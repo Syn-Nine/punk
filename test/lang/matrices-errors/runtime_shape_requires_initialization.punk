@@ -1,0 +1,3 @@
+@test "matrices/runtime_shape_requires_initialization" {
+    mat grid
+}

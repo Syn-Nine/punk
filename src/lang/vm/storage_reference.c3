@@ -86,14 +86,17 @@ fn VmValue*? Vm.reference_path(Vm* self, SourceSpan span, VmReference* reference
             return VM_ERROR~;
         }
 
-        if (slot.kind == VECTOR && i + 1 == reference.path.len()) {
-            int index = self.vector_lane(span, *slot, key)!;
-            TypeKind component = slot.vector.integral ? INT : FLOAT;
+        if ((slot.kind == MATRIX || slot.kind == VECTOR) && i + 1 == reference.path.len()) {
+            MatrixShape shape = slot.matrix_shape();
+            int index = slot.kind == MATRIX || key.kind == MATRIX_CELL
+                ? self.matrix_offset(span, shape, key)!
+                : self.vector_lane(span, *slot, key)!;
+            TypeKind component = shape.integral ? INT : FLOAT;
             if (expected != TYPE_INVALID && self.image.value_types[expected].kind != component) {
                 self.diagnostics.error(VM, span, "reference target must have exactly the declared value type.");
                 return VM_ERROR~;
             }
-            self.reference_lane = vector_lane_value(*slot, index);
+            self.reference_lane = matrix_component(*slot, index);
             return &self.reference_lane;
         }
         slot = self.storage_child(span, slot, key, &type)!;

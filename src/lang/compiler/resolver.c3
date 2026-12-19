@@ -339,6 +339,9 @@ fn void? Resolver.resolve_expr(Resolver* self, ExprId idx) {
             if (!method.qualified()) self.resolve_expr(method.receiver)!;
             foreach (arg : method.args) self.resolve_expr(arg.value)!;
             return;
+        case COORDINATE:
+            self.resolve_expr(expr.data.coordinate_expr.column)!;
+            return self.resolve_expr(expr.data.coordinate_expr.row);
         case INDEX: return self.resolve_expr_index(&expr.data.index_expr)!;
         case GROUP: return self.resolve_expr(expr.data.group_expr.expr)!;
         case LITERAL: return;

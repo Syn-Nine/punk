@@ -1,0 +1,12 @@
+game "Matrix Draw Row Error"
+mat<2,2> grid = [1, 2, 3, 4]
+int row = 1
+
+update {
+    row += 1
+}
+
+draw {
+    float height = grid[0, row]
+    circle([20, height], 2, MINT)
+}

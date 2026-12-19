@@ -1,0 +1,5 @@
+@test "matrices/reject_oversized_product" {
+    mat<1,257> col
+    mat<257,1> row
+    auto giant = col * row
+}

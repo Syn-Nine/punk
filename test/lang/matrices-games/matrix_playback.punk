@@ -1,0 +1,20 @@
+game "Matrix Playback"
+mat<2,2,int> scale = [1, 0, 0, 1]
+ivec2 original = [2, 3]
+ivec2 transformed = original
+int updates = 0
+
+fn increment(int& cell) {
+    cell += 1
+}
+
+update {
+    updates += 1
+    increment(&scale[0, 0])
+    transformed = scale * original
+}
+
+draw {
+    clear(INK)
+    circle([10 + transformed.x, 20 + transformed.y], 2, MINT)
+}

@@ -1,0 +1,4 @@
+@test "matrices/reject_coordinate_on_list" {
+    list<int> xs = [1, 2]
+    int invalid = xs[0, 1]
+}

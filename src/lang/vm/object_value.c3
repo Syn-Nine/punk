@@ -71,6 +71,10 @@ fn bool object_keys_equal(VmValue left, VmValue right) {
     right = normalize_object_key(right);
     if (left.kind != right.kind) return false;
     if (left.kind == INT) return left.integer() == right.integer();
+    if (left.kind == MATRIX_CELL) {
+        return left.data.coordinate.column == right.data.coordinate.column &&
+            left.data.coordinate.row == right.data.coordinate.row;
+    }
     return left.kind == STRING && left.data.sval.text == right.data.sval.text;
 }
 

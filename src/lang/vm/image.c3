@@ -68,6 +68,7 @@ fn bool dump_shared_instruction(VmInst i) {
         case RET_VOID:
             io::printfn("  %s", i.op);
         case LIST_NEW:
+        case MATRIX_NEW:
         case VECTOR_NEW: io::printfn("  %%%d = %s type %d, operands %d, count %d", i.dst, i.op, i.src1, i.src2, i.src3);
         case OBJECT_INSERT: io::printfn("  OBJECT_INSERT slot %d, path %d, count %d", i.dst, i.src2, i.src3);
         case OBJECT_LENGTH:

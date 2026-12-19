@@ -1,0 +1,78 @@
+// Rotate a wireframe cube about all three axes and project it onto the screen.
+// Controls: Enter pauses or resumes the rotation.
+
+game "Wireframe Cube"
+float pitch = 0.0
+float yaw = 0.0
+float roll = 0.0
+bool paused = false
+mat<3,3> orientation = mat::eye(3)
+list<vec3> vertices = [
+    [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+    [-1, -1,  1], [1, -1,  1], [1, 1,  1], [-1, 1,  1]
+]
+list<list<int>> edges = [
+    [0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6],
+    [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]
+]
+
+fn pitch_matrix(float angle) -> mat<3,3> {
+    float c = math::cos(angle)
+    float s = math::sin(angle)
+    return [1, 0, 0, 0, c, -s, 0, s, c]
+}
+
+fn yaw_matrix(float angle) -> mat<3,3> {
+    float c = math::cos(angle)
+    float s = math::sin(angle)
+    return [c, 0, s, 0, 1, 0, -s, 0, c]
+}
+
+fn roll_matrix(float angle) -> mat<3,3> {
+    float c = math::cos(angle)
+    float s = math::sin(angle)
+    return [c, -s, 0, s, c, 0, 0, 0, 1]
+}
+
+on pressed(:START) {
+    paused = !paused
+}
+
+update {
+    if !paused {
+        pitch = (pitch + dt * 0.73) % (2 * pi)
+        yaw = (yaw + dt * 1.07) % (2 * pi)
+        roll = (roll + dt * 0.43) % (2 * pi)
+        orientation = roll_matrix(roll) * yaw_matrix(yaw) * pitch_matrix(pitch)
+    }
+}
+
+draw {
+    clear(INK)
+    text("WIREFRAME CUBE", 160, 6, WHITE, align = :CENTER)
+    text("PITCH X  /  YAW Y  /  ROLL Z", 160, 24, MINT, align = :CENTER)
+
+    list<vec2> projected = []
+    list<float> depth = []
+    for vertex in vertices {
+        vec3 turned = orientation * vertex
+        float perspective = 106 / (turned.z + 4.5)
+        vec2 point = [160 + turned.x * perspective, 96 + turned.y * perspective]
+        projected.push(point)
+        depth.push(turned.z)
+    }
+    // Draw far edges first so the near edges remain visible at intersections.
+    for pass in 0..2 {
+        for edge in edges {
+            int a = edge[0]
+            int b = edge[1]
+            bool near = depth[a] + depth[b] <= 0.0
+            if near == (pass == 1) {
+                vec2 from = projected[a]
+                vec2 to = projected[b]
+                line([from.x, from.y], [to.x, to.y], near ? MINT : DENIM)
+            }
+        }
+    }
+    text(paused ? "PAUSED  /  ENTER RESUMES" : "ENTER PAUSES", 160, 156, GOLD, align = :CENTER)
+}

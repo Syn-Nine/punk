@@ -485,9 +485,9 @@ fn ExprId? Parser.parse_type(Parser* p, bool allow_element = true) {
     ExprId child = EXPR_INVALID;
     SourceSpan span = family.span;
 
-    VectorShape vector;
+    MatrixShape matrix;
     if (family.kind == VAR_VECTOR) {
-        vector = p.vector_type_shape(family)!;
+        matrix = p.matrix_type_shape(family)!;
     } else if (allow_element && p.match(LESS)!) {
         if (!p.check_any_basic_type()) {
             p.diagnostics.report_parser_consume_error(p.next.span, "expected child type.");
@@ -506,7 +506,7 @@ fn ExprId? Parser.parse_type(Parser* p, bool allow_element = true) {
             .type_expr = {
                 .family = family,
                 .child = child,
-                .vector = vector,
+                .matrix = matrix,
             },
         },
     };
@@ -909,6 +909,13 @@ fn ExprId? Parser.indexed(Parser* p) {
             } else {
                 index = p.expression(slice_selector: true)!;
             }
+            if (p.match(COMMA)!) {
+                ExprId row = p.expression()!;
+                SourceSpan coordinate_span = p.ast.expressions[index].span;
+                coordinate_span.end = p.previous.span.end;
+                index = p.push_expr({ .kind = COORDINATE, .span = coordinate_span,
+                    .data.coordinate_expr = { index, row } });
+            }
             Token end = p.consume(R_BRACKET, "expected ']' after index.")!;
             span.end = end.span.end;
             Expression* selector = &p.ast.expressions[index];
@@ -1019,8 +1026,9 @@ fn bool Parser.namespace_separator(Parser* p, Token part, Token colon) {
 }
 
 fn bool? Parser.check_namespace(Parser* p) {
-    if (!p.check_any(TokenKind.IDENTIFIER, TokenKind.VAR_LIST, TokenKind.VAR_OBJ) ||
-        !p.namespace_separator(p.next, p.next_next)) return false;
+    bool family = p.check_any(TokenKind.IDENTIFIER, TokenKind.VAR_LIST, TokenKind.VAR_OBJ) ||
+        (p.check(VAR_VECTOR) && p.next.text == "mat");
+    if (!family || !p.namespace_separator(p.next, p.next_next)) return false;
     // A compact ternary can also put two colons before an enum arm.
     // Only a chain ending in a function call is a namespace here.
     Lexer lookahead = p.lexer;

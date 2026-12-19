@@ -136,6 +136,18 @@ static void verify_math_demo(SDL_Surface *surface, const char *mode) {
     } else if (!strcmp(mode, "math-vector-cross")) {
         expect_pixel(surface, 191, 99, 0xf5cf5a);
         expect_pixel(surface, 167, 129, mint);
+    } else if (!strcmp(mode, "math-matrix-cube") || !strcmp(mode, "math-matrix-order")) {
+        int mint_pixels = 0;
+        int accent_pixels = 0;
+        Uint32 accent = !strcmp(mode, "math-matrix-cube") ? 0x214776 : 0xf5cf5a;
+        for (int y = 54; y < 137; y++) {
+            for (int x = 25; x < 295; x++) {
+                Uint32 color = pixel(surface, x, y);
+                mint_pixels += color == mint;
+                accent_pixels += color == accent;
+            }
+        }
+        if (mint_pixels < 25 || accent_pixels < 25) fail("matrix demo did not render its geometry");
     } else if (!strcmp(mode, "math-decay")) {
         expect_pixel(surface, 46, 104, mint);
         expect_pixel(surface, 160, 104, white);

@@ -1,0 +1,43 @@
+// Compare scale-then-rotate with rotate-then-scale on the same triangle.
+// Controls: Enter swaps the two orders. Left and Right rotate both results.
+
+game "Transform Order"
+float angle = pi / 4
+bool swapped = false
+mat<2,2> stretch = [1.65, 0, 0, 0.6]
+mat<2,2> rotation = mat::eye(2)
+list<vec2> triangle = [[0, -23], [20, 13], [-20, 13]]
+
+on pressed(:START) {
+    swapped = !swapped
+}
+
+update {
+    angle += direction()[0] * dt * 2.0
+    float c = math::cos(angle)
+    float s = math::sin(angle)
+    rotation = [c, -s, s, c]
+}
+
+fn draw_triangle(mat<2,2> transform, int x, int tint) {
+    for index in 0..3 {
+        vec2 a = transform * triangle[index]
+        vec2 b = transform * triangle[(index + 1) % 3]
+        line([x + a.x, 96 + a.y], [x + b.x, 96 + b.y], tint)
+    }
+}
+
+draw {
+    clear(INK)
+    text("MATRIX TRANSFORM ORDER", 160, 6, WHITE, align = :CENTER)
+    text("ARROWS ROTATE  /  ENTER SWAPS", 160, 24, MINT, align = :CENTER)
+
+    line([160, 47], [160, 137], DENIM)
+    mat<2,2> scale_first = rotation * stretch
+    mat<2,2> rotate_first = stretch * rotation
+    draw_triangle(swapped ? rotate_first : scale_first, 80, GOLD)
+    draw_triangle(swapped ? scale_first : rotate_first, 240, MINT)
+
+    text(swapped ? "ROTATE / SCALE" : "SCALE / ROTATE", 80, 153, GOLD, align = :CENTER)
+    text(swapped ? "SCALE / ROTATE" : "ROTATE / SCALE", 240, 153, MINT, align = :CENTER)
+}

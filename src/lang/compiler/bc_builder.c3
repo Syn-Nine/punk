@@ -145,6 +145,7 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
             case OBJECT_INSERT:
             case MAKE_REFERENCE:
             case LIST_NEW:
+            case MATRIX_NEW:
             case VECTOR_NEW:
             case RANGE_LIST:
             case SLICE_VALUE:

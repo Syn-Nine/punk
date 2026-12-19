@@ -1,0 +1,4 @@
+@test "matrices/reject_matrix_scalar_addition" {
+    mat<2,2> grid
+    auto invalid = grid + 1
+}

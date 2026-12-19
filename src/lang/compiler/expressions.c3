@@ -15,7 +15,7 @@ alias ExprIdList = List{ExprId};
 enum ExprKind : int {
     BINARY, LOGICAL, LITERAL, UNARY, GROUP, VAR,
     CALL, CAST, INDEX, LIST_LITERAL, LIST_METHOD, PI, RANGE, SLICE, TERNARY, TYPE, TYPEOF, TYPE_VALUE,
-    NOOP, OBJECT_LITERAL,
+    NOOP, OBJECT_LITERAL, COORDINATE,
 }
 
 
@@ -47,6 +47,11 @@ struct ExprCall {
 struct ExprCast {
     ExprId value;
     ExprId target;
+}
+
+struct ExprCoordinate {
+    ExprId column;
+    ExprId row;
 }
 
 struct ExprIndex {
@@ -113,7 +118,7 @@ struct ExprTernary {
 struct ExprType {
     Token family;
     ExprId child;
-    VectorShape vector;
+    MatrixShape matrix;
 }
 
 struct ExprUnary {
@@ -138,6 +143,7 @@ union ExprData {
     ExprCall call_expr;
     ExprCast cast_expr;
     ExprIndex index_expr;
+    ExprCoordinate coordinate_expr;
     ExprGroup group_expr;
     ExprLiteral literal_expr;
     ExprList list_expr;

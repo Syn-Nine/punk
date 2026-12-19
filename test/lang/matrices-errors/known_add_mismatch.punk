@@ -1,0 +1,5 @@
+@test "matrices/known_add_mismatch" {
+    mat<2,3,int> a = [1, 2, 3, 4, 5, 6]
+    mat<3,2,int> b = [1, 2, 3, 4, 5, 6]
+    auto sum = a + b
+}

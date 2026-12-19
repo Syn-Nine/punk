@@ -1,0 +1,11 @@
+game "Matrix Product Error"
+mat left = mat::eye(2)
+mat right = mat::eye(3)
+int updates = 0
+
+update {
+    updates += 1
+    if updates == 2 {
+        mat product = left * right
+    }
+}

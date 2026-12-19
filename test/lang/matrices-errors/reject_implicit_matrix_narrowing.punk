@@ -1,0 +1,4 @@
+@test "matrices/reject_implicit_matrix_narrowing" {
+    mat<2,2> floats
+    mat<2,2,int> invalid = floats
+}

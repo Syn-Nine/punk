@@ -1,0 +1,784 @@
+// Chapter 34: Matrices and Advanced Vector Operations
+
+fn mark_coordinate(int& trace, int value) -> int {
+    trace = trace * 10 + value + 1
+    return value
+}
+
+@test "matrices/default_component_type" {
+    mat<1,3> direction = [1, 0, -1]
+    expect_eq(typeof(direction) == vec3, true)
+    expect_eq(typeof(direction.x) == float, true)
+    expect_eq(direction.y, 0.0)
+}
+
+@test "matrices/type_identity" {
+    mat<1,2,int> tile = [3, 6]
+    mat<1,2,float> position = [3, 6]
+    expect_eq(typeof(tile) == ivec2, true)
+    expect_eq(typeof(position) == mat<1,2>, true)
+    expect_eq(typeof(tile) == typeof(position), false)
+    expect_eq(typeof(position.x) == float, true)
+}
+
+@test "matrices/rectangular_type" {
+    mat<3,2> projection = [1, 0, 0, 0, 0, 1]
+    expect_eq(typeof(projection) == mat<3,2,float>, true)
+    expect_eq(typeof(projection) == mat<2,3>, false)
+}
+
+@test "matrices/list_vs_vector" {
+    list<int> coordinates = [2, 4]
+    ivec2 direction = [2, 4]
+    expect_eq(typeof(coordinates) == list<int>, true)
+    expect_eq(typeof(direction) == mat<1,2,int>, true)
+    expect_eq(typeof(coordinates) == typeof(direction), false)
+}
+
+@test "matrices/row_column_types" {
+    mat<3,1,int> weights = [2, 4, 6]
+    ivec3 column = [2, 4, 6]
+    expect_eq(typeof(weights) == mat<3,1,int>, true)
+    expect_eq(typeof(column) == mat<1,3,int>, true)
+    expect_eq(typeof(weights) == typeof(column), false)
+    expect_eq(weights.z, column.z)
+}
+
+@test "matrices/asymmetric_dimensions" {
+    mat<2,3,int> coefficients = [1, 2, 3, 4, 5, 6]
+    expect_eq(coefficients[1,0], 2)
+    expect_eq(coefficients[0,1], 3)
+    expect_eq(coefficients[1,2], 6)
+}
+
+@test "matrices/single_cell_type" {
+    mat<1,1> gain = [2.5]
+    expect_eq(typeof(gain) == mat<1,1>, true)
+    expect_eq(typeof(gain) == float, false)
+    expect_eq(gain[0,0], 2.5)
+}
+
+@test "matrices/flat_row_order" {
+    mat<2,3,int> m = [1, 2, 3, 4, 5, 6]
+    expect_eq(m[0,0], 1)
+    expect_eq(m[1,0], 2)
+    expect_eq(m[0,1], 3)
+    expect_eq(m[1,1], 4)
+    expect_eq(m[0,2], 5)
+    expect_eq(m[1,2], 6)
+}
+
+@test "matrices/flat_three_columns" {
+    mat<3,2,int> m = [1, 2, 3, 4, 5, 6]
+    expect_eq(m[2,0], 3)
+    expect_eq(m[0,1], 4)
+    expect_eq(m[2,1], 6)
+}
+
+@test "matrices/vector_flat_order" {
+    mat<3,1,int> row = [11, 22, 33]
+    ivec3 col = [11, 22, 33]
+    expect_eq(row[0], 11)
+    expect_eq(row[2], 33)
+    expect_eq(col[1], 22)
+    expect_eq(typeof(row) == typeof(col), false)
+}
+
+@test "matrices/widen_components" {
+    ivec3 tile = [7, -9, 2]
+    vec3 world = tile
+    world.y = -9.5
+    expect_eq(typeof(world) == vec3, true)
+    expect_eq(world.x, 7.0)
+    expect_eq(world.y, -9.5)
+    expect_eq(tile.y, -9)
+}
+
+@test "matrices/explicit_vector_narrow" {
+    vec3 world = [1.75, -2.25, 0.5]
+    ivec3 cell = world as ivec3
+    expect_eq(cell.x, 1)
+    expect_eq(cell.y, -2)
+    expect_eq(cell.z, 0)
+    expect_eq(world.y, -2.25)
+}
+
+@test "matrices/integer_matrix_narrow_literal" {
+    mat<2,2,int> m = [6.6 as int, -2.9 as int, 0, 4]
+    expect_eq(m[0,0], 6)
+    expect_eq(m[1,0], -2)
+    expect_eq(m[0,1], 0)
+    expect_eq(m[1,1], 4)
+}
+
+fn choose_matrix(bool wide) -> mat {
+    if wide {
+        mat<3,2,int> a = [1, 2, 3, 4, 5, 6]
+        return a
+    }
+    mat<2,2,int> b = [7, 8, 9, 10]
+    return b
+}
+
+@test "matrices/runtime_selected_shape" {
+    mat narrow = choose_matrix(false)
+    mat wide = choose_matrix(true)
+    expect_eq(narrow[1,0], 8)
+    expect_eq(wide[1,0], 2)
+}
+
+fn multiply(mat left, mat right) -> mat {
+    return left * right
+}
+
+@test "matrices/runtime_product" {
+    mat<2,3,int> a = [1, 2, 3, 4, 5, 6]
+    mat<3,2,int> b = [7, 8, 9, 10, 11, 12]
+    mat product = multiply(a, b)
+    expect_eq(product[0,0], 27)
+    expect_eq(product[1,1], 68)
+    expect_eq(product[2,2], 117)
+}
+
+@test "matrices/runtime_identity" {
+    int size = 3
+    mat identity = mat::eye(size)
+    vec3 direction = [4, -2, 7]
+    mat result = identity * direction
+    expect_eq(result[0,0], 4.0)
+    expect_eq(result[0,1], -2.0)
+    expect_eq(result[0,2], 7.0)
+    expect_eq(identity[1,0], 0.0)
+    expect_eq(identity[2,2], 1.0)
+}
+
+fn read_lane(ivec3 value, int index) -> int {
+    return value[index]
+}
+
+@test "matrices/vector_dynamic_index" {
+    ivec3 cell = [10, 20, 30]
+    expect_eq(read_lane(cell, 0), 10)
+    expect_eq(read_lane(cell, 2), 30)
+    int index = 1
+    cell[index] = 25
+    expect_eq(cell.y, 25)
+    expect_eq(cell.x, 10)
+}
+
+fn advance(int& coordinate) {
+    coordinate += 3
+}
+
+@test "matrices/component_reference" {
+    ivec3 cell = [2, 4, 6]
+    advance(&cell.y)
+    expect_eq(cell.x, 2)
+    expect_eq(cell.y, 7)
+    expect_eq(cell.z, 6)
+}
+
+@test "matrices/matrix_component_write" {
+    mat<2,3,int> m = [1, 2, 3, 4, 5, 6]
+    m[1,1] = 99
+    expect_eq(m[1,1], 99)
+    expect_eq(m[0,1], 3)
+    expect_eq(m[1,0], 2)
+    expect_eq(m[0,2], 5)
+}
+
+@test "matrices/matrix_value_copy" {
+    mat<2,2,int> template = [1, 0, 0, 1]
+    mat<2,2,int> customized = template
+    customized[1,0] = 3
+    expect_eq(template[1,0], 0)
+    expect_eq(customized[1,0], 3)
+    expect_eq(customized[1,1], 1)
+}
+
+@test "matrices/row_addition" {
+    mat<3,1,int> a = [4, 2, -3]
+    mat<3,1,int> b = [-1, 5, 3]
+    auto sum = a + b
+    expect_eq(typeof(sum) == mat<3,1,int>, true)
+    expect_eq(sum.x, 3)
+    expect_eq(sum.y, 7)
+    expect_eq(sum.z, 0)
+}
+
+@test "matrices/mixed_scalar_scaling" {
+    ivec3 direction = [8, -4, 2]
+    vec3 a = direction * 0.25
+    vec3 b = 0.25 * direction
+    expect_eq(typeof(a) == vec3, true)
+    expect_eq(a.x, 2.0)
+    expect_eq(a.y, -1.0)
+    expect_eq(a.z, 0.5)
+    expect_eq(a, b)
+}
+
+@test "matrices/matrix_addition" {
+    mat<2,3,int> a = [1, 2, 3, 4, 5, 6]
+    mat<2,3,int> b = [6, -2, 3, -4, 1, 0]
+    mat<2,3,int> result = a + b
+    expect_eq(result[0,0], 7)
+    expect_eq(result[1,0], 0)
+    expect_eq(result[0,1], 6)
+    expect_eq(result[1,1], 0)
+    expect_eq(result[0,2], 6)
+    expect_eq(result[1,2], 6)
+}
+
+@test "matrices/matrix_negate_scale" {
+    mat<2,2,int> a = [2, -4, 6, -8]
+    mat<2,2> result = -a * 0.5
+    expect_eq(result[0,0], -1.0)
+    expect_eq(result[1,0], 2.0)
+    expect_eq(result[0,1], -3.0)
+    expect_eq(result[1,1], 4.0)
+    expect_eq(a[0,0], 2)
+}
+
+@test "matrices/rectangular_product" {
+    mat<2,3,int> a = [1, 2, 3, 4, 5, 6]
+    mat<3,2,int> b = [7, 8, 9, 10, 11, 12]
+    auto result = a * b
+    expect_eq(typeof(result) == mat<3,3,int>, true)
+    expect_eq(result[0,0], 27)
+    expect_eq(result[1,0], 30)
+    expect_eq(result[2,0], 33)
+    expect_eq(result[0,1], 61)
+    expect_eq(result[1,1], 68)
+    expect_eq(result[2,1], 75)
+    expect_eq(result[0,2], 95)
+    expect_eq(result[1,2], 106)
+    expect_eq(result[2,2], 117)
+}
+
+@test "matrices/matrix_projection" {
+    mat<3,2> project = [1, 0, 0, 0, 0, 1]
+    vec3 position = [8, 5, 12]
+    vec2 screen = project * position
+    expect_eq(screen.x, 8.0)
+    expect_eq(screen.y, 12.0)
+    expect_eq(typeof(project * position) == vec2, true)
+}
+
+@test "matrices/diagonal_scale" {
+    mat<2,2> scale = [2, 0, 0, 0.5]
+    vec2 point = [6, 8]
+    vec2 result = scale * point
+    expect_eq(result.x, 12.0)
+    expect_eq(result.y, 4.0)
+    expect_eq(point.x, 6.0)
+}
+
+@test "matrices/quarter_turn" {
+    mat<2,2> turn = [0, -1, 1, 0]
+    mat<2,2> inverse = [0, 1, -1, 0]
+    vec2 point = [3, 4]
+    vec2 turned = turn * point
+    vec2 restored = inverse * turned
+    expect_eq(turned.x, -4.0)
+    expect_eq(turned.y, 3.0)
+    expect_eq(restored, point)
+}
+
+@test "matrices/composition_order" {
+    mat<2,2> scale = [2, 0, 0, 1]
+    mat<2,2> turn = [0, -1, 1, 0]
+    vec2 point = [3, 4]
+    vec2 first = (turn * scale) * point
+    vec2 second = (scale * turn) * point
+    expect_eq(first.x, -4.0)
+    expect_eq(first.y, 6.0)
+    expect_eq(second.x, -8.0)
+    expect_eq(second.y, 3.0)
+    expect_eq(first, turn * (scale * point))
+}
+
+@test "matrices/outer_product" {
+    ivec3 column = [1, 2, 3]
+    mat<3,1,int> row = [4, 5, 6]
+    auto product = column * row
+    expect_eq(typeof(product) == mat<3,3,int>, true)
+    expect_eq(product[0,0], 4)
+    expect_eq(product[1,0], 5)
+    expect_eq(product[2,0], 6)
+    expect_eq(product[0,1], 8)
+    expect_eq(product[1,1], 10)
+    expect_eq(product[2,1], 12)
+    expect_eq(product[0,2], 12)
+    expect_eq(product[1,2], 15)
+    expect_eq(product[2,2], 18)
+}
+
+@test "matrices/one_cell_vs_dot" {
+    mat<3,1,int> row = [4, 5, 6]
+    ivec3 column = [1, 2, 3]
+    auto product = row * column
+    auto scalar = dot(row, column)
+    expect_eq(typeof(product) == mat<1,1,int>, true)
+    expect_eq(typeof(scalar) == int, true)
+    expect_eq(product[0,0], 32)
+    expect_eq(scalar, 32)
+}
+
+@test "matrices/homogeneous_translation" {
+    mat<3,3> translation = [1, 0, 5, 0, 1, -2, 0, 0, 1]
+    vec3 point = [2, 3, 1]
+    vec3 direction = [2, 3, 0]
+    vec3 moved = translation * point
+    vec3 unchanged = translation * direction
+    expect_eq(moved.x, 7.0)
+    expect_eq(moved.y, 1.0)
+    expect_eq(moved.z, 1.0)
+    expect_eq(unchanged, direction)
+}
+
+@test "matrices/matrix_mixed_promotion" {
+    mat<2,2,int> gain = [2, 0, 0, 3]
+    vec2 signal = [0.5, 0.25]
+    auto result = gain * signal
+    expect_eq(typeof(result) == vec2, true)
+    expect_eq(result.x, 1.0)
+    expect_eq(result.y, 0.75)
+}
+
+@test "matrices/all_aliases" {
+    vec2 a = [1, 2]
+    vec3 b = [1, 2, 3]
+    vec4 c = [1, 2, 3, 4]
+    ivec2 d = [1, 2]
+    ivec3 e = [1, 2, 3]
+    ivec4 f = [1, 2, 3, 4]
+    expect_eq(typeof(a) == mat<1,2>, true)
+    expect_eq(typeof(b) == mat<1,3>, true)
+    expect_eq(typeof(c) == mat<1,4>, true)
+    expect_eq(typeof(d) == mat<1,2,int>, true)
+    expect_eq(typeof(e) == mat<1,3,int>, true)
+    expect_eq(typeof(f) == mat<1,4,int>, true)
+}
+
+fn shift(vec3 point) -> vec3 {
+    point.x += 5.0
+    return point
+}
+
+@test "matrices/vector_value_argument" {
+    vec3 original = [2, 4, 6]
+    vec3 moved = shift(original)
+    expect_eq(moved.x, 7.0)
+    expect_eq(moved.y, 4.0)
+    expect_eq(original.x, 2.0)
+}
+
+@test "matrices/nested_vector_value_copy" {
+    list<vec2> saved = [[1, 2], [3, 4]]
+    list<vec2> route = saved
+    route[0].x = 9.0
+    expect_eq(route[0].x, 9.0)
+    expect_eq(saved[0].x, 1.0)
+    expect_eq(route[1].x, 3.0)
+}
+
+@test "matrices/row_in_list" {
+    list<mat<3,1,int>> rows = [[1, 2, 3], [4, 5, 6]]
+    expect_eq(typeof(rows[1]) == mat<3,1,int>, true)
+    expect_eq(rows[1].z, 6)
+    expect_eq(rows[0][1], 2)
+}
+
+@test "matrices/swizzle_reorder" {
+    ivec2 source = [3, 7]
+    ivec2 reordered = source.yx
+    expect_eq(reordered.x, 7)
+    expect_eq(reordered.y, 3)
+    reordered.x = 99
+    expect_eq(source.y, 7)
+}
+
+@test "matrices/swizzle_repetition" {
+    ivec2 source = [2, 5]
+    ivec4 expanded = source.yyxx
+    expect_eq(typeof(expanded) == ivec4, true)
+    expect_eq(expanded.x, 5)
+    expect_eq(expanded.y, 5)
+    expect_eq(expanded.z, 2)
+    expect_eq(expanded.w, 2)
+}
+
+@test "matrices/row_swizzle" {
+    mat<3,1,int> source = [4, 5, 6]
+    mat<4,1,int> expanded = source.zzyx
+    expect_eq(typeof(expanded) == mat<4,1,int>, true)
+    expect_eq(expanded.x, 6)
+    expect_eq(expanded.y, 6)
+    expect_eq(expanded.z, 5)
+    expect_eq(expanded.w, 4)
+}
+
+@test "matrices/swizzle_parallel_swap" {
+    ivec2 direction = [4, 9]
+    direction.x, direction.y = direction.y, direction.x
+    expect_eq(direction.x, 9)
+    expect_eq(direction.y, 4)
+}
+
+@test "matrices/dot_orientations" {
+    mat<3,1,int> weights = [1, 2, 3]
+    ivec3 attributes = [4, 5, 6]
+    expect_eq(dot(weights, attributes), 32)
+    expect_eq(dot(attributes, weights), 32)
+    expect_eq(typeof(dot(weights, attributes)) == int, true)
+}
+
+@test "matrices/dot_mixed_precision" {
+    ivec2 tile = [6, -2]
+    vec2 weights = [-0.5, 0.5]
+    auto score = dot(tile, weights)
+    expect_eq(score, -4.0)
+    expect_eq(typeof(score) == float, true)
+}
+
+@test "matrices/dot_squared_distance" {
+    vec2 a = [2, 5]
+    vec2 b = [5, 9]
+    vec2 delta = b - a
+    float squared = dot(delta, delta)
+    expect_eq(squared, 25.0)
+    expect_eq(math::sqrt(squared), 5.0)
+    expect_eq(squared <= 4.0 * 4.0, false)
+    expect_eq(squared <= 5.0 * 5.0, true)
+}
+
+@test "matrices/dot_projection" {
+    vec2 request = [6, 4]
+    vec2 rail = [2, 0]
+    vec2 allowed = rail * (dot(request, rail) / dot(rail, rail))
+    vec2 removed = request - allowed
+    expect_eq(allowed.x, 6.0)
+    expect_eq(allowed.y, 0.0)
+    expect_eq(dot(removed, rail), 0.0)
+}
+
+fn project_onto(vec2 v, vec2 axis) -> vec2 {
+    float squared = dot(axis, axis)
+    if squared == 0.0 {
+        return [0, 0]
+    }
+    return axis * (dot(v, axis) / squared)
+}
+
+@test "matrices/project_zero_basis" {
+    vec2 request = [3, 4]
+    vec2 zero = project_onto(request, [0, 0])
+    expect_eq(zero.x, 0.0)
+    expect_eq(zero.y, 0.0)
+    vec2 result = project_onto(request, [0, 2])
+    expect_eq(result.x, 0.0)
+    expect_eq(result.y, 4.0)
+}
+
+@test "matrices/cross_normal_area" {
+    vec3 edge_a = [3, 0, 0]
+    vec3 edge_b = [0, 4, 0]
+    vec3 normal = cross(edge_a, edge_b)
+    expect_eq(normal.x, 0.0)
+    expect_eq(normal.y, 0.0)
+    expect_eq(normal.z, 12.0)
+    expect_eq(dot(normal, edge_a), 0.0)
+    expect_eq(dot(normal, edge_b), 0.0)
+    expect_eq(math::sqrt(dot(normal, normal)) * 0.5, 6.0)
+}
+
+@test "matrices/cross_order" {
+    ivec3 a = [2, 0, 0]
+    ivec3 b = [0, 3, 0]
+    ivec3 forward = cross(a, b)
+    ivec3 reverse = cross(b, a)
+    expect_eq(forward.z, 6)
+    expect_eq(reverse.z, -6)
+    expect_eq(reverse, -forward)
+    expect_eq(dot(forward, forward), dot(reverse, reverse))
+}
+
+@test "matrices/cross_preserve_first_shape" {
+    mat<3,1,int> a = [2, 0, 0]
+    vec3 b = [0, 2.25, 0]
+    auto row_result = cross(a, b)
+    auto col_result = cross(b, a)
+    expect_eq(typeof(row_result) == mat<3,1>, true)
+    expect_eq(typeof(col_result) == vec3, true)
+    expect_eq(row_result.z, 4.5)
+    expect_eq(col_result.z, -4.5)
+}
+
+@test "matrices/cross_degenerate" {
+    vec3 a = [1, 2, 3]
+    vec3 b = [2, 4, 6]
+    vec3 normal = cross(a, b)
+    expect_eq(normal.x, 0.0)
+    expect_eq(normal.y, 0.0)
+    expect_eq(normal.z, 0.0)
+    expect_eq(dot(normal, normal), 0.0)
+}
+
+@test "matrices/dot_small_terms" {
+    vec4 a = [100000000000000000000.0, 1, -100000000000000000000.0, 1]
+    vec4 weights = [1, 1, 1, 1]
+    expect_eq(dot(a, weights), 2.0)
+    expect_eq(dot(weights, a.wzyx), 2.0)
+}
+
+fn select_product(bool use_product, mat a, mat b) -> mat {
+    return use_product ? a * b : a
+}
+
+@test "matrices/lazy_dynamic_product" {
+    mat<2,2> identity = [1, 0, 0, 1]
+    mat<2,3> incompatible = [1, 2, 3, 4, 5, 6]
+    mat result = select_product(false, identity, incompatible)
+    expect_eq(result[0,0], 1.0)
+    expect_eq(result[1,1], 1.0)
+}
+
+@test "matrices/nested_matrix_alias_and_copy" {
+    list<mat<2,2,int>> original = [[1, 2, 3, 4]]
+    list<mat<2,2,int>> copy = original
+    int& lane = &copy[0][1, 1]
+    lane += 5
+    copy[0][0, 0] = 7
+    expect_eq(lane, 9)
+    expect_eq(copy[0][0, 0], 7)
+    expect_eq(original[0][1, 1], 4)
+    expect_eq(original[0][0, 0], 1)
+}
+
+@test "matrices/parallel_coordinate_swap_and_reference" {
+    mat<2,2,int> table = [10, 20, 30, 40]
+    int& first = &table[0, 0]
+    int& last = &table[1, 1]
+    table[0, 0], table[1, 1] = last, first
+    expect_eq(first, 40)
+    expect_eq(last, 10)
+    expect_eq(table[0, 1], 30)
+}
+
+@test "matrices/generic_vector_cells_keep_vector_representation" {
+    ivec2 point = [10, 20]
+    mat generic = point
+    generic[0, 1] = 50
+    ivec2 result = generic as ivec2
+    expect_eq(result.y, 50)
+    expect_eq(point.y, 20)
+    int& first = &generic[0, 0]
+    first += 1
+    expect_eq(generic[0, 0], 11)
+}
+
+@test "matrices/generic_fixed_conversion_and_collection" {
+    mat<2,2,int> weights = [1, 2, 3, 4]
+    mat dynamic = weights
+    mat<2,2> widened = dynamic
+    list<mat> choices = [widened, mat::eye(2)]
+    mat selected = choices[0]
+    selected[1, 0] = 99
+    expect_eq(typeof(selected) == mat, true)
+    expect_eq(choices[0][1, 0], 2.0)
+    expect_eq(selected[1, 0], 99.0)
+    expect_eq(choices[1][1, 0], 0.0)
+}
+
+@test "matrices/typed_field_and_dynamic_parallel_assignment" {
+    obj camera = { mat<2,2> .basis = [1, 0, 0, 1] }
+    mat<2,2> saved = camera.basis
+    int column = 1
+    camera.basis[column, 0], camera.basis[0, 1] = 8, 9.5
+    expect_eq(camera.basis[1, 0], 8.0)
+    expect_eq(camera.basis[0, 1], 9.5)
+    expect_eq(saved[1, 0], 0.0)
+}
+
+@test "matrices/large_int_product_cancellation" {
+    int high = 2147483647
+    mat<5,1,int> row = [high, high, high, high, high]
+    mat<1,5,int> col = [high, high, high, -high, -high]
+    col[0, 2] = 0
+    mat<1,1,int> reduced = row * col
+    expect_eq(reduced[0, 0], 0)
+    mat<6,1,int> six = [high, high, high, high, high, high]
+    mat<1,6,int> cancel = [high, high, high, -high, -high, -high]
+    expect_eq((six * cancel)[0, 0], 0)
+}
+
+@test "matrices/float_product_cancellation" {
+    mat<4,1> weighted = [100000000000000000000.0, 1.0, -100000000000000000000.0, 1.0]
+    vec4 weights = [1, 1, 1, 1]
+    expect_eq((weighted * weights)[0, 0], 2.0)
+}
+
+@test "matrices/rectangular_equality_and_default" {
+    mat<2,2,int> zero
+    mat<2,2> float_zero = [0, 0, 0, 0]
+    expect_eq(zero == float_zero, true)
+    zero[1, 1] = 1
+    expect_eq(zero != float_zero, true)
+    expect_eq(float_zero[1, 1], 0.0)
+}
+
+@test "matrices/generic_ternary_shape_and_selector_order" {
+    mat<3,2,int> wide = [1, 2, 3, 4, 5, 6]
+    mat<2,2,int> small = [7, 8, 9, 10]
+    bool use_wide = true
+    mat selected = use_wide ? wide : small
+    int trace = 0
+    int cell = selected[mark_coordinate(&trace, 1), mark_coordinate(&trace, 0)]
+    expect_eq(cell, 2)
+    expect_eq(trace, 21)
+}
+
+@test "matrices/checked_explicit_matrix_cast" {
+    mat<2,2> calibrated = [1.75, -2.75, 0.25, -0.25]
+    auto rounded = calibrated as mat<2,2,int>
+    expect_eq(typeof(rounded) == mat<2,2,int>, true)
+    expect_eq(rounded[0, 0], 1)
+    expect_eq(rounded[1, 0], -2)
+    expect_eq(rounded[0, 1], 0)
+    expect_eq(rounded[1, 1], 0)
+}
+
+@test "matrices/integer_matrix_mixed_arithmetic" {
+    mat<2,2,int> integer = [2, 4, 6, 8]
+    mat<2,2> fractions = [0.25, 0.5, 0.75, 1.0]
+    auto result = 2 * (integer + fractions) - fractions
+    expect_eq(typeof(result) == mat<2,2>, true)
+    expect_eq(result[0, 0], 4.25)
+    expect_eq(result[1, 1], 17.0)
+}
+
+@test "matrices/runtime_identity_and_heap_shape" {
+    int size = 5
+    mat identity = mat::eye(size = size)
+    expect_eq(identity[0, 4], 0.0)
+    expect_eq(identity[4, 4], 1.0)
+    identity[1, 0] = 3
+    mat product = identity * mat::eye(size)
+    expect_eq(product[1, 0], 3.0)
+    expect_eq(product[3, 3], 1.0)
+}
+
+// Runtime diagnostics
+
+@test "matrices/vector_cast_overflow" {
+    vec2 world = [2147483648.0, 1.0]
+    ivec2 cell = world as ivec2
+}
+
+@test "matrices/runtime_product_shape_error" {
+    mat<2,2> a = [1, 2, 3, 4]
+    mat<2,3> b = [1, 2, 3, 4, 5, 6]
+    mat product = multiply(a, b)
+}
+
+fn read_float_lane(vec2 value, int index) -> float {
+    return value[index]
+}
+
+@test "matrices/vector_index_oob" {
+    vec2 position = [10, 20]
+    expect_eq(read_float_lane(position, 2), 0.0)
+}
+
+fn access(mat value, int column, int row) -> int {
+    return value[column,row] as int
+}
+
+@test "matrices/matrix_column_oob" {
+    mat<2,3,int> m = [1, 2, 3, 4, 5, 6]
+    expect_eq(access(m, 2, 0), 0)
+}
+
+fn select_lane(ivec3 value, int index) -> int {
+    return value[index]
+}
+
+@test "matrices/negative_vector_index" {
+    ivec3 tile = [1, 2, 3]
+    expect_eq(select_lane(tile, -1), 0)
+}
+
+@test "matrices/dot_overflow" {
+    ivec2 a = [50000, 0]
+    int result = dot(a, a)
+}
+
+@test "matrices/runtime_row_oob" {
+    mat<2,2> grid = [1, 2, 3, 4]
+    int row = 2
+    float value = grid[0, row]
+}
+
+@test "matrices/runtime_negative_column" {
+    mat<2,2> grid = [1, 2, 3, 4]
+    int column = -1
+    grid[column, 0] = 4
+}
+
+@test "matrices/runtime_bad_coordinate_type" {
+    mat<2,2> grid = [1, 2, 3, 4]
+    var row = 0.5
+    float value = grid[0, row]
+}
+
+@test "matrices/runtime_wrong_fixed_destination" {
+    mat source = mat::eye(3)
+    mat<2,2> result = source
+}
+
+@test "matrices/runtime_product_limit" {
+    mat<1,257> col
+    mat<257,1> row
+    mat a = col
+    mat b = row
+    mat giant = a * b
+}
+
+@test "matrices/runtime_eye_size_limit" {
+    int size = 257
+    mat giant = mat::eye(size)
+}
+
+@test "matrices/runtime_matrix_integer_overflow" {
+    mat<2,2,int> m = [50000, 0, 0, 1]
+    auto invalid = m * m
+}
+
+@test "matrices/runtime_matrix_negation_overflow" {
+    mat<1,1,int> m = [-2147483648]
+    auto invalid = -m
+}
+
+@test "matrices/runtime_matrix_cast_overflow" {
+    mat<1,1> m = [2147483648.0]
+    auto invalid = m as mat<1,1,int>
+}
+
+@test "matrices/runtime_stale_matrix_reference" {
+    mat<2,2,int> left = [1, 2, 3, 4]
+    int& cell = &left[1, 0]
+    left = [5, 6, 7, 8]
+    int invalid = cell
+}
+
+@test "matrices/runtime_generic_wrong_component_write" {
+    mat<2,2,int> start_grid = [1, 2, 3, 4]
+    mat grid = start_grid
+    grid[0, 1] = 0.5
+}
+
+@test "matrices/runtime_generic_add_shape_error" {
+    mat a = mat::eye(2)
+    mat b = mat::eye(3)
+    mat c = a + b
+}

@@ -173,6 +173,14 @@ fn void? write_snapshot_value(DString* out, VmValue value, int depth) {
         case BOOL: out.append(value.data.bval ? "true" : "false");
         case STRING: write_snapshot_string(out, value.data.sval.text)!;
         case ENUM: write_snapshot_string(out, value.data.eval.spelling)!;
+        case MATRIX:
+            MatrixShape shape = value.data.matrix.shape;
+            out.appendf("{\"columns\":%d,\"rows\":%d,\"components\":[", shape.columns, shape.rows);
+            for (int i = 0; i < shape.columns * shape.rows; i++) {
+                if (i) out.append_char(',');
+                write_snapshot_value(out, matrix_component(value, i), depth + 1)!;
+            }
+            out.append("]}");
         case VECTOR:
             out.append_char('[');
             for (int i = 0; i < value.vector.lanes; i++) {
