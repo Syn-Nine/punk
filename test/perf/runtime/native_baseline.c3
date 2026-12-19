@@ -10,6 +10,12 @@ fn int perf_baseline_kernel(int input) @noinline {
 fn VmValue? perf_baseline_call(Vm* vm, VmValue[] args) =>
     int_value(perf_baseline_kernel(args[0].ival));
 
+fn VmValue? perf_matched_call(Vm* vm, VmValue[] args) @noinline =>
+    int_value(args[0].ival + 17);
+
+fn VmValue? perf_matched_call_alt(Vm* vm, VmValue[] args) @noinline =>
+    int_value(args[0].ival + 17);
+
 fn VmValue? perf_direct_loop(Vm* vm, VmValue[] args) {
     int seed = args[0].ival;
     int count = args[1].ival;
@@ -44,4 +50,6 @@ fn void Compiler.register_perf_baseline_natives(Compiler* self) {
     BasicTypeIds types = self.checker.basic_types;
     self.register_builtin("perf::baseline_call", { types.type_int }, types.type_int, &perf_baseline_call);
     self.register_builtin("perf::direct_loop", { types.type_int, types.type_int }, types.type_obj, &perf_direct_loop);
+    self.register_builtin("perf::matched_call", { types.type_int }, types.type_int, &perf_matched_call);
+    self.register_builtin("perf::matched_call_alt", { types.type_int }, types.type_int, &perf_matched_call_alt);
 }
