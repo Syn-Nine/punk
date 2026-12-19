@@ -1,0 +1,8 @@
+fn ch31_make_fixed() -> obj {
+    return { .hp = 10 }
+}
+
+@test "objects/ch31_known_factory_mismatch" {
+    obj unit = ch31_make_fixed()
+    unit.hp = "None" // Expected compile-time error: factory establishes integer health.
+}

@@ -1,0 +1,4 @@
+@test "objects/ch31_known_typed_list_mismatch" {
+    obj entity = { list<int> .charges = [1, 2] }
+    entity.charges.push(1.5) // Expected compile-time error: fractional element requires narrowing.
+}

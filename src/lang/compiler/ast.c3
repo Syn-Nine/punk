@@ -16,6 +16,7 @@ struct Ast {
     List{Global} globals;
     List{Expression} expressions;
     List{Statement} statements;
+    List{SymbolId} borrowed_roots;
 }
 
 
@@ -25,6 +26,7 @@ struct Ast {
 
 fn void Ast.destroy(Ast* ast) {
     ast.globals.free();
+    ast.borrowed_roots.free();
     
     // expressions
     foreach (&expr : ast.expressions) {

@@ -844,3 +844,384 @@ fn review_needs_room(obj state) {
     var key = 0.5
     expect_eq(record.contains(key), false)
 }
+
+
+// Chapter 31 object shape coverage.
+
+@test "objects/ch31_shape_vs_equality" {
+    obj a = { .hp = 10, .ready = true }
+    obj b = { .hp = 20, .ready = true }
+    expect_eq(typeof(a.hp) == int, true)
+    expect_eq(typeof(b.hp) == int, true)
+    expect_eq(a == b, false)
+    b.hp = 10
+    expect_eq(a == b, true)
+}
+
+fn ch31_check_payload(obj entity) -> bool {
+    expect_eq(typeof(entity.value) == var, true)
+    return is_int(entity.value)
+}
+
+@test "objects/ch31_dynamic_field_inspection" {
+    expect_eq(ch31_check_payload({ .value = 4 }), true)
+    expect_eq(ch31_check_payload({ .value = "Map" }), false)
+}
+
+fn ch31_known_health(bool armored) -> bool {
+    obj enemy = {}
+    if armored {
+        enemy = { .hp = 10, .armor = 4 }
+    } else {
+        enemy = { .hp = 20, .spell = "Spark" }
+    }
+    return typeof(enemy.hp) == int
+}
+
+@test "objects/ch31_common_branch_shape" {
+    expect_eq(ch31_known_health(true), true)
+    expect_eq(ch31_known_health(false), true)
+}
+
+fn ch31_reward_is_numeric(bool numeric) -> bool {
+    obj reward = {}
+    if numeric {
+        reward = { .value = 7 }
+    } else {
+        reward = { .value = "Map" }
+    }
+    expect_eq(typeof(reward.value) == var, true)
+    return is_int(reward.value)
+}
+
+@test "objects/ch31_conflicting_branch_types" {
+    expect_eq(ch31_reward_is_numeric(true), true)
+    expect_eq(ch31_reward_is_numeric(false), false)
+}
+
+fn ch31_shield_value(bool protected) -> int {
+    obj entity = { .hp = 10 }
+    if protected {
+        entity.insert("shield", 5)
+    }
+    expect_eq(typeof(entity.hp) == int, true)
+    if entity.contains("shield") {
+        return entity.shield as int
+    }
+    return 0
+}
+
+@test "objects/ch31_optional_branch_member" {
+    expect_eq(ch31_shield_value(true), 5)
+    expect_eq(ch31_shield_value(false), 0)
+}
+
+fn ch31_replace_unit(obj& unit) {
+    unit = { .hp = "Dormant" }
+}
+
+@test "objects/ch31_dead_branch_shape" {
+    obj unit = { .hp = 30 }
+    if false {
+        ch31_replace_unit(&unit)
+    }
+    expect_eq(typeof(unit.hp) == int, true)
+    expect_eq(unit.hp, 30)
+}
+
+@test "objects/ch31_replace_field_type" {
+    obj display = { .label = 7 }
+    obj snapshot = display
+    display = { .label = "Potion" }
+    expect_eq(typeof(display.label) == string, true)
+    expect_eq(typeof(snapshot.label) == int, true)
+    expect_eq(display.label, "Potion")
+    expect_eq(snapshot.label, 7)
+}
+
+@test "objects/ch31_nested_shape_replace" {
+    obj game_state = { .revision = 1, .payload = { .timer = 5 } }
+    game_state.payload = { .score = 80, .won = true }
+    game_state.revision += 1
+    expect_eq(typeof(game_state.payload) == obj, true)
+    expect_eq(typeof(game_state.payload.score) == int, true)
+    expect_eq(typeof(game_state.revision) == int, true)
+    expect_eq(game_state.payload.contains("timer"), false)
+    expect_eq(game_state.payload.score, 80)
+}
+
+fn ch31_replace_with_status(obj& unit) {
+    unit = { .hp = "Dormant", .ready = false }
+}
+
+@test "objects/ch31_ref_shape_replacement" {
+    obj unit = { .hp = 30 }
+    obj snapshot = unit
+    ch31_replace_with_status(&unit)
+    expect_eq(is_string(unit.hp), true)
+    expect_eq(unit.hp, "Dormant")
+    expect_eq(unit.ready, false)
+    expect_eq(snapshot.hp, 30)
+}
+
+fn ch31_project(obj state) -> obj {
+    state = { .result = "Success" }
+    return state
+}
+
+@test "objects/ch31_by_value_shape_replace" {
+    obj current = { .score = 12 }
+    obj forecast = ch31_project(current)
+    expect_eq(typeof(current.score) == int, true)
+    expect_eq(current.score, 12)
+    expect_eq(current.contains("result"), false)
+    expect_eq(forecast.result, "Success")
+}
+
+fn ch31_build_unit(bool guard) -> obj {
+    if guard {
+        return { .hp = 20, .armor = 4 }
+    }
+    return { .hp = 12, .spell = "Spark" }
+}
+
+@test "objects/ch31_factory_common_returns" {
+    obj guard = ch31_build_unit(true)
+    obj mage = ch31_build_unit(false)
+    expect_eq(typeof(guard.hp) == int, true)
+    expect_eq(typeof(mage.hp) == int, true)
+    expect_eq(guard.contains("armor"), true)
+    expect_eq(mage.contains("spell"), true)
+    expect_eq(guard.hp, 20)
+    expect_eq(mage.hp, 12)
+}
+
+fn ch31_create_reward(bool numeric) -> obj {
+    if numeric {
+        return { .value = 5 }
+    }
+    return { .value = "Map" }
+}
+
+@test "objects/ch31_factory_conflicting_returns" {
+    obj numeric = ch31_create_reward(true)
+    obj textual = ch31_create_reward(false)
+    expect_eq(typeof(numeric.value) == var, true)
+    expect_eq(typeof(textual.value) == var, true)
+    expect_eq(is_int(numeric.value), true)
+    expect_eq(is_string(textual.value), true)
+    expect_eq(numeric.value, 5)
+    expect_eq(textual.value, "Map")
+}
+
+fn ch31_enabled_unit() -> obj {
+    if false {
+        return { .hp = "Disabled" }
+    }
+    return { .hp = 5 }
+}
+
+@test "objects/ch31_factory_unreachable_result" {
+    obj unit = ch31_enabled_unit()
+    expect_eq(typeof(unit.hp) == int, true)
+    expect_eq(unit.hp, 5)
+}
+
+fn ch31_build_vehicle(obj engine = { .torque = 7 }) -> obj {
+    return { .engine = engine }
+}
+
+@test "objects/ch31_factory_default_shape" {
+    obj standard = ch31_build_vehicle()
+    obj custom = { .fuel = 8 }
+    obj vehicle = ch31_build_vehicle(custom)
+    expect_eq(standard.engine.torque, 7)
+    expect_eq(vehicle.engine.fuel, 8)
+    expect_eq(vehicle.engine.contains("torque"), false)
+    vehicle.engine.fuel = 6
+    expect_eq(custom.fuel, 8)
+}
+
+fn ch31_set_value(obj& actor, var supplied) {
+    actor.speed = supplied
+}
+
+@test "objects/ch31_runtime_widening" {
+    obj actor = { .speed = 1.5 }
+    ch31_set_value(&actor, 4)
+    expect_eq(actor.speed, 4.0)
+    expect_eq(is_float(actor.speed), true)
+}
+
+fn ch31_set_payload(obj& event, var value) {
+    event.value = value
+}
+
+@test "objects/ch31_runtime_dynamic_store" {
+    obj event = { var .value = 0 }
+    ch31_set_payload(&event, 7)
+    expect_eq(is_int(event.value), true)
+    expect_eq(event.value, 7)
+    ch31_set_payload(&event, "Ready")
+    expect_eq(is_string(event.value), true)
+    expect_eq(event.value, "Ready")
+    expect_eq(typeof(event.value) == var, true)
+}
+
+fn ch31_set_charge(obj& actor, var value) {
+    actor.charges = value // Expected runtime error: explicit narrowing required for integer field.
+}
+
+@test "objects/ch31_runtime_narrowing" {
+    obj actor = { .charges = 3 }
+    ch31_set_charge(&actor, 2.5)
+}
+
+@test "objects/ch31_known_insert_shape" {
+    obj scout = { .hp = 20 }
+    scout.insert("armor", 4)
+    expect_eq(typeof(scout.armor) == int, true)
+    expect_eq(typeof(scout.hp) == int, true)
+    scout.armor += 2
+    expect_eq(scout.armor, 6)
+    expect_eq(scout.hp, 20)
+}
+
+@test "objects/ch31_nested_prototype_insert" {
+    obj prototype = { .inventory = { .keys = 1 } }
+    obj variant = prototype
+    variant.inventory.insert("maps", 3)
+    expect_eq(typeof(variant.inventory.maps) == int, true)
+    expect_eq(variant.inventory.maps, 3)
+    expect_eq(prototype.inventory.contains("maps"), false)
+    expect_eq(prototype.inventory.keys, 1)
+}
+
+@test "objects/ch31_insert_var_member" {
+    obj record = { .hp = 20 }
+    var payload = 4
+    record.insert("data", payload)
+    expect_eq(typeof(record.data) == var, true)
+    expect_eq(is_int(record.data), true)
+    record.data = "Ready"
+    expect_eq(is_string(record.data), true)
+    expect_eq(typeof(record.data) == var, true)
+    expect_eq(typeof(record.hp) == int, true)
+}
+
+fn ch31_customize(string key) -> int {
+    obj record = { .hp = 20 }
+    record.insert(key, 4)
+    expect_eq(typeof(record.hp) == int, true)
+    expect_eq(record[key], 4)
+    return record.hp
+}
+
+@test "objects/ch31_computed_insert_preserves_facts" {
+    expect_eq(ch31_customize("armor"), 20)
+    expect_eq(ch31_customize("speed"), 20)
+}
+
+fn ch31_set_count(obj& record, string key, int value) {
+    if record.contains(key) {
+        record[key] = value
+    } else {
+        record.insert(key, value)
+    }
+}
+
+@test "objects/ch31_explicit_upsert" {
+    obj statistics = {}
+    ch31_set_count(&statistics, "wins", 2)
+    ch31_set_count(&statistics, "wins", 5)
+    ch31_set_count(&statistics, "losses", 1)
+    expect_eq(statistics.wins, 5)
+    expect_eq(statistics.losses, 1)
+    expect_eq(statistics.contains("wins"), true)
+}
+
+fn ch31_change_payload(obj& state) {
+    state = { .hp = "Waiting", .ready = false }
+}
+
+@test "objects/ch31_loop_backedge_forgets_borrowed_shapes" {
+    obj state = { .hp = 20 }
+    int integers = 0
+    for n in 0..2 {
+        expect_eq(typeof(state.hp) == var, true)
+        if is_int(state.hp) {
+            integers += 1
+        }
+        ch31_change_payload(&state)
+    }
+    expect_eq(integers, 1)
+    expect_eq(state.hp, "Waiting")
+}
+
+@test "objects/ch31_while_condition_uses_loop_entry_facts" {
+    obj state = { .hp = 30 }
+    int visits = 0
+    while typeof(state.hp) == var && visits < 2 {
+        state = { .hp = "Waiting" }
+        visits += 1
+    }
+    expect_eq(visits, 2)
+}
+
+fn ch31_shape_side_effect(obj& state) -> bool {
+    ch31_change_payload(&state)
+    return true
+}
+
+@test "objects/ch31_skipped_expressions_preserve_known_shape" {
+    obj state = { .hp = 10 }
+    bool skipped = false && ch31_shape_side_effect(&state)
+    bool held = true || ch31_shape_side_effect(&state)
+    bool choice = true ? false : ch31_shape_side_effect(&state)
+    expect_eq(skipped, false)
+    expect_eq(held, true)
+    expect_eq(choice, false)
+    expect_eq(typeof(state.hp) == int, true)
+    expect_eq(state.hp, 10)
+}
+
+@test "objects/ch31_constant_ternary_retains_selected_shape" {
+    obj initial = { .label = 5 }
+    obj replacement = { .label = "Potion" }
+    obj display = false ? initial : replacement
+    expect_eq(typeof(display.label) == string, true)
+    expect_eq(display.label, "Potion")
+}
+
+@test "objects/ch31_nested_loop_borrow_affects_outer_entry" {
+    obj state = { .hp = 10 }
+    int integers = 0
+    for outer in 0..2 {
+        expect_eq(typeof(state.hp) == var, true)
+        if is_int(state.hp) {
+            integers += 1
+        }
+        for inner in 0..1 {
+            ch31_change_payload(&state)
+        }
+    }
+    expect_eq(integers, 1)
+    expect_eq(state.hp, "Waiting")
+}
+
+@test "objects/ch31_type_inspection_in_loop_preserves_shape" {
+    obj state = { .hp = 10 }
+    for n in 0..2 {
+        expect_eq(typeof(ch31_shape_side_effect(&state)) == bool, true)
+        expect_eq(typeof(state.hp) == int, true)
+        expect_eq(state.hp, 10)
+    }
+}
+
+@test "objects/ch31_reachable_logical_operand_forgets_shape" {
+    obj state = { .hp = 10 }
+    bool ran = true && ch31_shape_side_effect(&state)
+    expect_eq(ran, true)
+    expect_eq(typeof(state.hp) == var, true)
+    expect_eq(state.hp, "Waiting")
+}

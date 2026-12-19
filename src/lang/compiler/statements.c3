@@ -87,9 +87,15 @@ struct StmtIf {
     StmtId else_branch;
 }
 
+struct LoopBorrows {
+    sz start;
+    sz count;
+}
+
 struct StmtWhile {
     ExprId condition;
     StmtId body;
+    LoopBorrows borrows;
 }
 
 struct StmtFor {
@@ -100,6 +106,7 @@ struct StmtFor {
     SymbolId symbol_id;
     ExprId source;
     StmtId body;
+    LoopBorrows borrows;
 }
 
 struct FunctionParameter {

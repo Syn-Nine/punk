@@ -223,12 +223,7 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
         case IF: self.check_if(stmt.data.if_stmt)!;
         case WHILE:
             StmtWhile loop_stmt = stmt.data.while_stmt;
-            bool can_enter = true;
-            if (loop_stmt.condition != EXPR_INVALID) {
-                self.check_condition(loop_stmt.condition)!;
-                can_enter = self.known_condition(loop_stmt.condition) ?? true;
-            }
-            self.check_loop_body(loop_stmt.body, can_enter)!;
+            self.check_loop_body(loop_stmt.body, loop_stmt.borrows, loop_stmt.condition)!;
         case FOR: self.check_for(stmt.data.for_stmt)!;
         case BREAK:
         case CONTINUE:
@@ -323,16 +318,24 @@ fn void? Checker.check_if(Checker* self, StmtIf branch) {
 
 
 //---------------------------------------------------------
-fn void? Checker.check_loop_body(Checker* self, StmtId body, bool can_enter = true) {
+fn void? Checker.check_loop_body(Checker* self, StmtId body, LoopBorrows borrows, ExprId condition = EXPR_INVALID) {
     bool entry = self.reachable;
-    self.reachable = entry && can_enter;
     defer self.reachable = entry;
-    self.loop_depth++;
-    defer self.loop_depth--;
     List{int} before = self.snapshot_object_shapes();
     defer before.free();
-    // A loop body may run repeatedly. Shape-sensitive writes can change the next entry.
+    // The condition and body share facts that are safe on every loop entry.
     self.forget_loop_writes(body);
+    foreach (root : self.ast.borrowed_roots.array_view()[borrows.start:borrows.count]) {
+        self.symbols.symbols[root].object_shape = 0;
+    }
+    bool can_enter = true;
+    if (condition != EXPR_INVALID) {
+        self.check_condition(condition)!;
+        can_enter = self.known_condition(condition) ?? true;
+    }
+    self.reachable = entry && can_enter;
+    self.loop_depth++;
+    defer self.loop_depth--;
     self.check_stmt(body)!;
     if (can_enter) {
         self.join_object_shapes(&before);
@@ -375,7 +378,7 @@ fn void? Checker.check_for(Checker* self, StmtFor stmt) {
             self.direct_for_sources.pop()!!;
         }
     }
-    self.check_loop_body(stmt.body)!;
+    self.check_loop_body(stmt.body, stmt.borrows)!;
 }
 
 
@@ -668,8 +671,16 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx, TypeId expected = TYPE_
         case TERNARY:
             ExprTernary branch = expr.data.ternary_expr;
             type_id = self.check_expr_ternary(span, branch, expected)!;
-            if (type_id == self.basic_types.type_obj) expr.shape = self.merge_object_shapes(
-                self.ast.expressions[branch.then_expr].shape, self.ast.expressions[branch.else_expr].shape);
+            if (type_id == self.basic_types.type_obj) {
+                int then_shape = self.ast.expressions[branch.then_expr].shape;
+                int else_shape = self.ast.expressions[branch.else_expr].shape;
+                bool? known = self.known_condition(branch.condition);
+                if (try known) {
+                    expr.shape = known ? then_shape : else_shape;
+                } else {
+                    expr.shape = self.merge_object_shapes(then_shape, else_shape);
+                }
+            }
         case LOGICAL: type_id = self.check_expr_logical(span, expr.data.logical_expr)!;
         case CALL:
             type_id = self.check_call(
@@ -749,7 +760,12 @@ fn void? Checker.check_condition(Checker* self, ExprId id) {
 //---------------------------------------------------------
 fn TypeId? Checker.check_expr_ternary(Checker* self, SourceSpan span, ExprTernary branch, TypeId expected) {
     self.check_condition(branch.condition)!;
+    bool? known = self.known_condition(branch.condition);
+    bool entry = self.reachable;
+    defer self.reachable = entry;
+    self.reachable = entry && (known ?? true);
     TypeId then_type = self.check_expr(branch.then_expr, expected)!;
+    self.reachable = entry && !(known ?? false);
     TypeId else_type = self.check_expr(branch.else_expr, expected)!;
     if (then_type == else_type) return then_type;
     if (self.table.types[then_type].kind == LIST && self.table.types[else_type].kind == LIST) {
@@ -958,6 +974,10 @@ fn TypeId? Checker.check_expr_binary(Checker* self, SourceSpan span, ExprBinary 
 //---------------------------------------------------------
 fn TypeId? Checker.check_expr_logical(Checker* self, SourceSpan span, ExprLogical expr) {
     self.check_bool_operand(expr.lhs)!;
+    bool? known = self.known_condition(expr.lhs);
+    bool entry = self.reachable;
+    defer self.reachable = entry;
+    self.reachable = entry && (expr.op.kind == AND ? (known ?? true) : !(known ?? false));
     self.check_bool_operand(expr.rhs)!;
     return self.basic_types.type_bool;
 }

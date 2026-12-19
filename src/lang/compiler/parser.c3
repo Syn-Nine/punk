@@ -338,7 +338,7 @@ fn StmtId? Parser.while_stmt(Parser* p) {
     StmtId body = p.block_stmt()!;
     SourceSpan span = keyword.span;
     span.end = p.ast.statements[body].span.end;
-    return p.push_stmt({ .kind = WHILE, .span = span, .data.while_stmt = { condition, body } });
+    return p.push_stmt({ .kind = WHILE, .span = span, .data.while_stmt = { .condition = condition, .body = body } });
 }
 
 

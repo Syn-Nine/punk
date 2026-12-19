@@ -71,6 +71,34 @@ fn SuiteResult run_objects_suite() {
         "identity_cast_preserves_shape_and_copies_value",
         "forward_factory_and_grouped_member_targets",
         "computed_replacement_keeps_known_field_types",
+        "ch31_shape_vs_equality",
+        "ch31_dynamic_field_inspection",
+        "ch31_common_branch_shape",
+        "ch31_conflicting_branch_types",
+        "ch31_optional_branch_member",
+        "ch31_dead_branch_shape",
+        "ch31_replace_field_type",
+        "ch31_nested_shape_replace",
+        "ch31_ref_shape_replacement",
+        "ch31_by_value_shape_replace",
+        "ch31_factory_common_returns",
+        "ch31_factory_conflicting_returns",
+        "ch31_factory_unreachable_result",
+        "ch31_factory_default_shape",
+        "ch31_runtime_widening",
+        "ch31_runtime_dynamic_store",
+        "ch31_known_insert_shape",
+        "ch31_nested_prototype_insert",
+        "ch31_insert_var_member",
+        "ch31_computed_insert_preserves_facts",
+        "ch31_explicit_upsert",
+        "ch31_loop_backedge_forgets_borrowed_shapes",
+        "ch31_while_condition_uses_loop_entry_facts",
+        "ch31_skipped_expressions_preserve_known_shape",
+        "ch31_constant_ternary_retains_selected_shape",
+        "ch31_nested_loop_borrow_affects_outer_entry",
+        "ch31_type_inspection_in_loop_preserves_shape",
+        "ch31_reachable_logical_operand_forgets_shape",
     };
     RuntimeErrorSpec[*] runtime_errors = {
         { "review_missing_intermediate_path_fault", "object key does not exist." },
@@ -83,6 +111,7 @@ fn SuiteResult run_objects_suite() {
         { "runtime_duplicate_insert", "object key already exists." },
         { "callee_mutates_traversed_object", "cannot structurally modify an object during its for loop." },
         { "dynamic_key_kind_checked", "object keys must be int, string, or enum." },
+        { "ch31_runtime_narrowing", "value is incompatible with the destination type." },
     };
     CompilerErrorSpec[*] compiler_errors = {
         { "review_compile_enum_alias_duplicate", CHECKER, "duplicate object key." },
@@ -105,6 +134,8 @@ fn SuiteResult run_objects_suite() {
         { "factory_shape_enforces_type", CHECKER, "assignment type is incompatible with target type `int`." },
         { "pair_rejects_list_source", CHECKER, "a two-variable for loop requires an object." },
         { "replace_during_iteration", CHECKER, "cannot structurally modify an object during its for loop." },
+        { "ch31_known_factory_mismatch", CHECKER, "assignment type is incompatible with target type `int`." },
+        { "ch31_known_typed_list_mismatch", CHECKER, "assignment type is incompatible with target type `int`." },
     };
     SuiteResult result = run_suite("objects", &cases, &runtime_errors, &compiler_errors);
     RuntimeErrorSpec[*] lifecycle = {
