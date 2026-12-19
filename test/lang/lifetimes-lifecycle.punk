@@ -62,3 +62,60 @@ obj panel = { vec2 .point = [5, 6], list<int> .energy = [7, 8] }
     fresh -= 1
     expect_eq(panel.energy, [6, 8, 9])
 }
+
+obj review_loadout = { list<int> .slots = [11, 22] }
+int review_selector_runs = 0
+int review_source_runs = 0
+
+fn review_selector() -> int {
+    review_selector_runs += 1
+    return 0
+}
+
+fn review_source() -> int {
+    review_source_runs += 1
+    return 99
+}
+
+fn review_replace_during_selection() -> int {
+    review_selector_runs += 1
+    review_loadout = { list<int> .slots = [31, 42] }
+    return 0
+}
+
+@test "lifetimes/review_stale_write_rejects_before_selector" {
+    list<int>& active = &review_loadout.slots
+    review_loadout = { list<int> .slots = [21, 32] }
+    active[review_selector()] = review_source()
+}
+
+@test "lifetimes/review_source_runs_but_stale_selector_does_not" {
+    expect_eq(review_source_runs, 1)
+    expect_eq(review_selector_runs, 0)
+    expect_eq(review_loadout.slots, [21, 32])
+}
+
+@test "lifetimes/review_selector_can_invalidate_live_write" {
+    list<int>& active = &review_loadout.slots
+    active[review_replace_during_selection()] = review_source()
+}
+
+@test "lifetimes/review_selector_replacement_survives_fault" {
+    expect_eq(review_source_runs, 2)
+    expect_eq(review_selector_runs, 1)
+    expect_eq(review_loadout.slots, [31, 42])
+}
+
+list<int> review_parallel_slots = [30, 40]
+
+@test "lifetimes/review_parallel_replacement_invalidates_element" {
+    int& selected = &review_parallel_slots[0]
+    review_parallel_slots, selected = [50, 60], 99
+}
+
+@test "lifetimes/review_parallel_replacement_is_rolled_back" {
+    expect_eq(review_parallel_slots, [30, 40])
+    int& fresh = &review_parallel_slots[0]
+    fresh += 1
+    expect_eq(review_parallel_slots, [31, 40])
+}

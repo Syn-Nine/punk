@@ -366,8 +366,16 @@ fn void? Compiler.stmt_codegen_assign(Compiler* self, StmtAssign* stmt) {
         indices.clear();
         Expression* target = &self.ast.expressions[self.ast.ungroup(id)];
         if (target.kind == INDEX) {
-            bool parallel = stmt.targets.len() > 1;
-            self.codegen_index_path(id, &indices, parallel)!;
+            if (!protect_writes) {
+                ExprId root = self.ast.index_root(id);
+                ExprVar variable = self.ast.expressions[root].data.var_expr;
+                if (self.resolver.table.symbols[variable.symbol_id].reference) {
+                    // A stale receiver must fail before selector expressions run.
+                    int receiver = self.expr_codegen(root)!;
+                    self.ir_builder.release_temps(target.span, receiver, receiver + 1);
+                }
+            }
+            self.codegen_index_path(id, &indices, protect_writes)!;
         }
         registers[i].path_start = self.ir_builder.pack_operands(indices.array_view());
         registers[i].path_count = (int)indices.len();

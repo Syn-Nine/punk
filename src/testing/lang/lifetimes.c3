@@ -39,6 +39,10 @@ fn SuiteResult run_lifetimes_suite() {
         "continue_break_release_iteration_aliases",
         "list_erase_before_selection_reacquires",
         "independent_sibling_reordering_preserves_reference",
+        "review_parent_append_keeps_child_traversal",
+        "review_dynamic_key_and_forwarded_lane",
+        "review_slot_reference_survives_whole_vector_store",
+        "review_valid_nested_selector_runs_once",
     };
     RuntimeErrorSpec[*] runtime_errors = {
         { "later_argument_invalidation", "reference target was invalidated by replacement or structural mutation." },
@@ -54,6 +58,8 @@ fn SuiteResult run_lifetimes_suite() {
         { "stale_after_sort", "reference target was invalidated by replacement or structural mutation." },
         { "negative_computed_index_rejected_on_capture", "negative list index." },
         { "call_rejects_component_of_replaced_vector", "reference target was invalidated by replacement or structural mutation." },
+        { "review_reverse_invalidates_element_alias", "reference target was invalidated by replacement or structural mutation." },
+        { "review_erasure_invalidates_later_slot_alias", "reference target was invalidated by replacement or structural mutation." },
     };
     CompilerErrorSpec[*] compiler_errors = {
         { "literal_target", CHECKER, "reference target must be writable storage." },
@@ -75,6 +81,7 @@ fn SuiteResult run_lifetimes_suite() {
         { "reference_return_marker", CHECKER, "a reference may only initialize a reference binding or supply a reference argument." },
         { "reference_to_vector_swizzle", CHECKER, "a vector swizzle is a value and cannot be written through." },
         { "reference_parameter_default", PARSER, "a reference parameter cannot have a default." },
+        { "review_reference_to_ternary", CHECKER, "reference target must be writable storage." },
     };
     SuiteResult result = run_suite("lifetimes", &cases, &runtime_errors, &compiler_errors);
     String stale = "reference target was invalidated by replacement or structural mutation.";
@@ -85,6 +92,12 @@ fn SuiteResult run_lifetimes_suite() {
         { "fresh_reference_recovers_after_default_fault", "" },
         { "rollback_vector_store_after_stale_alias", stale },
         { "failed_store_leaves_point_and_prior_append", "" },
+        { "review_stale_write_rejects_before_selector", stale },
+        { "review_source_runs_but_stale_selector_does_not", "" },
+        { "review_selector_can_invalidate_live_write", stale },
+        { "review_selector_replacement_survives_fault", "" },
+        { "review_parallel_replacement_invalidates_element", stale },
+        { "review_parallel_replacement_is_rolled_back", "" },
     };
     run_lifecycle_cases(&result, "test/lang/lifetimes-lifecycle.punk", &lifecycle);
     return result;

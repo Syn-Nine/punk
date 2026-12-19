@@ -1,0 +1,20 @@
+game "Lifetime Guard Smoke"
+obj notebook = { list<int> .page = [1, 2] }
+int frames = 0
+
+fn read_once(list<int>& page) -> int {
+    for item in page {
+        return item
+    }
+    return 0
+}
+
+draw {
+    frames += 1
+    list<int>& current = &notebook.page
+    int first = read_once(&current)
+    current.push(frames + 2)
+    expect_eq(len(current), 2 + frames)
+    clear(BLACK)
+    rect([20, 30], [first + frames, 4], MINT)
+}

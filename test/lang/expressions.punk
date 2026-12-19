@@ -242,6 +242,8 @@
     int targets = 3
     expect_eq(completion + target * targets, 35)
     expect_eq((completion + target) * targets, 75)
+    expect_eq(7 * 5 % 3, 2)
+    expect_eq(7 * (5 % 3), 14)
 }
 
 
@@ -323,4 +325,116 @@
     list<int> queue = []
     bool needed = true
     bool ready = needed && queue[0] == 1
+}
+
+
+//-----------------------------------------------------------------------------
+// Multiplicative precedence regression cases
+const int PRECEDENCE_REMAINDER_PRODUCT = 7 * 5 % 3
+const int PRECEDENCE_REMAINDER_GROUPED = 7 * (5 % 3)
+
+
+//-----------------------------------------------------------------------------
+@test "expressions/multiplicative-remainder-grouping" {
+    int units = 7
+    int multiplier = 5
+    int period = 3
+    expect_eq(units * multiplier % period, 2)
+    expect_eq((units * multiplier) % period, 2)
+    expect_eq(units * (multiplier % period), 14)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "expressions/remainder-multiplication-grouping" {
+    int units = 17
+    int period = 5
+    int multiplier = 3
+    expect_eq(units % period * multiplier, 6)
+    expect_eq((units % period) * multiplier, 6)
+    expect_eq(units % (period * multiplier), 2)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "expressions/division-remainder-grouping" {
+    // The existing VM supports floating remainder, so division's float result is valid.
+    int units = 20
+    int divisor = 5
+    int period = 3
+    expect_eq(units / divisor % period, 1.0)
+    expect_eq((units / divisor) % period, 1.0)
+    expect_eq(units / (divisor % period), 10.0)
+    expect_eq(typeof(units / divisor % period) == float, true)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "expressions/remainder-division-grouping" {
+    int units = 17
+    int period = 5
+    int divisor = 2
+    expect_eq(units % period / divisor, 1.0)
+    expect_eq((units % period) / divisor, 1.0)
+    expect_eq(typeof(units % period / divisor) == float, true)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "expressions/multiplicative-chain" {
+    int a = 7
+    int b = 5
+    int c = 3
+    int d = 4
+    expect_eq(a * b % c * d % b, 3)
+    expect_eq((((a * b) % c) * d) % b, 3)
+    expect_eq(20 % 6 % 3, 2)
+    expect_eq(20 % (6 % 4), 0)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "expressions/remainder-additive-and-unary" {
+    int a = 7
+    int b = 5
+    int c = 3
+    expect_eq(10 + a * b % c - 1, 11)
+    expect_eq(-a * b % c, -2)
+    expect_eq(-(a * b % c), -2)
+    expect_eq(-a * (b % c), -14)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "expressions/remainder-cast-and-power" {
+    int units = 7
+    float factor = 5.75
+    int period = 3
+    expect_eq(units * factor as int % period, 2)
+    expect_eq(units * 2 ^ 3 % period, 2)
+    expect_eq(units * (2 ^ 3 % period), 14)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "expressions/remainder-conditional-and-range" {
+    int a = 7
+    int b = 5
+    int c = 3
+    expect_eq(a * b % c == 2 && true, true)
+    expect_eq(a * b % c == 2 ? 10 : 20, 10)
+    expect_eq(0..a * b % c, [0, 1])
+}
+
+
+//-----------------------------------------------------------------------------
+@test "expressions/remainder-constant-parity" {
+    int a = 7
+    int b = 5
+    int c = 3
+    expect_eq(PRECEDENCE_REMAINDER_PRODUCT, 2)
+    expect_eq(PRECEDENCE_REMAINDER_GROUPED, 14)
+    expect_eq(a * b % c, PRECEDENCE_REMAINDER_PRODUCT)
+    expect_eq(a * (b % c), PRECEDENCE_REMAINDER_GROUPED)
+    expect_eq(7 * 5 % 3, PRECEDENCE_REMAINDER_PRODUCT)
 }

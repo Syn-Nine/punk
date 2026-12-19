@@ -150,6 +150,10 @@ static void verify_frame(SDL_Surface *surface, const char *mode) {
         expect_pixel(surface, 22, 31, red);
         expect_pixel(surface, 20, 31, 0);
         expect_pixel(surface, 64, 32, 0xffffff);
+    } else if (!strcmp(mode, "lifetime-guard")) {
+        expect_pixel(surface, 20, 31, 0x8ed8ad);
+        expect_pixel(surface, 23, 31, 0x8ed8ad);
+        expect_pixel(surface, 24, 31, 0);
     } else if (!strcmp(mode, "hazards")) {
         for (int x = 16; x <= 64; x += 24) {
             expect_pixel(surface, x, 32, red);

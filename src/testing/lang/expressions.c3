@@ -30,6 +30,15 @@ fn SuiteResult run_expressions_suite() {
         "logical-branch-layout",
         "signed-exponents",
         "logical-index-operands",
+        "multiplicative-remainder-grouping",
+        "remainder-multiplication-grouping",
+        "division-remainder-grouping",
+        "remainder-division-grouping",
+        "multiplicative-chain",
+        "remainder-additive-and-unary",
+        "remainder-cast-and-power",
+        "remainder-conditional-and-range",
+        "remainder-constant-parity",
     };
     RuntimeErrorSpec[*] runtime_errors = {
         { "zero-integer-divisor", "runtime error divide by zero." },

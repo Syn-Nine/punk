@@ -1,0 +1,36 @@
+game "Indexed Reference Store"
+obj state = { list<int> .slots = [10, 20] }
+int mode = 0
+int ticks = 0
+
+on pressed(:START) {
+    mode = 1
+}
+
+on pressed(:RIGHT) {
+    mode = 2
+}
+
+fn source_value() -> int {
+    print("source ran")
+    return 55
+}
+
+fn select_slot() -> int {
+    print("selector ran")
+    if mode == 2 {
+        state = { list<int> .slots = [30, 40] }
+    }
+    return 0
+}
+
+update {
+    ticks += 1
+    if ticks == 2 {
+        list<int>& current = &state.slots
+        if mode == 1 {
+            state = { list<int> .slots = [70, 80] }
+        }
+        current[select_slot()] = source_value()
+    }
+}

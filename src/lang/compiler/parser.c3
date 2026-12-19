@@ -748,8 +748,8 @@ fn int infix_precedence(TokenKind kind) {
         case PLUS:
         case MINUS: return 6;
         case STAR:
-        case SLASH: return 7;
-        case PERCENT: return 8;
+        case SLASH:
+        case PERCENT: return 7;
         default: return 0;
     }
 }

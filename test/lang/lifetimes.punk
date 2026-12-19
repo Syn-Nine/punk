@@ -603,3 +603,72 @@ fn read_component_reference(float& lane) -> float {
     piece.position = [1, 2]
     float current = read_component_reference(&lane)
 }
+
+// Regression cases for indirect targets and structural edits.
+@test "lifetimes/review_parent_append_keeps_child_traversal" {
+    list<list<int>> pages = [[1, 2]]
+    list<list<int>>& notebook = &pages
+    int sum = 0
+    for value in pages[0] {
+        sum += value
+        notebook.push([value + 10])
+    }
+    expect_eq(sum, 3)
+    expect_eq(pages, [[1, 2], [11], [12]])
+}
+
+fn review_forward_lane(vec2& point, float amount) {
+    float& lane = &point.y
+    lane += amount
+}
+
+@test "lifetimes/review_dynamic_key_and_forwarded_lane" {
+    obj unit = { vec2 .position = [4, 5], vec2 .velocity = [8, 9] }
+    obj snapshot = unit
+    string key = "pos" + "ition"
+    vec2& selected = &unit[key]
+    key = "velocity"
+    review_forward_lane(&selected, 3.0)
+    expect_eq(unit.position.y, 8.0)
+    expect_eq(unit.velocity.y, 9.0)
+    expect_eq(snapshot.position.y, 5.0)
+}
+
+@test "lifetimes/review_slot_reference_survives_whole_vector_store" {
+    list<vec2> points = [[2, 4]]
+    vec2& whole = &points[0]
+    whole = [8, 9]
+    float& fresh = &whole.x
+    fresh += 2
+    expect_eq(points[0].x, 10.0)
+    expect_eq(points[0].y, 9.0)
+}
+
+fn review_nested_selector(int& count) -> int {
+    count += 1
+    return 1
+}
+
+@test "lifetimes/review_valid_nested_selector_runs_once" {
+    obj value = { list<list<int>> .rows = [[1, 2], [3, 4]] }
+    list<list<int>>& values = &value.rows
+    int calls = 0
+    values[review_nested_selector(&calls)][0] = 9
+    expect_eq(calls, 1)
+    expect_eq(value.rows, [[1, 2], [9, 4]])
+}
+
+@test "lifetimes/review_reverse_invalidates_element_alias" {
+    list<int> slots = [3, 5, 8]
+    int& first = &slots[0]
+    list<int>& sharing = &slots
+    sharing.reverse()
+    int current = first
+}
+
+@test "lifetimes/review_erasure_invalidates_later_slot_alias" {
+    list<obj> roster = [{ .hp = 3 }, { .hp = 5 }, { .hp = 8 }]
+    obj& later = &roster[1]
+    roster.erase_at(0)
+    obj copy = later
+}

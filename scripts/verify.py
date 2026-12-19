@@ -1114,6 +1114,20 @@ def check_lifetimes_cli(executable, work, timeout):
         failed_draw = run("draw_fault", 3, "--draw", "--inspect", "points")
         require(failed_draw.returncode == 1 and not failed_draw.stdout and stale in failed_draw.stderr,
                 f"a vector lane survived a structural change during draw: {failed_draw.stderr}")
+
+        valid = run("review_indexed_store", 2, "--inspect", "state")
+        require(snapshot(valid)["state"] == {"state": {"slots": [55, 20]}}
+                and valid.stderr.splitlines() == ["source ran", "selector ran"],
+                f"valid indexed write or evaluation order differed: {valid.stderr}")
+        for event, expected_logs in (
+            ("1:START:down", ["source ran"]),
+            ("1:RIGHT:down", ["source ran", "selector ran"]),
+        ):
+            fault = run("review_indexed_store", 2, "--input", event, "--inspect", "state")
+            logs = [line for line in fault.stderr.splitlines() if line in ("source ran", "selector ran")]
+            require(fault.returncode == 1 and not fault.stdout and stale in fault.stderr
+                    and logs == expected_logs,
+                    f"stale indexed write produced unexpected evaluation or diagnostics: {fault.stderr}")
     except (ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
         print(f"Lifetime CLI verification failed: {error}", file=sys.stderr)
         return 1

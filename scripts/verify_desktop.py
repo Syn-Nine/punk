@@ -20,6 +20,7 @@ def main():
     pixel_cases = {
         "hazard_map": "hazards",
         "vector_reference_smoke": "vector-reference",
+        "lifetime_guard_smoke": "lifetime-guard",
         "primitive_gallery": "circle",
         "layered_rectangles": "layers",
         "alpha_and_circle_smoke": "alpha-and-circle",

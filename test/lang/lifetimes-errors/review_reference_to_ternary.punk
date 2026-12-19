@@ -1,0 +1,5 @@
+@test "lifetimes/review_reference_to_ternary" {
+    int score = 7
+    int backup = 8
+    int& selected = &(true ? score : backup)
+}
