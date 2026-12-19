@@ -26,6 +26,7 @@ def main():
         "mirrored_sprite_smoke": "mirror",
         "orbit_dial": "math-orbit",
         "easing_race": "math-easing",
+        "easing_graph": "math-easing-graph",
         "target_chase": "math-chase",
         "signal_decay": "math-decay",
     }

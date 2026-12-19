@@ -1,0 +1,175 @@
+// Plot easing factors against normalized time, including anticipation and overshoot.
+// Controls: Left / Right selects a family, Up / Down selects a curve, and Enter plays.
+
+game "Easing Graph"
+const int duration_ticks = 120
+const int segment_count = 80
+const float origin_x = 52.0
+const float origin_y = 122.0
+const float time_width = 240.0
+const float value_height = 52.0
+
+list<string> families = ["LINEAR", "QUADRATIC", "CUBIC", "QUARTIC", "QUINTIC", "SINE", "EXPONENTIAL", "CIRCULAR", "BACK", "ELASTIC", "BOUNCE", "SMOOTHING"]
+int family = 0
+int curve = 0
+int elapsed_ticks = 0
+bool playing = false
+list<list<float>> samples = sample_family(0)
+
+fn curve_values(int page, float t) -> list<float> {
+    if page == 0 {
+        return [math::easing::linear(t)]
+    }
+    if page == 1 {
+        return [math::easing::in_quad(t), math::easing::out_quad(t), math::easing::in_out_quad(t)]
+    }
+    if page == 2 {
+        return [math::easing::in_cubic(t), math::easing::out_cubic(t), math::easing::in_out_cubic(t)]
+    }
+    if page == 3 {
+        return [math::easing::in_quart(t), math::easing::out_quart(t), math::easing::in_out_quart(t)]
+    }
+    if page == 4 {
+        return [math::easing::in_quint(t), math::easing::out_quint(t), math::easing::in_out_quint(t)]
+    }
+    if page == 5 {
+        return [math::easing::in_sine(t), math::easing::out_sine(t), math::easing::in_out_sine(t)]
+    }
+    if page == 6 {
+        return [math::easing::in_expo(t), math::easing::out_expo(t), math::easing::in_out_expo(t)]
+    }
+    if page == 7 {
+        return [math::easing::in_circ(t), math::easing::out_circ(t), math::easing::in_out_circ(t)]
+    }
+    if page == 8 {
+        return [math::easing::in_back(t), math::easing::out_back(t), math::easing::in_out_back(t)]
+    }
+    if page == 9 {
+        return [math::easing::in_elastic(t), math::easing::out_elastic(t), math::easing::in_out_elastic(t)]
+    }
+    if page == 10 {
+        return [math::easing::in_bounce(t), math::easing::out_bounce(t), math::easing::in_out_bounce(t)]
+    }
+    return [math::easing::smoothstep(0, 1, t), math::easing::smootherstep(0, 1, t)]
+}
+
+fn sample_family(int page) -> list<list<float>> {
+    list<list<float>> points = []
+    for i in 0..=segment_count {
+        points.push(curve_values(page, i / segment_count))
+    }
+    return points
+}
+
+fn reset_marker() {
+    elapsed_ticks = 0
+    playing = false
+}
+
+fn select_family(int step) {
+    family = (family + step + len(families)) % len(families)
+    curve = 0
+    samples = sample_family(family)
+    reset_marker()
+}
+
+fn select_curve(int step) {
+    int count = len(samples[0])
+    curve = (curve + step + count) % count
+    reset_marker()
+}
+
+on pressed(:LEFT) {
+    select_family(-1)
+}
+
+on pressed(:RIGHT) {
+    select_family(1)
+}
+
+on pressed(:UP) {
+    select_curve(-1)
+}
+
+on pressed(:DOWN) {
+    select_curve(1)
+}
+
+on pressed(:START) {
+    elapsed_ticks = -1
+    playing = true
+}
+
+update {
+    if playing {
+        elapsed_ticks += 1
+        playing = elapsed_ticks < duration_ticks
+    }
+}
+
+fn graph_x(float t) -> float {
+    return origin_x + time_width * t
+}
+
+fn graph_y(float value) -> float {
+    return origin_y - value_height * value
+}
+
+fn draw_curve(int index, int color) {
+    for i in 0..segment_count {
+        list<float> point = [graph_x(i / segment_count), graph_y(samples[i][index])]
+        list<float> next_point = [graph_x((i + 1) / segment_count), graph_y(samples[i + 1][index])]
+        line(point, next_point, color)
+    }
+}
+
+draw {
+    clear(INK)
+    string label = ""
+    if family == len(families) - 1 {
+        label = curve == 0 ? " / SMOOTHSTEP" : " / SMOOTHERSTEP"
+    } else if family != 0 {
+        list<string> variants = [" / IN", " / OUT", " / IN-OUT"]
+        label = variants[curve]
+    }
+    text(families[family] + label, 160, 4, WHITE, align = :CENTER)
+    text("LEFT/RIGHT FAMILY  UP/DOWN CURVE", 160, 22, MINT, align = :CENTER)
+
+    text("VALUE", 2, 42, PALE_BLUE)
+    text("1", 35, 62, PALE_BLUE)
+    text("0", 35, 115, PALE_BLUE)
+    text("0", 48, 145, PALE_BLUE)
+    text("1", 288, 145, PALE_BLUE)
+    text("TIME >   ENTER: PLAY", 160, 160, WHITE, align = :CENTER)
+
+    for quarter in 0..=4 {
+        float x = graph_x(quarter / 4)
+        line([x, 43], [x, 146], DENIM)
+    }
+    line([origin_x, graph_y(1)], [graph_x(1), graph_y(1)], DENIM)
+    line([origin_x, origin_y], [graph_x(1), origin_y], CADET_BLUE)
+    line([origin_x, 43], [origin_x, 146], CADET_BLUE)
+    if family != 0 {
+        line([origin_x, origin_y], [graph_x(1), graph_y(1)], SLATE)
+    }
+
+    list<int> colors = [CORNFLOWER, GOLD, PINK]
+    if family == len(families) - 1 {
+        text("SMOOTH", 120, 144, curve == 0 ? MINT : colors[0], align = :CENTER)
+        text("SMOOTHER", 200, 144, curve == 1 ? MINT : colors[1], align = :CENTER)
+    } else if family != 0 {
+        text("IN", 112, 144, curve == 0 ? MINT : colors[0], align = :CENTER)
+        text("OUT", 160, 144, curve == 1 ? MINT : colors[1], align = :CENTER)
+        text("IN-OUT", 218, 144, curve == 2 ? MINT : colors[2], align = :CENTER)
+    }
+    for index in 0..len(samples[0]) {
+        if index != curve {
+            draw_curve(index, colors[index])
+        }
+    }
+    draw_curve(curve, MINT)
+
+    float t = elapsed_ticks / duration_ticks
+    list<float> values = curve_values(family, t)
+    circle([graph_x(t), graph_y(values[curve])], 4, WHITE)
+}

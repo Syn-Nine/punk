@@ -1000,7 +1000,7 @@ fn ease_default(float t, float ratio = math::easing::out_cubic(t)) -> float {
 @test "math/ease_nested_namespace_in_compact_ternary" {
     float value = true?math::easing::in_quad(0.5):math::easing::out_quad(0.5)
     expect_eq(value, 0.25)
-    expect_eq(math:: easing:: ease_linear(0.125), 0.125)
+    expect_eq(math:: easing:: linear(0.125), 0.125)
 }
 
 @test "math/ease_symmetric_curves_across_both_halves" {

@@ -113,6 +113,9 @@ static void verify_math_demo(SDL_Surface *surface, const char *mode) {
 
     if (!strcmp(mode, "math-orbit")) {
         expect_pixel(surface, 213, 97, white);
+    } else if (!strcmp(mode, "math-easing-graph")) {
+        expect_pixel(surface, 51, 121, white);
+        expect_pixel(surface, 172, 96, mint);
     } else if (!strcmp(mode, "math-easing")) {
         for (int y = 66; y <= 147; y += 27) {
             int track_pixels = 0;

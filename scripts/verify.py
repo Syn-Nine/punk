@@ -869,6 +869,53 @@ def check_math_cli(executable, work, timeout):
                    (16 / 60, (16 / 60)**2, 1 - (1 - 16 / 60)**2, 2 * (16 / 60)**2))
         check_race(90, (), 0, 60, (1, 1, 1, 1))
 
+        def check_graph(ticks, events, family, curve, elapsed, value, playing, title):
+            replay = tuple(arg for event in events for arg in ("--input", event))
+            state, commands = demo("easing_graph", ticks, *replay,
+                                   inspect=("family", "curve", "elapsed_ticks", "playing"))
+            markers = [cmd["pos"] for cmd in commands if cmd["op"] == "circle"]
+            expected = (52 + 2 * elapsed, 122 - 52 * value)
+            require(state == {"family": family, "curve": curve, "elapsed_ticks": elapsed,
+                              "playing": playing}
+                    and any(cmd.get("label") == title for cmd in commands)
+                    and len(markers) == 1
+                    and all(close(actual, wanted) for actual, wanted in zip(markers[0], expected)),
+                    f"easing graph at tick {ticks}: {state}, marker {markers}, expected {expected}")
+            return commands
+
+        check_graph(20, (), 0, 0, 0, 0, False, "LINEAR")
+        check_graph(1, ("1:START:down",), 0, 0, 0, 0, True, "LINEAR")
+        check_graph(61, ("1:START:down",), 0, 0, 60, 0.5, True, "LINEAR")
+        check_graph(121, ("1:START:down",), 0, 0, 120, 1, False, "LINEAR")
+        check_graph(145, ("1:START:down",), 0, 0, 120, 1, False, "LINEAR")
+        check_graph(140, ("1:START:down", "2:START:up", "140:START:down"), 0, 0, 0, 0, True, "LINEAR")
+        check_graph(33, ("1:RIGHT:down", "2:DOWN:down", "3:START:down"),
+                    1, 1, 30, 0.4375, True, "QUADRATIC / OUT")
+        check_graph(33, ("1:RIGHT:down", "2:UP:down", "3:START:down"),
+                    1, 2, 30, 0.125, True, "QUADRATIC / IN-OUT")
+        check_graph(33, ("1:LEFT:down", "2:DOWN:down", "3:START:down"),
+                    11, 1, 30, 0.103515625, True, "SMOOTHING / SMOOTHERSTEP")
+        check_graph(20, ("1:START:down", "20:RIGHT:down"), 1, 0, 0, 0, False, "QUADRATIC / IN")
+
+        # Verify that each family draws all of its curve segments.
+        for page, (family_name, _) in enumerate(quarter_factors, start=1):
+            events = tuple(event for i in range(page) for event in (
+                f"{2 * i + 1}:RIGHT:down", f"{2 * i + 2}:RIGHT:up"))
+            count = 2 if family_name == "SMOOTHING" else 3
+            suffix = "SMOOTHSTEP" if count == 2 else "IN"
+            graph = check_graph(2 * page, events, page, 0, 0, 0, False, f"{family_name} / {suffix}")
+            segments = [cmd for cmd in graph if cmd["op"] == "line"
+                        and close(cmd["to"][0] - cmd["from"][0], 3)]
+            require(len(segments) == 80 * count, f"{family_name}: incomplete graph")
+            if family_name == "BACK":
+                require(any(cmd["to"][1] > 122 for cmd in segments)
+                        and any(cmd["to"][1] < 70 for cmd in segments),
+                        "back graph clipped anticipation or overshoot")
+            if family_name == "ELASTIC":
+                check_graph(2 * page + 14, (*events, f"{2 * page + 1}:DOWN:down",
+                                          f"{2 * page + 2}:START:down"),
+                            page, 1, 12, 1.25, True, "ELASTIC / OUT")
+
         fields = ("x", "y", "target_x", "target_y", "distance")
         diagonal, _ = demo("target_chase", 1, "--input", "1:RIGHT:down", "--input", "1:UP:down",
                            inspect=fields)
