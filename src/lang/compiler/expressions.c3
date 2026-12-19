@@ -59,10 +59,6 @@ struct ExprIndex {
     ExprId index;
 }
 
-struct ExprGroup {
-    ExprId expr;
-}
-
 struct ObjectField {
     Token name;
     ExprId annotation;
@@ -85,16 +81,6 @@ struct ExprListMethod {
     Token name;
     List{CallArgument} args;
     ExprId[2] operands;
-}
-
-struct ExprLiteral {
-    Token value;
-}
-
-struct ExprLogical {
-    ExprId lhs;
-    Token op;
-    ExprId rhs;
 }
 
 struct ExprRange {
@@ -147,11 +133,11 @@ struct Expression {
         ExprCast cast_expr;
         ExprIndex index_expr;
         ExprCoordinate coordinate_expr;
-        ExprGroup group_expr;
-        ExprLiteral literal_expr;
+        ExprId grouped;
+        Token literal;
         ExprList list_expr;
         ExprListMethod list_method_expr;
-        ExprLogical logical_expr;
+        ExprBinary logical_expr;
         ExprUnary unary_expr;
         ExprRange range_expr;
         ExprSlice slice_expr;

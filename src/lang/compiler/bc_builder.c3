@@ -30,10 +30,11 @@ fn void? BcBuilder.codegen(BcBuilder* self) {
     foreach (src : self.ir.statics) {
         VmValue value;
         switch (src.kind) {
-            case INT: value = { .kind = INT, .data.ival = src.ival };
-            case FLOAT: value = { .kind = FLOAT, .data.fval = src.fval };
-            case STRING: value = { .kind = STRING, .data.sval.text = src.sval };
-            case TYPE_VALUE: value = { .kind = TYPE_VALUE, .data.sval.text = src.sval };
+            case INT: value = int_value(src.ival);
+            case FLOAT: value = float_value(src.fval);
+            case STRING:
+            case TYPE_VALUE:
+                value = { .kind = src.kind == STRING ? STRING : TYPE_VALUE, .sval.text = src.sval };
             case ENUM:
                 String spelling = src.sval;
                 int id = enum_ids.get(spelling) ?? -1;
@@ -41,7 +42,7 @@ fn void? BcBuilder.codegen(BcBuilder* self) {
                     id = (int)enum_ids.len();
                     enum_ids.set(spelling, id);
                 }
-                value = { .kind = ENUM, .data.eval = { .id = id, .spelling = spelling } };
+                value = { .kind = ENUM, .eval = { .id = id, .spelling = spelling } };
             default: continue;
         }
         self.image.statics.push(value);

@@ -21,6 +21,11 @@ struct ProgramImage {
     Diagnostics* diagnostics;
     SymbolTable* symbols;
     String game_title;
+    TypeId integer_list_type;
+    TypeId string_list_type;
+    TypeId dynamic_list_type;
+    TypeId grid_type;
+    TypeId integer_type;
     int global_count;
     HashMap{String,int} global_names;
     List{TimerHandler} timers;

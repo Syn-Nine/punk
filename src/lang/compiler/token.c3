@@ -2,7 +2,6 @@
 // token enumeration and utilities
 //---------------------------------------------------------
 module punk;
-import std::collections;
 
 //---------------------------------------------------------
 // ENUMERATIONS
@@ -35,8 +34,6 @@ enum TokenKind {
     EOF,
     INVALID,
 }
-
-alias TokenKindList = List{TokenKind};
 
 //---------------------------------------------------------
 // STRUCTURES

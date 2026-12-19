@@ -4,38 +4,38 @@ import std::math;
 //---------------------------------------------------------
 fn void Compiler.register_drawing_natives(Compiler* self) {
     BasicTypeIds types = self.checker.basic_types;
-    CallParameter pos = { .type = types.type_list_input, .name = "pos" };
-    CallParameter color = { .type = types.type_int, .name = "color" };
-    CallParameter alpha = { .type = types.type_float, .name = "alpha", .optional = true };
+    CallParameter pos = parameter(types.type_list_input, "pos");
+    CallParameter color = parameter(types.type_int, "color");
+    CallParameter alpha = parameter(types.type_float, "alpha", optional: true);
     self.register_named_builtin("clear", { color }, TYPE_INVALID, &native_clear);
     self.register_named_builtin("pixel", { pos, color, alpha }, TYPE_INVALID, &native_pixel);
     self.register_named_builtin("rect", {
-        pos, { .type = types.type_list_input, .name = "size" }, color, alpha,
+        pos, parameter(types.type_list_input, "size"), color, alpha,
     }, TYPE_INVALID, &native_rect);
     self.register_named_builtin("line", {
-        { .type = types.type_list_input, .name = "from" }, { .type = types.type_list_input, .name = "to" }, color, alpha,
+        parameter(types.type_list_input, "from"), parameter(types.type_list_input, "to"), color, alpha,
     }, TYPE_INVALID, &native_line);
     self.register_named_builtin("circle", {
-        pos, { .type = types.type_int, .name = "radius" }, color, alpha,
+        pos, parameter(types.type_int, "radius"), color, alpha,
     }, TYPE_INVALID, &native_circle);
     self.register_named_builtin("text", {
-        { .type = types.type_string, .name = "label" }, { .type = types.type_float, .name = "x" },
-        { .type = types.type_float, .name = "y" }, color,
-        { .type = types.type_enum, .name = "align", .optional = true }, alpha,
+        parameter(types.type_string, "label"), parameter(types.type_float, "x"),
+        parameter(types.type_float, "y"), color,
+        parameter(types.type_enum, "align", optional: true), alpha,
     }, TYPE_INVALID, &native_text);
     self.register_named_builtin("sprite_load", {
-        { .type = types.type_string, .name = "path" }, { .type = types.type_int, .name = "frame_width" },
-        { .type = types.type_int, .name = "frame_height" },
+        parameter(types.type_string, "path"), parameter(types.type_int, "frame_width"),
+        parameter(types.type_int, "frame_height"),
     }, types.type_int, &native_sprite_load);
     self.register_named_builtin("sprite", {
-        { .type = types.type_int, .name = "atlas" }, { .type = types.type_int, .name = "frame" }, pos,
-        { .type = types.type_bool, .name = "flip_x", .optional = true }, alpha,
+        parameter(types.type_int, "atlas"), parameter(types.type_int, "frame"), pos,
+        parameter(types.type_bool, "flip_x", optional: true), alpha,
     }, TYPE_INVALID, &native_sprite);
 }
 
 
 //---------------------------------------------------------
-fn void? Vm.draw_error(Vm* vm, String message) {
+fn void? Vm.native_fault(Vm* vm, String message) {
     vm.diagnostics.error(VM, *vm.cursor_span, message);
     return VM_ERROR~;
 }
@@ -43,14 +43,14 @@ fn void? Vm.draw_error(Vm* vm, String message) {
 
 //---------------------------------------------------------
 fn void? Vm.require_draw(Vm* vm) {
-    if (vm.game == null || !vm.game.drawing) vm.draw_error("drawing commands may only run during draw.")!;
+    if (vm.game == null || !vm.game.drawing) vm.native_fault("drawing commands may only run during draw.")!;
 }
 
 
 //---------------------------------------------------------
 fn Color? Vm.drawing_color(Vm* vm, VmValue value) {
     if (value.ival < 0 || value.ival >= Palette::len) {
-        vm.draw_error("palette color is out of range.")!;
+        vm.native_fault("palette color is out of range.")!;
     }
     return (Color)value.ival;
 }
@@ -63,9 +63,9 @@ fn bool finite_coordinate(float value) => !math::is_nan(value) && !math::is_inf(
 //---------------------------------------------------------
 fn float? Vm.drawing_alpha(Vm* self, VmValue value) {
     if (value.kind == INVALID) return 1.0f;
-    float alpha = value.kind == INT ? (float)value.ival : value.fval;
+    float alpha = value.stored_float();
     if (!(alpha >= 0.0f && alpha <= 1.0f)) {
-        self.draw_error("drawing alpha must be a finite number between 0 and 1.")!;
+        self.native_fault("drawing alpha must be a finite number between 0 and 1.")!;
     }
     return alpha;
 }
@@ -74,12 +74,12 @@ fn float? Vm.drawing_alpha(Vm* self, VmValue value) {
 //---------------------------------------------------------
 fn Vec2? Vm.drawing_point(Vm* vm, VmValue value) {
     VmList* list = vm.require_list(*vm.cursor_span, value)!;
-    if (list.items.len() != 2) vm.draw_error("drawing coordinates must be a pair of finite numbers.")!;
+    if (list.items.len() != 2) vm.native_fault("drawing coordinates must be a pair of finite numbers.")!;
     float[2] coordinates;
     foreach (i, item : list.items) {
-        if (item.kind != INT && item.kind != FLOAT) vm.draw_error("drawing coordinates must be a pair of finite numbers.")!;
-        coordinates[i] = item.kind == INT ? (float)item.ival : item.fval;
-        if (!finite_coordinate(coordinates[i])) vm.draw_error("drawing coordinates must be a pair of finite numbers.")!;
+        if (!item.kind.scalar_number()) vm.native_fault("drawing coordinates must be a pair of finite numbers.")!;
+        coordinates[i] = item.stored_float();
+        if (!finite_coordinate(coordinates[i])) vm.native_fault("drawing coordinates must be a pair of finite numbers.")!;
     }
     return { coordinates[0], coordinates[1] };
 }
@@ -113,7 +113,7 @@ fn VmValue? native_rect(Vm* vm, VmValue[] args) {
     Color color = vm.drawing_color(args[2])!;
     float alpha = vm.drawing_alpha(args[3])!;
     if (size.x < 0 || size.y < 0) {
-        vm.draw_error("rectangle extents cannot be negative.")!;
+        vm.native_fault("rectangle extents cannot be negative.")!;
     }
     if (size.x > 0 && size.y > 0 && alpha > 0 && color != (Color)Palette.BLANK) {
         vm.game.graphics.draw_rect(pos.x, pos.y, size.x, size.y, color, alpha);
@@ -142,7 +142,7 @@ fn VmValue? native_circle(Vm* vm, VmValue[] args) {
     Color color = vm.drawing_color(args[2])!;
     float alpha = vm.drawing_alpha(args[3])!;
     if (radius < 0) {
-        vm.draw_error("circle radius cannot be negative.")!;
+        vm.native_fault("circle radius cannot be negative.")!;
     }
     if (alpha > 0 && color != (Color)Palette.BLANK) {
         vm.game.graphics.queue.draw({ .kind = CIRCLE, .data.circle = { center, radius, color, alpha } });
@@ -160,7 +160,7 @@ fn VmValue? native_text(Vm* vm, VmValue[] args) {
     Color color = vm.drawing_color(args[3])!;
     float alpha = vm.drawing_alpha(args[5])!;
     if (!finite_coordinate(x) || !finite_coordinate(y)) {
-        vm.draw_error("text position must be finite.")!;
+        vm.native_fault("text position must be finite.")!;
     }
     VmValue value = args[4];
     TextAlign align = LEFT;
@@ -170,7 +170,7 @@ fn VmValue? native_text(Vm* vm, VmValue[] args) {
             case ":CENTER": align = CENTER;
             case ":RIGHT": align = RIGHT;
             default:
-                vm.draw_error("text alignment must be :LEFT, :CENTER, or :RIGHT.")!;
+                vm.native_fault("text alignment must be :LEFT, :CENTER, or :RIGHT.")!;
         }
     }
     if (!label.len || alpha == 0 || color == (Color)Palette.BLANK) return {};

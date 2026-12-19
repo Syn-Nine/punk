@@ -36,36 +36,36 @@ fn bool sprite_png_dimensions(char[] data, RscTexture* texture) {
 
 fn void? Vm.read_sprite_atlas(Vm* self, String path, RscTexture* texture) {
     File? file = file::open(path, "rb");
-    if (catch err = file) return self.draw_error("could not open sprite atlas.");
+    if (catch err = file) return self.native_fault("could not open sprite atlas.");
     defer file.close();
     long? size = file.size();
-    if (catch err = size) return self.draw_error("could not read sprite atlas.");
-    if (size < 45 || size > MAX_FILE_BYTES) return self.draw_error("sprite atlas PNG has an invalid size.");
+    if (catch err = size) return self.native_fault("could not read sprite atlas.");
+    if (size < 45 || size > MAX_FILE_BYTES) return self.native_fault("sprite atlas PNG has an invalid size.");
     char[]? data = alloc::alloc_array_try(mem, char, (sz)size);
-    if (catch err = data) return self.draw_error("could not allocate sprite atlas data.");
+    if (catch err = data) return self.native_fault("could not allocate sprite atlas data.");
     defer free(data.ptr);
     sz? bytes = file.read(data);
-    if (catch err = bytes) return self.draw_error("could not read sprite atlas.");
-    if (bytes != size || !sprite_png_dimensions(data, texture)) return self.draw_error("sprite atlas must be a complete PNG with valid dimensions.");
+    if (catch err = bytes) return self.native_fault("could not read sprite atlas.");
+    if (bytes != size || !sprite_png_dimensions(data, texture)) return self.native_fault("sprite atlas must be a complete PNG with valid dimensions.");
 }
 
 fn VmValue? native_sprite_load(Vm* vm, VmValue[] args) {
     if (vm.game == null || vm.game.drawing) {
-        vm.draw_error("sprite loading requires a game and may not run during draw.")!;
+        vm.native_fault("sprite loading requires a game and may not run during draw.")!;
     }
     Platform* platform = vm.game.platform;
     String asset = args[0].sval.text;
     String path = sprite_path(vm.diagnostics.file_path, asset);
     RscTexture texture = { .frame_width = args[1].ival, .frame_height = args[2].ival };
     if (texture.frame_width <= 0 || texture.frame_height <= 0) {
-        vm.draw_error("sprite frame dimensions must be positive.")!;
+        vm.native_fault("sprite frame dimensions must be positive.")!;
     }
     if (platform.resources.count >= MAX_RESOURCE_COUNT) {
-        vm.draw_error("sprite atlas limit reached.")!;
+        vm.native_fault("sprite atlas limit reached.")!;
     }
     vm.read_sprite_atlas(path, &texture)!;
     if (texture.width % texture.frame_width || texture.height % texture.frame_height) {
-        vm.draw_error("sprite frame dimensions must divide the atlas dimensions.")!;
+        vm.native_fault("sprite frame dimensions must divide the atlas dimensions.")!;
     }
     if (platform.load_sprite_texture != null) {
         platform.load_sprite_texture(platform, path, &texture, *vm.cursor_span)!;
@@ -80,14 +80,14 @@ fn VmValue? native_sprite(Vm* vm, VmValue[] args) {
     int handle = args[0].ival;
     Resources* resources = &vm.game.platform.resources;
     if (handle < 0 || handle >= resources.count) {
-        vm.draw_error("sprite atlas handle is not loaded.")!;
+        vm.native_fault("sprite atlas handle is not loaded.")!;
     }
     RscTexture texture = resources.db[handle].data.texture;
     int frame = args[1].ival;
     int columns = texture.width / texture.frame_width;
     int rows = texture.height / texture.frame_height;
     if (frame < 0 || frame >= columns * rows) {
-        vm.draw_error("sprite frame index is out of range.")!;
+        vm.native_fault("sprite frame index is out of range.")!;
     }
     Vec2 pos = vm.drawing_point(args[2])!;
     bool flip = args[3].kind == BOOL && args[3].bval;

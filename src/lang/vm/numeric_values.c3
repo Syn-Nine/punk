@@ -1,5 +1,10 @@
 module punk;
 
+fn bool VmValueKind.scalar_number(VmValueKind kind) => kind == INT || kind == FLOAT;
+
+// Use only for native arguments and values already narrowed to storage.
+fn float VmValue.stored_float(VmValue value) => value.kind == INT ? (float)value.ival : value.fval;
+
 fn VmValue int_value(int value) => { .kind = INT, .ival = value };
 fn VmValue float_value(float value) => { .kind = FLOAT, .fval = value };
 fn VmValue bool_value(bool value) => { .kind = BOOL, .bval = value };

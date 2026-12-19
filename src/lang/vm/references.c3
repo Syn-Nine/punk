@@ -2,6 +2,10 @@
 // vm reference management and utilities
 //---------------------------------------------------------
 module punk;
+
+fn void clear_values(VmValue[] values) {
+    foreach (&value : values) value.clear_value();
+}
 import std::core::string::conv;
 
 faultdef NEGATIVE_STRING_INDEX, STRING_INDEX_OUT_OF_BOUNDS;

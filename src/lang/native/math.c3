@@ -1,32 +1,27 @@
 module punk;
 import std::math;
 
-struct MathBinding {
-    String name;
-    NativeFnPtr fn_ptr;
-}
-
 fn void Compiler.register_math_natives(Compiler* self) {
     TypeId integer = self.checker.basic_types.type_int;
     TypeId real = self.checker.basic_types.type_float;
     TypeId numeric = self.checker.basic_types.type_numeric;
 
-    CallParameter[] scalar = { { .type = real, .name = "x" } };
-    CallParameter[] pair = { { .type = real, .name = "a" }, { .type = real, .name = "b" } };
+    CallParameter[] scalar = { parameter(real, "x") };
+    CallParameter[] pair = { parameter(real, "a"), parameter(real, "b") };
     CallParameter[] edges = {
-        { .type = real, .name = "low" }, { .type = real, .name = "high" }, { .type = real, .name = "x" },
+        parameter(real, "low"), parameter(real, "high"), parameter(real, "x"),
     };
 
     self.register_easing_natives();
 
     self.register_named_builtin("math::div", {
-        { .type = integer, .name = "dividend" },
-        { .type = integer, .name = "divisor" },
+        parameter(integer, "dividend"),
+        parameter(integer, "divisor"),
     }, integer, &native_div);
     self.register_named_builtin("math::abs", {
-        { .type = numeric, .name = "x" },
+        parameter(numeric, "x"),
     }, numeric, &native_abs);
-    MathBinding[*] unary = {
+    NativeBinding[] unary = {
         { "math::deg2rad", &native_deg2rad },
         { "math::rad2deg", &native_rad2deg },
         { "math::cos", &native_cos },
@@ -45,28 +40,28 @@ fn void Compiler.register_math_natives(Compiler* self) {
         { "math::log", &native_log },
         { "math::log10", &native_log10 },
     };
-    foreach (binding : unary) self.register_named_builtin(binding.name, scalar, real, binding.fn_ptr);
+    self.register_named_group(unary, scalar, real);
     self.register_named_builtin("math::atan2", {
-        { .type = real, .name = "y" },
-        { .type = real, .name = "x" },
+        parameter(real, "y"),
+        parameter(real, "x"),
     }, real, &native_atan2);
     self.register_named_builtin("math::pow", {
-        { .type = real, .name = "base" },
-        { .type = real, .name = "exponent" },
+        parameter(real, "base"),
+        parameter(real, "exponent"),
     }, real, &native_pow);
     self.register_named_builtin("math::min", pair, real, &native_min);
     self.register_named_builtin("math::max", pair, real, &native_max);
     self.register_named_builtin("math::mix", {
-        { .type = real, .name = "a" },
-        { .type = real, .name = "b" },
-        { .type = real, .name = "ratio" },
+        parameter(real, "a"),
+        parameter(real, "b"),
+        parameter(real, "ratio"),
     }, real, &native_mix);
     self.register_named_builtin("math::easing::smoothstep", edges, real, &native_smoothstep);
     self.register_named_builtin("math::easing::smootherstep", edges, real, &native_smootherstep);
     self.register_named_builtin("math::clamp", {
-        { .type = numeric, .name = "x" },
-        { .type = numeric, .name = "low" },
-        { .type = numeric, .name = "high" },
+        parameter(numeric, "x"),
+        parameter(numeric, "low"),
+        parameter(numeric, "high"),
     }, numeric, &native_clamp);
 }
 
@@ -187,28 +182,23 @@ fn VmValue? native_mix(Vm* vm, VmValue[] args) {
     return float_value((float)((double)a + ((double)b - a) * ratio));
 }
 
-fn VmValue? native_smoothstep(Vm* vm, VmValue[] args) {
+fn VmValue smooth_curve(Vm* vm, VmValue[] args, bool quintic) {
     float lo = args[0].fval;
     float hi = args[1].fval;
-    float x = args[2].fval;
-    if (lo >= hi) return vm.native_error("smoothstep requires increasing bounds.");
-    double t = min(max(((double)x - lo) / ((double)hi - lo), 0.0), 1.0);
-    return float_value((float)(t * t * (3.0 - 2.0 * t)));
+    if (lo >= hi) return vm.native_error(quintic
+        ? "smootherstep requires increasing bounds." : "smoothstep requires increasing bounds.");
+    double t = min(max(((double)args[2].fval - lo) / ((double)hi - lo), 0.0), 1.0);
+    return float_value((float)(quintic
+        ? t * t * t * (t * (6.0 * t - 15.0) + 10.0) : t * t * (3.0 - 2.0 * t)));
 }
 
-fn VmValue? native_smootherstep(Vm* vm, VmValue[] args) {
-    float lo = args[0].fval;
-    float hi = args[1].fval;
-    float x = args[2].fval;
-    if (lo >= hi) return vm.native_error("smootherstep requires increasing bounds.");
-    double t = min(max(((double)x - lo) / ((double)hi - lo), 0.0), 1.0);
-    return float_value((float)(t * t * t * (t * (6.0 * t - 15.0) + 10.0)));
-}
+fn VmValue? native_smoothstep(Vm* vm, VmValue[] args) => smooth_curve(vm, args, false);
+fn VmValue? native_smootherstep(Vm* vm, VmValue[] args) => smooth_curve(vm, args, true);
 
 fn VmValue? native_clamp(Vm* vm, VmValue[] args) {
     bool all_int = true;
     foreach (value : args) {
-        if (value.kind != INT && value.kind != FLOAT) {
+        if (!value.kind.scalar_number()) {
             return vm.native_error("clamp requires numeric arguments.");
         }
         if (value.kind == FLOAT) all_int = false;
@@ -222,13 +212,9 @@ fn VmValue? native_clamp(Vm* vm, VmValue[] args) {
         return int_value(min(max(x, lo), hi));
     }
 
-    float x = math_as_float(args[0]);
-    float lo = math_as_float(args[1]);
-    float hi = math_as_float(args[2]);
+    float x = args[0].stored_float();
+    float lo = args[1].stored_float();
+    float hi = args[2].stored_float();
     if (lo > hi) return vm.native_error("clamp lower bound exceeds upper bound.");
     return float_value(min(max(x, lo), hi));
-}
-
-fn float math_as_float(VmValue value) {
-    return value.kind == INT ? (float)value.ival : value.fval;
 }

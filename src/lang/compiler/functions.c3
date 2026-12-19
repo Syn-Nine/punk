@@ -21,6 +21,10 @@ struct CallParameter {
     CallParameterCheck check;
 }
 
+fn CallParameter parameter(TypeId type, String name, bool optional = false, CallParameterCheck check = NONE) {
+    return { .type = type, .name = name, .optional = optional, .check = check };
+}
+
 alias CallResultType = fn TypeId?(Checker*, CallArgument[]);
 
 struct Signature {
@@ -52,15 +56,12 @@ fn SignatureId SignatureTable.insert(
     bool binds_arguments = false)
 {
     int start = (int)self.params.len();
-    foreach (p : params) {
-        self.params.push(p);
-    }
-    int count = (int)self.params.len() - start;
+    self.params.push_all(params);
     
     SignatureId ret = (int)self.sigs.len();
     self.sigs.push({
         .param_start = start,
-        .param_count = count,
+        .param_count = (int)params.len,
         .has_varargs = has_varargs,
         .binds_arguments = binds_arguments,
         .result_type = result_type,

@@ -220,7 +220,7 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
             }
             self.reachable = false;
         case EXPRESSION:
-            ExprId id = stmt.expr_stmt.expr;
+            ExprId id = stmt.expression;
             Expression* expr = &self.ast.expressions[id];
             if (expr.kind == LIST_METHOD) {
                 expr.type_id = self.check_list_method(&expr.list_method_expr, false)!;
@@ -248,7 +248,7 @@ fn bool? Checker.known_condition(Checker* self, ExprId id) {
     Expression* expr = &self.ast.expressions[self.ast.ungroup(id)];
     switch (expr.kind) {
         case LITERAL:
-            TokenKind kind = expr.literal_expr.value.kind;
+            TokenKind kind = expr.literal.kind;
             if (kind == TRUE || kind == FALSE) return kind == TRUE;
         case VAR:
             Symbol* symbol = &self.symbols.symbols[expr.var_expr.symbol_id];
@@ -259,7 +259,7 @@ fn bool? Checker.known_condition(Checker* self, ExprId id) {
             ExprUnary unary = expr.unary_expr;
             if (unary.op.kind == BANG) return !self.known_condition(unary.rhs)!;
         case LOGICAL:
-            ExprLogical logical = expr.logical_expr;
+            ExprBinary logical = expr.logical_expr;
             bool left = self.known_condition(logical.lhs)!;
             if (logical.op.kind == AND ? !left : left) return left;
             return self.known_condition(logical.rhs);
@@ -717,9 +717,9 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx, TypeId expected = TYPE_
         case LIST_METHOD: type_id = self.check_list_method(&expr.list_method_expr, true)!;
         case INDEX: type_id = self.check_index(expr)!;
         case GROUP:
-            type_id = self.check_expr(expr.group_expr.expr, expected)!;
-            expr.shape = self.ast.expressions[expr.group_expr.expr].shape;
-        case LITERAL: type_id = self.check_expr_literal(expr.literal_expr)!;
+            type_id = self.check_expr(expr.grouped, expected)!;
+            expr.shape = self.ast.expressions[expr.grouped].shape;
+        case LITERAL: type_id = self.check_expr_literal(expr.literal)!;
         case PI: type_id = self.basic_types.type_float;
         case UNARY: type_id = self.check_expr_unary(expr.unary_expr)!;
         case VAR:
@@ -1002,7 +1002,7 @@ fn TypeId? Checker.check_expr_binary(Checker* self, SourceSpan span, ExprBinary 
 
 
 //---------------------------------------------------------
-fn TypeId? Checker.check_expr_logical(Checker* self, SourceSpan span, ExprLogical expr) {
+fn TypeId? Checker.check_expr_logical(Checker* self, SourceSpan span, ExprBinary expr) {
     self.check_bool_operand(expr.lhs)!;
     bool? known = self.known_condition(expr.lhs);
     bool entry = self.reachable;
@@ -1075,8 +1075,8 @@ fn TypeId? Checker.inspect_expression(Checker* self, ExprId subject) {
 
 
 //---------------------------------------------------------
-fn TypeId? Checker.check_expr_literal(Checker* self, ExprLiteral expr) {
-    switch (expr.value.kind) {
+fn TypeId? Checker.check_expr_literal(Checker* self, Token literal) {
+    switch (literal.kind) {
         case FALSE: nextcase;
         case TRUE: return self.basic_types.type_bool;
         case ENUM: return self.basic_types.type_enum;
@@ -1084,15 +1084,15 @@ fn TypeId? Checker.check_expr_literal(Checker* self, ExprLiteral expr) {
         case INTEGER:
             // Type inspection skips lowering, where ordinary integer literals are validated.
             if (self.inspecting_type) {
-                if (catch err = expr.value.text.to_int()) {
-                    self.diagnostics.error(COMPILER, expr.value.span, "integer literal is outside the range of int.");
+                if (catch err = literal.text.to_int()) {
+                    self.diagnostics.error(COMPILER, literal.span, "integer literal is outside the range of int.");
                     return SRC_ERROR~;
                 }
             }
             return self.basic_types.type_int;
         case STRING: return self.basic_types.type_string;
         default:
-            self.diagnostics.report_checker_type_not_recognized(expr.value);
+            self.diagnostics.report_checker_type_not_recognized(literal);
             break;
     }
     return SRC_ERROR~;

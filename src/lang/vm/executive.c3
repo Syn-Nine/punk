@@ -119,7 +119,7 @@ fn void? Vm.execute(Vm* vm) {
             //---------------------------------------------
             case SLICE_VALUE:
                 VmValue[] parts = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
-                defer foreach (&part : parts) part.clear_value();
+                defer clear_values(parts);
                 VmValue result = vm.slice_collection(inst.span, parts[0], parts[1], parts[2],
                     parts[3].ival, inst.src1 != 0)!;
                 vm.reg(inst.dst)!.replace_value(result);
@@ -133,7 +133,7 @@ fn void? Vm.execute(Vm* vm) {
             //---------------------------------------------
             case ENTER_FOR_STORAGE:
                 VmValue[] path = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
-                defer foreach (&index : path) index.clear_value();
+                defer clear_values(path);
                 vm.guard_storage(inst.span, inst.dst, path, *vm.reg(inst.src1)!)!;
 
             //---------------------------------------------
@@ -148,7 +148,7 @@ fn void? Vm.execute(Vm* vm) {
             //---------------------------------------------
             case MAKE_REFERENCE:
                 VmValue[] operands = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
-                defer foreach (&operand : operands) operand.clear_value();
+                defer clear_values(operands);
                 TypeId type = operands[operands.len - 1].ival;
                 VmValue reference = vm.capture_reference(inst.span, inst.src1, operands[:operands.len - 1], type)!;
                 vm.reg(inst.dst)!.replace_value(reference);
@@ -156,7 +156,7 @@ fn void? Vm.execute(Vm* vm) {
             //---------------------------------------------
             case OBJECT_NEW:
                 VmValue[] operands = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
-                defer foreach (&operand : operands) operand.clear_value();
+                defer clear_values(operands);
                 VmValue object = new_object();
                 defer (catch err) object.clear_value();
                 for (sz i = 0; i < operands.len; i += 3) {
@@ -178,7 +178,7 @@ fn void? Vm.execute(Vm* vm) {
             //---------------------------------------------
             case OBJECT_INSERT:
                 VmValue[] operands = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
-                defer foreach (&operand : operands) operand.clear_value();
+                defer clear_values(operands);
                 VmValue* value = vm.reg(inst.src1)!;
                 vm.write_storage(inst.span, inst.dst, {}, {
                     .kind = INSERT_MEMBER, .value = *value, .index = operands[0], .member_type = operands[1].ival,
@@ -196,7 +196,7 @@ fn void? Vm.execute(Vm* vm) {
             case VECTOR_NEW:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue[] items = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
-                defer foreach (&operand : items) operand.clear_value();
+                defer clear_values(items);
                 vm.narrow_operands(inst.span, items)!;
                 if (inst.op == MATRIX_NEW) {
                     VmValue matrix = new_matrix_value(vm.image.value_types[inst.src1].matrix);
@@ -227,7 +227,7 @@ fn void? Vm.execute(Vm* vm) {
             case INDEX_STORE:
                 VmValue* source = vm.reg(inst.src1)!;
                 VmValue[] path = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
-                defer foreach (&operand : path) operand.clear_value();
+                defer clear_values(path);
                 vm.write_storage(inst.span, inst.dst, path, { .value = *source })!;
 
             //---------------------------------------------
@@ -261,7 +261,7 @@ fn void? Vm.execute(Vm* vm) {
             //---------------------------------------------
             case RELEASE_TEMPS:
                 VmValue[] temps = vm.instruction_operands(inst.span, inst.src1, inst.src2)!;
-                foreach (&temp : temps) temp.clear_value();
+                clear_values(temps);
 
             //---------------------------------------------
             case COERCE_VALUE:
@@ -334,19 +334,18 @@ fn void? Vm.execute(Vm* vm) {
                     dst.replace_value(vm.concat_string_values(inst.span, lhs.sval.text, rhs.sval.text)!);
                     break;
                 }
-                if (lhs.kind == MATRIX || rhs.kind == MATRIX || (inst.op == MUL && lhs.kind == VECTOR && rhs.kind == VECTOR)) {
+                bool matrix = lhs.kind == MATRIX || rhs.kind == MATRIX ||
+                    (inst.op == MUL && lhs.kind == VECTOR && rhs.kind == VECTOR);
+                if (matrix || lhs.kind == VECTOR || rhs.kind == VECTOR) {
                     VmValue left = vm.narrow_value(inst.span, *lhs)!;
                     VmValue right = vm.narrow_value(inst.span, *rhs)!;
-                    dst.replace_value(vm.matrix_arithmetic(inst.span, inst.op, left, right)!);
+                    VmValue result = matrix
+                        ? vm.matrix_arithmetic(inst.span, inst.op, left, right)!
+                        : vm.vector_arithmetic(inst.span, inst.op, left, right)!;
+                    dst.replace_value(result);
                     break;
                 }
-                if (lhs.kind == VECTOR || rhs.kind == VECTOR) {
-                    VmValue left = vm.narrow_value(inst.span, *lhs)!;
-                    VmValue right = vm.narrow_value(inst.span, *rhs)!;
-                    dst.replace_value(vm.vector_arithmetic(inst.span, inst.op, left, right)!);
-                    break;
-                }
-                if ((lhs.kind != INT && lhs.kind != FLOAT) || (rhs.kind != INT && rhs.kind != FLOAT)) {
+                if (!lhs.kind.scalar_number() || !rhs.kind.scalar_number()) {
                     vm.diagnostics.error(VM, inst.span, "arithmetic requires numeric operands.");
                     return VM_ERROR~;
                 }
@@ -402,7 +401,7 @@ fn void? Vm.execute(Vm* vm) {
                     dst.replace_value(vm.negate_vector(inst.span, *src)!);
                     break;
                 }
-                if (src.kind != INT && src.kind != FLOAT) {
+                if (!src.kind.scalar_number()) {
                     vm.diagnostics.report_vm_negation_requires_numeric_operand(inst.span);
                     return VM_ERROR~;
                 }
@@ -436,7 +435,7 @@ fn void? Vm.execute(Vm* vm) {
             //---------------------------------------------
             case CALL_NATIVE:
                 VmValue[] args = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
-                defer foreach (&operand : args) operand.clear_value();
+                defer clear_values(args);
                 vm.narrow_operands(inst.span, args)!;
                 vm.validate_call_references(inst.span, args)!;
                 NativeFn* native = &vm.image.native_funcs[inst.src1];

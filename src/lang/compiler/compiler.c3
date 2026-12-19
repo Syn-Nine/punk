@@ -56,6 +56,15 @@ fn void? Compiler.compile(Compiler* self, ByteBuffer bytes) {
     self.register_timestep();
     self.register_punk_natives();
 
+    BasicTypeIds types = self.checker.basic_types;
+    TypeTable* table = &self.checker.table;
+    ProgramImage* image = self.image;
+    image.integer_type = types.type_int;
+    image.integer_list_type = table.list_of(types.type_int);
+    image.string_list_type = table.list_of(types.type_string);
+    image.dynamic_list_type = types.type_list;
+    image.grid_type = table.list_of(image.integer_list_type);
+
     self.resolver.resolve(&self.ast, self.image, global_block)!;
     if (self.diagnostics.has_errors) return SRC_ERROR~;
     self.checker.check(&self.ast, self.image, global_block)!;
@@ -63,7 +72,7 @@ fn void? Compiler.compile(Compiler* self, ByteBuffer bytes) {
         self.image.value_types.push({ .kind = type.kind, .child_id = type.child_id, .vector = type.vector, .matrix = type.matrix });
     }
 
-    self.ir_builder.init(self.diagnostics, &self.resolver.table);
+    self.ir_builder.init(self.diagnostics);
     self.bc_builder.init(self.diagnostics, &self.ir_builder, self.image);
     
     self.diagnostics.info("Compiling Game");
@@ -215,7 +224,7 @@ fn void? Compiler.stmt_codegen(Compiler* self, int idx) {
 
 //---------------------------------------------------------
 fn void? Compiler.stmt_codegen_expr(Compiler* self, SourceSpan span, Statement* stmt) {
-    ExprId id = stmt.expr_stmt.expr;
+    ExprId id = stmt.expression;
     Expression* expr = &self.ast.expressions[id];
 
     if (expr.kind == LIST_METHOD) {
@@ -447,7 +456,7 @@ fn void? Compiler.stmt_codegen_compound_assign(Compiler* self, StmtCompoundAssig
 
 //---------------------------------------------------------
 fn StorageLocation? Compiler.variable_storage(Compiler* self, Token target, SymbolId id) {
-    Symbol* symbol = self.ir_builder.symbols.require_symbol(id, target, self.diagnostics)!;
+    Symbol* symbol = self.resolver.table.require_symbol(id, target, self.diagnostics)!;
     return self.checked_storage_location(target, symbol);
 }
 
@@ -523,7 +532,7 @@ fn int? Compiler.codegen_store_coercion(Compiler* self, SourceSpan span, int val
 
 //---------------------------------------------------------
 fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, SymbolId sym_id, List{CallArgument} args, TypeId result_type) {
-    Symbol* callee = self.ir_builder.symbols.require_symbol(sym_id, name, self.diagnostics)!;
+    Symbol* callee = self.resolver.table.require_symbol(sym_id, name, self.diagnostics)!;
     
     int first_temp = self.ir_builder.get_fp().next_addr();
     List{int} values;
@@ -592,8 +601,8 @@ fn int? Compiler.expr_codegen(Compiler* self, int idx) {
         case OBJECT_LITERAL: return self.codegen_object_literal(span, expr.object_expr);
         case LIST_LITERAL: return self.codegen_list_literal(span, expr.type_id, expr.list_expr)!;
         case LIST_METHOD: return self.codegen_list_method(span, expr.list_method_expr)!;
-        case GROUP:   return self.expr_codegen(expr.group_expr.expr)!;
-        case LITERAL: return self.expr_codegen_literal(span, expr.literal_expr)!;
+        case GROUP:   return self.expr_codegen(expr.grouped)!;
+        case LITERAL: return self.expr_codegen_literal(span, expr.literal)!;
         case TERNARY: return self.expr_codegen_ternary(span, expr.ternary_expr, expr.type_id)!;
         case LOGICAL: return self.expr_codegen_logical(span, expr.logical_expr)!;
         case PI:      return self.ir_builder.make_float(span, PI);
@@ -789,7 +798,7 @@ fn int? Compiler.expr_codegen_ternary(Compiler* self, SourceSpan span, ExprTerna
 
 
 //---------------------------------------------------------
-fn int? Compiler.expr_codegen_logical(Compiler* self, SourceSpan span, ExprLogical expr) {
+fn int? Compiler.expr_codegen_logical(Compiler* self, SourceSpan span, ExprBinary expr) {
     IrBuilder* b = &self.ir_builder;
     int lhs = self.expr_codegen(expr.lhs)!;
     int result = b.reserve_value(BOOL);
@@ -853,29 +862,29 @@ fn IrOp? comparison_opcode(TokenKind op) {
 
 
 //---------------------------------------------------------
-fn int? Compiler.expr_codegen_literal(Compiler* self, SourceSpan span, ExprLiteral expr) {
+fn int? Compiler.expr_codegen_literal(Compiler* self, SourceSpan span, Token literal) {
     // io::printn("expr_codegen_literal");
-    switch (expr.value.kind) {
+    switch (literal.kind) {
         case FALSE:   return self.ir_builder.make_bool(span, false);
         case TRUE:    return self.ir_builder.make_bool(span, true);
         case INTEGER:
-            int? integer = expr.value.text.to_int();
+            int? integer = literal.text.to_int();
             if (catch err = integer) {
-                self.diagnostics.error(COMPILER, expr.value.span, "integer literal is outside the range of int.");
+                self.diagnostics.error(COMPILER, literal.span, "integer literal is outside the range of int.");
                 return SRC_ERROR~;
             }
             return self.ir_builder.make_int(span, integer);
         case FLOAT:
-            float? real = expr.value.text.to_float();
+            float? real = literal.text.to_float();
             if (catch err = real) {
-                self.diagnostics.error(COMPILER, expr.value.span, "could not convert float literal.");
+                self.diagnostics.error(COMPILER, literal.span, "could not convert float literal.");
                 return SRC_ERROR~;
             }
             return self.ir_builder.make_float(span, real);
-        case ENUM:    return self.ir_builder.make_enum(span, expr.value.text);
-        case STRING:  return self.ir_builder.make_static_string(span, expr.value.text);
+        case ENUM:    return self.ir_builder.make_enum(span, literal.text);
+        case STRING:  return self.ir_builder.make_static_string(span, literal.text);
         default:
-            self.diagnostics.report_compiler_unexpected_value_kind(expr.value);
+            self.diagnostics.report_compiler_unexpected_value_kind(literal);
             break;
     }
     return IR_ERROR~;
@@ -901,7 +910,7 @@ fn int? Compiler.expr_codegen_unary(Compiler* self, SourceSpan span, ExprUnary e
 
 //---------------------------------------------------------
 fn int? Compiler.expr_codegen_var(Compiler* self, SourceSpan span, ExprVar expr) {
-    Symbol* symbol = self.ir_builder.symbols.require_symbol(expr.symbol_id, expr.id, self.diagnostics)!;
+    Symbol* symbol = self.resolver.table.require_symbol(expr.symbol_id, expr.id, self.diagnostics)!;
 
     if (symbol.kind == CONSTANT) {
         ConstId id = symbol.location.const_id;

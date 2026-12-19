@@ -119,7 +119,7 @@ fn VmValue? Vm.vector_arithmetic(Vm* self, SourceSpan span, VmOp op, VmValue lhs
     VmValue other = left_vector ? rhs : lhs;
     VectorShape shape = vector.vector;
     if (both ? (!shape.same_dimensions(other.vector) || (op != ADD && op != SUB))
-             : (op != MUL || (other.kind != INT && other.kind != FLOAT))) {
+             : (op != MUL || (!other.kind.scalar_number()))) {
         self.diagnostics.error(VM, span, "invalid vector arithmetic operands or shapes.");
         return VM_ERROR~;
     }

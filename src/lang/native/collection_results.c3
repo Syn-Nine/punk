@@ -18,7 +18,7 @@ fn void VmList.append_distinct(VmList* self, VmValue item) {
 //---------------------------------------------------------
 fn VmValue? native_list_unique(Vm* vm, VmValue[] args) {
     VmList* source = vm.require_list(*vm.cursor_span, args[0])!;
-    VmValue result = new_list_value(vm.image.list_result_type(VAR), {});
+    VmValue result = new_list_value(vm.image.dynamic_list_type, {});
     foreach (item : source.items) result.list.append_distinct(item);
     return result;
 }
@@ -31,7 +31,7 @@ fn VmValue list_set_result(Vm* vm, VmValue[] args, ListSetOperation operation) {
     if (catch err = left) return { .kind = INVALID };
     VmList*? right = vm.require_list(span, args[1]);
     if (catch err = right) return { .kind = INVALID };
-    VmValue result = new_list_value(vm.image.list_result_type(VAR), {});
+    VmValue result = new_list_value(vm.image.dynamic_list_type, {});
     VmList* output = result.list;
     foreach (item : left.items) {
         if (operation != UNION && (right.find_value(item) >= 0) != (operation == INTERSECT)) continue;
@@ -54,7 +54,7 @@ fn VmValue? native_list_difference(Vm* vm, VmValue[] args) => list_set_result(vm
 fn VmValue object_member_list(Vm* vm, VmValue value, bool keys) {
     VmObject*? object = vm.require_object(*vm.cursor_span, value);
     if (catch err = object) return { .kind = INVALID };
-    VmValue result = new_list_value(vm.image.list_result_type(VAR), {});
+    VmValue result = new_list_value(vm.image.dynamic_list_type, {});
     result.list.items.reserve(object.members.len());
     foreach (member : object.members) {
         VmValue retained = { .kind = INVALID };

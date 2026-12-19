@@ -37,19 +37,16 @@ fn Token? Parser.advance(Parser* p) {
 
 //---------------------------------------------------------
 fn String Parser.decode_string_escapes(Parser* p, String input) {
-    if (catch err = input.index_of_char('\\')) return input;
-    // Scan once so literal backslashes in unknown escape pairs need no allocation.
-    bool escaped = false;
-    for (usz i = 0; i + 1 < input.len; i++) {
-        if (input[i] == '\\' && string_escape(input[i + 1]) != 0) {
-            escaped = true;
-            break;
-        }
+    usz first = 0;
+    while (first + 1 < input.len) {
+        if (input[first] == '\\' && string_escape(input[first + 1]) != 0) break;
+        first++;
     }
-    if (!escaped) return input;
+    if (first + 1 >= input.len) return input;
     char[] bytes = mem::new_array(char, (sz)input.len);
-    usz length = 0;
-    for (usz i = 0; i < input.len; i++) {
+    bytes[:first] = input[:first];
+    usz length = first;
+    for (usz i = first; i < input.len; i++) {
         char value = input[i];
         if (value == '\\' && i + 1 < input.len) {
             char decoded = string_escape(input[i + 1]);
@@ -230,29 +227,30 @@ fn StmtId? Parser.statement(Parser* p) {
     if (p.match(EOL)!) return STMT_INVALID; // skip blank lines
     if (p.is_at_end()) return STMT_INVALID; // nothing to do
 
-    // io::printfn("statement: %s", p.peek().kind);
-    if (p.check(RETURN)) return p.return_stmt();
-    if (p.check(FN)) {
-        p.diagnostics.report_parser_consume_error(p.next.span, "functions must be declared at module scope.");
-        return SRC_ERROR~;
-    }
-    if (p.check(IF)) return p.if_stmt()!;
-    if (p.check(WHILE) || p.check(LOOP)) return p.while_stmt()!;
-    if (p.check(FOR)) return p.for_stmt()!;
-    if (p.check(BREAK) || p.check(CONTINUE)) {
-        Token control = p.advance()!;
-        p.consume_eol()!;
-        return p.push_stmt({ .kind = control.kind == BREAK ? BREAK : CONTINUE, .span = control.span });
-    }
-    if (p.check(L_BRACE)) return p.block_stmt()!;
-    if (p.check(AT)) {
-        p.diagnostics.error(PARSER, p.next.span, "game handlers must be declared at module scope.");
-        return SRC_ERROR~;
-    }
-    if (p.check(IDENTIFIER) && p.check_next(L_PAREN)) return p.call_stmt();
-    if (p.check(TYPE_KIND)) {
-        p.diagnostics.error(PARSER, p.next.span, "TypeKind is not a user-declarable type.");
-        return SRC_ERROR~;
+    switch (p.next.kind) {
+        case RETURN: return p.return_stmt();
+        case FN:
+            p.diagnostics.report_parser_consume_error(p.next.span, "functions must be declared at module scope.");
+            return SRC_ERROR~;
+        case IF: return p.if_stmt();
+        case WHILE:
+        case LOOP: return p.while_stmt();
+        case FOR: return p.for_stmt();
+        case BREAK:
+        case CONTINUE:
+            Token control = p.advance()!;
+            p.consume_eol()!;
+            return p.push_stmt({ .kind = control.kind == BREAK ? BREAK : CONTINUE, .span = control.span });
+        case L_BRACE: return p.block_stmt();
+        case AT:
+            p.diagnostics.error(PARSER, p.next.span, "game handlers must be declared at module scope.");
+            return SRC_ERROR~;
+        case IDENTIFIER:
+            if (p.check_next(L_PAREN)) return p.call_stmt();
+        case TYPE_KIND:
+            p.diagnostics.error(PARSER, p.next.span, "TypeKind is not a user-declarable type.");
+            return SRC_ERROR~;
+        default: break;
     }
     if (!p.check_namespace()! && (p.check(CONST) || p.check(STATIC) || p.check(AUTO) || p.check_any_basic_type())) {
         return p.var_declaration_stmt()!;
@@ -659,7 +657,7 @@ fn StmtId? Parser.expr_stmt(Parser* p) {
 
 //---------------------------------------------------------
 fn StmtId Parser.expression_statement(Parser* p, ExprId expr) {
-    return p.push_stmt({ .kind = EXPRESSION, .expr_stmt.expr = expr, .span = p.ast.expressions[expr].span });
+    return p.push_stmt({ .kind = EXPRESSION, .expression = expr, .span = p.ast.expressions[expr].span });
 }
 
 
@@ -1121,12 +1119,11 @@ fn ExprId Parser.push_expr(Parser* p, Expression expr) {
 
 //---------------------------------------------------------
 fn ExprId Parser.new_binary_expr(Parser* p, SourceSpan span, ExprId lhs, Token op, ExprId rhs) {
-    Expression expr = {
+    return p.push_expr({
         .kind = BINARY,
         .binary_expr = { lhs, op, rhs },
         .span = span,
-    };
-    return p.push_expr(expr);
+    });
 }
 
 
@@ -1143,11 +1140,10 @@ fn ExprId Parser.new_cast_expr(Parser* p, SourceSpan span, ExprId expr, ExprId t
 
 //---------------------------------------------------------
 fn ExprId Parser.new_group_expr(Parser* p, SourceSpan span, ExprId value) {
-    Expression expr = {
+    return p.push_expr({
         .kind = GROUP,
-        .group_expr = { .expr = value },
-    };
-    return p.push_expr(expr);
+        .grouped = value,
+    });
 }
 
 
@@ -1164,42 +1160,38 @@ fn ExprId Parser.new_index_expr(Parser* p, SourceSpan span, ExprId expr, ExprId 
 
 //---------------------------------------------------------
 fn ExprId Parser.new_literal_expr(Parser* p, Token value) {
-    Expression expr = {
+    return p.push_expr({
         .kind = LITERAL,
-        .literal_expr = { value },
+        .literal = value,
         .span = value.span,
-    };
-    return p.push_expr(expr);
+    });
 }
 
 
 //---------------------------------------------------------
 fn ExprId Parser.new_logical_expr(Parser* p, SourceSpan span, ExprId lhs, Token op, ExprId rhs) {
-    Expression expr = {
+    return p.push_expr({
         .kind = LOGICAL,
         .logical_expr = { lhs, op, rhs },
         .span = span,
-    };
-    return p.push_expr(expr);
+    });
 }
 
 
 //---------------------------------------------------------
 fn ExprId Parser.new_pi_expr(Parser* p, Token value) {
-    Expression expr = {
+    return p.push_expr({
         .kind = PI,
         .span = value.span,
-    };
-    return p.push_expr(expr);
+    });
 }
 
 
 //---------------------------------------------------------
 fn ExprId Parser.new_unary_expr(Parser* p, Token op, ExprId rhs) {
-    Expression expr = {
+    return p.push_expr({
         .kind = UNARY,
         .unary_expr = { op, rhs },
         .span = op.span,
-    };
-    return p.push_expr(expr);
+    });
 }

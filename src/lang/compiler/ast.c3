@@ -9,11 +9,7 @@ import std::collections;
 // STRUCTURES
 //---------------------------------------------------------
 
-struct Global { Token id; ExprId expr; }
-
-
 struct Ast {
-    List{Global} globals;
     List{Expression} expressions;
     List{Statement} statements;
     List{SymbolId} borrowed_roots;
@@ -25,7 +21,6 @@ struct Ast {
 //---------------------------------------------------------
 
 fn void Ast.destroy(Ast* ast) {
-    ast.globals.free();
     ast.borrowed_roots.free();
     
     // expressions
@@ -70,7 +65,7 @@ fn void Ast.destroy(Ast* ast) {
 //---------------------------------------------------------
 fn ExprId Ast.ungroup(Ast* self, ExprId id) {
     while (self.expressions[id].kind == GROUP) {
-        id = self.expressions[id].group_expr.expr;
+        id = self.expressions[id].grouped;
     }
     return id;
 }
@@ -81,8 +76,8 @@ fn ExprId Ast.ungroup(Ast* self, ExprId id) {
 fn bool Ast.is_int_min_magnitude(Ast* self, ExprId id) {
     Expression* operand = &self.expressions[self.ungroup(id)];
     return operand.kind == LITERAL &&
-        operand.literal_expr.value.kind == INTEGER &&
-        operand.literal_expr.value.text == "2147483648";
+        operand.literal.kind == INTEGER &&
+        operand.literal.text == "2147483648";
 }
 
 

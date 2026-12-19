@@ -19,7 +19,7 @@ struct EasingBinding {
 
 fn void Compiler.register_easing_natives(Compiler* self) {
     TypeId real = self.checker.basic_types.type_float;
-    CallParameter[] progress = { { .type = real, .name = "t" } };
+    CallParameter[] progress = { parameter(real, "t") };
     EasingBinding[*] bindings = {
         { "math::easing::linear", &ease::linear },
         { "math::easing::in_quad", &ease::quad_in },

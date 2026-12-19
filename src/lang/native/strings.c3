@@ -7,31 +7,34 @@ fn void Compiler.register_string_natives(Compiler* self) {
     BasicTypeIds types = self.checker.basic_types;
     TypeId text = types.type_string;
     TypeId strings = self.checker.table.list_of(text);
-    CallParameter subject = { .type = text, .name = "text" };
-    CallParameter needle = { .type = text, .name = "needle" };
-    CallParameter separator = { .type = text, .name = "separator" };
+    CallParameter subject = parameter(text, "text");
+    CallParameter needle = parameter(text, "needle");
+    CallParameter separator = parameter(text, "separator");
     self.register_named_builtin("str::find", { subject, needle }, types.type_int, &native_str_find);
     self.register_named_builtin("str::split", { subject, separator }, strings, &native_str_split);
     self.register_named_builtin("str::lines", { subject }, strings, &native_str_lines);
     self.register_named_builtin("str::join", {
-        { .type = types.type_list_input, .name = "parts" }, separator,
+        parameter(types.type_list_input, "parts"), separator,
     }, text, &native_str_join);
     self.register_named_builtin("str::replace", {
-        subject, needle, { .type = text, .name = "replacement" },
+        subject, needle, parameter(text, "replacement"),
     }, text, &native_str_replace);
-    self.register_named_builtin("str::trim", { subject }, text, &native_str_trim);
-    self.register_named_builtin("str::ltrim", { subject }, text, &native_str_ltrim);
-    self.register_named_builtin("str::rtrim", { subject }, text, &native_str_rtrim);
-    self.register_named_builtin("str::to_lower", { subject }, text, &native_str_to_lower);
-    self.register_named_builtin("str::to_upper", { subject }, text, &native_str_to_upper);
+    NativeBinding[] bindings = {
+        { "str::trim", &native_str_trim },
+        { "str::ltrim", &native_str_ltrim },
+        { "str::rtrim", &native_str_rtrim },
+        { "str::to_lower", &native_str_to_lower },
+        { "str::to_upper", &native_str_to_upper },
+    };
+    self.register_named_group(bindings, { subject }, text);
     self.register_named_builtin("str::starts_with", {
-        subject, { .type = text, .name = "prefix" },
+        subject, parameter(text, "prefix"),
     }, types.type_bool, &native_str_starts_with);
     self.register_named_builtin("str::ends_with", {
-        subject, { .type = text, .name = "suffix" },
+        subject, parameter(text, "suffix"),
     }, types.type_bool, &native_str_ends_with);
     self.register_named_builtin("str::repeat", {
-        subject, { .type = types.type_int, .name = "count" },
+        subject, parameter(types.type_int, "count"),
     }, text, &native_str_repeat);
     self.register_string_number_natives();
 }
@@ -67,7 +70,7 @@ fn VmValue? native_str_split(Vm* vm, VmValue[] args) {
     String separator = args[1].sval.text;
     if (!separator.len) return vm.native_error("string split separator cannot be empty.");
 
-    VmValue result = new_list_value(vm.image.list_result_type(STRING), {});
+    VmValue result = new_list_value(vm.image.string_list_type, {});
     usz start = 0;
     while (try offset = ((String)text[start..]).index_of(separator)) {
         result.list.items.push(string_slice_value(source, start, (usz)offset));
@@ -82,7 +85,7 @@ fn VmValue? native_str_split(Vm* vm, VmValue[] args) {
 fn VmValue? native_str_lines(Vm* vm, VmValue[] args) {
     VmValue source = args[0];
     String text = source.sval.text;
-    VmValue result = new_list_value(vm.image.list_result_type(STRING), {});
+    VmValue result = new_list_value(vm.image.string_list_type, {});
     usz start = 0;
     for (usz i = 0; i < text.len; i++) {
         char byte = text[i];

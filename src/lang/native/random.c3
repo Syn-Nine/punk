@@ -5,32 +5,32 @@ import std::math;
 fn void Compiler.register_random_natives(Compiler* self) {
     BasicTypeIds types = self.checker.basic_types;
     CallParameter[*] bounds = {
-        { .type = types.type_var, .name = "lower", .optional = true },
-        { .type = types.type_var, .name = "upper", .optional = true },
+        parameter(types.type_var, "lower", optional: true),
+        parameter(types.type_var, "upper", optional: true),
     };
     self.register_named_builtin("rand", &bounds, types.type_var, &native_rand, &check_rand_result);
     self.register_named_builtin("random::rand", &bounds, types.type_var, &native_rand, &check_rand_result);
     self.register_named_builtin("random::srand", {
-        { .type = types.type_int, .name = "seed" },
+        parameter(types.type_int, "seed"),
     }, TYPE_INVALID, &native_srand);
     self.register_named_builtin("random::chance", {
-        { .type = types.type_float, .name = "probability" },
+        parameter(types.type_float, "probability"),
     }, types.type_bool, &native_chance);
     self.register_named_builtin("random::shuffle", {
         { .type = types.type_list_input, .name = "xs", .reference = true, .check = STRUCTURAL_WRITE },
     }, TYPE_INVALID, &native_shuffle);
     self.register_named_builtin("random::sample", {
-        { .type = types.type_list_input, .name = "xs" },
-        { .type = types.type_int, .name = "count" },
-        { .type = types.type_bool, .name = "replacement", .optional = true },
+        parameter(types.type_list_input, "xs"),
+        parameter(types.type_int, "count"),
+        parameter(types.type_bool, "replacement", optional: true),
     }, types.type_list, &native_sample, &check_sample_result);
     self.register_named_builtin("random::weighted_index", {
-        { .type = types.type_list_input, .name = "weights", .check = NUMERIC_WEIGHTS },
+        parameter(types.type_list_input, "weights", check: NUMERIC_WEIGHTS),
     }, types.type_int, &native_weighted_index);
     TypeId row = self.checker.table.list_of(types.type_int);
     self.register_named_builtin("grid", {
-        { .type = types.type_int, .name = "width" },
-        { .type = types.type_int, .name = "height" },
+        parameter(types.type_int, "width"),
+        parameter(types.type_int, "height"),
     }, self.checker.table.list_of(row), &native_grid);
 }
 
@@ -145,11 +145,11 @@ fn VmValue? native_rand(Vm* vm, VmValue[] args) {
         int result = (int)(lower.ival + (long)vm.random_below((ulong)width));
         return int_value(result);
     }
-    if ((lower.kind != INT && lower.kind != FLOAT) || (upper.kind != INT && upper.kind != FLOAT)) {
+    if ((!lower.kind.scalar_number()) || (!upper.kind.scalar_number())) {
         return vm.native_error("rand requires numeric bounds or one list argument.");
     }
-    float lo = lower.kind == INT ? (float)lower.ival : lower.fval;
-    float hi = upper.kind == INT ? (float)upper.ival : upper.fval;
+    float lo = lower.stored_float();
+    float hi = upper.stored_float();
     if (math::is_nan(lo) || math::is_nan(hi) || math::is_inf(lo) || math::is_inf(hi)) {
         return vm.native_error("rand requires finite floating-point bounds.");
     }

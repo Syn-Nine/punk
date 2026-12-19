@@ -4,7 +4,7 @@ import std::math;
 //---------------------------------------------------------
 fn void Compiler.register_vector_natives(Compiler* self) {
     TypeId dynamic_type = self.checker.basic_types.type_var;
-    CallParameter[] pair = { { .type = dynamic_type, .name = "a" }, { .type = dynamic_type, .name = "b" } };
+    CallParameter[] pair = { parameter(dynamic_type, "a"), parameter(dynamic_type, "b") };
     self.register_named_builtin("dot", pair, dynamic_type, &native_dot, &infer_dot);
     self.register_named_builtin("cross", pair, dynamic_type, &native_cross, &infer_cross);
 }

@@ -97,8 +97,8 @@ fn VmValue? native_grid(Vm* vm, VmValue[] args) {
         return vm.native_error("grid exceeds the maximum supported allocation size.");
     }
 
-    TypeId cell_type = vm.image.list_result_type(INT);
-    TypeId grid_type = vm.image.list_type_for_element(cell_type);
+    TypeId cell_type = vm.image.integer_list_type;
+    TypeId grid_type = vm.image.grid_type;
     if (!count) return new_list_value(grid_type, {});
     VmValue[]? cells = alloc::alloc_array_try(mem, VmValue, (sz)count);
     if (catch err = cells) {

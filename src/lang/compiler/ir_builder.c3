@@ -65,7 +65,6 @@ struct IrBuilder {
     List{IrFunction} funcs;
     List{IrValue} statics;
     Diagnostics* diagnostics;
-    SymbolTable* symbols;
     int block_ptr;
     int func_ptr;
 }
@@ -76,9 +75,8 @@ struct IrBuilder {
 //---------------------------------------------------------
 
 //---------------------------------------------------------
-fn void IrBuilder.init(IrBuilder* self, Diagnostics* diagnostics, SymbolTable* symbols) {
+fn void IrBuilder.init(IrBuilder* self, Diagnostics* diagnostics) {
     self.diagnostics = diagnostics;
-    self.symbols = symbols;
 }
     
 
@@ -259,26 +257,17 @@ fn int IrBuilder.emit_value(IrBuilder* b, IrValueKind kind, IrOp op, SourceSpan 
 
 //---------------------------------------------------------
 fn int IrBuilder.make_neg(IrBuilder* b, SourceSpan span, int expr) {
-    // io::printfn("make_neg: %d", expr);
     IrFunction* fp = b.get_fp();
-    IrBlock* bp = b.get_bp();
-    IrValueKind kind = fp.values[expr].kind;
-    IrValue v = { .kind = kind };
-    int addr = fp.next_addr();
     IrValue operand = fp.values[expr];
+    int dst = b.emit_value(operand.kind, NEG, span, expr);
     if (operand.constant) {
-        if (kind == INT && operand.ival != int::min) {
-            v.constant = true;
-            v.ival = -operand.ival;
-        } else if (kind == FLOAT) {
-            v.constant = true;
-            v.fval = -operand.fval;
+        if (operand.kind == INT && operand.ival != int::min) {
+            fp.values[dst] = { .kind = INT, .constant = true, .ival = -operand.ival };
+        } else if (operand.kind == FLOAT) {
+            fp.values[dst] = { .kind = FLOAT, .constant = true, .fval = -operand.fval };
         }
     }
-    fp.values.push(v);
-    IrInst inst = { .op = NEG, .dst = addr, .src1 = expr, .span = span };
-    bp.inst.push(inst);
-    return addr;
+    return dst;
 }
 
 

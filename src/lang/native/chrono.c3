@@ -11,9 +11,9 @@ fn void Compiler.register_chrono_natives(Compiler* self) {
     self.register_named_builtin("chrono::monotonic", {}, types.type_float, &native_chrono_monotonic);
     self.register_named_builtin("chrono::utc", {}, types.type_obj, &native_chrono_utc);
     self.register_named_builtin("chrono::date", {
-        { .type = types.type_int, .name = "year" },
-        { .type = types.type_int, .name = "month" },
-        { .type = types.type_int, .name = "day" },
+        parameter(types.type_int, "year"),
+        parameter(types.type_int, "month"),
+        parameter(types.type_int, "day"),
     }, types.type_obj, &native_chrono_date);
 }
 
@@ -35,7 +35,7 @@ fn VmValue? native_chrono_monotonic(Vm* vm, VmValue[] args) =>
 
 //---------------------------------------------------------
 fn VmValue chrono_date_object(Vm* vm, int year, int month, int day, DateTime* time = null) {
-    TypeId integer_type = vm.image.value_types[vm.image.list_result_type(INT)].child_id;
+    TypeId integer_type = vm.image.integer_type;
     VmValue result = new_object();
     String[*] names = { "year", "month", "day", "hour", "minute", "second" };
     int[*] fields = { year, month, day, time == null ? 0 : time.hour,

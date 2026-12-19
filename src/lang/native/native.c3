@@ -12,6 +12,11 @@ alias NativeFnPtr = fn VmValue?(Vm*, VmValue[] args);
 // STRUCTURES
 //---------------------------------------------------------
 
+struct NativeBinding {
+    String name;
+    NativeFnPtr fn_ptr;
+}
+
 struct NativeFn {
     NativeFnPtr func;
     EaseCurve curve;
@@ -53,6 +58,10 @@ fn void Compiler.register_named_builtin(Compiler* self, String name, CallParamet
     SignatureId signature = self.checker.signatures.insert(params, result, false, binds_arguments: true);
     self.checker.signatures.sigs[signature].infer_result = infer_result;
     self.image.register_native(name, signature, func, curve);
+}
+
+fn void Compiler.register_named_group(Compiler* self, NativeBinding[] bindings, CallParameter[] params, TypeId result) {
+    foreach (binding : bindings) self.register_named_builtin(binding.name, params, result, binding.fn_ptr);
 }
 
 fn VmValue? native_restart(Vm* vm, VmValue[] args) {

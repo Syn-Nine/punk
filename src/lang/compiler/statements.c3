@@ -45,10 +45,6 @@ struct StmtBlock {
     StmtIdList body;
 }
 
-struct StmtExpr {
-    ExprId expr;
-}
-
 struct StmtHandler {
     HandlerKind kind;
     StmtId body;
@@ -134,7 +130,7 @@ struct Statement {
         StmtAssign assign_stmt;
         StmtCompoundAssign compound_assign_stmt;
         StmtBlock block_stmt;
-        StmtExpr expr_stmt;
+        ExprId expression;
         StmtHandler handler_stmt;
         StmtVarDeclGroup   var_decl_group_stmt;
         StmtIf if_stmt;

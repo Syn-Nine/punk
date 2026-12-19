@@ -5,14 +5,14 @@ import std::math;
 //---------------------------------------------------------
 fn void Compiler.register_string_number_natives(Compiler* self) {
     BasicTypeIds types = self.checker.basic_types;
-    CallParameter text = { .type = types.type_string, .name = "text" };
-    CallParameter integer = { .type = types.type_int, .name = "value" };
+    CallParameter text = parameter(types.type_string, "text");
+    CallParameter integer = parameter(types.type_int, "value");
     self.register_named_builtin("str::format_int", {
-        integer, { .type = types.type_int, .name = "width", .optional = true },
+        integer, parameter(types.type_int, "width", optional: true),
     }, types.type_string, &native_str_format_int);
     self.register_named_builtin("str::format_float", {
-        { .type = types.type_float, .name = "value" },
-        { .type = types.type_int, .name = "precision", .optional = true },
+        parameter(types.type_float, "value"),
+        parameter(types.type_int, "precision", optional: true),
     }, types.type_string, &native_str_format_float);
     self.register_named_builtin("str::hex", { integer }, types.type_string, &native_str_hex);
     self.register_named_builtin("str::try_as_int", {

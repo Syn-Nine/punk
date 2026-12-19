@@ -43,7 +43,7 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
     Expression* expr = &self.ast.expressions[id];
     switch (expr.kind) {
         case LITERAL:
-            Token token = expr.literal_expr.value;
+            Token token = expr.literal;
             switch (token.kind) {
                 case INTEGER:
                     long? value = token.text.to_long();
@@ -72,7 +72,7 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
             return { .kind = FLOAT, .fval = PI };
 
         case GROUP:
-            return self.eval_constant(expr.group_expr.expr);
+            return self.eval_constant(expr.grouped);
 
         case VAR:
             ExprVar var_expr = expr.var_expr;
@@ -156,7 +156,7 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
             return value;
 
         case LOGICAL:
-            ExprLogical logical = expr.logical_expr;
+            ExprBinary logical = expr.logical_expr;
             ConstValue left = self.eval_constant(logical.lhs)!;
             // both operands were type-checked before folding.
             if (logical.op.kind == AND ? !left.bval : left.bval) return left;

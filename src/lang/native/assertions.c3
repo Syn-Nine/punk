@@ -11,8 +11,8 @@ fn VmValue? native_expect_eq(Vm* vm, VmValue[] args) {
     VmValue right = args[1];
     if (VmValue.content_equals(left, right)) return {};
 
-    bool left_numeric = left.kind == INT || left.kind == FLOAT;
-    bool right_numeric = right.kind == INT || right.kind == FLOAT;
+    bool left_numeric = left.kind.scalar_number();
+    bool right_numeric = right.kind.scalar_number();
     if (left_numeric && right_numeric && (left.kind == FLOAT || right.kind == FLOAT)) {
         float a = left.kind == FLOAT ? left.fval : (float)left.ival;
         float b = right.kind == FLOAT ? right.fval : (float)right.ival;

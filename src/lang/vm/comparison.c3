@@ -10,7 +10,7 @@ module punk;
 //---------------------------------------------------------
 fn bool? Vm.compare_values(Vm* vm, VmInst* inst, VmValue* lhs, VmValue* rhs) {
     bool equality = inst.op == CMP_EQ || inst.op == CMP_NE;
-    bool numeric = (lhs.kind == INT || lhs.kind == FLOAT) && (rhs.kind == INT || rhs.kind == FLOAT);
+    bool numeric = lhs.kind.scalar_number() && rhs.kind.scalar_number();
     bool same_value_kind = lhs.kind == rhs.kind &&
         (lhs.kind == BOOL || lhs.kind == ENUM || lhs.kind == STRING || lhs.kind == LIST || lhs.kind == OBJ || lhs.kind == TYPE_VALUE);
     bool matrices = lhs.kind.matrix_like() && rhs.kind.matrix_like();

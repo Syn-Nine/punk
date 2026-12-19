@@ -5,30 +5,33 @@ import std::sort;
 fn void Compiler.register_collection_natives(Compiler* self) {
     BasicTypeIds types = self.checker.basic_types;
     self.register_builtin("len", { types.type_sized }, types.type_int, &native_len);
-    CallParameter list = { .type = types.type_list_input, .name = "xs" };
-    CallParameter value = { .type = types.type_var, .name = "value" };
-    CallParameter object = { .type = types.type_obj, .name = "object" };
+    CallParameter list = parameter(types.type_list_input, "xs");
+    CallParameter value = parameter(types.type_var, "value");
+    CallParameter object = parameter(types.type_obj, "object");
     TypeId indices = self.checker.table.list_of(types.type_int);
     self.register_named_builtin("list::find", { list, value }, types.type_int, &native_list_find);
     self.register_named_builtin("list::find_all", { list, value }, indices, &native_list_find_all);
     self.register_named_builtin("list::count", { list, value }, types.type_int, &native_list_count);
     self.register_named_builtin("list::unique", { list }, types.type_list, &native_list_unique);
-    CallParameter[*] operands = { list, { .type = types.type_list_input, .name = "ys" } };
-    self.register_named_builtin("list::union", &operands, types.type_list, &native_list_union);
-    self.register_named_builtin("list::intersect", &operands, types.type_list, &native_list_intersect);
-    self.register_named_builtin("list::difference", &operands, types.type_list, &native_list_difference);
+    CallParameter[*] operands = { list, parameter(types.type_list_input, "ys") };
+    NativeBinding[] bindings = {
+        { "list::union", &native_list_union },
+        { "list::intersect", &native_list_intersect },
+        { "list::difference", &native_list_difference },
+    };
+    self.register_named_group(bindings, &operands, types.type_list);
     self.register_named_builtin("obj::keys", { object }, types.type_list, &native_obj_keys);
     self.register_named_builtin("obj::values", { object }, types.type_list, &native_obj_values);
     self.register_named_builtin("obj::contains", {
-        object, { .type = types.type_var, .name = "key", .check = OBJECT_KEY },
+        object, parameter(types.type_var, "key", check: OBJECT_KEY),
     }, types.type_bool, &native_obj_contains);
     self.register_named_builtin("list::fill", {
-        { .type = types.type_var, .name = "value" },
-        { .type = types.type_int, .name = "count" },
+        parameter(types.type_var, "value"),
+        parameter(types.type_int, "count"),
     }, types.type_list, &native_list_fill);
     self.register_named_builtin("list::permsort", {
-        { .type = types.type_list_input, .name = "xs", .check = ORDERABLE_LIST },
-        { .type = types.type_bool, .name = "descending", .optional = true },
+        parameter(types.type_list_input, "xs", check: ORDERABLE_LIST),
+        parameter(types.type_bool, "descending", optional: true),
     }, indices, &native_list_permsort);
 }
 
@@ -57,7 +60,7 @@ fn VmValue? native_list_find(Vm* vm, VmValue[] args) {
 fn VmValue? native_list_find_all(Vm* vm, VmValue[] args) {
     VmList* source = vm.require_list(*vm.cursor_span, args[0])!;
     VmValue needle = args[1];
-    VmValue result = new_list_value(vm.image.list_result_type(INT), {});
+    VmValue result = new_list_value(vm.image.integer_list_type, {});
     foreach (i, item : source.items) {
         if (VmValue.content_equals(item, needle)) result.list.items.push(int_value((int)i));
     }
@@ -78,24 +81,6 @@ fn VmValue? native_list_count(Vm* vm, VmValue[] args) {
 
 
 //---------------------------------------------------------
-fn TypeId ProgramImage.list_result_type(ProgramImage* self, TypeKind element) {
-    foreach (id, type : self.value_types) {
-        if (type.kind == LIST && self.value_types[type.child_id].kind == element) return (TypeId)id;
-    }
-    unreachable("a registered native result is missing its list type");
-}
-
-
-//---------------------------------------------------------
-fn TypeId ProgramImage.list_type_for_element(ProgramImage* self, TypeId element) {
-    foreach (id, type : self.value_types) {
-        if (type.kind == LIST && type.child_id == element) return (TypeId)id;
-    }
-    unreachable("a registered native result is missing its list type");
-}
-
-
-//---------------------------------------------------------
 fn VmValue? native_list_fill(Vm* vm, VmValue[] args) {
     int count = args[1].ival;
     if (count < 0) {
@@ -106,7 +91,7 @@ fn VmValue? native_list_fill(Vm* vm, VmValue[] args) {
         vm.diagnostics.report_vm_list_error(*vm.cursor_span, "filled list exceeds the maximum supported allocation size.");
         return { .kind = INVALID };
     }
-    TypeId type = vm.image.list_result_type(VAR);
+    TypeId type = vm.image.dynamic_list_type;
     if (!count) return new_list_value(type, {});
     VmValue[]? items = alloc::alloc_array_try(mem, VmValue, (sz)count);
     if (catch err = items) {
@@ -143,7 +128,7 @@ fn VmValue? native_list_permsort(Vm* vm, VmValue[] args) {
     VmList* source = vm.require_list(span, args[0])!;
     vm.validate_list_order(span, source)!;
 
-    VmValue result = new_list_value(vm.image.list_result_type(INT), {});
+    VmValue result = new_list_value(vm.image.integer_list_type, {});
     sz count = source.items.len();
     result.list.items.reserve(count);
     for (sz i = 0; i < count; i++) result.list.items.push(int_value((int)i));

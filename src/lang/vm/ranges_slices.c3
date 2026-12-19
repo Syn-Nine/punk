@@ -3,15 +3,14 @@ import std::collections;
 
 struct SliceWindow {
     long first;
-    long step;
     long count;
 }
 
 
 //---------------------------------------------------------
 fn bool range_contains(long value, long end, long step, bool inclusive) {
-    if (step > 0) return value < end || (inclusive && value == end);
-    return value > end || (inclusive && value == end);
+    if (value == end) return inclusive;
+    return step > 0 ? value < end : value > end;
 }
 
 
@@ -81,7 +80,7 @@ fn SliceWindow slice_window(long len, VmValue lo, VmValue hi, long step, bool in
         end = has_hi ? min(len - 1, (long)hi.ival) - (int)inclusive : -1;
     }
     long count = len == 0 ? 0 : sequence_count(first, end, step, false);
-    return { .first = first, .step = step, .count = count };
+    return { .first = first, .count = count };
 }
 
 
@@ -99,13 +98,13 @@ fn VmValue? Vm.slice_collection(Vm* self, SourceSpan span, VmValue base, VmValue
     }
     VmList* list = base.list;
     SliceWindow window = slice_window(list.items.len(), lo, hi, step, inclusive);
-    if (window.step == 1 && window.count) {
+    if (step == 1 && window.count) {
         return new_list_value(list.type_id, list.items.array_view()[(sz)window.first:(sz)window.count]);
     }
     VmValue result = new_list_value(list.type_id, {});
     result.list.items.reserve((sz)window.count);
     long index = window.first;
-    for (long i = 0; i < window.count; i++, index += window.step) {
+    for (long i = 0; i < window.count; i++, index += step) {
         VmValue retained;
         retained.copy_value(list.items[(sz)index]);
         result.list.items.push(retained);
@@ -137,7 +136,7 @@ fn VmValue? Vm.slice_string(Vm* self, SourceSpan span, String input, VmValue lo,
     foreach (&part : parts) {
         usz start = offsets[(sz)index];
         *part = (String)input[start:offsets[(sz)index + 1] - start];
-        index += window.step;
+        index += step;
     }
     return self.build_string(span, parts);
 }

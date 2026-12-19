@@ -265,7 +265,7 @@ fn VmValue? Vm.matrix_arithmetic(Vm* vm, SourceSpan span, VmOp op, VmValue lhs, 
         shape.integral = left.integral && right.integral;
     } else {
         VmValue scalar = left.columns ? rhs : lhs;
-        if (op != MUL || (scalar.kind != INT && scalar.kind != FLOAT)) {
+        if (op != MUL || (!scalar.kind.scalar_number())) {
             vm.diagnostics.error(VM, span, "matrix arithmetic requires compatible matrix or scalar operands.");
             return VM_ERROR~;
         }

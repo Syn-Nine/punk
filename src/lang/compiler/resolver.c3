@@ -118,7 +118,7 @@ fn void? Resolver.resolve_stmt(Resolver* self, StmtId idx) {
         case FOR: self.resolve_for(&stmt.for_stmt)!;
         case BREAK:
         case CONTINUE: return;
-        case EXPRESSION: self.resolve_expr(stmt.expr_stmt.expr, uses_result: false)!;
+        case EXPRESSION: self.resolve_expr(stmt.expression, uses_result: false)!;
         case ASSIGN: self.resolve_stmt_assign(&stmt.assign_stmt)!;
         case COMPOUND_ASSIGN: self.resolve_smt_compound_assign(&stmt.compound_assign_stmt)!;
         case CONST:
@@ -316,7 +316,7 @@ fn void? Resolver.resolve_expr(Resolver* self, ExprId idx, bool uses_result = tr
             self.resolve_expr(expr.slice_expr.base)!;
             return self.resolve_range(expr.slice_expr.range);
         case TERNARY: return self.resolve_expr_ternary(&expr.ternary_expr)!;
-        case LOGICAL: return self.resolve_expr_logical(&expr.logical_expr)!;
+        case LOGICAL: return self.resolve_expr_binary(&expr.logical_expr)!;
         case CALL:
             return self.resolve_call(expr.call_expr.id, expr.call_expr.args,
                 &expr.call_expr.symbol_id, uses_result, expr.call_expr.qualifier);
@@ -342,7 +342,7 @@ fn void? Resolver.resolve_expr(Resolver* self, ExprId idx, bool uses_result = tr
             self.resolve_expr(expr.coordinate_expr.column)!;
             return self.resolve_expr(expr.coordinate_expr.row);
         case INDEX: return self.resolve_expr_index(&expr.index_expr)!;
-        case GROUP: return self.resolve_expr(expr.group_expr.expr)!;
+        case GROUP: return self.resolve_expr(expr.grouped)!;
         case LITERAL: return;
         case PI: return;
         case UNARY:
@@ -385,11 +385,6 @@ fn void? Resolver.resolve_expr_index(Resolver* self, ExprIndex* expr) {
 
 
 
-//---------------------------------------------------------
-fn void? Resolver.resolve_expr_logical(Resolver* self, ExprLogical* expr) {
-    self.resolve_expr(expr.lhs)!;
-    self.resolve_expr(expr.rhs)!;
-}
 
 
 //---------------------------------------------------------

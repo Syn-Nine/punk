@@ -127,7 +127,7 @@ fn ObjectKeyFact? Ast.literal_object_key(Ast* self, ExprId id) {
         return key;
     }
     if (expr.kind != LITERAL) return SRC_ERROR~;
-    Token token = expr.literal_expr.value;
+    Token token = expr.literal;
     switch (token.kind) {
         case STRING: return { .text = token.text };
         case ENUM: return { .text = token.text[1:token.text.len - 1] };
@@ -323,7 +323,7 @@ fn void Checker.forget_loop_writes(Checker* self, StmtId id) {
         case ASSIGN:
             foreach (target : stmt.assign_stmt.targets) self.forget_target_shape(target);
         case EXPRESSION:
-            Expression* expr = &self.ast.expressions[stmt.expr_stmt.expr];
+            Expression* expr = &self.ast.expressions[stmt.expression];
             if (expr.kind == LIST_METHOD && expr.list_method_expr.name.text == "insert") {
                 ExprId receiver = expr.list_method_expr.receiver;
                 if (receiver != EXPR_INVALID) self.forget_target_shape(receiver);
