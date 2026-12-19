@@ -16,23 +16,33 @@ def build(args):
     stage = runpy.run_path(str(args.checkout / "scripts/verify.py"))["stage"]
     args.work.mkdir(parents=True, exist_ok=False)
     stage(args.checkout, args.work, bindings)
+    dispatch = []
     if args.drawing:
         # Restore the SDL link for the off-screen renderer and add a test-only CLI.
         shutil.copy2(bindings / "manifest.json", args.work / "lib/sdl3.c3l/manifest.json")
         shutil.copy2(Path(__file__).with_name("draw_harness.c3"), args.work / "src/app")
-        entry = args.work / "src/app/app.c3"
-        source = entry.read_text(encoding="utf-8")
-        main = "fn int main(String[] argv) {\n"
-        if source.count(main) != 1:
-            raise ValueError("could not add the drawing benchmark to the staged Punk CLI")
-        dispatch = '    if (argv.len > 1 && argv[1] == "perf-draw") return perf_draw_cli(argv[2..]);\n'
-        entry.write_text(source.replace(main, main + dispatch, 1), encoding="utf-8")
+        dispatch.append('    if (argv.len > 1 && argv[1] == "perf-draw") return perf_draw_cli(argv[2..]);\n')
+    if args.allocations:
+        shutil.copy2(Path(__file__).with_name("allocation_harness.c3"), args.work / "src/app")
+        inject(args.work / "src/lang/native/native.c3",
+               "fn void Compiler.register_punk_natives(Compiler* self) {\n",
+               "    self.register_perf_allocation_natives();\n")
+        dispatch.append('    if (argv.len > 1 && argv[1] == "perf-alloc") return perf_alloc_cli(argv[2..]);\n')
+    if dispatch:
+        inject(args.work / "src/app/app.c3", "fn int main(String[] argv) {\n", "".join(dispatch))
     result = subprocess.run(
         [args.c3c, "build", "-O2"], cwd=args.work, capture_output=True, text=True, timeout=180
     )
     if result.returncode:
         raise ValueError(result.stdout + result.stderr)
     print(args.work / "build/punk")
+
+
+def inject(path, marker, code):
+    source = path.read_text(encoding="utf-8")
+    if source.count(marker) != 1:
+        raise ValueError(f"could not add the benchmark hooks to staged {path.name}")
+    path.write_text(source.replace(marker, marker + code, 1), encoding="utf-8")
 
 
 def sample(args):
@@ -55,10 +65,11 @@ def sample(args):
         }, allow_nan=False))
         return
 
-    command = [str(args.executable), "run", str(args.fixture), "--headless", "--ticks", str(ticks),
+    mode = "perf-alloc" if args.allocation_series else "run"
+    command = [str(args.executable), mode, str(args.fixture), "--headless", "--ticks", str(ticks),
                "--inspect", "perf_seconds", "--inspect", "perf_calls", "--inspect", "perf_bad"]
     timings = ["control_seconds"] if args.control else args.timing
-    for name in timings:
+    for name in timings + args.allocation_series:
         command.extend(["--inspect", f"perf_{name}"])
     snapshot = run_sample(args.executable, command)
     state = snapshot["state"]
@@ -68,16 +79,24 @@ def sample(args):
         raise ValueError("benchmark fixture failed its runtime result check")
     output = {
         "calls_per_execution": state["perf_calls"],
-        "seconds": state["perf_seconds"][args.warmup:],
     }
-    if timings:
-        output["extra_seconds"] = {}
-        for name in timings:
-            seconds = state[f"perf_{name}"]
-            if len(seconds) != ticks:
-                raise ValueError(f"unexpected number of {name} timings")
-            output["extra_seconds"][name] = seconds[args.warmup:]
+    if args.allocation_series:
+        output["allocation_counts"] = snapshot_series(state, args.allocation_series, ticks, args.warmup)
+    else:
+        output["seconds"] = state["perf_seconds"][args.warmup:]
+        if timings:
+            output["extra_seconds"] = snapshot_series(state, timings, ticks, args.warmup)
     print(json.dumps(output, allow_nan=False))
+
+
+def snapshot_series(state, names, ticks, warmup):
+    result = {}
+    for name in names:
+        values = state[f"perf_{name}"]
+        if len(values) != ticks:
+            raise ValueError(f"unexpected length for {name} series")
+        result[name] = values[warmup:]
+    return result
 
 
 def run_sample(executable, command):
@@ -98,6 +117,7 @@ def main():
     builder.add_argument("--c3c", required=True)
     builder.add_argument("--bindings", type=Path)
     builder.add_argument("--drawing", action="store_true")
+    builder.add_argument("--allocations", action="store_true")
     sampler = modes.add_parser("sample")
     sampler.add_argument("--executable", required=True, type=Path)
     sampler.add_argument("--fixture", required=True, type=Path)
@@ -108,6 +128,8 @@ def main():
     sample_modes.add_argument("--control", action="store_true")
     sample_modes.add_argument("--timing", action="append", default=[],
                               help="extra timed fixture series, read from perf_<name>")
+    sample_modes.add_argument("--allocation-series", action="append", default=[],
+                              help="counted fixture series, read from perf_<name>")
     sampler.add_argument("--screenshot", type=Path)
     args = parser.parse_args()
     try:
