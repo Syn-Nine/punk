@@ -1,4 +1,5 @@
 module punk;
+import std::math;
 
 //---------------------------------------------------------
 fn void Compiler.register_vector_natives(Compiler* self) {
@@ -56,7 +57,17 @@ fn VmValue native_dot(Vm* vm, VmValue[]* args) {
         return math_int((int)sum);
     }
     WideVectorFloats products = vector_wide_floats(a) * vector_wide_floats(b);
-    return math_float((float)(products[0] + products[1] + products[2] + products[3]));
+    // Preserve low-order terms when large products cancel.
+    double sum = products[0];
+    double correction = 0.0;
+    for (int i = 1; i < a.vector.lanes; i++) {
+        double term = products[i];
+        double next = sum + term;
+        correction += math::abs(sum) >= math::abs(term) ? (sum - next) + term : (term - next) + sum;
+        sum = next;
+    }
+    // A nonfinite result follows the ordinary IEEE sum of the products.
+    return math_float((float)(math::is_inf(sum) || math::is_nan(sum) ? sum : sum + correction));
 }
 
 

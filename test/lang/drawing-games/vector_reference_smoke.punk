@@ -1,0 +1,20 @@
+game "Vector Reference Smoke"
+list<vec2> points = [[20, 32], [64, 32]]
+int frames = 0
+
+fn advance_point(vec2& point) {
+    float& lane = &point.x
+    lane += 1.0
+}
+
+draw {
+    clear(BLACK)
+    list<vec2> original = points
+    advance_point(&points[0])
+    frames += 1
+    expect_eq(points[0].x, 20.0 + frames)
+    expect_eq(original[0].x, 19.0 + frames)
+    expect_eq(points[1].x, 64.0)
+    circle([points[0].x, points[0].y], 2, RED)
+    pixel([points[1].x, points[1].y], WHITE)
+}

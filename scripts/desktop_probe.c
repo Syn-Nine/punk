@@ -146,6 +146,10 @@ static void verify_frame(SDL_Surface *surface, const char *mode) {
     const Uint32 red = 0xe85454;
     if (!strncmp(mode, "math-", 5)) {
         verify_math_demo(surface, mode);
+    } else if (!strcmp(mode, "vector-reference")) {
+        expect_pixel(surface, 22, 31, red);
+        expect_pixel(surface, 20, 31, 0);
+        expect_pixel(surface, 64, 32, 0xffffff);
     } else if (!strcmp(mode, "hazards")) {
         for (int x = 16; x <= 64; x += 24) {
             expect_pixel(surface, x, 32, red);

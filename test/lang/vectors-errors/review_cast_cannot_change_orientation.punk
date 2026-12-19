@@ -1,0 +1,2 @@
+vec2 column = [1, 2]
+mat<2,1> converted = column as mat<2,1>

@@ -757,6 +757,10 @@ fn TypeId? Checker.check_expr_ternary(Checker* self, SourceSpan span, ExprTernar
             self.can_coerce(then_type, expected) && self.can_coerce(else_type, expected)) return expected;
         return self.basic_types.type_list;
     }
+    if (self.table.types[then_type].kind == VECTOR && self.table.types[else_type].kind == VECTOR) {
+        if (self.can_coerce(then_type, else_type)) return else_type;
+        if (self.can_coerce(else_type, then_type)) return then_type;
+    }
     TypeId int_type = self.basic_types.type_int;
     TypeId float_type = self.basic_types.type_float;
     if ((then_type == int_type && else_type == float_type) ||

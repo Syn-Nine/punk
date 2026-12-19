@@ -659,3 +659,107 @@ fn slide_against(vec2 velocity, vec2 normal) -> vec2 {
     expect_eq(math::abs(large_direction.y - 0.8) < 0.00001, true)
     expect_eq(math::abs(dot(small_direction, large_direction) - 1.0) < 0.00001, true)
 }
+
+fn choose_vector(bool discrete, ivec3 grid, vec3 world) -> vec3 {
+    return discrete ? grid : world
+}
+
+@test "vectors/review_ternary_promotes_matching_shapes" {
+    ivec3 grid = [7, -9, 12]
+    vec3 world = [0.25, -0.5, 0.75]
+    auto preferred = false ? world : grid
+    expect_eq(typeof(preferred) == vec3, true)
+    expect_eq(preferred.y, -9.0)
+    expect_eq(choose_vector(true, grid, world).z, 12.0)
+    expect_eq(choose_vector(false, grid, world).z, 0.75)
+}
+
+@test "vectors/review_row_ternary_preserves_orientation" {
+    mat<2,1,int> grid = [8, -3]
+    mat<2,1> world = [4.5, 2.25]
+    auto blend = true ? grid : world
+    expect_eq(typeof(blend) == mat<2,1>, true)
+    expect_eq(blend.x, 8.0)
+    expect_eq(blend.y, -3.0)
+}
+
+@test "vectors/review_float_dot_preserves_small_terms" {
+    vec4 a = [100000000000000000000.0, 1, -100000000000000000000.0, 1]
+    vec4 weights = [1, 1, 1, 1]
+    expect_eq(dot(a, weights), 2.0)
+    expect_eq(dot(weights, a.wzyx), 2.0)
+}
+
+fn review_shift_vector(vec3& point, float amount) {
+    float& z = &point.z
+    point.x += amount
+    z -= amount
+}
+
+@test "vectors/review_alias_into_vector_in_nested_lists" {
+    list<list<vec3>> groups = [[[4, 8, 12]], [[3, 2, 1]]]
+    list<list<vec3>> snapshot = groups
+    review_shift_vector(&groups[0][0], 3)
+    expect_eq(groups[0][0].x, 7.0)
+    expect_eq(groups[0][0].z, 9.0)
+    expect_eq(snapshot[0][0].x, 4.0)
+    expect_eq(snapshot[0][0].z, 12.0)
+    expect_eq(groups[1][0].x, 3.0)
+}
+
+@test "vectors/review_parallel_lane_swap_and_independent_aliases" {
+    ivec4 value = [1, 2, 3, 4]
+    int& first = &value.x
+    int& last = &value.w
+    first, last = last, first
+    value.y, value.z = value.z, value.y
+    expect_eq(first, 4)
+    expect_eq(last, 1)
+    expect_eq(value.y, 3)
+    expect_eq(value.z, 2)
+}
+
+@test "vectors/review_row_alias_preserved_in_nested_lists" {
+    list<mat<3,1,float>> rows = [[1, 2, 3], [4, 5, 6]]
+    mat<4,1> swizzle = rows[1].zzyx
+    expect_eq(typeof(swizzle) == mat<4,1,float>, true)
+    expect_eq(swizzle.x, 6.0)
+    expect_eq(swizzle.y, 6.0)
+    expect_eq(swizzle.z, 5.0)
+    expect_eq(swizzle.w, 4.0)
+}
+
+@test "vectors/review_dot_nonfinite_semantics" {
+    float zero = 0.0
+    float infinity = 1.0 / zero
+    vec3 weights = [1, 1, 1]
+    vec3 summed = [infinity, 1, 0]
+    vec3 opposed = [infinity, -infinity, 0]
+    expect_eq(dot(weights, summed), infinity)
+    expect_eq(dot(weights, opposed) == dot(weights, opposed), false)
+}
+
+@test "vectors/review_cast_rejects_nan_lane" {
+    float zero = 0.0
+    vec2 value = [0.5, zero / zero]
+    ivec2 result = value as ivec2
+}
+
+@test "vectors/review_dynamic_swizzle_is_not_writable" {
+    vec2 origin = [1, 2]
+    var dynamic = origin
+    dynamic.yx = origin
+}
+
+@test "vectors/review_dynamic_cross_rejects_four_lanes" {
+    vec4 origin = [1, 2, 3, 4]
+    vec3 axis = [1, 0, 0]
+    var dynamic = origin
+    cross(axis, dynamic)
+}
+
+@test "vectors/review_negative_dynamic_component_index" {
+    ivec3 origin = [8, 9, 10]
+    int index = -1
+    int result = origin[index]
+}

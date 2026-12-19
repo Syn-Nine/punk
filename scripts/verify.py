@@ -1005,6 +1005,12 @@ def check_vectors_cli(executable, work, timeout):
                         ("1:RIGHT:down", "11:RIGHT:up", "12:START:down"), fields)
         require(reset == {"position": [160, 100], "movement": [0, 0], "speed": 0},
                 f"movement reset differed: {reset}")
+        opposing, _ = demo("normalized_drive", 12,
+                           ("1:LEFT:down", "1:RIGHT:down", "1:UP:down", "1:DOWN:down"), fields)
+        require(opposing == reset, f"opposing directions failed to cancel: {opposing}")
+        corner, _ = demo("normalized_drive", 180, ("1:RIGHT:down", "1:DOWN:down"), fields)
+        require(corner["position"] == [308, 142] and close(corner["speed"], 90),
+                f"diagonal movement failed to clamp to the playfield: {corner}")
 
         fields = ("position", "closest", "contact")
         outside, _ = demo("segment_contact", 7, ("1:DOWN:down",), fields)
@@ -1016,6 +1022,9 @@ def check_vectors_cli(executable, work, timeout):
         beyond, _ = demo("segment_contact", 40, ("1:LEFT:down",), fields)
         require(beyond["closest"] == [80, 103] and beyond["contact"] is False,
                 f"projection failed to clamp to the endpoint: {beyond}")
+        beyond_right, _ = demo("segment_contact", 40, ("1:RIGHT:down",), fields)
+        require(beyond_right["closest"] == [232, 103] and not beyond_right["contact"],
+                f"projection failed to clamp to the opposite endpoint: {beyond_right}")
 
         fields = ("normal", "swapped")
         normal, _ = demo("cross_product", 0, (), fields)
@@ -1024,6 +1033,21 @@ def check_vectors_cli(executable, work, timeout):
                 and swapped == {"normal": [0, 0, -2100], "swapped": True}
                 and any(cmd.get("label") == "NORMAL Z -2100" for cmd in commands),
                 f"cross product orientation differed: {normal}, {swapped}")
+        collinear, _ = demo("cross_product", 15, ("1:UP:down",), fields)
+        crossed, _ = demo("cross_product", 16, ("1:UP:down",), fields)
+        require(collinear["normal"] == [0, 0, 0] and crossed["normal"] == [0, 0, -140],
+                f"cross product failed at the collinear transition: {collinear}, {crossed}")
+
+        path = "test/lang/drawing-games/vector_reference_smoke"
+        idle = run(path, 60, fields=("frames", "points"))
+        require(idle.returncode == 0 and json.loads(idle.stdout)["state"] ==
+                {"frames": 0, "points": [[20, 32], [64, 32]]}, f"vector draw ran early: {idle.stderr}")
+        drawn = run(path, 60, fields=("frames", "points"), draw=True)
+        require(drawn.returncode == 0, f"vector draw failed: {drawn.stderr}")
+        frame = json.loads(drawn.stdout)
+        require(frame["state"] == {"frames": 1, "points": [[21, 32], [64, 32]]}
+                and any(cmd["op"] == "circle" and cmd["pos"] == [21, 32] for cmd in frame["draw"]),
+                f"vector component alias did not reach the rendered state: {frame}")
 
         before = run("test/lang/vectors-games/overflow", 1, fields=("cursor",))
         require(before.returncode == 0 and json.loads(before.stdout)["state"]["cursor"] == [2147483647, 0],

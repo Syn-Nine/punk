@@ -55,6 +55,13 @@ fn SuiteResult run_vectors_suite() {
         "large_integer_dot_cancels_exactly",
         "mixed_cross_preserves_first_orientation",
         "normalize_finite_scales",
+        "review_ternary_promotes_matching_shapes",
+        "review_row_ternary_preserves_orientation",
+        "review_float_dot_preserves_small_terms",
+        "review_alias_into_vector_in_nested_lists",
+        "review_parallel_lane_swap_and_independent_aliases",
+        "review_row_alias_preserved_in_nested_lists",
+        "review_dot_nonfinite_semantics",
     };
     RuntimeErrorSpec[*] runtime_errors = {
         { "arithmetic_overflow", "integer vector component is outside the range of int." },
@@ -65,6 +72,10 @@ fn SuiteResult run_vectors_suite() {
         { "component_index_out_of_range", "vector component index is out of range or is not a single component." },
         { "replaced_vector_invalidates_lane_reference", "reference target was invalidated by replacement or structural mutation." },
         { "invalid_explicit_cast", "float vector component cannot be converted to int." },
+        { "review_cast_rejects_nan_lane", "float vector component cannot be converted to int." },
+        { "review_dynamic_swizzle_is_not_writable", "vector component index is out of range or is not a single component." },
+        { "review_dynamic_cross_rejects_four_lanes", "cross requires two three-component vectors." },
+        { "review_negative_dynamic_component_index", "vector component index is out of range or is not a single component." },
     };
     CompilerErrorSpec[*] compiler_errors = {
         { "fractional_integer_component", CHECKER, "assignment type is incompatible with target type `int`." },
@@ -77,6 +88,9 @@ fn SuiteResult run_vectors_suite() {
         { "too_many_components", CHECKER, "vector literal component count does not match its type." },
         { "write_through_swizzle", CHECKER, "a vector swizzle is a value and cannot be written through." },
         { "different_orientation", CHECKER, "binary operation has incompatible types `vec2` and `mat<2,1>`." },
+        { "review_ternary_mixed_orientation", CHECKER, "ternary branches have incompatible types `vec2` and `mat<2,1,int>`." },
+        { "review_cast_cannot_change_orientation", CHECKER, "cannot cast `vec2` to `mat<2,1>`." },
+        { "review_dot_rejects_scalar", CHECKER, "dot requires two vectors." },
     };
     return run_suite("vectors", &cases, &runtime_errors, &compiler_errors);
 }

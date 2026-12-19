@@ -19,6 +19,7 @@ def main():
     games.extend(sorted((root / "test/lang/drawing-games").glob("*_smoke.punk")))
     pixel_cases = {
         "hazard_map": "hazards",
+        "vector_reference_smoke": "vector-reference",
         "primitive_gallery": "circle",
         "layered_rectangles": "layers",
         "alpha_and_circle_smoke": "alpha-and-circle",
