@@ -153,23 +153,37 @@ fn void VmValue.clear_value(VmValue* self) {
 }
 
 
+fn bool VmValueKind.owns_storage(VmValueKind kind) {
+    switch (kind) {
+        case REFERENCE:
+        case OBJ:
+        case MATRIX:
+        case LIST:
+        case STRING: return true;
+        default: return false;
+    }
+}
+
+
 // transfer an owned result into this slot
 //---------------------------------------------------------
 fn void VmValue.replace_value(VmValue* self, VmValue value) {
-    self.clear_value();
+    if (self.kind.owns_storage()) self.clear_value();
     *self = value;
 }
 
 
 //---------------------------------------------------------
 fn void VmValue.copy_value(VmValue* self, VmValue value) {
-    if (value.kind == STRING && value.sval.owner != null) {
-        // retain before releasing the previous value, which may own the same buffer
-        value.sval.owner.refs++;
+    // Retain before releasing the previous value, which may share ownership.
+    switch (value.kind) {
+        case STRING:
+            if (value.sval.owner != null) value.sval.owner.refs++;
+        case REFERENCE: value.reference.refs++;
+        case LIST: value.list.refs++;
+        case OBJ: value.object.refs++;
+        case MATRIX: value.matrix.refs++;
+        default: break;
     }
-    if (value.kind == REFERENCE) value.reference.refs++;
-    if (value.kind == LIST) value.list.refs++;
-    if (value.kind == OBJ) value.object.refs++;
-    if (value.kind == MATRIX) value.matrix.refs++;
     self.replace_value(value);
 }

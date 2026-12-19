@@ -18,8 +18,9 @@ fn VmValue[]? Vm.instruction_operands(Vm* vm, SourceSpan span, int start, int co
 
 //---------------------------------------------------------
 fn void? Vm.execute(Vm* vm) {
+    VmInst[] code = vm.image.code.array_view();
     while (vm.frame_ptr >= 0 && !vm.diagnostics.has_errors && !vm.restart_requested) {
-        VmInst* inst = &vm.image.code[vm.inst_ptr++];
+        VmInst* inst = &code[vm.inst_ptr++];
         vm.cursor_span = &inst.span;
         if (vm.limit_instructions && vm.instructions_remaining-- <= 0) {
             vm.diagnostics.error(VM, inst.span, "headless instruction limit exceeded.");
@@ -330,9 +331,16 @@ fn void? Vm.execute(Vm* vm) {
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* lhs = vm.reg(inst.src1)!;
                 VmValue* rhs = vm.reg(inst.src2)!;
-                if (inst.op == ADD && lhs.kind == STRING && rhs.kind == STRING) {
-                    dst.replace_value(vm.concat_string_values(inst.span, lhs.sval.text, rhs.sval.text)!);
-                    break;
+                if (inst.op == ADD) {
+                    if (lhs.kind == INT && rhs.kind == INT && !lhs.wide && !rhs.wide) {
+                        // Two stored integers can always be added in a 64-bit intermediate.
+                        dst.replace_value(integer_result((long)lhs.ival + rhs.ival));
+                        break;
+                    }
+                    if (lhs.kind == STRING && rhs.kind == STRING) {
+                        dst.replace_value(vm.concat_string_values(inst.span, lhs.sval.text, rhs.sval.text)!);
+                        break;
+                    }
                 }
                 bool matrix = lhs.kind == MATRIX || rhs.kind == MATRIX ||
                     (inst.op == MUL && lhs.kind == VECTOR && rhs.kind == VECTOR);
@@ -427,7 +435,17 @@ fn void? Vm.execute(Vm* vm) {
                 vm.reg(inst.dst)!.copy_value(*src);
 
             case STORE_LOCAL:
-                vm.write_storage(inst.span, inst.dst, {}, { .value = *vm.reg(inst.src1)! })!;
+                VmValue* src = vm.reg(inst.src1)!;
+                VmValue* dst = vm.reg(inst.dst)!;
+                // Scalars carry no retained data. Preserve the logical storage revision.
+                if (src.kind == INT && !src.wide && (dst.kind == INT || dst.kind == INVALID) &&
+                    !vm.assignment_active && vm.for_storage_guards.is_empty()) {
+                    VmValue value = *src;
+                    value.revision = dst.revision + 1;
+                    *dst = value;
+                    break;
+                }
+                vm.write_storage(inst.span, inst.dst, {}, { .value = *src })!;
 
             case MOV:
                 vm.reg(inst.dst)!.copy_value(*vm.reg(inst.src1)!);

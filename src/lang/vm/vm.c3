@@ -421,7 +421,7 @@ fn VmFrame* Vm.current_frame(Vm* self) {
 
 
 //---------------------------------------------------------
-fn VmValue*? Vm.reg(Vm* self, int idx) {
+fn VmValue*? Vm.reg(Vm* self, int idx) @inline {
     if (self.frame_ptr < 0) {
         self.diagnostics.report_vm_invalid_frame_ptr();
         return VM_ERROR~;
