@@ -28,6 +28,11 @@ def build(args):
                "fn void Compiler.register_punk_natives(Compiler* self) {\n",
                "    self.register_perf_allocation_natives();\n")
         dispatch.append('    if (argv.len > 1 && argv[1] == "perf-alloc") return perf_alloc_cli(argv[2..]);\n')
+    if args.native_baseline:
+        shutil.copy2(Path(__file__).with_name("native_baseline.c3"), args.work / "src/app")
+        inject(args.work / "src/lang/native/native.c3",
+               "fn void Compiler.register_punk_natives(Compiler* self) {\n",
+               "    self.register_perf_baseline_natives();\n")
     if dispatch:
         inject(args.work / "src/app/app.c3", "fn int main(String[] argv) {\n", "".join(dispatch))
     result = subprocess.run(
@@ -118,6 +123,7 @@ def main():
     builder.add_argument("--bindings", type=Path)
     builder.add_argument("--drawing", action="store_true")
     builder.add_argument("--allocations", action="store_true")
+    builder.add_argument("--native-baseline", action="store_true")
     sampler = modes.add_parser("sample")
     sampler.add_argument("--executable", required=True, type=Path)
     sampler.add_argument("--fixture", required=True, type=Path)
