@@ -147,6 +147,9 @@ fn void? Vm.execute(Vm* vm) {
                 vm.frame_register(registers, inst.dst)!.replace_value(bool_value(more));
 
             //---------------------------------------------
+            case RANGE_NEXT_LIST:
+                if (vm.try_list_loop(registers, code, inst)) break;
+                nextcase RANGE_NEXT;
             case RANGE_NEXT_NATIVE:
                 if (vm.run_native_sum_loop(code, registers, inst)!) {
                     if (vm.diagnostics.has_errors || vm.restart_requested) return;
@@ -215,6 +218,12 @@ fn void? Vm.execute(Vm* vm) {
                 vm.leave_for_storage();
 
             //---------------------------------------------
+            case MAKE_REFERENCE_SHORT:
+                VmValue[] path;
+                if (inst.src2 >= 0) path = vm.frame_register(registers, inst.src2)![:1];
+                VmValue reference = vm.capture_reference(inst.span, inst.src1, path, inst.src3)!;
+                vm.frame_register(registers, inst.dst)!.replace_value(reference);
+
             case MAKE_REFERENCE:
                 VmValue[] operands = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
                 defer clear_values(operands);
@@ -284,7 +293,13 @@ fn void? Vm.execute(Vm* vm) {
                 VmValue* lhs = vm.frame_register(registers, inst.src1)!;
                 VmValue* rhs = vm.frame_register(registers, inst.src2)!;
                 vm.cursor_span = &inst.span;
-                VmValue product = vm.dot_values(lhs, rhs);
+                VmValue product;
+                if (lhs.kind == VECTOR && rhs.kind == VECTOR && !lhs.vector.integral && !rhs.vector.integral &&
+                    lhs.vector.lanes == rhs.vector.lanes) {
+                    product = float_value(dot_float_lanes(lhs.fvec, rhs.fvec, lhs.vector.lanes));
+                } else {
+                    product = vm.dot_values(lhs, rhs);
+                }
                 vm.frame_register(registers, inst.dst)!.replace_value(product);
                 if (vm.diagnostics.has_errors) return;
 
@@ -315,7 +330,7 @@ fn void? Vm.execute(Vm* vm) {
                     foreach (i, item : items) set_matrix_component(&matrix, (int)i, item);
                     dst.replace_value(matrix);
                 } else {
-                    dst.replace_value(new_list_value(inst.src1, items));
+                    dst.replace_value(vm.new_typed_list(inst.src1, items));
                 }
 
             //---------------------------------------------
@@ -323,13 +338,20 @@ fn void? Vm.execute(Vm* vm) {
             case INDEX_VALUE_STORE:
             case FOR_INDEX_VALUE:
             case INDEX_VALUE:
+            case INDEX_REFERENCE:
                 VmValue* dst = vm.frame_register(registers, inst.dst)!;
                 bool guarded = inst.op == FOR_INDEX_VALUE || inst.op == FOR_INDEX_VALUE_STORE;
                 VmValue* base = guarded
                     ? vm.for_storage_value(inst.span)!
                     : vm.frame_register(registers, inst.src1)!;
+                if (inst.op == INDEX_REFERENCE && base.kind == REFERENCE) {
+                    base = vm.resolve_reference(vm.image.index_receivers[inst.src3], base.reference)!;
+                }
                 VmValue* index = vm.frame_register(registers, inst.src2)!;
-                if (base.kind == LIST && index.kind == INT && !index.wide &&
+                if (base.kind == OBJ && index.kind == STRING) {
+                    VmValue* value = &base.object.members[vm.object_member(inst.span, base.object, *index)!].value;
+                    dst.copy_value(*value);
+                } else if (base.kind == LIST && index.kind == INT && !index.wide &&
                     (uint)index.ival < base.list.items.len()) {
                     dst.copy_value(base.list.items[index.ival]);
                 } else {
@@ -343,6 +365,10 @@ fn void? Vm.execute(Vm* vm) {
                 }
 
             //---------------------------------------------
+            case VALIDATE_REFERENCE:
+                VmValue* root = inst.src1 < 0 ? vm.global_at(~inst.src1)! : vm.frame_register(registers, inst.src1)!;
+                if (root.kind == REFERENCE) vm.resolve_reference(inst.span, root.reference)!;
+
             case BEGIN_ASSIGNMENT:
                 vm.assignment_active = true;
 
@@ -351,6 +377,13 @@ fn void? Vm.execute(Vm* vm) {
                 vm.finish_assignment(true);
 
             //---------------------------------------------
+            case INDEX_STORE_ONE:
+                vm.charge_argument_staging(inst.span, 1)!;
+                VmValue* source = vm.frame_register(registers, inst.src1)!;
+                VmValue* key = vm.frame_register(registers, inst.src2)!;
+                if (inst.dst >= 0 && vm.try_store_list_element(registers, inst.dst, key, source)) break;
+                vm.write_storage(inst.span, inst.dst, key[:1], { .value = *source })!;
+
             case INDEX_STORE:
                 VmValue* source = vm.frame_register(registers, inst.src1)!;
                 VmValue[] path = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;

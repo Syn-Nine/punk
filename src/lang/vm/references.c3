@@ -139,7 +139,6 @@ fn void VmValue.clear_value(VmValue* self) {
     if (self.kind == LIST && self.list != null) {
         VmList* list = self.list;
         if (--list.refs == 0) {
-            foreach (&item : list.items) item.clear_value();
             list.items.free();
             free(list);
         }

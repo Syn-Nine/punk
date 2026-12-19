@@ -48,10 +48,9 @@ fn void? Vm.mutate_list(Vm* self, SourceSpan span, VmValue* slot, StorageWrite w
                 return VM_ERROR~;
             }
             int index = write.kind == POP ? (int)count - 1 : self.index_int(span, write.index)!;
-            self.list_element(span, list, index)!;
+            self.check_list_index(span, list, index)!;
             list = self.writable_list(span, slot)!;
-            list.items[index].clear_value();
-            list.items.remove_at(index);
+            list.items.erase(index);
         case SORT:
             self.validate_list_order(span, list)!;
             if (count > 1) {

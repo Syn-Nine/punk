@@ -61,9 +61,7 @@ fn VmValue? native_list_find_all(Vm* vm, VmValue[] args) {
     VmList* source = vm.require_list(*vm.cursor_span, args[0])!;
     VmValue needle = args[1];
     VmValue result = new_list_value(vm.image.integer_list_type, {});
-    foreach (i, item : source.items) {
-        if (VmValue.content_equals(item, needle)) result.list.items.push(int_value((int)i));
-    }
+    source.search(needle, positions: &result.list.items);
     return result;
 }
 
@@ -71,12 +69,7 @@ fn VmValue? native_list_find_all(Vm* vm, VmValue[] args) {
 //---------------------------------------------------------
 fn VmValue? native_list_count(Vm* vm, VmValue[] args) {
     VmList* source = vm.require_list(*vm.cursor_span, args[0])!;
-    VmValue needle = args[1];
-    int count = 0;
-    foreach (item : source.items) {
-        if (VmValue.content_equals(item, needle)) count++;
-    }
-    return int_value(count);
+    return int_value(source.search(args[1]));
 }
 
 

@@ -32,6 +32,19 @@ fn VmValue new_list_value(TypeId type_id, VmValue[] items, bool retain_items = t
 }
 
 
+fn VmValue Vm.new_typed_list(Vm* vm, TypeId type, VmValue[] items) {
+    TypeId element = vm.image.value_types[type].child_id;
+    if (vm.image.value_types[element].kind != INT) return new_list_value(type, items);
+    foreach (&value : items) {
+        if (value.kind != INT || value.wide) return new_list_value(type, items);
+    }
+    VmList* list = allocate_list(type);
+    list.items.packed = true;
+    list.items.integers.init(mem, (sz)items.len);
+    foreach (&value : items) list.items.integers.push(value.ival);
+    return { .kind = LIST, .list = list };
+}
+
 //---------------------------------------------------------
 fn VmList*? Vm.require_list(Vm* vm, SourceSpan span, VmValue value) {
     if (value.kind == LIST) return value.list;
@@ -41,12 +54,33 @@ fn VmList*? Vm.require_list(Vm* vm, SourceSpan span, VmValue value) {
 
 
 //---------------------------------------------------------
-fn int VmList.find_value(VmList* self, VmValue needle) {
-    foreach (i, item : self.items) {
-        if (VmValue.content_equals(item, needle)) return (int)i;
+fn int VmList.find_value(VmList* self, VmValue needle) => self.search(needle, first_only: true);
+
+fn int VmList.search(VmList* self, VmValue needle, bool first_only = false, VmListItems* positions = null) {
+    int matches = 0;
+    if (self.items.packed) {
+        if (needle.kind != INT && needle.kind != FLOAT) return first_only ? -1 : 0;
+        bool exact = needle.kind == INT;
+        long integer = exact ? needle.integer() : 0;
+        double floating = exact ? 0.0 : needle.floating();
+        foreach (i, item : self.items.integers) {
+            // Keep the same binary32 promotion as a mixed numeric comparison.
+            if (exact ? item != integer : (double)(float)item != floating) continue;
+            if (first_only) return (int)i;
+            matches++;
+            if (positions != null) positions.push(int_value((int)i));
+        }
+    } else {
+        foreach (i, item : self.items.values) {
+            if (!VmValue.content_equals(item, needle)) continue;
+            if (first_only) return (int)i;
+            matches++;
+            if (positions != null) positions.push(int_value((int)i));
+        }
     }
-    return -1;
+    return first_only ? -1 : matches;
 }
+
 
 
 //---------------------------------------------------------
@@ -57,10 +91,46 @@ fn VmList*? Vm.writable_list(Vm* vm, SourceSpan span, VmValue* slot) {
     // Detach only the list being written. Children retain their own value semantics.
     TypeId element = vm.image.value_types[list.type_id].child_id;
     bool retain_items = vm.image.value_types[element].kind != INT;
-    VmValue copy = new_list_value(list.type_id, list.items.array_view(), retain_items: retain_items);
+    VmValue copy;
+    if (list.items.packed) {
+        VmList* flat = allocate_list(list.type_id);
+        flat.items.packed = true;
+        flat.items.integers.init_with_array(mem, list.items.integers.array_view());
+        copy = { .kind = LIST, .list = flat };
+    } else {
+        copy = new_list_value(list.type_id, list.items.array_view(), retain_items: retain_items);
+    }
     copy.revision = slot.revision;
     slot.replace_value(copy);
     return copy.list;
+}
+
+
+// The generic storage path handles alias roots, guarded writes, and all faults.
+fn bool Vm.try_store_list_element(Vm* vm, VmValue[] registers, int dst, VmValue* key, VmValue* source) {
+    if (vm.assignment_active || !vm.for_storage_guards.is_empty() || (uint)dst >= registers.len) return false;
+    VmValue* root = &registers[dst];
+    if (root.kind != LIST || key.kind != INT || key.wide || source.wide) return false;
+    int index = key.ival;
+    VmList* list = root.list;
+    if ((uint)index >= list.items.len()) return false;
+
+    TypeId element_type = vm.image.value_types[list.type_id].child_id;
+    switch (vm.image.value_types[element_type].kind) {
+        case INT: if (source.kind != INT) return false;
+        case LIST: if (source.kind != LIST || source.list.type_id != element_type) return false;
+        default: return false;
+    }
+    // Use the same copy-on-write path as the general list store.
+    list = vm.writable_list({}, root)!!;
+    if (list.items.packed) {
+        list.items.integers[index] = source.ival;
+    } else {
+        VmValue value = *source;
+        value.retain();
+        list.items[index].store_value(value);
+    }
+    return true;
 }
 
 
@@ -73,7 +143,7 @@ fn int? Vm.index_int(Vm* vm, SourceSpan span, VmValue index) {
 
 
 //---------------------------------------------------------
-fn VmValue*? Vm.list_element(Vm* vm, SourceSpan span, VmList* list, int index) {
+fn void? Vm.check_list_index(Vm* vm, SourceSpan span, VmList* list, int index) {
     if (index < 0) {
         vm.diagnostics.report_vm_list_error(span, "negative list index.");
         return VM_ERROR~;
@@ -82,6 +152,10 @@ fn VmValue*? Vm.list_element(Vm* vm, SourceSpan span, VmList* list, int index) {
         vm.diagnostics.report_vm_list_error(span, "list index is out of bounds.");
         return VM_ERROR~;
     }
+}
+
+fn VmValue*? Vm.list_element(Vm* vm, SourceSpan span, VmList* list, int index) {
+    vm.check_list_index(span, list, index)!;
     return &list.items[index];
 }
 
@@ -105,9 +179,9 @@ fn VmValue? Vm.read_index(Vm* vm, SourceSpan span, VmValue base, VmValue index_v
         return vm.build_string(span, { scalar });
     }
     VmList* list = vm.require_list(span, base)!;
-    VmValue* element = vm.list_element(span, list, index)!;
+    vm.check_list_index(span, list, index)!;
     VmValue retained;
-    retained.copy_value(*element);
+    retained.copy_value(list.items[index]);
     return retained;
 }
 
@@ -146,15 +220,19 @@ fn void? Vm.update_storage_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[
     }
 
     VmList* list = vm.require_list(span, *slot)!;
-    vm.list_element(span, list, index)!;
+    vm.check_list_index(span, list, index)!;
     list = vm.writable_list(span, slot)!;
-    VmValue* child = &list.items[index];
     if (replace_element) {
         TypeId type = vm.image.value_types[list.type_id].child_id;
-        child.store_value(vm.coerce_value(span, write.value, type)!);
+        VmValue value = vm.coerce_value(span, write.value, type)!;
+        if (list.items.packed) {
+            list.items.integers[index] = value.ival;
+        } else {
+            list.items[index].store_value(value);
+        }
         return;
     }
-    return vm.update_storage_path(span, child, path[1:path.len - 1], write);
+    return vm.update_storage_path(span, &list.items[index], path[1:path.len - 1], write);
 }
 
 

@@ -121,8 +121,11 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
     }
 
     foreach (ip : fixups) {
-        if (code_is_native_sum_loop(self.image.code.array_view(), ip)) {
-            self.image.code[ip].op = RANGE_NEXT_NATIVE;
+        VmInst[] code = self.image.code.array_view();
+        if (code_is_native_sum_loop(code, ip)) {
+            code[ip].op = RANGE_NEXT_NATIVE;
+        } else if (code_is_list_loop(code, ip)) {
+            code[ip].op = RANGE_NEXT_LIST;
         }
     }
 
@@ -177,6 +180,13 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
             case CALL_USER_TEMP:
                 vm_inst.src2 = self.ir.operands[ir_inst.src2];
                 break;
+            case INDEX_STORE:
+                if (ir_inst.src3 == 1) {
+                    vm_inst.op = INDEX_STORE_ONE;
+                    vm_inst.src2 = self.ir.operands[ir_inst.src2];
+                    break;
+                }
+                nextcase CALL_NATIVE;
             case CALL_NATIVE:
             case CALL_USER:
             case ENTER_FOR_STORAGE:
@@ -187,7 +197,6 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
             case MATRIX_NEW:
             case RANGE_LIST:
             case SLICE_VALUE:
-            case INDEX_STORE:
                 vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
             default: break;
         }

@@ -56,18 +56,25 @@ fn VmValue Vm.dot_values(Vm* vm, VmValue* a, VmValue* b) {
         if (sum < int::min || sum > int::max) return vm.native_error("integer dot product is outside the range of int.");
         return int_value((int)sum);
     }
-    WideVectorFloats products = vector_wide_floats(*a) * vector_wide_floats(*b);
+    return float_value(compensated_dot(vector_wide_floats(*a) * vector_wide_floats(*b), a.vector.lanes));
+}
+
+fn float dot_float_lanes(VectorFloats a, VectorFloats b, int lanes) @inline {
+    return compensated_dot((WideVectorFloats)a * (WideVectorFloats)b, lanes);
+}
+
+fn float compensated_dot(WideVectorFloats products, int lanes) @inline {
     // Preserve low-order terms when large products cancel.
     double sum = products[0];
     double correction = 0.0;
-    for (int i = 1; i < a.vector.lanes; i++) {
+    for (int i = 1; i < lanes; i++) {
         double term = products[i];
         double next = sum + term;
         correction += math::abs(sum) >= math::abs(term) ? (sum - next) + term : (term - next) + sum;
         sum = next;
     }
     // A nonfinite result follows the ordinary IEEE sum of the products.
-    return float_value((float)(math::is_inf(sum) || math::is_nan(sum) ? sum : sum + correction));
+    return (float)(math::is_inf(sum) || math::is_nan(sum) ? sum : sum + correction);
 }
 
 

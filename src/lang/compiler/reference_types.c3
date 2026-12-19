@@ -63,6 +63,10 @@ fn int? Compiler.codegen_reference(Compiler* self, ExprId target, SourceSpan spa
     defer path.free();
     self.codegen_index_path(target, &path, false)!;
     IrBuilder* builder = &self.ir_builder;
+    if (path.len() <= 1) {
+        int index = path.len() ? path[0] : -1;
+        return builder.emit_value(REFERENCE, MAKE_REFERENCE_SHORT, span, address, index, type);
+    }
     path.push(builder.make_int(span, type));
     return builder.emit_value(REFERENCE, MAKE_REFERENCE, span,
         address, builder.pack_operands(path.array_view()), (int)path.len());

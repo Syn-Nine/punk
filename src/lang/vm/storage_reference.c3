@@ -139,6 +139,17 @@ fn VmValue*? Vm.reference_path(Vm* self, SourceSpan span, VmReference* reference
 
 //---------------------------------------------------------
 fn VmValue*? Vm.resolve_reference(Vm* self, SourceSpan span, VmReference* reference) {
+    int address = reference.address;
+    if ((uint)address < (uint)self.stack.count && reference.path.keys.len == 1) {
+        VmValue* root = &self.stack.data[address];
+        if (root.kind == LIST && !root.list.items.packed && root.revision == reference.revisions[0]) {
+            VmValue* key = &reference.path.keys[0];
+            if (key.kind == INT && !key.wide && (uint)key.ival < root.list.items.values.len()) {
+                VmValue* item = &root.list.items.values[key.ival];
+                if (item.kind != INVALID) return item;
+            }
+        }
+    }
     return self.reference_path(span, reference);
 }
 

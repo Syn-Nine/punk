@@ -223,5 +223,7 @@ fn int? Compiler.codegen_for_path(Compiler* self, ExprId id, List{int}* indices,
     if (capture_parents) indices.push(base);
     indices.push(index);
     IrValueKind kind = self.ir_value_kind(expr.span, self.checker.table.types[expr.type_id].kind)!;
-    return self.ir_builder.emit_value(kind, INDEX_VALUE, expr.span, base, index);
+    int result = self.ir_builder.emit_value(kind, INDEX_VALUE, expr.span, base, index);
+    if (!capture_parents) self.ir_builder.release_temps(expr.span, base, base + 1);
+    return result;
 }
