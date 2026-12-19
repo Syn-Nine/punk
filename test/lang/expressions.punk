@@ -1009,3 +1009,267 @@ fn ch33_spend(int& hp) {
     var condition = 1
     int value = condition ? 1 : 2
 }
+
+
+// Chapter 36: Evaluation Order and State Changes
+int ch36_trace = 0
+list<int> ch36_inventory = [1, 2]
+
+fn ch36_mark(int digit) -> int {
+    ch36_trace = ch36_trace * 10 + digit
+    return digit
+}
+
+fn ch36_select(int digit, int position) -> int {
+    ch36_mark(digit)
+    return position
+}
+
+fn ch36_replace_inventory() -> int {
+    ch36_inventory.push(3)
+    return 3
+}
+
+fn ch36_change_index(int& selection) -> int {
+    selection = 1
+    return 50
+}
+
+fn ch36_phase(int first = ch36_mark(1), int second = ch36_mark(2), int last = ch36_mark(9)) -> int {
+    ch36_mark(4)
+    return first * 100 + second * 10 + last
+}
+
+fn ch36_add_mark(list<int> items = []) -> list<int> {
+    items.push(1)
+    return items
+}
+
+fn ch36_capture_pair(list<int> items, int marker) -> list<int> {
+    return items
+}
+
+fn ch36_decrement(int& value, int amount) {
+    value -= amount
+}
+
+fn ch36_next() -> int {
+    static int next = 0
+    next += 1
+    return next
+}
+
+fn ch36_route() -> list<int> {
+    ch36_mark(1)
+    return [2, 3]
+}
+
+fn ch36_change_shape(obj& state) -> int {
+    state = { .new_slot = 5 }
+    return 9
+}
+
+fn ch36_change_field_type(obj& state) -> string {
+    state = { .hp = "initial" }
+    return "ready"
+}
+
+fn ch36_touch_shape(obj& state) -> int {
+    state = { .hp = "changed" }
+    return 0
+}
+
+@test "expressions/ch36-binary-tree-leaf-order" {
+    ch36_trace = 0
+    int result = ch36_mark(1) + ch36_mark(2) * ch36_mark(3) - ch36_mark(4)
+    expect_eq(result, 3)
+    expect_eq(ch36_trace, 1234)
+}
+
+@test "expressions/ch36-conditional-guard-once" {
+    ch36_trace = 0
+    int selected = ch36_mark(1) == 1 ? ch36_mark(2) : ch36_mark(3)
+    expect_eq(selected, 2)
+    expect_eq(ch36_trace, 12)
+    selected = ch36_mark(4) == 2 ? ch36_mark(5) : ch36_mark(6)
+    expect_eq(selected, 6)
+    expect_eq(ch36_trace, 1246)
+}
+
+@test "expressions/ch36-assignment-sources-before-selectors" {
+    ch36_trace = 0
+    list<int> lanes = [0, 0]
+    lanes[ch36_select(3, 0)], lanes[ch36_select(4, 1)] = ch36_mark(1), ch36_mark(2)
+    expect_eq(lanes, [1, 2])
+    expect_eq(ch36_trace, 1234)
+}
+
+@test "expressions/ch36-owning-source-snapshot" {
+    ch36_inventory = [1, 2]
+    list<int> saved = []
+    int marker = 0
+    saved, marker = ch36_inventory, ch36_replace_inventory()
+    expect_eq(saved, [1, 2])
+    expect_eq(marker, 3)
+    saved.push(8)
+    expect_eq(ch36_inventory, [1, 2, 3])
+}
+
+@test "expressions/ch36-source-effects-determine-target" {
+    list<int> slots = [0, 0]
+    int selected = 0
+    slots[selected] = ch36_change_index(&selected)
+    expect_eq(selected, 1)
+    expect_eq(slots, [0, 50])
+}
+
+@test "expressions/ch36-earlier-effects-visible-to-later-source" {
+    int selected = 0
+    int item, observed = 0, -1
+    item, observed = ch36_change_index(&selected), selected
+    expect_eq(item, 50)
+    expect_eq(observed, 1)
+}
+
+@test "expressions/ch36-capture-selectors-before-commit" {
+    int selected = 0
+    list<int> slots = [0, 0]
+    selected, slots[selected] = 1, 10
+    expect_eq(slots, [10, 0])
+    slots[selected] = 20
+    expect_eq(slots, [10, 20])
+}
+
+@test "expressions/ch36-overlapping-parent-and-path" {
+    obj state = { .inner = { .before = 1 } }
+    state, state.inner = { .inner = { .intermediate = 2 }, .extra = true }, { .final_value = 3 }
+    expect_eq(state.inner.final_value, 3)
+    expect_eq(state.extra, true)
+    expect_eq(state.inner.contains("intermediate"), false)
+}
+
+@test "expressions/ch36-duplicate-computed-targets" {
+    list<int> slots = [5, 6]
+    ch36_trace = 0
+    slots[ch36_select(3, 1)], slots[ch36_select(4, 1)] = ch36_mark(1), ch36_mark(2)
+    expect_eq(slots, [5, 2])
+    expect_eq(ch36_trace, 1234)
+}
+
+@test "expressions/ch36-duplicate-reference-targets" {
+    int hp = 10
+    int& left = &hp
+    int& right = &hp
+    left, right = left + 1, right + 2
+    expect_eq(hp, 12)
+    expect_eq(left, 12)
+    expect_eq(right, 12)
+}
+
+@test "expressions/ch36-named-arguments-before-defaults-and-body" {
+    ch36_trace = 0
+    expect_eq(ch36_phase(last = ch36_mark(3), first = ch36_mark(1)), 123)
+    expect_eq(ch36_trace, 3124)
+    ch36_trace = 0
+    expect_eq(ch36_phase(last = ch36_mark(3)), 123)
+    expect_eq(ch36_trace, 3124)
+}
+
+@test "expressions/ch36-default-order-and-explicit-suppression" {
+    ch36_trace = 0
+    expect_eq(ch36_phase(9, 8, 7), 987)
+    expect_eq(ch36_trace, 4)
+    ch36_trace = 0
+    expect_eq(ch36_phase(), 129)
+    expect_eq(ch36_trace, 1294)
+}
+
+@test "expressions/ch36-default-collection-is-fresh" {
+    list<int> first = ch36_add_mark()
+    list<int> second = ch36_add_mark()
+    first.push(9)
+    expect_eq(first, [1, 9])
+    expect_eq(second, [1])
+    list<int> original = [7]
+    expect_eq(ch36_add_mark(original), [7, 1])
+    expect_eq(original, [7])
+}
+
+@test "expressions/ch36-preserve-argument-before-mutation" {
+    ch36_inventory = [1, 2]
+    list<int> before = ch36_capture_pair(ch36_inventory, ch36_replace_inventory())
+    expect_eq(before, [1, 2])
+    expect_eq(ch36_inventory, [1, 2, 3])
+}
+
+@test "expressions/ch36-reference-selection-before-later-argument" {
+    list<int> items = [100, 90]
+    int selected = 0
+    ch36_decrement(&items[selected], ch36_change_index(&selected))
+    expect_eq(items, [50, 90])
+    expect_eq(selected, 1)
+}
+
+@test "expressions/ch36-skipped-expressions-leave-static-local-alone" {
+    expect_eq(ch36_next(), 1)
+    bool enabled = false
+    expect_eq(enabled && ch36_next() > 0, false)
+    expect_eq(!enabled || ch36_next() > 0, true)
+    expect_eq(typeof(ch36_next()) == int, true)
+    expect_eq(ch36_next(), 2)
+}
+
+@test "expressions/ch36-loop-source-once-per-traversal" {
+    ch36_trace = 0
+    for digit in ch36_route() {
+        ch36_mark(digit)
+    }
+    expect_eq(ch36_trace, 123)
+    for digit in ch36_route() {
+        ch36_mark(digit)
+    }
+    expect_eq(ch36_trace, 123123)
+}
+
+@test "expressions/ch36-range-parts-execute-once-in-order" {
+    ch36_trace = 0
+    int total = 0
+    for digit in ch36_mark(1)..=ch36_mark(3) by ch36_mark(2) {
+        total += digit
+    }
+    expect_eq(total, 4)
+    expect_eq(ch36_trace, 132)
+}
+
+@test "expressions/ch36-selector-effects-do-not-change-earlier-static-type" {
+    obj state = { .hp = 10 }
+    list<int> slots = [0]
+    bool source_was_int = false
+    source_was_int, slots[ch36_touch_shape(&state)] = typeof(state.hp) == int, 99
+    expect_eq(source_was_int, true)
+    expect_eq(slots, [99])
+    expect_eq(state.hp, "changed")
+}
+
+@test "expressions/ch36-source-can-make-target-key-available" {
+    obj state = { .old_slot = 1 }
+    state.new_slot = ch36_change_shape(&state)
+    expect_eq(state.new_slot, 9)
+    expect_eq(state.contains("old_slot"), false)
+}
+
+@test "expressions/ch36-source-can-change-target-field-type" {
+    obj state = { .hp = 10 }
+    state.hp = ch36_change_field_type(&state)
+    expect_eq(state.hp, "ready")
+}
+
+@test "expressions/ch36-contextual-indexed-list-assignment" {
+    obj entry = { list<float> .weights = [1.0] }
+    list<list<float>> tickets = [[2.0]]
+    bool selected = true
+    entry.weights, tickets[0] = [3, 4], selected ? [5] : []
+    expect_eq(typeof(entry.weights) == list<float>, true)
+    expect_eq(entry.weights, [3.0, 4.0])
+    expect_eq(tickets[0], [5.0])
+}

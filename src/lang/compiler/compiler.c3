@@ -355,8 +355,17 @@ fn void? Compiler.stmt_codegen_assign(Compiler* self, StmtAssign* stmt) {
         Expression* expr = &self.ast.expressions[source];
         TypeId expected = self.ast.expressions[stmt.targets[i]].type_id;
         int value = self.expr_codegen(source)!;
-        value = self.codegen_store_coercion(expr.span, value, expr.type_id, expected)!;
-        registers.push({ .source = value });
+        int captured = self.codegen_store_coercion(expr.span, value, expr.type_id, expected)!;
+        TypeKind kind = self.checker.table.types[expr.type_id].kind;
+        // Conversion faults belong to source evaluation, before any later source or selector runs.
+        if (captured == value && (kind == INT || kind == FLOAT || kind == VAR)) {
+            IrBuilder* b = &self.ir_builder;
+            IrValueKind result = self.ir_value_kind(expr.span, kind)!;
+            captured = b.emit_value(result, {
+                .op = COERCE_VALUE, .span = expr.span, .src1 = value, .src2 = expected,
+            });
+        }
+        registers.push({ .source = captured });
     }
 
     List{int} indices;
@@ -401,7 +410,7 @@ fn void? Compiler.stmt_codegen_assign(Compiler* self, StmtAssign* stmt) {
 
 
 //---------------------------------------------------------
-fn void? Compiler.codegen_index_path(Compiler* self, ExprId id, List{int}* indices, bool check) {
+fn void? Compiler.codegen_index_path(Compiler* self, ExprId id, List{int}* indices, bool validate_leaf) {
     List{ExprId} path;
     defer path.free();
     ExprId root = self.ast.ungroup(id);
@@ -410,12 +419,13 @@ fn void? Compiler.codegen_index_path(Compiler* self, ExprId id, List{int}* indic
         root = self.ast.ungroup(self.ast.expressions[root].data.index_expr.base);
     }
     int base = -1;
-    if (check && path.len()) base = self.expr_codegen(root)!;
+    if (path.len() > 1 || (validate_leaf && path.len())) base = self.expr_codegen(root)!;
     for (sz i = (sz)path.len(); i > 0; i--) {
         Expression* step = &self.ast.expressions[path[i - 1]];
         int index = self.expr_codegen(step.data.index_expr.index)!;
         indices.push(index);
-        if (check) {
+        // Intermediate receivers must exist before any later selector can run.
+        if (i > 1 || validate_leaf) {
             IrValueKind kind = self.ir_value_kind(step.span, self.checker.table.types[step.type_id].kind)!;
             base = self.ir_builder.emit_value(kind, {
                 .op = INDEX_VALUE, .span = step.span, .src1 = base, .src2 = index,

@@ -85,6 +85,15 @@ fn int Checker.merge_object_shapes(Checker* self, int lhs, int rhs) {
 
 
 //---------------------------------------------------------
+fn int Symbol.known_object_shape(Symbol* self) {
+    if ((self.kind == LOCAL_VAR || self.kind == FUNCTION_PARAM) && !self.reference && !self.aliased_shape) {
+        return self.object_shape;
+    }
+    return 0;
+}
+
+
+//---------------------------------------------------------
 fn List{int} Checker.snapshot_object_shapes(Checker* self) {
     List{int} snapshot;
     foreach (symbol : self.symbols.symbols) snapshot.push(symbol.object_shape);

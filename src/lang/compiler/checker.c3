@@ -523,14 +523,40 @@ fn void? Checker.check_assignment_store(Checker* self, ExprId source, TypeId act
 
 
 //---------------------------------------------------------
-fn void? Checker.check_stmt_assign(Checker* self, StmtAssign* stmt) {
-    // check targets
-    foreach (id : stmt.targets) {
-        self.check_writable_target(id)!;
-        self.check_structural_write(id)!;
+// Read contextual types without executing the checker's analysis of selectors.
+fn TypeId Checker.assignment_context(Checker* self, ExprId id, int* shape) {
+    Expression* expr = &self.ast.expressions[self.ast.ungroup(id)];
+    *shape = 0;
+    if (expr.kind == VAR) {
+        Symbol* symbol = &self.symbols.symbols[expr.data.var_expr.symbol_id];
+        *shape = symbol.known_object_shape();
+        return symbol.type_id;
     }
-    
-    // check sources
+    if (expr.kind != INDEX) return TYPE_INVALID;
+
+    ExprIndex index = expr.data.index_expr;
+    int parent;
+    TypeId base = self.assignment_context(index.base, &parent);
+    if (base == TYPE_INVALID) return TYPE_INVALID;
+    Type container = self.table.types[base];
+    if (container.kind == LIST) return container.child_id;
+    if (container.kind == OBJ && parent) {
+        ObjectKeyFact? key = self.ast.literal_object_key(index.index);
+        if (try key) {
+            ObjectShape* facts = &self.object_shapes[(sz)parent - 1];
+            int field = facts.find(key);
+            if (field >= 0) {
+                *shape = facts.fields[field].shape;
+                return facts.fields[field].type_id;
+            }
+        }
+    }
+    return TYPE_INVALID;
+}
+
+
+//---------------------------------------------------------
+fn void? Checker.check_stmt_assign(Checker* self, StmtAssign* stmt) {
     foreach (i, source : stmt.sources) {
         ExprId destination = stmt.targets[i];
         Expression* target = &self.ast.expressions[self.ast.ungroup(destination)];
@@ -540,9 +566,16 @@ fn void? Checker.check_stmt_assign(Checker* self, StmtAssign* stmt) {
             self.diagnostics.error(CHECKER, input.span, "reference bindings cannot be rebound.");
             return SRC_ERROR~;
         }
-        TypeId actual = self.check_expr(source, self.ast.expressions[destination].type_id)!;
-        TypeId expected = self.ast.expressions[destination].type_id;
-        self.check_assignment_store(source, actual, expected)!;
+        int shape;
+        self.check_expr(source, self.assignment_context(destination, &shape))!;
+    }
+
+    // Selector effects follow source effects. Check all targets before tracking stores.
+    foreach (i, target : stmt.targets) {
+        TypeId expected = self.check_writable_target(target)!;
+        self.check_structural_write(target)!;
+        ExprId source = stmt.sources[i];
+        self.check_assignment_store(source, self.ast.expressions[source].type_id, expected)!;
     }
     foreach (i, target : stmt.targets) {
         self.set_object_shape(target, self.ast.expressions[stmt.sources[i]].shape);
@@ -709,8 +742,7 @@ fn TypeId? Checker.check_expr(Checker* self, ExprId idx, TypeId expected = TYPE_
         case VAR:
             type_id = self.check_expr_var(expr.data.var_expr)!;
             Symbol* symbol = &self.symbols.symbols[expr.data.var_expr.symbol_id];
-            if ((symbol.kind == LOCAL_VAR || symbol.kind == FUNCTION_PARAM) &&
-                !symbol.reference && !symbol.aliased_shape) expr.shape = symbol.object_shape;
+            expr.shape = symbol.known_object_shape();
         case TYPEOF:
             expr.data.type_inspection.inspected = self.inspect_expression(expr.data.type_inspection.subject)!;
             type_id = self.basic_types.type_inspection;

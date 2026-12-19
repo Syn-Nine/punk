@@ -1,0 +1,161 @@
+int ch36_lifecycle_trace = 0
+int ch36_value = 10
+int ch36_other = 20
+list<int> ch36_slots = [30, 40]
+list<list<int>> ch36_rows = [[50]]
+obj ch36_state = { .hp = 5, .energy = 7 }
+
+fn ch36_event(int digit, int result) -> int {
+    ch36_lifecycle_trace = ch36_lifecycle_trace * 10 + digit
+    return result
+}
+
+fn ch36_wrong_type() -> var {
+    ch36_event(1, 0)
+    return "invalid"
+}
+
+fn ch36_fail_field_pair(string key, var value) {
+    ch36_state.hp, ch36_state[key] = ch36_event(2, 99), value
+}
+
+fn ch36_grow_slots() -> int {
+    ch36_event(2, 0)
+    ch36_slots.push(60)
+    return 5
+}
+
+fn ch36_damage(int& hp, int amount = ch36_grow_slots()) {
+    ch36_event(3, 0)
+    hp -= amount
+}
+
+fn ch36_invalidate_rows() -> int {
+    ch36_event(2, 0)
+    ch36_rows = [[60]]
+    return 0
+}
+
+@test "expressions/ch36-source-fault" {
+    ch36_lifecycle_trace = 0
+    int zero = 0
+    ch36_value, ch36_other, ch36_slots[ch36_event(4, 0)] = ch36_event(1, 99), 7 % zero, ch36_event(3, 88)
+}
+
+@test "expressions/ch36-source-fault-recovery" {
+    expect_eq(ch36_value, 10)
+    expect_eq(ch36_other, 20)
+    expect_eq(ch36_slots, [30, 40])
+    expect_eq(ch36_lifecycle_trace, 1)
+}
+
+@test "expressions/ch36-coercion-fault" {
+    ch36_lifecycle_trace = 0
+    ch36_value, ch36_slots[ch36_event(3, 0)] = ch36_wrong_type(), ch36_event(2, 99)
+}
+
+@test "expressions/ch36-coercion-fault-recovery" {
+    expect_eq(ch36_value, 10)
+    expect_eq(ch36_slots, [30, 40])
+    expect_eq(ch36_lifecycle_trace, 1)
+}
+
+@test "expressions/ch36-overflow-before-selector" {
+    ch36_lifecycle_trace = 0
+    int max = 2_147_483_647
+    ch36_slots[ch36_event(3, 0)], ch36_value = max + ch36_event(1, 1), ch36_event(2, 99)
+}
+
+@test "expressions/ch36-overflow-before-selector-recovery" {
+    expect_eq(ch36_value, 10)
+    expect_eq(ch36_slots, [30, 40])
+    expect_eq(ch36_lifecycle_trace, 1)
+}
+
+@test "expressions/ch36-selector-fault" {
+    ch36_lifecycle_trace = 0
+    ch36_slots[ch36_event(2, 0)], ch36_slots[ch36_event(3, 2)] = ch36_event(1, 99), 88
+}
+
+@test "expressions/ch36-selector-fault-recovery" {
+    expect_eq(ch36_slots, [30, 40])
+    expect_eq(ch36_lifecycle_trace, 123)
+}
+
+@test "expressions/ch36-nested-target-fault-stops-later-selector" {
+    ch36_lifecycle_trace = 0
+    ch36_rows[ch36_event(2, 1)][ch36_event(3, 0)] = ch36_event(1, 99)
+}
+
+@test "expressions/ch36-nested-target-fault-stops-later-selector-recovery" {
+    expect_eq(ch36_rows, [[50]])
+    expect_eq(ch36_lifecycle_trace, 12)
+}
+
+@test "expressions/ch36-nested-reference-fault-stops-later-selector" {
+    ch36_lifecycle_trace = 0
+    ch36_damage(&ch36_rows[ch36_event(1, 1)][ch36_event(2, 0)], ch36_event(3, 5))
+}
+
+@test "expressions/ch36-nested-reference-fault-stops-later-selector-recovery" {
+    expect_eq(ch36_rows, [[50]])
+    expect_eq(ch36_lifecycle_trace, 1)
+}
+
+@test "expressions/ch36-commit-fault" {
+    ch36_lifecycle_trace = 0
+    ch36_event(1, 0)
+    ch36_fail_field_pair("energy", "wrong")
+}
+
+@test "expressions/ch36-commit-fault-recovery" {
+    expect_eq(ch36_state.hp, 5)
+    expect_eq(ch36_state.energy, 7)
+    expect_eq(ch36_lifecycle_trace, 12)
+}
+
+@test "expressions/ch36-stale-write-rolls-back-earlier-root" {
+    ch36_lifecycle_trace = 0
+    int& selected = &ch36_slots[0]
+    ch36_value = 11
+    ch36_slots, selected = [50, 60], ch36_event(1, 99)
+}
+
+@test "expressions/ch36-stale-write-rolls-back-earlier-root-recovery" {
+    expect_eq(ch36_slots, [30, 40])
+    expect_eq(ch36_value, 11)
+    expect_eq(ch36_lifecycle_trace, 1)
+}
+
+@test "expressions/ch36-argument-invalidation-before-body" {
+    ch36_lifecycle_trace = 0
+    ch36_slots = [30, 40]
+    ch36_damage(&ch36_slots[ch36_event(1, 0)], ch36_grow_slots())
+}
+
+@test "expressions/ch36-argument-invalidation-before-body-recovery" {
+    expect_eq(ch36_slots, [30, 40, 60])
+    expect_eq(ch36_lifecycle_trace, 12)
+}
+
+@test "expressions/ch36-default-invalidation-before-body" {
+    ch36_lifecycle_trace = 0
+    ch36_slots = [30, 40]
+    ch36_damage(&ch36_slots[ch36_event(1, 0)])
+}
+
+@test "expressions/ch36-default-invalidation-before-body-recovery" {
+    expect_eq(ch36_slots, [30, 40, 60])
+    expect_eq(ch36_lifecycle_trace, 12)
+}
+
+@test "expressions/ch36-selector-invalidates-live-receiver" {
+    ch36_lifecycle_trace = 0
+    list<int>& row = &ch36_rows[0]
+    row[ch36_invalidate_rows()] = ch36_event(1, 99)
+}
+
+@test "expressions/ch36-selector-invalidates-live-receiver-recovery" {
+    expect_eq(ch36_rows, [[60]])
+    expect_eq(ch36_lifecycle_trace, 12)
+}

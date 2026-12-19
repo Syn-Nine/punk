@@ -1,0 +1,4 @@
+@test "expressions/ch36-reject-list-unpacking" {
+    int x, y = 0, 0
+    x, y = [1, 2]
+}

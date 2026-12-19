@@ -1,0 +1,4 @@
+@test "expressions/ch36-reject-chained-assignment" {
+    int x, y = 0, 0
+    x = y = 3
+}
