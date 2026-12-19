@@ -33,6 +33,11 @@ def build(args):
         inject(args.work / "src/lang/native/native.c3",
                "fn void Compiler.register_punk_natives(Compiler* self) {\n",
                "    self.register_perf_baseline_natives();\n")
+    if args.native_calls:
+        shutil.copy2(Path(__file__).with_name("native_calls.c3"), args.work / "src/app")
+        inject(args.work / "src/lang/native/native.c3",
+               "fn void Compiler.register_punk_natives(Compiler* self) {\n",
+               "    self.register_perf_call_natives();\n")
     if dispatch:
         inject(args.work / "src/app/app.c3", "fn int main(String[] argv) {\n", "".join(dispatch))
     result = subprocess.run(
@@ -70,11 +75,12 @@ def sample(args):
         }, allow_nan=False))
         return
 
-    mode = "perf-alloc" if args.allocation_series else "run"
+    profiling = args.allocation_series or args.peak_live_series
+    mode = "perf-alloc" if profiling else "run"
     command = [str(args.executable), mode, str(args.fixture), "--headless", "--ticks", str(ticks),
                "--inspect", "perf_seconds", "--inspect", "perf_calls", "--inspect", "perf_bad"]
     timings = ["control_seconds"] if args.control else args.timing
-    for name in timings + args.allocation_series:
+    for name in timings + args.allocation_series + args.peak_live_series:
         command.extend(["--inspect", f"perf_{name}"])
     snapshot = run_sample(args.executable, command)
     state = snapshot["state"]
@@ -85,8 +91,10 @@ def sample(args):
     output = {
         "calls_per_execution": state["perf_calls"],
     }
-    if args.allocation_series:
+    if profiling:
         output["allocation_counts"] = snapshot_series(state, args.allocation_series, ticks, args.warmup)
+        if args.peak_live_series:
+            output["peak_live_bytes"] = snapshot_series(state, args.peak_live_series, ticks, args.warmup)
     else:
         output["seconds"] = state["perf_seconds"][args.warmup:]
         if timings:
@@ -124,6 +132,7 @@ def main():
     builder.add_argument("--drawing", action="store_true")
     builder.add_argument("--allocations", action="store_true")
     builder.add_argument("--native-baseline", action="store_true")
+    builder.add_argument("--native-calls", action="store_true")
     sampler = modes.add_parser("sample")
     sampler.add_argument("--executable", required=True, type=Path)
     sampler.add_argument("--fixture", required=True, type=Path)
@@ -136,8 +145,12 @@ def main():
                               help="extra timed fixture series, read from perf_<name>")
     sample_modes.add_argument("--allocation-series", action="append", default=[],
                               help="counted fixture series, read from perf_<name>")
+    sampler.add_argument("--peak-live-series", action="append", default=[],
+                         help="peak live byte series, read from perf_<name> in the allocation pass")
     sampler.add_argument("--screenshot", type=Path)
     args = parser.parse_args()
+    if args.mode == "sample" and args.peak_live_series and (args.drawing or args.control or args.timing):
+        sampler.error("--peak-live-series is only available for allocation profiling")
     try:
         if args.mode == "build":
             build(args)
