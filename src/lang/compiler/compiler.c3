@@ -347,7 +347,8 @@ fn void? Compiler.stmt_codegen_assign(Compiler* self, StmtAssign* stmt) {
         int captured = self.codegen_store_coercion(expr.span, value, expr.type_id, expected)!;
         TypeKind kind = self.checker.table.types[expr.type_id].kind;
         // Conversion faults belong to source evaluation, before any later source or selector runs.
-        if (captured == value && (kind == INT || kind == FLOAT || kind == VAR)) {
+        if (captured == value && (kind == INT || kind == FLOAT || kind == VAR) &&
+            !(kind == INT && self.ir_builder.known_stored_int(value))) {
             IrBuilder* b = &self.ir_builder;
             IrValueKind result = self.ir_value_kind(expr.span, kind)!;
             captured = b.emit_value(result, COERCE_VALUE, expr.span, value, expected);
@@ -574,12 +575,35 @@ fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, Symbo
         kind = self.ir_value_kind(span, self.checker.table.types[result_type].kind)!;
     }
     int end_temp = self.ir_builder.get_fp().next_addr();
+    if (!user_call && kind != INVALID && values.len()) {
+        NativeFnPtr target = self.image.native_funcs[callee.func_id].func;
+        IrFunction* function = self.ir_builder.get_fp();
+        IrOp? intrinsic = IR_ERROR~;
+        IrValueKind first = function.values[values[0]].kind;
+        if (values.len() == 2) {
+            IrValueKind second = function.values[values[1]].kind;
+            if (target == &native_dot && first == VECTOR && second == VECTOR) intrinsic = DOT_VECTOR;
+            if (target == &native_str_starts_with && first == STRING && second == STRING) intrinsic = STRING_PREFIX;
+        }
+        if (values.len() == 1 && target == &native_len && (first == STRING || first == LIST)) intrinsic = COLLECTION_LENGTH;
+        if (try intrinsic) {
+            int second = values.len() == 2 ? values[1] : 0;
+            int result = self.ir_builder.emit_value(kind, intrinsic, span, values[0], second);
+            self.ir_builder.release_temps(span, first_temp, end_temp);
+            return result;
+        }
+    }
     IrOp call_op = user_call ? CALL_USER : CALL_NATIVE;
-    if (!user_call && values.len() == 1 && values[0] >= first_temp &&
-        self.ir_builder.get_fp().values[values[0]].kind == INT) {
-        // A fresh scalar temporary can serve as a one-element argument slice.
-        // Only the cleanup below can observe it after the call.
-        call_op = CALL_NATIVE_TEMP;
+    if (values.len() && values[0] >= first_temp) {
+        // A consecutive run of fresh temporaries is already an argument window.
+        // Only the cleanup below can observe these registers after the call.
+        bool contiguous = true;
+        foreach (i, reg : values) {
+            if (reg == values[0] + (int)i) continue;
+            contiguous = false;
+            break;
+        }
+        if (contiguous) call_op = user_call ? CALL_USER_TEMP : CALL_NATIVE_TEMP;
     }
     int result = self.ir_builder.make_call(span, call_op, callee.func_id, values, kind);
     self.ir_builder.release_temps(span, first_temp, end_temp);
@@ -838,16 +862,38 @@ fn int? Compiler.expr_codegen_logical(Compiler* self, SourceSpan span, ExprBinar
 fn int? Compiler.expr_codegen_binary(Compiler* self, SourceSpan span, ExprBinary expr) {
     bool? inspected = self.ast.type_comparison(expr);
     if (try inspected) return self.ir_builder.make_bool(expr.op.span, inspected);
-    if (expr.op.kind == PLUS) {
-        int left = self.plain_int_local(expr.lhs)!;
-        int right = self.plain_int_local(expr.rhs)!;
-        // Two ordinary local reads can feed the addition directly. Neither read
-        // has a side effect, and no intervening expression can change the slots.
-        if (left >= 0 && right >= 0) return self.ir_builder.make_binary(expr.op.span, ADD, left, right);
-    }
-    int lhs = self.expr_codegen(expr.lhs)!;
-    int rhs = self.expr_codegen(expr.rhs)!;
     TypeId lhs_type = self.ast.expressions[expr.lhs].type_id;
+    ExprId rhs_id = self.ast.ungroup(expr.rhs);
+    Expression* right = &self.ast.expressions[rhs_id];
+    int rhs_slot = self.plain_int_local(expr.rhs)!;
+    int lhs = -1;
+    // Direct ordinary-local reads are safe when the right side cannot write.
+    if (rhs_slot >= 0 || right.kind == LITERAL) lhs = self.plain_int_local(expr.lhs)!;
+    if (lhs < 0) lhs = self.expr_codegen(expr.lhs)!;
+    int rhs = rhs_slot >= 0 ? rhs_slot : self.expr_codegen(expr.rhs)!;
+
+    if (lhs_type == self.checker.basic_types.type_int && right.type_id == lhs_type) {
+        IrBuilder* builder = &self.ir_builder;
+        IrValue value = builder.get_fp().values[rhs];
+        List{IrInst}* code = &builder.get_bp().inst;
+        if (value.constant && value.kind == INT && !builder.get_fp().values[lhs].constant && !code.is_empty()) {
+            IrInst last = (*code)[code.len() - 1];
+            if (last.op == LOAD_INT && last.dst == rhs) {
+                VmOp? op = numeric_opcode(expr.op.kind);
+                if (try op) {
+                    if (op == ADD || op == SUB || op == MUL || op == MOD) {
+                        code.pop()!!;
+                        return builder.emit_value(INT, INT_RIGHT_CONST, expr.op.span, lhs, (int)op, value.ival);
+                    }
+                }
+                op = comparison_opcode(expr.op.kind);
+                if (try op) {
+                    code.pop()!!;
+                    return builder.emit_value(BOOL, INT_RIGHT_COMPARE, expr.op.span, lhs, (int)op, value.ival);
+                }
+            }
+        }
+    }
     return self.codegen_binary_operation(expr.op, lhs_type, lhs, rhs);
 }
 

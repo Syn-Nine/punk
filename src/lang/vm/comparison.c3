@@ -9,6 +9,19 @@ module punk;
 
 //---------------------------------------------------------
 fn bool? Vm.compare_values(Vm* vm, VmInst* inst, VmValue* lhs, VmValue* rhs) {
+    if (lhs.kind == INT && rhs.kind == INT) {
+        long left = lhs.integer();
+        long right = rhs.integer();
+        switch (inst.op) {
+            case CMP_EQ: return left == right;
+            case CMP_NE: return left != right;
+            case CMP_LT: return left < right;
+            case CMP_LE: return left <= right;
+            case CMP_GT: return left > right;
+            case CMP_GE: return left >= right;
+            default: break;
+        }
+    }
     bool equality = inst.op == CMP_EQ || inst.op == CMP_NE;
     bool numeric = lhs.kind.scalar_number() && rhs.kind.scalar_number();
     bool same_value_kind = lhs.kind == rhs.kind &&
@@ -25,14 +38,9 @@ fn bool? Vm.compare_values(Vm* vm, VmInst* inst, VmValue* lhs, VmValue* rhs) {
     }
 
 
-    bool? result;
-    if (lhs.kind == INT && rhs.kind == INT) {
-        result = compare_integers(inst.op, lhs.integer(), rhs.integer());
-    } else {
-        double left = lhs.kind == INT ? comparison_float(lhs.integer()) : lhs.floating();
-        double right = rhs.kind == INT ? comparison_float(rhs.integer()) : rhs.floating();
-        result = compare_numbers(inst.op, left, right);
-    }
+    double left = lhs.kind == INT ? comparison_float(lhs.integer()) : lhs.floating();
+    double right = rhs.kind == INT ? comparison_float(rhs.integer()) : rhs.floating();
+    bool? result = compare_numbers(inst.op, left, right);
     if (catch err = result) {
         vm.diagnostics.report_vm_unrecognized_inst_in_executive(*inst);
         return VM_ERROR~;

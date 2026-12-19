@@ -12,6 +12,7 @@ import std::collections;
 
 struct ProgramImage {
     List{VmInst} code;
+    List{int} vector_operands;
     List{VmValue} statics;
     List{VmType} value_types;
     List{String} folded_const_strings;
@@ -42,6 +43,7 @@ struct ProgramImage {
 //---------------------------------------------------------
 fn void ProgramImage.destroy(ProgramImage* self) {
     self.code.free();
+    self.vector_operands.free();
     self.statics.free();
     self.value_types.free();
     foreach (text : self.folded_const_strings) {

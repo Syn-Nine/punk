@@ -13,7 +13,7 @@ fn bool code_is_native_sum_loop(VmInst[] code, int ip) {
     int binding = body[0].dst;
     if (body[0].op != STORE_LOCAL || body[0].src1 != edge.dst ||
         load.op != ADD || (load.src1 != binding && load.src2 != binding) ||
-        call.op != CALL_NATIVE_TEMP || call.src2 != load.dst || call.dst < 0 ||
+        call.op != CALL_NATIVE_TEMP || call.src3 != 1 || call.src2 != load.dst || call.dst < 0 ||
         sum.op != ADD_STORE_LOCAL || sum.src2 != call.dst ||
         store.op != STORE_LOCAL || store.src1 != sum.dst || store.dst != sum.src1 ||
         body[5].op != JUMP || body[5].src1 != ip) return false;

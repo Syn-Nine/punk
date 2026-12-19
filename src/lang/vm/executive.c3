@@ -21,6 +21,7 @@ fn void? Vm.invoke_native(Vm* vm, VmInst* inst, VmValue[] registers, VmValue[] a
     NativeFn* native = &vm.image.native_funcs[inst.src1];
     VmValue* dst = inst.dst < 0 ? null : vm.frame_register(registers, inst.dst)!;
     // The result transfers ownership. The argument values are borrowed.
+    vm.cursor_span = &inst.span;
     VmValue result = native.curve ? evaluate_easing(vm, args, native.curve)
         : (native.func(vm, args) ?? { .kind = INVALID });
     if (dst != null) {
@@ -32,12 +33,23 @@ fn void? Vm.invoke_native(Vm* vm, VmInst* inst, VmValue[] registers, VmValue[] a
 
 
 //---------------------------------------------------------
+fn void? Vm.charge_argument_staging(Vm* vm, SourceSpan span, int count) @inline {
+    if (!vm.limit_instructions) return;
+    if (vm.instructions_remaining < count) {
+        vm.diagnostics.error(VM, span, "headless instruction limit exceeded.");
+        return VM_ERROR~;
+    }
+    vm.instructions_remaining -= count;
+}
+
+
+//---------------------------------------------------------
 fn void? Vm.execute(Vm* vm) {
     VmInst[] code = vm.image.code.array_view();
+    if (vm.frame_ptr < 0 || vm.diagnostics.has_errors || vm.restart_requested) return;
     VmValue[] registers = vm.frame_registers();
-    while (vm.frame_ptr >= 0 && !vm.diagnostics.has_errors && !vm.restart_requested) {
+    while (true) {
         VmInst* inst = &code[vm.inst_ptr++];
-        vm.cursor_span = &inst.span;
         if (vm.limit_instructions && vm.instructions_remaining-- <= 0) {
             vm.diagnostics.error(VM, inst.span, "headless instruction limit exceeded.");
             return VM_ERROR~;
@@ -70,7 +82,7 @@ fn void? Vm.execute(Vm* vm) {
                 VmValue* dst = vm.frame_register(registers, inst.dst)!;
                 VmValue* src = vm.frame_register(registers, inst.src1)!;
                 if (src.kind == INT) {
-                    dst.replace_value(vm.narrow_value(inst.span, *src)!);
+                    dst.replace_value(src.wide ? vm.narrow_value(inst.span, *src)! : *src);
                     break;
                 }
                 if (src.kind != FLOAT) {
@@ -136,7 +148,10 @@ fn void? Vm.execute(Vm* vm) {
 
             //---------------------------------------------
             case RANGE_NEXT_NATIVE:
-                if (vm.run_native_sum_loop(code, registers, inst)!) break;
+                if (vm.run_native_sum_loop(code, registers, inst)!) {
+                    if (vm.diagnostics.has_errors || vm.restart_requested) return;
+                    break;
+                }
                 operation = RANGE_NEXT_LOCAL;
                 nextcase RANGE_NEXT_LOCAL;
             case RANGE_NEXT_LOCAL:
@@ -158,9 +173,9 @@ fn void? Vm.execute(Vm* vm) {
                     break;
                 }
                 vm.inst_ptr = inst.src2;
-                if (operation == RANGE_NEXT_LOCAL && !vm.assignment_active && vm.for_storage_guards.is_empty() &&
+                if (operation == RANGE_NEXT_LOCAL && !vm.assignment_active &&
                     (!vm.limit_instructions || vm.instructions_remaining > 0)) {
-                    // The body begins by copying the cursor to its local binding.
+                    // The integer binding cannot be the root of a collection guard.
                     VmValue* binding = vm.frame_register(registers, code[inst.src2].dst)!;
                     if (binding.kind == INT && !binding.wide) {
                         binding.ival = cursor.ival;
@@ -245,9 +260,52 @@ fn void? Vm.execute(Vm* vm) {
                 vm.frame_register(registers, inst.dst)!.replace_value({ .kind = MATRIX_CELL, .coordinate = { column, row } });
 
             //---------------------------------------------
+            case COLLECTION_LENGTH:
+                vm.charge_argument_staging(inst.span, 1)!;
+                VmValue* src = vm.frame_register(registers, inst.src1)!;
+                int length;
+                switch (src.kind) {
+                    case LIST: length = (int)src.list.items.len();
+                    case STRING: length = vm.string_length(inst.span, src.sval.text)!;
+                    default:
+                        vm.diagnostics.report_vm_list_error(inst.span, "len requires a string or list.");
+                        return VM_ERROR~;
+                }
+                vm.frame_register(registers, inst.dst)!.replace_value(int_value(length));
+
+            case STRING_PREFIX:
+                vm.charge_argument_staging(inst.span, 2)!;
+                String text = vm.frame_register(registers, inst.src1)!.sval.text;
+                String prefix = vm.frame_register(registers, inst.src2)!.sval.text;
+                vm.frame_register(registers, inst.dst)!.replace_value(bool_value(text.starts_with(prefix)));
+
+            case DOT_VECTOR:
+                vm.charge_argument_staging(inst.span, 2)!;
+                VmValue* lhs = vm.frame_register(registers, inst.src1)!;
+                VmValue* rhs = vm.frame_register(registers, inst.src2)!;
+                vm.cursor_span = &inst.span;
+                VmValue product = vm.dot_values(lhs, rhs);
+                vm.frame_register(registers, inst.dst)!.replace_value(product);
+                if (vm.diagnostics.has_errors) return;
+
+            case VECTOR_NEW:
+                vm.charge_argument_staging(inst.span, inst.src3)!;
+                VectorShape shape = vm.image.value_types[inst.src1].vector;
+                VmValue vector = { .kind = VECTOR, .vector = shape };
+                for (int lane = 0; lane < inst.src3; lane++) {
+                    int reg = vm.image.vector_operands[(sz)inst.src2 + lane];
+                    VmValue* component = vm.frame_register(registers, reg)!;
+                    VmValue value = component.wide ? vm.narrow_value(inst.span, *component)! : *component;
+                    if (shape.integral) {
+                        vector.ivec[lane] = value.ival;
+                    } else {
+                        vector.fvec[lane] = value.fval;
+                    }
+                }
+                vm.frame_register(registers, inst.dst)!.replace_value(vector);
+
             case LIST_NEW:
             case MATRIX_NEW:
-            case VECTOR_NEW:
                 VmValue* dst = vm.frame_register(registers, inst.dst)!;
                 VmValue[] items = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
                 defer clear_values(items);
@@ -256,18 +314,33 @@ fn void? Vm.execute(Vm* vm) {
                     VmValue matrix = new_matrix_value(vm.image.value_types[inst.src1].matrix);
                     foreach (i, item : items) set_matrix_component(&matrix, (int)i, item);
                     dst.replace_value(matrix);
-                } else if (inst.op == VECTOR_NEW) {
-                    dst.replace_value(make_vector(vm.image.value_types[inst.src1].vector, items));
                 } else {
                     dst.replace_value(new_list_value(inst.src1, items));
                 }
 
             //---------------------------------------------
+            case FOR_INDEX_VALUE_STORE:
+            case INDEX_VALUE_STORE:
+            case FOR_INDEX_VALUE:
             case INDEX_VALUE:
                 VmValue* dst = vm.frame_register(registers, inst.dst)!;
-                VmValue* base = vm.frame_register(registers, inst.src1)!;
+                bool guarded = inst.op == FOR_INDEX_VALUE || inst.op == FOR_INDEX_VALUE_STORE;
+                VmValue* base = guarded
+                    ? vm.for_storage_value(inst.span)!
+                    : vm.frame_register(registers, inst.src1)!;
                 VmValue* index = vm.frame_register(registers, inst.src2)!;
-                dst.replace_value(vm.read_index(inst.span, *base, *index)!);
+                if (base.kind == LIST && index.kind == INT && !index.wide &&
+                    (uint)index.ival < base.list.items.len()) {
+                    dst.copy_value(base.list.items[index.ival]);
+                } else {
+                    dst.replace_value(vm.read_index(inst.span, *base, *index)!);
+                }
+                if ((inst.op == INDEX_VALUE_STORE || inst.op == FOR_INDEX_VALUE_STORE) &&
+                    (!vm.limit_instructions || vm.instructions_remaining > 0)) {
+                    if (vm.limit_instructions) vm.instructions_remaining--;
+                    inst = &code[vm.inst_ptr++];
+                    nextcase STORE_LOCAL;
+                }
 
             //---------------------------------------------
             case BEGIN_ASSIGNMENT:
@@ -286,6 +359,20 @@ fn void? Vm.execute(Vm* vm) {
 
             //---------------------------------------------
             case LIST_MUTATE:
+                if ((StorageWriteKind)inst.src3 == PUSH && inst.dst >= 0 && !vm.assignment_active && vm.for_storage_guards.is_empty()) {
+                    VmValue* target = vm.frame_register(registers, inst.dst)!;
+                    VmValue* source = vm.frame_register(registers, inst.src1)!;
+                    if (target.kind == LIST && target.list.refs == 1 && source.kind == INT && !source.wide &&
+                        target.list.items.len() < int::max) {
+                        TypeId child = vm.image.value_types[target.list.type_id].child_id;
+                        TypeKind element = vm.image.value_types[child].kind;
+                        if (element == INT || element == VAR) {
+                            target.list.items.push(*source);
+                            target.revision++;
+                            break;
+                        }
+                    }
+                }
                 StorageWrite write = { .kind = (StorageWriteKind)inst.src3 };
                 if (inst.src1 >= 0) write.value = *vm.frame_register(registers, inst.src1)!;
                 if (inst.src2 >= 0) write.index = *vm.frame_register(registers, inst.src2)!;
@@ -375,11 +462,61 @@ fn void? Vm.execute(Vm* vm) {
                 dst.replace_value(value);
 
             //---------------------------------------------
+            case INT_RIGHT_CONST:
+                VmValue* source = vm.frame_register(registers, inst.src1)!;
+                VmValue* dst = vm.frame_register(registers, inst.dst)!;
+                VmOp op = (VmOp)inst.src2;
+                int right = inst.src3;
+                if (source.kind == INT) {
+                    if (!source.wide) {
+                        long left = source.ival;
+                        if (op == ADD) { dst.replace_value(integer_result(left + right)); break; }
+                        if (op == SUB) { dst.replace_value(integer_result(left - right)); break; }
+                        if (op == MUL) { dst.replace_value(integer_result(left * right)); break; }
+                    }
+                    if (op == MOD && right > 0 && (right & (right - 1)) == 0) {
+                        long left = source.integer();
+                        int residue = (int)((ulong)left & (uint)(right - 1));
+                        dst.replace_value(int_value(left < 0 && residue != 0 ? residue - right : residue));
+                        break;
+                    }
+                    if (op == MOD && right != 0 && !source.wide) {
+                        dst.replace_value(int_value(right == -1 ? 0 : source.ival % right));
+                        break;
+                    }
+                } else if (source.kind != FLOAT) {
+                    vm.diagnostics.error(VM, inst.span, "arithmetic requires numeric operands.");
+                    return VM_ERROR~;
+                }
+                dst.replace_value(vm.scalar_arithmetic(inst.span, op, *source, int_value(right))!);
+
+            case INT_RIGHT_COMPARE:
+            case INT_RIGHT_COMPARE_BRANCH:
+                VmValue* lhs = vm.frame_register(registers, inst.src1)!;
+                VmValue* dst = vm.frame_register(registers, inst.dst)!;
+                VmOp op = (VmOp)inst.src2;
+                bool result;
+                if (lhs.kind == INT) {
+                    result = compare_integers(op, lhs.integer(), inst.src3)!;
+                } else {
+                    VmInst comparison = { .op = op, .span = inst.span };
+                    VmValue right = int_value(inst.src3);
+                    result = vm.compare_values(&comparison, lhs, &right)!;
+                }
+                dst.replace_value(bool_value(result));
+                if (inst.op == INT_RIGHT_COMPARE_BRANCH && (!vm.limit_instructions || vm.instructions_remaining > 0)) {
+                    VmInst* branch = &code[vm.inst_ptr];
+                    vm.inst_ptr = result ? branch.src2 : branch.src3;
+                    if (vm.limit_instructions) vm.instructions_remaining--;
+                }
+
+            //---------------------------------------------
             case ADD_STORE_LOCAL:
                 VmValue* target = vm.frame_register(registers, inst.src1)!;
                 VmValue* operand = vm.frame_register(registers, inst.src2)!;
+                // A stored integer local cannot be the root of a collection guard.
                 if (target.kind == INT && operand.kind == INT && !target.wide && !operand.wide &&
-                    !vm.assignment_active && vm.for_storage_guards.is_empty() &&
+                    !vm.assignment_active &&
                     (!vm.limit_instructions || vm.instructions_remaining > 0)) {
                     long sum = (long)target.ival + operand.ival;
                     if (fits_int(sum)) {
@@ -403,16 +540,34 @@ fn void? Vm.execute(Vm* vm) {
                 VmValue* dst = vm.frame_register(registers, inst.dst)!;
                 VmValue* lhs = vm.frame_register(registers, inst.src1)!;
                 VmValue* rhs = vm.frame_register(registers, inst.src2)!;
-                if (operation == ADD) {
-                    if (lhs.kind == INT && rhs.kind == INT && !lhs.wide && !rhs.wide) {
-                        // Two stored integers can always be added in a 64-bit intermediate.
-                        dst.replace_value(integer_result((long)lhs.ival + rhs.ival));
-                        break;
+                if (lhs.kind == INT && rhs.kind == INT && !lhs.wide && !rhs.wide) {
+                    int left = lhs.ival;
+                    int right = rhs.ival;
+                    // Stored operands fit in int32, so add, subtract and multiply fit in int64.
+                    switch (operation) {
+                        case ADD: dst.replace_value(integer_result((long)left + right)); break;
+                        case SUB: dst.replace_value(integer_result((long)left - right)); break;
+                        case MUL: dst.replace_value(integer_result((long)left * right)); break;
+                        case MOD:
+                            if (right == 0) {
+                                vm.diagnostics.report_vm_runtime_modulus_by_zero(inst.span);
+                                return VM_ERROR~;
+                            }
+                            dst.replace_value(int_value(right == -1 ? 0 : left % right));
+                            break;
+                        default: break;
                     }
-                    if (lhs.kind == STRING && rhs.kind == STRING) {
-                        dst.replace_value(vm.concat_string_values(inst.span, lhs.sval.text, rhs.sval.text)!);
-                        break;
-                    }
+                    if (operation != DIV && operation != POW) break;
+                }
+                if (operation == ADD && lhs.kind == STRING && rhs.kind == STRING) {
+                    dst.replace_value(vm.concat_string_values(inst.span, lhs.sval.text, rhs.sval.text)!);
+                    break;
+                }
+                if (operation == ADD && lhs.kind == VECTOR && rhs.kind == VECTOR &&
+                    !lhs.vector.integral && !rhs.vector.integral && lhs.vector.same_dimensions(rhs.vector)) {
+                    WideVectorFloats sum = (WideVectorFloats)lhs.fvec + (WideVectorFloats)rhs.fvec;
+                    dst.replace_value(pack_float_vector(lhs.vector, sum));
+                    break;
                 }
                 bool matrix = lhs.kind == MATRIX || rhs.kind == MATRIX ||
                     (operation == MUL && lhs.kind == VECTOR && rhs.kind == VECTOR);
@@ -509,12 +664,24 @@ fn void? Vm.execute(Vm* vm) {
             case STORE_LOCAL:
                 VmValue* src = vm.frame_register(registers, inst.src1)!;
                 VmValue* dst = vm.frame_register(registers, inst.dst)!;
-                // Scalars carry no retained data. Preserve the logical storage revision.
-                if (src.kind == INT && !src.wide && (dst.kind == INT || dst.kind == INVALID) &&
-                    !vm.assignment_active && vm.for_storage_guards.is_empty()) {
-                    VmValue value = *src;
-                    value.revision = dst.revision + 1;
-                    *dst = value;
+                if (dst.kind != REFERENCE && !vm.assignment_active) {
+                    if (dst.kind == INT && src.kind == INT && !src.wide) {
+                        dst.ival = src.ival;
+                        dst.wide = false;
+                        dst.revision++;
+                        break;
+                    }
+                    if (!vm.for_storage_guards.is_empty()) {
+                        int address = vm.current_frame().register_base + inst.dst;
+                        foreach (&guard : vm.for_storage_guards) {
+                            if (!guard.detached && guard.slot == address) {
+                                vm.report_structural_iteration_write(inst.span, guard.object)!;
+                            }
+                        }
+                    }
+                    VmValue value = src.wide ? vm.narrow_value(inst.span, *src)! : *src;
+                    value.retain();
+                    dst.store_value(value);
                     break;
                 }
                 vm.write_storage(inst.span, inst.dst, {}, { .value = *src })!;
@@ -524,16 +691,15 @@ fn void? Vm.execute(Vm* vm) {
 
             //---------------------------------------------
             case CALL_NATIVE_TEMP:
-                // Preserve the charge for staging this argument.
-                if (vm.limit_instructions && vm.instructions_remaining-- <= 0) {
-                    vm.diagnostics.error(VM, inst.span, "headless instruction limit exceeded.");
-                    return VM_ERROR~;
-                }
+                vm.charge_argument_staging(inst.span, inst.src3)!;
+                if (inst.src3 != 1) nextcase CALL_NATIVE;
                 VmValue* argument = vm.frame_register(registers, inst.src2)!;
                 defer if (argument.kind.owns_storage()) argument.clear_value();
                 if (argument.wide) *argument = vm.narrow_value(inst.span, *argument)!;
                 if (argument.kind == REFERENCE) vm.resolve_reference(inst.span, argument.reference)!;
                 vm.invoke_native(inst, registers, argument[:1])!;
+                // Native bindings can report a diagnostic without returning a fault.
+                if (vm.diagnostics.has_errors || vm.restart_requested) return;
 
             case CALL_NATIVE:
                 VmValue[] args = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
@@ -541,8 +707,13 @@ fn void? Vm.execute(Vm* vm) {
                 vm.narrow_operands(inst.span, args)!;
                 vm.validate_call_references(inst.span, args)!;
                 vm.invoke_native(inst, registers, args)!;
+                // Native bindings can report a diagnostic without returning a fault.
+                if (vm.diagnostics.has_errors || vm.restart_requested) return;
 
             //---------------------------------------------
+            case CALL_USER_TEMP:
+                vm.charge_argument_staging(inst.span, inst.src3)!;
+                nextcase CALL_USER;
             case CALL_USER:
                 vm.call_user(*inst)!;
                 registers = vm.frame_registers();
@@ -551,21 +722,25 @@ fn void? Vm.execute(Vm* vm) {
                 VmValue[] parameters = vm.instruction_operands(inst.span, 0, inst.src1)!;
                 SourceSpan call_span = inst.span;
                 int call_ip = vm.current_frame().return_ip - 1;
-                if (call_ip >= 0 && call_ip < vm.image.code.len() && vm.image.code[call_ip].op == CALL_USER) {
-                    call_span = vm.image.code[call_ip].span;
+                if ((uint)call_ip < code.len) {
+                    VmInst* call = &code[call_ip];
+                    if (call.op == CALL_USER || call.op == CALL_USER_TEMP) call_span = call.span;
                 }
                 vm.validate_call_references(call_span, parameters)!;
 
             //---------------------------------------------
             case STOP:
                 vm.unwind_frames();
+                return;
             case RET:
                 VmValue* source = vm.frame_register(registers, inst.src1)!;
                 if (source.wide) *source = vm.narrow_value(inst.span, *source)!;
                 vm.return_from_frame(source)!;
+                if (vm.frame_ptr < 0) return;
                 registers = vm.frame_registers();
             case RET_VOID:
                 vm.return_from_frame(null)!;
+                if (vm.frame_ptr < 0) return;
                 registers = vm.frame_registers();
 
             //---------------------------------------------

@@ -84,7 +84,7 @@ fn usz? Vm.string_scalar_width(Vm* vm, SourceSpan span, String text, usz offset)
 fn int? Vm.string_length(Vm* vm, SourceSpan span, String text) {
     int count = 0;
     for (usz offset = 0; offset < text.len; count++) {
-        offset += vm.string_scalar_width(span, text, offset)!;
+        offset += text[offset] < 128 ? 1 : vm.string_scalar_width(span, text, offset)!;
     }
     return count;
 }
@@ -174,8 +174,7 @@ fn void VmValue.replace_value(VmValue* self, VmValue value) {
 
 
 //---------------------------------------------------------
-fn void VmValue.copy_value(VmValue* self, VmValue value) {
-    // Retain before releasing the previous value, which may share ownership.
+fn void VmValue.retain(VmValue* value) @inline {
     switch (value.kind) {
         case STRING:
             if (value.sval.owner != null) value.sval.owner.refs++;
@@ -185,5 +184,10 @@ fn void VmValue.copy_value(VmValue* self, VmValue value) {
         case MATRIX: value.matrix.refs++;
         default: break;
     }
+}
+
+fn void VmValue.copy_value(VmValue* self, VmValue value) {
+    // Retain before releasing the previous value, which may share ownership.
+    value.retain();
     self.replace_value(value);
 }

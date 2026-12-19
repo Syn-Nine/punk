@@ -21,13 +21,12 @@ fn VmValue wrap_list_items(TypeId type_id, VmValue[] items) {
 
 
 //---------------------------------------------------------
-fn VmValue new_list_value(TypeId type_id, VmValue[] items) {
+fn VmValue new_list_value(TypeId type_id, VmValue[] items, bool retain_items = true) {
     VmList* list = allocate_list(type_id);
     list.items.init(mem, (sz)items.len);
-    foreach (item : items) {
-        VmValue retained;
-        retained.copy_value(item);
-        list.items.push(retained);
+    list.items.push_all(items);
+    if (retain_items) {
+        foreach (&item : list.items) item.retain();
     }
     return { .kind = LIST, .list = list };
 }
@@ -56,7 +55,9 @@ fn VmList*? Vm.writable_list(Vm* vm, SourceSpan span, VmValue* slot) {
     if (list.refs == 1) return list;
 
     // Detach only the list being written. Children retain their own value semantics.
-    VmValue copy = new_list_value(list.type_id, list.items.array_view());
+    TypeId element = vm.image.value_types[list.type_id].child_id;
+    bool retain_items = vm.image.value_types[element].kind != INT;
+    VmValue copy = new_list_value(list.type_id, list.items.array_view(), retain_items: retain_items);
     copy.revision = slot.revision;
     slot.replace_value(copy);
     return copy.list;
@@ -65,7 +66,7 @@ fn VmList*? Vm.writable_list(Vm* vm, SourceSpan span, VmValue* slot) {
 
 //---------------------------------------------------------
 fn int? Vm.index_int(Vm* vm, SourceSpan span, VmValue index) {
-    if (index.kind == INT) return vm.narrow_value(span, index)!.ival;
+    if (index.kind == INT) return index.wide ? vm.narrow_value(span, index)!.ival : index.ival;
     vm.diagnostics.report_vm_list_error(span, "index must have type int.");
     return VM_ERROR~;
 }
@@ -160,6 +161,7 @@ fn void? Vm.update_storage_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[
 //---------------------------------------------------------
 fn VmValue? Vm.coerce_value(Vm* vm, SourceSpan span, VmValue value, TypeId target, bool explicit_vector_cast = false) {
     VmType type = vm.image.value_types[target];
+    if (value.kind == INT && !value.wide && (type.kind == INT || type.kind == VAR)) return value;
     if (type.kind == FLOAT && value.kind == INT) {
         return float_value((float)value.integer());
     }

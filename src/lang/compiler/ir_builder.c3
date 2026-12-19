@@ -225,6 +225,18 @@ fn int IrBuilder.make_function(IrBuilder* b, String name) {
 
 
 //---------------------------------------------------------
+fn bool IrBuilder.known_stored_int(IrBuilder* b, int value) {
+    IrValue type = b.get_fp().values[value];
+    if (type.kind == INT && type.constant) return true;
+    IrBlock* block = b.get_bp();
+    if (block.inst.is_empty()) return false;
+    IrInst producer = block.inst[block.inst.len() - 1];
+    // The remainder against an int32 divisor always fits in int32.
+    return producer.dst == value && producer.op == INT_RIGHT_CONST && producer.src2 == (int)VmOp.MOD;
+}
+
+
+//---------------------------------------------------------
 fn int IrBuilder.make_load_var(IrBuilder* b, IrOp op, IrValueKind kind, SourceSpan span, int slot) {
     return b.emit_value(kind, op, span, slot);
 }

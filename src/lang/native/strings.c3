@@ -44,10 +44,9 @@ fn void Compiler.register_string_natives(Compiler* self) {
 
 //---------------------------------------------------------
 fn VmValue string_slice_value(VmValue source, usz start, usz length) {
-    VmValue result = { .kind = INVALID };
-    result.copy_value(source);
-    result.sval.text = (String)source.sval.text[start:length];
-    return result;
+    source.sval.text = (String)source.sval.text[start:length];
+    source.retain();
+    return source;
 }
 
 
@@ -72,9 +71,18 @@ fn VmValue? native_str_split(Vm* vm, VmValue[] args) {
 
     VmValue result = new_list_value(vm.image.string_list_type, {});
     usz start = 0;
-    while (try offset = ((String)text[start..]).index_of(separator)) {
-        result.list.items.push(string_slice_value(source, start, (usz)offset));
-        start += (usz)offset + separator.len;
+    if (separator.len == 1) {
+        char delimiter = separator[0];
+        foreach (i, byte : text) {
+            if (byte != delimiter) continue;
+            result.list.items.push(string_slice_value(source, start, (usz)i - start));
+            start = (usz)i + 1;
+        }
+    } else {
+        while (try offset = ((String)text[start..]).index_of(separator)) {
+            result.list.items.push(string_slice_value(source, start, (usz)offset));
+            start += (usz)offset + separator.len;
+        }
     }
     result.list.items.push(string_slice_value(source, start, text.len - start));
     return result;
@@ -90,7 +98,7 @@ fn VmValue? native_str_lines(Vm* vm, VmValue[] args) {
     for (usz i = 0; i < text.len; i++) {
         char byte = text[i];
         if (byte != '\n' && byte != '\r') continue;
-        result.list.items.push(string_slice_value(source, start, i - start));
+        result.list.items.push(string_slice_value(source, start, (usz)i - start));
         if (byte == '\r' && i + 1 < text.len && text[i + 1] == '\n') i++;
         start = i + 1;
     }

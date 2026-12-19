@@ -33,11 +33,10 @@ fn VmObject* VmObject.detach(VmObject* self, VmValue* slot) {
     if (self.refs == 1) return self;
     VmValue value = new_object();
     VmObject* copy = value.object;
-    foreach (entry : self.members) {
-        VmMember member = { .type_id = entry.type_id };
-        member.key.copy_value(entry.key);
-        member.value.copy_value(entry.value);
-        copy.members.push(member);
+    copy.members.push_all(self.members.array_view());
+    foreach (&member : copy.members) {
+        member.key.retain();
+        member.value.retain();
     }
     value.revision = slot.revision;
     slot.replace_value(value);
@@ -79,7 +78,14 @@ fn bool object_keys_equal(VmValue left, VmValue right) {
 }
 
 fn int VmObject.find(VmObject* self, VmValue key) {
-    foreach (i, member : self.members) {
+    if (key.kind == STRING) {
+        foreach (i, &member : self.members) {
+            if (member.key.kind == STRING && member.key.sval.text == key.sval.text) return (int)i;
+            if (member.key.kind == ENUM && object_keys_equal(key, member.key)) return (int)i;
+        }
+        return -1;
+    }
+    foreach (i, &member : self.members) {
         if (object_keys_equal(key, member.key)) return (int)i;
     }
     return -1;
@@ -90,9 +96,26 @@ fn bool? Vm.object_contains(Vm* vm, SourceSpan span, VmObject* object, VmValue k
 }
 
 fn int? Vm.object_member(Vm* vm, SourceSpan span, VmObject* object, VmValue key) {
-    key = vm.object_key(span, key)!;
-    int index = object.find(key);
-    if (index >= 0) return index;
+    if (key.kind != STRING || key.wide) key = vm.object_key(span, key)!;
+    if (key.kind == STRING) {
+        // A hint can be shared across instances with the same member order.
+        // Validate the current key, including after an object is detached.
+        uptr address = (uptr)key.sval.text.ptr;
+        int bucket = (int)((address ^ (address >> 6)) & 63);
+        int hint = vm.object_member_hints[bucket];
+        if ((uint)hint < object.members.len()) {
+            VmValue* known = &object.members[hint].key;
+            if (known.kind == STRING && known.sval.text == key.sval.text) return hint;
+        }
+        int index = object.find(key);
+        if (index >= 0) {
+            vm.object_member_hints[bucket] = index;
+            return index;
+        }
+    } else {
+        int index = object.find(key);
+        if (index >= 0) return index;
+    }
     vm.diagnostics.error(VM, span, "object key does not exist.");
     return VM_ERROR~;
 }

@@ -164,13 +164,13 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
         // Keep the original indices or keys. Addressable sources may have new
         // values at those positions, without re-evaluating any index expression.
         int first_read = b.get_fp().next_addr();
-        int live = list_register;
-        if (guard_storage) live = b.emit_value(DYNAMIC, FOR_STORAGE_VALUE, span);
         SymbolId symbol = stmt.pair ? stmt.value_symbol : stmt.symbol_id;
         Token name = stmt.pair ? stmt.value_binding : stmt.binding;
         TypeId type = self.resolver.table.symbols[symbol].type_id;
         IrValueKind kind = self.ir_value_kind(name.span, self.checker.table.types[type].kind)!;
-        int value = b.emit_value(kind, INDEX_VALUE, span, live, element);
+        int value = guard_storage
+            ? b.emit_value(kind, FOR_INDEX_VALUE, span, 0, element)
+            : b.emit_value(kind, INDEX_VALUE, span, list_register, element);
         b.release_temps(span, first_read, value);
         if (stmt.pair) {
             self.store_variable(name, symbol, value)!;

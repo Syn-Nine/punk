@@ -89,6 +89,12 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
                     .src2 = term.jmp_tgt, .src3 = term.false_tgt,
                 });
             case BRANCH:
+                if ((sz)block_starts.get(bidx)!! < self.image.code.len()) {
+                    VmInst* producer = &self.image.code[self.image.code.len() - 1];
+                    if (producer.op == INT_RIGHT_COMPARE && producer.dst == term.condition) {
+                        producer.op = INT_RIGHT_COMPARE_BRANCH;
+                    }
+                }
                 fixups.push((int)self.image.code.len());
                 self.image.code.push({
                     .op = BRANCH_BOOL, .span = term.span,
@@ -122,6 +128,8 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
 
     func.register_count = operand_base + operand_count;
     func.code_count = (int)self.image.code.len() - func.code_start;
+    func.integer_leaf = ir_func.user_defined && integer_leaf_body(func,
+        self.image.code.array_view()[func.code_start:func.code_count]);
     self.image.functions.push(func);
 }
 
@@ -140,8 +148,15 @@ fn int? BcBuilder.resolve_block_start(BcBuilder* self, HashMap{int, int}* starts
 //---------------------------------------------------------
 fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, int* operand_count) {
 
-    foreach (ir_inst : self.ir.blocks[bidx].inst) {
+    IrInst[] instructions = self.ir.blocks[bidx].inst.array_view();
+    foreach (i, ir_inst : instructions) {
         VmInst vm_inst = ir_inst;
+        if ((ir_inst.op == INDEX_VALUE || ir_inst.op == FOR_INDEX_VALUE) && i + 1 < instructions.len) {
+            IrInst store = instructions[i + 1];
+            if (store.op == STORE_LOCAL && store.src1 == ir_inst.dst) {
+                vm_inst.op = ir_inst.op == INDEX_VALUE ? INDEX_VALUE_STORE : FOR_INDEX_VALUE_STORE;
+            }
+        }
         switch (ir_inst.op) {
             case CALL:
             case JUMP:
@@ -152,7 +167,14 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
                 // Branches are lowered from block terminators, never from IR instructions.
                 self.diagnostics.report_bcbuilder_unknown_instruction({}, ir_inst.op);
                 return IR_ERROR~;
+            case VECTOR_NEW:
+                vm_inst.src2 = (int)self.image.vector_operands.len();
+                if (ir_inst.src3) {
+                    self.image.vector_operands.push_all(self.ir.operands.array_view()[ir_inst.src2:ir_inst.src3]);
+                }
+                break;
             case CALL_NATIVE_TEMP:
+            case CALL_USER_TEMP:
                 vm_inst.src2 = self.ir.operands[ir_inst.src2];
                 break;
             case CALL_NATIVE:
@@ -163,7 +185,6 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
             case MAKE_REFERENCE:
             case LIST_NEW:
             case MATRIX_NEW:
-            case VECTOR_NEW:
             case RANGE_LIST:
             case SLICE_VALUE:
             case INDEX_STORE:

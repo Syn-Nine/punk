@@ -24,11 +24,11 @@ enum VmOp {
     LOAD_STRING, LOAD_TYPE,
     LOAD_ENUM,
     CONCAT_STRING,
-    LIST_NEW, VECTOR_NEW, MATRIX_NEW, MATRIX_COORDINATE,
+    LIST_NEW, VECTOR_NEW, DOT_VECTOR, COLLECTION_LENGTH, STRING_PREFIX, MATRIX_NEW, MATRIX_COORDINATE,
     OBJECT_NEW, OBJECT_INSERT, OBJECT_LENGTH, OBJECT_KEY,
     LIST_LENGTH,
     RANGE_LIST, RANGE_TEST, RANGE_ADVANCE, RANGE_NEXT, RANGE_NEXT_LOCAL, RANGE_NEXT_NATIVE, SLICE_VALUE,
-    ENTER_FOR_STORAGE, FOR_STORAGE_VALUE,
+    ENTER_FOR_STORAGE, FOR_STORAGE_VALUE, FOR_INDEX_VALUE, INDEX_VALUE_STORE, FOR_INDEX_VALUE_STORE,
     LEAVE_FOR_STORAGE,
     MAKE_REFERENCE,
     INDEX_VALUE,
@@ -54,7 +54,7 @@ enum VmOp {
     CAST_TO_INT,
     CAST_TO_STRING,
 
-    ADD, ADD_STORE_LOCAL,
+    ADD, ADD_STORE_LOCAL, INT_RIGHT_CONST, INT_RIGHT_COMPARE, INT_RIGHT_COMPARE_BRANCH,
     SUB,
     MUL,
     DIV,
@@ -75,7 +75,7 @@ enum VmOp {
 
     STOP,
 
-    CALL, CALL_NATIVE, CALL_NATIVE_TEMP, CALL_USER, VALIDATE_PARAMETERS,
+    CALL, CALL_NATIVE, CALL_NATIVE_TEMP, CALL_USER, CALL_USER_TEMP, VALIDATE_PARAMETERS,
     MOV,
 
     RET,
@@ -168,6 +168,7 @@ struct VmFunction {
     int code_count;
     int register_count;
     int param_count;
+    bool integer_leaf;
 }
 
 
@@ -200,6 +201,7 @@ struct Vm {
     bool assignment_active;
     List{ForStorageGuard} for_storage_guards;
     List{int} static_initializers;
+    int[64] object_member_hints;
     bool restart_requested;
     ulong random_state;
     int simulation_ticks;
@@ -311,7 +313,7 @@ fn void? Vm.run_root(Vm* self, int func_idx) {
 
 
 //---------------------------------------------------------
-fn void? Vm.push_frame(Vm* self, int func_idx, int dst, SourceSpan span) {
+fn void? Vm.push_frame(Vm* self, int func_idx, int dst, SourceSpan span, int initialized_parameters = 0) {
     if (self.frame_ptr + 1 >= MAX_FRAME_DEPTH) {
         self.diagnostics.error(VM, span, "call frame limit exceeded.");
         return VM_ERROR~;
@@ -334,7 +336,7 @@ fn void? Vm.push_frame(Vm* self, int func_idx, int dst, SourceSpan span) {
         .static_init_base = self.static_initializers.len(),
     };
     self.stack.count += func.register_count;
-    foreach (&value : self.stack.data[base:func.register_count]) {
+    foreach (&value : self.stack.data[base + initialized_parameters:func.register_count - initialized_parameters]) {
         *value = { .kind = INVALID };
     }
     self.inst_ptr = func.code_start;
@@ -347,7 +349,8 @@ fn void Vm.pop_frame(Vm* self) {
     while (self.static_initializers.len() > frame.static_init_base) self.static_initializers.pop()!!;
     while (self.for_storage_guards.len() > frame.for_storage_base) self.leave_for_storage();
     foreach (&value : self.stack.data[frame.register_base:frame.register_count]) {
-        value.clear_value();
+        // A subsequent frame initializes any slots it does not receive as arguments.
+        if (value.kind.owns_storage()) value.clear_value();
     }
     self.stack.count = frame.register_base;
     self.inst_ptr = frame.return_ip;
@@ -377,9 +380,11 @@ fn void? Vm.call_user(Vm* self, VmInst inst) {
     }
     VmValue[] operands = self.instruction_operands(inst.span, inst.src2, inst.src3)!;
     self.narrow_operands(inst.span, operands)!;
+    VmFunction* function = &self.image.functions[inst.src1];
+    if (function.integer_leaf && self.try_integer_leaf(function, operands, inst.dst)!) return;
     self.validate_call_references(inst.span, operands)!;
     int args_base = self.current_frame().register_base + inst.src2;
-    self.push_frame(inst.src1, inst.dst, inst.span)!;
+    self.push_frame(inst.src1, inst.dst, inst.span, initialized_parameters: inst.src3)!;
     // Stack growth can move the allocation. Resolve offsets after the push.
     int params_base = self.current_frame().register_base;
     for (int i = 0; i < inst.src3; i++) {

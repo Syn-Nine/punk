@@ -9,20 +9,33 @@ struct StoragePath {
 }
 
 
+const int INLINE_REFERENCE_DEPTH = 2;
+
+struct ReferencePath {
+    VmValue[] keys;
+}
+
+fn sz ReferencePath.len(ReferencePath* self) @inline => (sz)self.keys.len;
+fn VmValue[] ReferencePath.array_view(ReferencePath* self) @inline => self.keys;
+
 struct VmReference {
     int address; // Absolute register index, or the complement of a global slot.
     usz refs;
-    List{VmValue} path;
-    List{ulong} revisions;
+    ReferencePath path;
+    ulong[] revisions;
+    VmValue[INLINE_REFERENCE_DEPTH] short_path;
+    ulong[INLINE_REFERENCE_DEPTH] short_revisions;
 }
 
 
 //---------------------------------------------------------
 fn void VmReference.release(VmReference* self) {
     if (--self.refs) return;
-    foreach (&index : self.path) index.clear_value();
-    self.path.free();
-    self.revisions.free();
+    foreach (&index : self.path.keys) index.clear_value();
+    if (self.path.keys.len > INLINE_REFERENCE_DEPTH) {
+        free(self.path.keys.ptr);
+        free(self.revisions.ptr);
+    }
     free(self);
 }
 
@@ -77,12 +90,12 @@ fn VmValue*? Vm.read_storage_path(Vm* self, SourceSpan span, int address, VmValu
 
 //---------------------------------------------------------
 fn VmValue*? Vm.reference_path(Vm* self, SourceSpan span, VmReference* reference,
-    TypeId expected = TYPE_INVALID, bool capture = false, bool probing = false) {
+    TypeId expected = TYPE_INVALID, bool capture = false, bool probing = false, bool* unique = null, TypeId* leaf_type = null) {
     VmValue* slot = self.absolute_storage(span, reference.address)!;
     TypeId type = TYPE_INVALID;
-    foreach (i, key : reference.path) {
+    foreach (i, key : reference.path.keys) {
         if (capture) {
-            reference.revisions.push(slot.revision);
+            reference.revisions[i] = slot.revision;
         } else if (slot.revision != reference.revisions[i]) {
             if (!probing) {
                 self.diagnostics.error(VM, span, "reference target was invalidated by replacement or structural mutation.");
@@ -90,7 +103,7 @@ fn VmValue*? Vm.reference_path(Vm* self, SourceSpan span, VmReference* reference
             return VM_ERROR~;
         }
 
-        if (slot.kind.matrix_like() && i + 1 == reference.path.len()) {
+        if (slot.kind.matrix_like() && i + 1 == reference.path.keys.len) {
             MatrixShape shape = slot.matrix_shape();
             int index = slot.kind == MATRIX || key.kind == MATRIX_CELL
                 ? self.matrix_offset(span, shape, key)!
@@ -100,11 +113,16 @@ fn VmValue*? Vm.reference_path(Vm* self, SourceSpan span, VmReference* reference
                 self.diagnostics.error(VM, span, "reference target must have exactly the declared value type.");
                 return VM_ERROR~;
             }
+            if (unique != null) *unique = false;
             self.reference_lane = matrix_component(*slot, index);
             return &self.reference_lane;
         }
+        if (unique != null && *unique) {
+            *unique = slot.kind == LIST ? slot.list.refs == 1 : slot.kind == OBJ && slot.object.refs == 1;
+        }
         slot = self.storage_child(span, slot, key, &type)!;
     }
+    if (leaf_type != null) *leaf_type = type;
     if (slot.kind == INVALID) {
         if (!probing) self.diagnostics.error(VM, span, "reference target has not been initialized.");
         return VM_ERROR~;
@@ -139,23 +157,22 @@ fn VmValue? Vm.capture_reference(Vm* self, SourceSpan span, int address, VmValue
             return retained;
         }
         address = original.address;
-        prefix = original.path.array_view();
+        prefix = original.path.keys;
     }
 
     VmReference* reference = mem::new(VmReference);
     *reference = { .address = address, .refs = 1 };
-    reference.path.init(mem, (sz)(prefix.len + path.len));
-    reference.revisions.init(mem, (sz)(prefix.len + path.len));
-    defer (catch err) reference.release();
-    foreach (key : prefix) {
-        VmValue owned;
-        owned.copy_value(key);
-        reference.path.push(owned);
+    sz length = (sz)(prefix.len + path.len);
+    if (length <= INLINE_REFERENCE_DEPTH) {
+        reference.path.keys = reference.short_path[:length];
+        reference.revisions = reference.short_revisions[:length];
+    } else {
+        reference.path.keys = mem::new_array(VmValue, length);
+        reference.revisions = mem::new_array(ulong, length);
     }
-    foreach (key : path) {
-        VmValue owned;
-        owned.copy_value(key);
-        reference.path.push(owned);
+    defer (catch err) reference.release();
+    foreach (i, &key : reference.path.keys) {
+        key.copy_value(i < prefix.len ? prefix[i] : path[i - prefix.len]);
     }
     self.reference_path(span, reference, type, true)!;
     return { .kind = REFERENCE, .reference = reference };
@@ -164,17 +181,10 @@ fn VmValue? Vm.capture_reference(Vm* self, SourceSpan span, int address, VmValue
 
 
 //---------------------------------------------------------
-fn void? Vm.storage_path(Vm* self, SourceSpan span, int address, VmValue[] path, StoragePath* result) {
-    if (address >= 0) address += self.current_frame().register_base;
-    result.address = address;
-    result.indices = path;
-    VmValue* slot = self.absolute_storage(span, address)!;
-    if (slot.kind != REFERENCE) return;
-
-    VmReference* reference = slot.reference;
-    self.resolve_reference(span, reference)!;
+fn void build_reference_storage_path(VmReference* reference, VmValue[] path, StoragePath* result) {
     result.address = reference.address;
-    VmValue[] prefix = reference.path.array_view();
+    result.indices = path;
+    VmValue[] prefix = reference.path.keys;
     if (!path.len) {
         result.indices = prefix;
     } else if (prefix.len) {
@@ -197,7 +207,7 @@ fn void? Vm.guard_storage(Vm* self, SourceSpan span, int address, VmValue[] capt
         if (catch err = referent) return self.enter_for_snapshot(collection);
         slot = referent;
         address = reference.address;
-        indices.push_all(reference.path.array_view());
+        indices.push_all(reference.path.keys);
     }
 
     // Indexed reads evaluate each receiver before its selector. The captured
@@ -224,17 +234,49 @@ fn void? Vm.guard_storage(Vm* self, SourceSpan span, int address, VmValue[] capt
 //---------------------------------------------------------
 fn void? Vm.write_storage(Vm* self, SourceSpan span, int address, VmValue[] path,
     StorageWrite write) {
+    if (address >= 0) address += self.current_frame().register_base;
+    VmValue* root = self.absolute_storage(span, address)!;
+    if (root.kind != REFERENCE) return self.write_storage_root(span, address, root, path, write);
+
+    VmReference* reference = root.reference;
+    if (path.len <= 1 && write.kind == REPLACE && write.value.kind == INT && !write.value.wide &&
+        !self.assignment_active && self.for_storage_guards.is_empty()) {
+        bool unique = true;
+        TypeId type = TYPE_INVALID;
+        VmValue* leaf = self.reference_path(span, reference, unique: &unique, leaf_type: &type)!;
+        // A shared ancestor must detach before its child can be modified.
+        if (unique && path.len == 1 && leaf.kind == OBJ && leaf.object.refs == 1) {
+            int index = self.object_member(span, leaf.object, path[0])!;
+            VmMember* member = &leaf.object.members[index];
+            member.value.store_value(self.coerce_value(span, write.value, member.type_id)!);
+            return;
+        }
+        if (unique && !path.len && (type == TYPE_INVALID || self.image.value_types[type].kind == INT ||
+            self.image.value_types[type].kind == VAR)) {
+            leaf.store_value(write.value);
+            return;
+        }
+    } else {
+        self.resolve_reference(span, reference)!;
+    }
     StoragePath target;
     defer target.combined.free();
-    self.storage_path(span, address, path, &target)!;
+    build_reference_storage_path(reference, path, &target);
     return self.write_resolved_storage(span, target.address, target.indices, write);
 }
 
 
 //---------------------------------------------------------
 fn void? Vm.write_resolved_storage(Vm* self, SourceSpan span, int address, VmValue[] path, StorageWrite write) {
-    self.check_for_storage_write(span, address, path, write)!;
     VmValue* root = self.absolute_storage(span, address)!;
+    return self.write_storage_root(span, address, root, path, write);
+}
+
+
+//---------------------------------------------------------
+fn void? Vm.write_storage_root(Vm* self, SourceSpan span, int address, VmValue* root,
+    VmValue[] path, StorageWrite write) {
+    if (!self.for_storage_guards.is_empty()) self.check_for_storage_write(span, address, path, write)!;
     if (self.assignment_active) self.backup_assignment_slot(root);
     return self.update_storage_path(span, root, path, write);
 }

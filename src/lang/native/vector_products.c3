@@ -44,19 +44,19 @@ fn TypeId? Checker.check_vector_product(Checker* self, CallArgument[] args, bool
 
 
 //---------------------------------------------------------
-fn VmValue? native_dot(Vm* vm, VmValue[] args) {
-    VmValue a = args[0];
-    VmValue b = args[1];
+fn VmValue? native_dot(Vm* vm, VmValue[] args) => vm.dot_values(&args[0], &args[1]);
+
+fn VmValue Vm.dot_values(Vm* vm, VmValue* a, VmValue* b) {
     if (a.kind != VECTOR || b.kind != VECTOR) return vm.native_error("dot requires two vectors.");
     if (a.vector.lanes != b.vector.lanes) return vm.native_error("dot requires equal vector component counts.");
     if (a.vector.integral && b.vector.integral) {
-        WideVectorInts products = vector_wide_ints(a) * vector_wide_ints(b);
+        WideVectorInts products = vector_wide_ints(*a) * vector_wide_ints(*b);
         // All individual 32-bit products fit in a wide lane. The exact sum may not.
         int128 sum = (int128)products[0] + products[1] + products[2] + products[3];
         if (sum < int::min || sum > int::max) return vm.native_error("integer dot product is outside the range of int.");
         return int_value((int)sum);
     }
-    WideVectorFloats products = vector_wide_floats(a) * vector_wide_floats(b);
+    WideVectorFloats products = vector_wide_floats(*a) * vector_wide_floats(*b);
     // Preserve low-order terms when large products cancel.
     double sum = products[0];
     double correction = 0.0;
