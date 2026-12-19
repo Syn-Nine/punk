@@ -55,7 +55,7 @@ fn SuiteResult run_loops_suite() {
         { "replacing-ancestor-of-nested-source", "cannot structurally modify a list during its for loop." },
         { "invalid-index-from-body", "list index is out of bounds." },
         { "invalid-index-in-source", "list index is out of bounds." },
-        { "negation-out-of-range", "integer negation is outside the range of int." },
+        { "negation-out-of-range", "integer value is outside the range of int." },
     };
     CompilerErrorSpec[*] compiler_errors = {
         { "boolean-loop-condition", CHECKER, "condition must have type bool." },

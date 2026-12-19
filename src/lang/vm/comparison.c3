@@ -13,7 +13,7 @@ fn bool? Vm.compare_values(Vm* vm, VmInst* inst, VmValue* lhs, VmValue* rhs) {
     bool numeric = (lhs.kind == INT || lhs.kind == FLOAT) && (rhs.kind == INT || rhs.kind == FLOAT);
     bool same_value_kind = lhs.kind == rhs.kind &&
         (lhs.kind == BOOL || lhs.kind == ENUM || lhs.kind == STRING || lhs.kind == LIST || lhs.kind == OBJ || lhs.kind == TYPE_VALUE || lhs.kind == VECTOR);
-    if (equality && (numeric || same_value_kind)) {
+    if (equality && same_value_kind) {
         bool equal = VmValue.content_equals(*lhs, *rhs);
         return inst.op == CMP_EQ ? equal : !equal;
     }
@@ -24,18 +24,14 @@ fn bool? Vm.compare_values(Vm* vm, VmInst* inst, VmValue* lhs, VmValue* rhs) {
     }
 
 
-    // Keep int/int comparisons exact. Mixed comparisons use the float promotion rule.
-    double left;
-    double right;
+    bool? result;
     if (lhs.kind == INT && rhs.kind == INT) {
-        left = (double)lhs.data.ival;
-        right = (double)rhs.data.ival;
+        result = compare_integers(inst.op, lhs.integer(), rhs.integer());
     } else {
-        left = lhs.kind == INT ? (float)lhs.data.ival : lhs.data.fval;
-        right = rhs.kind == INT ? (float)rhs.data.ival : rhs.data.fval;
+        double left = lhs.kind == INT ? comparison_float(lhs.integer()) : lhs.floating();
+        double right = rhs.kind == INT ? comparison_float(rhs.integer()) : rhs.floating();
+        result = compare_numbers(inst.op, left, right);
     }
-
-    bool? result = compare_numbers(inst.op, left, right);
     if (catch err = result) {
         vm.diagnostics.report_vm_unrecognized_inst_in_executive(*inst);
         return VM_ERROR~;

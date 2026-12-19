@@ -1,0 +1,71 @@
+module punk;
+
+
+//---------------------------------------------------------
+fn long VmValue.integer(VmValue self) {
+    return self.wide ? self.data.wide_int : self.data.ival;
+}
+
+
+//---------------------------------------------------------
+fn double VmValue.floating(VmValue self) {
+    return self.wide ? self.data.wide_float : self.data.fval;
+}
+
+
+//---------------------------------------------------------
+fn double VmValue.numeric_float(VmValue self) {
+    return self.kind == INT ? (double)self.integer() : self.floating();
+}
+
+
+//---------------------------------------------------------
+fn VmValue integer_result(long value) {
+    if (fits_int(value)) return { .kind = INT, .data.ival = (int)value };
+    return { .kind = INT, .wide = true, .data.wide_int = value };
+}
+
+
+//---------------------------------------------------------
+fn VmValue float_result(double value) {
+    return { .kind = FLOAT, .wide = true, .data.wide_float = value };
+}
+
+
+//---------------------------------------------------------
+// Locals, globals, container members and call slots keep binary32/int32 data.
+fn VmValue? Vm.narrow_value(Vm* vm, SourceSpan span, VmValue value) {
+    if (!value.wide) return value;
+    if (value.kind == FLOAT) return { .kind = FLOAT, .data.fval = (float)value.data.wide_float };
+    if (!fits_int(value.data.wide_int)) {
+        vm.diagnostics.error(VM, span, "integer value is outside the range of int.");
+        return VM_ERROR~;
+    }
+    return { .kind = INT, .data.ival = (int)value.data.wide_int };
+}
+
+
+//---------------------------------------------------------
+fn void? Vm.narrow_operands(Vm* vm, SourceSpan span, VmValue[] values) {
+    foreach (&value : values) {
+        if (value.wide) *value = vm.narrow_value(span, *value)!;
+    }
+}
+
+
+//---------------------------------------------------------
+fn VmValue? Vm.scalar_arithmetic(Vm* vm, SourceSpan span, VmOp op, VmValue lhs, VmValue rhs) {
+    if (lhs.kind == INT && rhs.kind == INT && op != DIV) {
+        long? result = integer_arithmetic(op, lhs.integer(), rhs.integer());
+        if (catch err = result) {
+            switch (err) {
+                case NUMERIC_ZERO_DIVISOR: vm.diagnostics.report_vm_runtime_modulus_by_zero(span);
+                case NUMERIC_ZERO_NEGATIVE_POWER: vm.diagnostics.error(VM, span, "zero raised to a negative exponent.");
+                default: vm.diagnostics.error(VM, span, INTEGER_INTERMEDIATE_OVERFLOW);
+            }
+            return VM_ERROR~;
+        }
+        return integer_result(result);
+    }
+    return float_result(float_arithmetic(op, lhs.numeric_float(), rhs.numeric_float())!);
+}

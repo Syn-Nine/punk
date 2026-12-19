@@ -3,9 +3,6 @@
 //---------------------------------------------------------
 module punk;
 import std::io;
-import std::math;
-
-extern fn double fmod(double x, double y);
 
 //---------------------------------------------------------
 fn VmValue[]? Vm.instruction_operands(Vm* vm, SourceSpan span, int start, int count) {
@@ -49,22 +46,27 @@ fn void? Vm.execute(Vm* vm) {
             case CAST_INT_TO_FLOAT:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;
-                float value = (float)src.data.ival;
-                dst.replace_value({ .kind = FLOAT, .data = { .fval = value } });
+                long value = src.integer();
+                // Conditional promotion stays in the expression. A cast or store rounds.
+                if (inst.src2) {
+                    dst.replace_value(float_result((double)value));
+                } else {
+                    dst.replace_value({ .kind = FLOAT, .data.fval = (float)value });
+                }
             
             //---------------------------------------------
             case CAST_TO_INT:
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue* src = vm.reg(inst.src1)!;
                 if (src.kind == INT) {
-                    dst.copy_value(*src);
+                    dst.replace_value(vm.narrow_value(inst.span, *src)!);
                     break;
                 }
                 if (src.kind != FLOAT) {
                     vm.diagnostics.report_vm_cannot_convert_value_to_int(inst.span);
                     return VM_ERROR~;
                 }
-                int? value = checked_float_to_int(src.data.fval);
+                int? value = checked_float_to_int(src.floating());
                 if (catch err = value) {
                     vm.diagnostics.report_vm_float_to_int_out_of_range(inst.span);
                     return VM_ERROR~;
@@ -83,11 +85,12 @@ fn void? Vm.execute(Vm* vm) {
                     dst.replace_value({ .kind = STRING, .data.sval = { .text = src.data.eval.spelling } });
                     break;
                 }
+                VmValue value = vm.narrow_value(inst.span, *src)!;
                 String text;
                 bool owns_text = src.kind != BOOL;
                 switch (src.kind) {
-                    case INT: text = string::format(mem, "%d", src.data.ival);
-                    case FLOAT: text = string::format(mem, "%.9g", src.data.fval);
+                    case INT: text = string::format(mem, "%d", value.data.ival);
+                    case FLOAT: text = string::format(mem, "%.9g", value.data.fval);
                     case LIST: text = string::format(mem, "%s", *src);
                     case BOOL: text = src.data.bval ? "true" : "false";
                     default:
@@ -95,8 +98,7 @@ fn void? Vm.execute(Vm* vm) {
                         return VM_ERROR~;
                 }
                 defer if (owns_text) free(text.ptr);
-                VmValue value = vm.build_string(inst.span, { text })!;
-                dst.replace_value(value);
+                dst.replace_value(vm.build_string(inst.span, { text })!);
 
             //---------------------------------------------
             case RANGE_LIST:
@@ -195,6 +197,7 @@ fn void? Vm.execute(Vm* vm) {
                 VmValue* dst = vm.reg(inst.dst)!;
                 VmValue[] items = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
                 defer foreach (&operand : items) operand.clear_value();
+                vm.narrow_operands(inst.span, items)!;
                 dst.replace_value(inst.op == VECTOR_NEW ? make_vector(vm.image.value_types[inst.src1].vector, items)
                                                         : new_list_value(inst.src1, items));
 
@@ -325,51 +328,16 @@ fn void? Vm.execute(Vm* vm) {
                     break;
                 }
                 if (lhs.kind == VECTOR || rhs.kind == VECTOR) {
-                    dst.replace_value(vm.vector_arithmetic(inst.span, inst.op, *lhs, *rhs)!);
+                    VmValue left = vm.narrow_value(inst.span, *lhs)!;
+                    VmValue right = vm.narrow_value(inst.span, *rhs)!;
+                    dst.replace_value(vm.vector_arithmetic(inst.span, inst.op, left, right)!);
                     break;
                 }
                 if ((lhs.kind != INT && lhs.kind != FLOAT) || (rhs.kind != INT && rhs.kind != FLOAT)) {
                     vm.diagnostics.error(VM, inst.span, "arithmetic requires numeric operands.");
                     return VM_ERROR~;
                 }
-                bool lhs_int = lhs.kind == INT;
-                bool rhs_int = rhs.kind == INT;
-
-                // Read operands before clearing the destination, which may alias either register.
-                if (lhs_int && rhs_int && inst.op != DIV) {
-                    int left = lhs.data.ival;
-                    int right = rhs.data.ival;
-                    dst.clear_value();
-                    dst.kind = INT;
-                    switch (inst.op) {
-                        case ADD: dst.data.ival = left + right;
-                        case SUB: dst.data.ival = left - right;
-                        case MUL: dst.data.ival = left * right;
-                        case POW: dst.data.ival = (int)math::pow(left, right);
-                        case MOD:
-                            if (!right) {
-                                vm.diagnostics.report_vm_runtime_modulus_by_zero(inst.span);
-                                return VM_ERROR~;
-                            }
-                            dst.data.ival = left % right;
-                        default: break;
-                    }
-                    break;
-                }
-
-                float left = lhs_int ? (float)lhs.data.ival : lhs.data.fval;
-                float right = rhs_int ? (float)rhs.data.ival : rhs.data.fval;
-                dst.clear_value();
-                dst.kind = FLOAT;
-                switch (inst.op) {
-                    case ADD: dst.data.fval = left + right;
-                    case SUB: dst.data.fval = left - right;
-                    case MUL: dst.data.fval = left * right;
-                    case DIV: dst.data.fval = left / right;
-                    case POW: dst.data.fval = math::pow(left, right);
-                    case MOD: dst.data.fval = (float)fmod(left, right);
-                    default: break;
-                }
+                dst.replace_value(vm.scalar_arithmetic(inst.span, inst.op, *lhs, *rhs)!);
 
             //---------------------------------------------
             case JUMP:
@@ -420,17 +388,16 @@ fn void? Vm.execute(Vm* vm) {
                     vm.diagnostics.report_vm_negation_requires_numeric_operand(inst.span);
                     return VM_ERROR~;
                 }
-                VmValue value = *src;
-                if (value.kind == INT) {
-                    if (value.data.ival == int::min) {
-                        vm.diagnostics.error(VM, inst.span, "integer negation is outside the range of int.");
+                if (src.kind == INT) {
+                    long value = src.integer();
+                    if (value == long::min) {
+                        vm.diagnostics.error(VM, inst.span, INTEGER_INTERMEDIATE_OVERFLOW);
                         return VM_ERROR~;
                     }
-                    value.data.ival = -value.data.ival;
+                    dst.replace_value(integer_result(-value));
                 } else {
-                    value.data.fval = -value.data.fval;
+                    dst.replace_value(float_result(-src.floating()));
                 }
-                dst.replace_value(value);
 
             //---------------------------------------------
             case LOCAL_IS_UNSET:
@@ -452,6 +419,7 @@ fn void? Vm.execute(Vm* vm) {
             case CALL_NATIVE:
                 VmValue[] args = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
                 defer foreach (&operand : args) operand.clear_value();
+                vm.narrow_operands(inst.span, args)!;
                 vm.validate_call_references(inst.span, args)!;
                 NativeFn* native = &vm.image.native_funcs[inst.src1];
                 VmValue* dst = null;
@@ -482,7 +450,9 @@ fn void? Vm.execute(Vm* vm) {
             case STOP:
                 vm.unwind_frames();
             case RET:
-                vm.return_from_frame(vm.reg(inst.src1)!)!;
+                VmValue* source = vm.reg(inst.src1)!;
+                if (source.wide) *source = vm.narrow_value(inst.span, *source)!;
+                vm.return_from_frame(source)!;
             case RET_VOID:
                 vm.return_from_frame(null)!;
 

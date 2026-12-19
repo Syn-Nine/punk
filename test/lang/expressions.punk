@@ -438,3 +438,293 @@ const int PRECEDENCE_REMAINDER_GROUPED = 7 * (5 % 3)
     expect_eq(a * (b % c), PRECEDENCE_REMAINDER_GROUPED)
     expect_eq(7 * 5 % 3, PRECEDENCE_REMAINDER_PRODUCT)
 }
+
+
+// Chapter 32: Numeric Precision and Conversion Rules
+fn ch32_float_identity(float value) -> float {
+    return value
+}
+
+fn ch32_float_return(float origin) -> float {
+    return origin + 1.0
+}
+
+fn ch32_int_return(int score) -> int {
+    return score + 1
+}
+
+@test "expressions/ch32-signed-storage-endpoints" {
+    list<int> limits = [-2_147_483_648, 2_147_483_647, 2_147_483_646]
+    expect_eq(limits[0], -2147483647 - 1)
+    expect_eq(limits[1] - limits[2], 1)
+    expect_eq(limits[1] > limits[2], true)
+}
+
+@test "expressions/ch32-float-neighbor-rounding" {
+    int low = 16_777_216
+    int high = 16_777_217
+    float x = low
+    float y = high
+    expect_eq(low == high, false)
+    expect_eq(x as int, y as int)
+}
+
+@test "expressions/ch32-wide-integer-cancellation" {
+    const int FOLDED = (2_147_483_647 + 200) - 150 - 100
+    int score = 2_147_483_647
+    int result = (score + 200) - 150 - 100
+    expect_eq(result, 2_147_483_597)
+    expect_eq(FOLDED, result)
+}
+
+@test "expressions/ch32-wide-product-cancellation" {
+    const int FOLDED = 50_000 * 50_000 - 50_000 * 49_999
+    int side = 50_000
+    int result = side * side - side * (side - 1)
+    expect_eq(result, 50_000)
+    expect_eq(FOLDED, result)
+}
+
+@test "expressions/ch32-wide-product-to-division" {
+    const float FOLDED = 50_000 * 50_000 / 2_500.0 / 1_000_000.0
+    int side = 50_000
+    float ratio = side * side / 2_500.0 / 1_000_000.0
+    expect_eq(ratio == 1.0, true)
+    expect_eq(ratio == FOLDED, true)
+}
+
+@test "expressions/ch32-wide-float-storage-boundary" {
+    const float FOLDED = (16_777_216.0 + 1.0) - 16_777_216.0
+    const float STORED = 16_777_216.0 + 1.0
+    float origin = 16_777_216.0
+    float result = (origin + 1.0) - origin
+    float rounded = origin + 1.0
+    expect_eq(result == 1.0, true)
+    expect_eq(FOLDED == result, true)
+    expect_eq(rounded - origin == 0.0, true)
+    expect_eq(STORED == rounded, true)
+}
+
+@test "expressions/ch32-mixed-arithmetic-intermediate" {
+    const float FOLDED = (16_777_217 - 16_777_216.0) * 2.0
+    int score = 16_777_217
+    float base = 16_777_216.0
+    expect_eq(FOLDED == 2.0, true)
+    expect_eq((score - base) * 2.0 == FOLDED, true)
+}
+
+@test "expressions/ch32-checked-power-and-remainder" {
+    const int FOLDED = 2 ^ 40 % 3
+    int base = 2
+    int exponent = 40
+    expect_eq(base ^ exponent % 3, 1)
+    expect_eq(FOLDED, 1)
+    expect_eq(base ^ -3, 0)
+}
+
+@test "expressions/ch32-wide-integer-comparison" {
+    const bool ORDERED = 2 ^ 54 + 1 > 2 ^ 54
+    int base = 2
+    int exponent = 54
+    expect_eq(ORDERED, true)
+    expect_eq(base ^ exponent + 1 > base ^ exponent, true)
+    expect_eq(base ^ exponent + 1 == base ^ exponent, false)
+}
+
+@test "expressions/ch32-negative-endpoint-recovery" {
+    const int FOLDED = -(-2_147_483_648) - 1
+    int minimum = -2_147_483_648
+    expect_eq(FOLDED, 2_147_483_647)
+    expect_eq(-minimum - 1, FOLDED)
+    expect_eq(minimum % -1, 0)
+    expect_eq((-2 ^ 62 * 2) % -1, 0)
+}
+
+@test "expressions/ch32-signed-quotient-remainder" {
+    list<int> dividends = [-7, 7]
+    list<int> divisors = [-3, 3]
+    for dividend in dividends {
+        for divisor in divisors {
+            int quotient = math::div(dividend, divisor)
+            int remainder = dividend % divisor
+            expect_eq(quotient * divisor + remainder, dividend)
+            expect_eq(remainder, dividend < 0 ? -1 : 1)
+            expect_eq(quotient, (dividend < 0) == (divisor < 0) ? 2 : -2)
+        }
+    }
+}
+
+@test "expressions/ch32-wrap-large-period" {
+    int period = 2_147_483_647
+    int n = 2_147_483_646
+    expect_eq((n % period + period) % period, n)
+    expect_eq((-1 % period + period) % period, n)
+}
+
+@test "expressions/ch32-floating-nonfinite-order" {
+    const bool FOLDED = 1.0 / 0.0 > 0.0 && (0.0 / 0.0) != (0.0 / 0.0)
+    float zero = 0.0
+    float negative_zero = -zero
+    float nan = zero / zero
+    expect_eq(FOLDED, true)
+    expect_eq(1.0 / zero > 0.0, true)
+    expect_eq(1.0 / negative_zero < 0.0, true)
+    expect_eq(negative_zero == zero, true)
+    expect_eq(nan == nan, false)
+    expect_eq(nan <= zero, false)
+}
+
+@test "expressions/ch32-narrow-after-truncation" {
+    const int FOLDED = (-2_147_483_648.0 - 0.75) as int
+    float minimum = -2_147_483_648.0
+    float maximum_boundary = 2_147_483_648.0
+    expect_eq((minimum - 0.75) as int, -2_147_483_648)
+    expect_eq((maximum_boundary - 0.25) as int, 2_147_483_647)
+    expect_eq(FOLDED, -2_147_483_648)
+}
+
+@test "expressions/ch32-cast-is-float-boundary" {
+    const float FOLDED = ((16_777_216.0 + 1.0) as float) - 16_777_216.0
+    float origin = 16_777_216.0
+    expect_eq(((origin + 1.0) as float) - origin == 0.0, true)
+    expect_eq(FOLDED == 0.0, true)
+}
+
+@test "expressions/ch32-typed-storage-rounding" {
+    float origin = 16_777_216.0
+    list<float> points = [origin + 1.0]
+    obj sample = { .position = origin + 1.0 }
+    expect_eq(points[0] - origin == 0.0, true)
+    expect_eq(sample.position - origin == 0.0, true)
+    expect_eq(ch32_float_identity(origin + 1.0) - origin == 0.0, true)
+    expect_eq(ch32_float_return(origin) - origin == 0.0, true)
+}
+
+@test "expressions/ch32-short-circuited-numeric-faults" {
+    const int SELECTED = false ? (10 % 0) : 7
+    const bool CHECKED = true || (2 ^ 63 == 0)
+    bool active = false
+    int divisor = 0
+    expect_eq(SELECTED, 7)
+    expect_eq(CHECKED, true)
+    expect_eq(active ? 10 % divisor : 7, 7)
+    expect_eq(active && 2 ^ 63 == 0, false)
+}
+
+@test "expressions/ch32-ternary-preserves-intermediate" {
+    const int FOLDED = (true ? 2_147_483_647 + 1 : 0) - 1
+    int score = 2_147_483_647
+    bool selected = true
+    expect_eq((selected ? score + 1 : 0) - 1, score)
+    expect_eq(FOLDED, score)
+}
+
+@test "expressions/ch32-compound-float-rounding" {
+    float origin = 16_777_216.0
+    float position = origin
+    position += 1.0
+    expect_eq(position - origin == 0.0, true)
+    position += 4.0
+    expect_eq(position - origin == 4.0, true)
+}
+
+@test "expressions/ch32-positive-store-overflow" {
+    int max = 2_147_483_647
+    int invalid = max + 1
+}
+
+@test "expressions/ch32-negative-store-overflow" {
+    int min = -2_147_483_648
+    int invalid = min - 1
+}
+
+@test "expressions/ch32-compound-store-overflow" {
+    int score = 2_147_483_647
+    score += 1
+}
+
+@test "expressions/ch32-var-store-overflow" {
+    int max = 2_147_483_647
+    var invalid = max + 1
+}
+
+@test "expressions/ch32-list-item-overflow" {
+    int max = 2_147_483_647
+    list<int> invalid = [max + 1]
+}
+
+@test "expressions/ch32-object-member-overflow" {
+    int max = 2_147_483_647
+    obj invalid = { .score = max + 1 }
+}
+
+@test "expressions/ch32-int-argument-overflow" {
+    int max = 2_147_483_647
+    ch32_int_return(max + 1)
+}
+
+@test "expressions/ch32-unused-return-overflow" {
+    ch32_int_return(2_147_483_647)
+}
+
+@test "expressions/ch32-intermediate-overflow" {
+    int max = 2_147_483_647
+    int invalid = max * max * max - max * max * max
+}
+
+@test "expressions/ch32-power-intermediate-overflow" {
+    int base = 2
+    int invalid = base ^ 63 % 3
+}
+
+@test "expressions/ch32-range-bound-overflow" {
+    int max = 2_147_483_647
+    for n in (max + 1)..max {
+        expect_eq(n, 0)
+    }
+}
+
+@test "expressions/ch32-index-overflow" {
+    int max = 2_147_483_647
+    list<int> items = [42]
+    int invalid = items[max + max + 2]
+}
+
+@test "expressions/ch32-float-underflow-boundary" {
+    float smallest_normal = 1.0
+    for step in 0..126 {
+        smallest_normal /= 2.0
+    }
+    float stored_product = smallest_normal * smallest_normal
+    expect_eq(smallest_normal > 0.0, true)
+    expect_eq(stored_product == 0.0, true)
+    expect_eq(smallest_normal * smallest_normal / smallest_normal == smallest_normal, true)
+}
+
+@test "expressions/ch32-mixed-ternary-promotes-within-expression" {
+    const float FOLDED = (true ? 16_777_217 : 0.0) - 16_777_216.0
+    bool active = true
+    int score = 16_777_217
+    float offset = 16_777_216.0
+    float stored = active ? score : 0.0
+    expect_eq(FOLDED == 1.0, true)
+    expect_eq((active ? score : 0.0) - offset == FOLDED, true)
+    expect_eq(stored - offset == 0.0, true)
+}
+
+@test "expressions/ch32-native-argument-overflow" {
+    int max = 2_147_483_647
+    math::div(max + 1, 2)
+}
+
+@test "expressions/ch32-intermediate-negation-overflow" {
+    int base = 2
+    int invalid = -(-base ^ 62 * 2) % 3
+}
+
+@test "expressions/ch32-object-key-overflow" {
+    int max = 2_147_483_647
+    obj grid = {}
+    grid.insert(0, 42)
+    int invalid = grid[max + max + 2]
+}

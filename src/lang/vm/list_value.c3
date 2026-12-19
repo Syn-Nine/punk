@@ -65,7 +65,7 @@ fn VmList*? Vm.writable_list(Vm* vm, SourceSpan span, VmValue* slot) {
 
 //---------------------------------------------------------
 fn int? Vm.index_int(Vm* vm, SourceSpan span, VmValue index) {
-    if (index.kind == INT) return index.data.ival;
+    if (index.kind == INT) return vm.narrow_value(span, index)!.data.ival;
     vm.diagnostics.report_vm_list_error(span, "index must have type int.");
     return VM_ERROR~;
 }
@@ -113,7 +113,7 @@ fn void? Vm.update_storage_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[
         switch (write.kind) {
             case REPLACE:
                 VmValue retained;
-                retained.copy_value(write.value);
+                retained.copy_value(vm.narrow_value(span, write.value)!);
                 slot.store_value(retained);
                 return;
             case INSERT_MEMBER:
@@ -157,7 +157,7 @@ fn void? Vm.update_storage_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[
 fn VmValue? Vm.coerce_value(Vm* vm, SourceSpan span, VmValue value, TypeId target, bool explicit_vector_cast = false) {
     VmType type = vm.image.value_types[target];
     if (type.kind == FLOAT && value.kind == INT) {
-        return { .kind = FLOAT, .data.fval = (float)value.data.ival };
+        return { .kind = FLOAT, .data.fval = (float)value.integer() };
     }
     if (type.kind == LIST && value.kind == LIST && value.data.list.type_id != target) {
         VmValue result = new_list_value(target, {});
@@ -185,7 +185,7 @@ fn VmValue? Vm.coerce_value(Vm* vm, SourceSpan span, VmValue value, TypeId targe
         return VM_ERROR~;
     }
     VmValue retained;
-    retained.copy_value(value);
+    retained.copy_value(vm.narrow_value(span, value)!);
     return retained;
 }
 
@@ -193,14 +193,14 @@ fn VmValue? Vm.coerce_value(Vm* vm, SourceSpan span, VmValue value, TypeId targe
 //---------------------------------------------------------
 fn bool VmValue.content_equals(VmValue left, VmValue right) {
     if (left.kind != right.kind) {
-        if (left.kind == FLOAT && right.kind == INT) return left.data.fval == (float)right.data.ival;
-        if (left.kind == INT && right.kind == FLOAT) return (float)left.data.ival == right.data.fval;
+        if (left.kind == FLOAT && right.kind == INT) return left.floating() == comparison_float(right.integer());
+        if (left.kind == INT && right.kind == FLOAT) return comparison_float(left.integer()) == right.floating();
         return false;
     }
     switch (left.kind) {
         case BOOL: return left.data.bval == right.data.bval;
-        case INT: return left.data.ival == right.data.ival;
-        case FLOAT: return left.data.fval == right.data.fval;
+        case INT: return left.integer() == right.integer();
+        case FLOAT: return left.floating() == right.floating();
         case ENUM: return left.data.eval.id == right.data.eval.id;
         case STRING:
         case TYPE_VALUE: return left.data.sval.text == right.data.sval.text;

@@ -92,13 +92,13 @@ fn void? Vm.check_for_storage_write(Vm* self, SourceSpan span, int slot, VmValue
             case INSERT_AT:
             case ERASE_AT:
                 VmValue child = guard.indices[path.len];
-                if (write.index.kind != INT || write.index.data.ival < 0 ||
-                    child.kind != INT || write.index.data.ival > child.data.ival) continue;
+                if (write.index.kind != INT || write.index.integer() < 0 ||
+                    child.kind != INT || write.index.integer() > child.integer()) continue;
             case POP:
                 VmValue child = guard.indices[path.len];
                 VmValue* parent = self.read_storage_path(span, slot, path)!;
                 VmList* list = self.require_list(span, *parent)!;
-                if (child.kind != INT || child.data.ival < list.items.len() - 1) continue;
+                if (child.kind != INT || child.integer() < list.items.len() - 1) continue;
             default: break;
         }
         return self.report_structural_iteration_write(span, guard.object);

@@ -61,7 +61,7 @@ fn VmValue normalize_object_key(VmValue value) {
 
 fn VmValue? Vm.object_key(Vm* vm, SourceSpan span, VmValue key) {
     key = normalize_object_key(key);
-    if (key.kind == INT || key.kind == STRING) return key;
+    if (key.kind == INT || key.kind == STRING) return vm.narrow_value(span, key);
     vm.diagnostics.error(VM, span, "object keys must be int, string, or enum.");
     return VM_ERROR~;
 }
@@ -70,7 +70,7 @@ fn bool object_keys_equal(VmValue left, VmValue right) {
     left = normalize_object_key(left);
     right = normalize_object_key(right);
     if (left.kind != right.kind) return false;
-    if (left.kind == INT) return left.data.ival == right.data.ival;
+    if (left.kind == INT) return left.integer() == right.integer();
     return left.kind == STRING && left.data.sval.text == right.data.sval.text;
 }
 

@@ -1,0 +1,3 @@
+@test "expressions/ch32-folded-intermediate-overflow" {
+    const int INVALID = 2_147_483_647 * 2_147_483_647 * 2_147_483_647 - 2_147_483_647 * 2_147_483_647 * 2_147_483_647
+}

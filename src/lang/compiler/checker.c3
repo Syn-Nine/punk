@@ -633,9 +633,7 @@ fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
         }
         if (stmt.kind == CONST) {
             ConstValue value = self.eval_constant(vdg.exprs[i])!;
-            if (kind == FLOAT && value.kind == INT) {
-                value = { .kind = FLOAT, .data = { .fval = (float)value.data.ival } };
-            }
+            value = self.store_constant(self.ast.expressions[vdg.exprs[i]].span, value, kind)!;
             sym.location.const_id = (ConstId)self.constants.len();
             self.constants.push(value);
         }

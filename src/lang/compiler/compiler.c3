@@ -620,7 +620,12 @@ fn int? Compiler.expr_codegen(Compiler* self, int idx) {
 fn int? Compiler.expr_codegen_cast(Compiler* self, SourceSpan span, ExprCast expr, TypeId type) {
     int value = self.expr_codegen(expr.value)!;
     TypeId source = self.ast.expressions[expr.value].type_id;
-    if (source == type) return value;
+    if (source == type) {
+        TypeKind kind = self.checker.table.types[type].kind;
+        if (kind != INT && kind != FLOAT) return value;
+        IrValueKind ir_kind = self.ir_value_kind(span, kind)!;
+        return self.ir_builder.emit_value(ir_kind, { .op = COERCE_VALUE, .span = span, .src1 = value, .src2 = type });
+    }
     switch (self.checker.table.types[type].kind) {
         case INT:    return self.ir_builder.emit_value(INT, { .op = CAST_TO_INT, .span = span, .src1 = value });
         case BOOL:
@@ -770,7 +775,11 @@ fn int? Compiler.expr_codegen_ternary(Compiler* self, SourceSpan span, ExprTerna
         b.set_block(blocks[i]);
         int value = self.expr_codegen(arm)!;
         Expression* expr = &self.ast.expressions[arm];
-        value = self.codegen_store_coercion(expr.span, value, expr.type_id, type)!;
+        if (type == self.checker.basic_types.type_float && expr.type_id == self.checker.basic_types.type_int) {
+            value = b.emit_value(FLOAT, { .op = CAST_INT_TO_FLOAT, .span = expr.span, .src1 = value, .src2 = 1 });
+        } else {
+            value = self.codegen_store_coercion(expr.span, value, expr.type_id, type)!;
+        }
         results[i] = value;
         b.emit_mov(expr.span, result, value);
         b.end_jump(span, join_block);
@@ -832,21 +841,14 @@ fn int? Compiler.expr_codegen_binary(Compiler* self, SourceSpan span, ExprBinary
 
 //---------------------------------------------------------
 fn int? Compiler.codegen_binary_operation(Compiler* self, Token op, TypeId lhs_type, int lhs, int rhs) {
-    switch (op.kind) {
-        case PLUS:
-            IrOp ir_op = lhs_type == self.checker.basic_types.type_string ? CONCAT_STRING : ADD;
-            return self.ir_builder.make_binary(op.span, ir_op, lhs, rhs);
-        case MINUS:   return self.ir_builder.make_binary(op.span, SUB, lhs, rhs);
-        case STAR:    return self.ir_builder.make_binary(op.span, MUL, lhs, rhs);
-        case SLASH:   return self.ir_builder.make_binary(op.span, DIV, lhs, rhs);
-        case HAT:     return self.ir_builder.make_binary(op.span, POW, lhs, rhs);
-        case PERCENT: return self.ir_builder.make_binary(op.span, MOD, lhs, rhs);
-        default:
-            IrOp? comparison = comparison_opcode(op.kind);
-            if (try comparison) return self.ir_builder.make_comparison(op.span, comparison, lhs, rhs);
-            self.diagnostics.report_compiler_unexpected_binary_kind(op);
-            break;
+    if (op.kind == PLUS && lhs_type == self.checker.basic_types.type_string) {
+        return self.ir_builder.make_binary(op.span, CONCAT_STRING, lhs, rhs);
     }
+    VmOp? arithmetic = numeric_opcode(op.kind);
+    if (try arithmetic) return self.ir_builder.make_binary(op.span, arithmetic, lhs, rhs);
+    VmOp? comparison = comparison_opcode(op.kind);
+    if (try comparison) return self.ir_builder.make_comparison(op.span, comparison, lhs, rhs);
+    self.diagnostics.report_compiler_unexpected_binary_kind(op);
     return IR_ERROR~;
 }
 
@@ -925,8 +927,8 @@ fn int? Compiler.expr_codegen_var(Compiler* self, SourceSpan span, ExprVar expr)
     
         ConstValue value = self.checker.constants[id];
         switch (value.kind) {
-            case INT: return self.ir_builder.make_int(span, value.data.ival);
-            case FLOAT: return self.ir_builder.make_float(span, value.data.fval);
+            case INT: return self.ir_builder.make_int(span, (int)value.data.ival);
+            case FLOAT: return self.ir_builder.make_float(span, (float)value.data.fval);
             case BOOL: return self.ir_builder.make_bool(span, value.data.bval);
             case ENUM: return self.ir_builder.make_enum(span, value.data.sval);
             case STRING: return self.ir_builder.make_static_string(span, value.data.sval);

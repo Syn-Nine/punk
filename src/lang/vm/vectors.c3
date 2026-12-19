@@ -30,7 +30,7 @@ fn VmValue vector_lane_value(VmValue value, int index) {
 //---------------------------------------------------------
 fn int? Vm.vector_lane(Vm* self, SourceSpan span, VmValue value, VmValue key) {
     int index = -1;
-    if (key.kind == INT) index = key.data.ival;
+    if (key.kind == INT) index = self.index_int(span, key)!;
     if (key.kind == STRING && key.data.sval.text.len == 1) index = vector_component(key.data.sval.text[0]);
     if (index >= 0 && index < value.vector.lanes) return index;
     self.diagnostics.error(VM, span, "vector component index is out of range or is not a single component.");
@@ -62,7 +62,7 @@ fn void? Vm.write_vector_lane(Vm* self, SourceSpan span, VmValue* slot, VmValue[
         return VM_ERROR~;
     }
     int index = self.vector_lane(span, *slot, path[0])!;
-    VmValue value = write.value;
+    VmValue value = self.narrow_value(span, write.value)!;
     if (slot.vector.integral && value.kind == INT) {
         slot.data.ivec[index] = value.data.ival;
     } else if (!slot.vector.integral && (value.kind == FLOAT || value.kind == INT)) {

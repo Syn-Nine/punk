@@ -1,0 +1,3 @@
+@test "expressions/ch32-negative-literal-out-of-range" {
+    int invalid = -2_147_483_649
+}

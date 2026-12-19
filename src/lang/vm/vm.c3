@@ -137,6 +137,8 @@ struct VmType {
 union VmValueData {
     int ival;
     float fval;
+    long wide_int;
+    double wide_float;
     bool bval;
     VmString sval;
     VmEnum eval;
@@ -152,6 +154,7 @@ struct VmValue (Printable) {
     ulong revision;
     VmValueKind kind;
     VectorShape vector;
+    bool wide;
     VmValueData data;
 }
 
@@ -370,6 +373,7 @@ fn void? Vm.call_user(Vm* self, VmInst inst) {
         return VM_ERROR~;
     }
     VmValue[] operands = self.instruction_operands(inst.span, inst.src2, inst.src3)!;
+    self.narrow_operands(inst.span, operands)!;
     self.validate_call_references(inst.span, operands)!;
     int args_base = self.current_frame().register_base + inst.src2;
     self.push_frame(inst.src1, inst.dst, inst.span)!;
@@ -444,8 +448,8 @@ fn sz? VmValue.to_format(&self, Formatter* formatter) @dynamic {
     DString out = dstring::new(mem); defer out.free();
     switch (self.kind) {
         case BOOL: out.appendf(self.data.bval ? "true" : "false");
-        case INT: out.appendf("%d", self.data.ival);
-        case FLOAT: out.appendf("%.8f", self.data.fval);
+        case INT: out.appendf("%d", self.integer());
+        case FLOAT: out.appendf("%.8f", self.floating());
         case STRING:
         case TYPE_VALUE: out.append(self.data.sval.text);
         case ENUM: out.append(self.data.eval.spelling);

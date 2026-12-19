@@ -54,7 +54,8 @@ fn void? Compiler.codegen_while(Compiler* self, SourceSpan span, StmtWhile stmt)
 fn int? Compiler.codegen_range_bound(Compiler* self, ExprId id) {
     Expression* expr = &self.ast.expressions[id];
     int value = self.expr_codegen(id)!;
-    return self.codegen_store_coercion(expr.span, value, expr.type_id, self.checker.basic_types.type_int);
+    TypeId type = self.checker.basic_types.type_int;
+    return self.ir_builder.emit_value(INT, { .op = COERCE_VALUE, .span = expr.span, .src1 = value, .src2 = type });
 }
 
 

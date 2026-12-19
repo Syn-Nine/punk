@@ -2,15 +2,14 @@
 // compile time constant literal and expression evaluator
 //---------------------------------------------------------
 module punk;
-import std::math;
 
 //---------------------------------------------------------
 // STRUCTURES
 //---------------------------------------------------------
 
 union ConstData {
-    int ival;
-    float fval;
+    long ival;
+    double fval;
     bool bval;
     String sval;
 }
@@ -34,10 +33,10 @@ fn ConstValue? Checker.const_error(Checker* self, SourceSpan span, String messag
 
 //---------------------------------------------------------
 fn ConstValue? Checker.const_int(Checker* self, SourceSpan span, long value) {
-    if (value < int::min || value > int::max) {
+    if (!fits_int(value)) {
         return self.const_error(span, "integer constant is outside the range of int.");
     }
-    return { .kind = INT, .data = { .ival = (int)value } };
+    return { .kind = INT, .data = { .ival = value } };
 }
 
 
@@ -98,7 +97,10 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
                 return self.const_int(unary.op.span, (long)int::min);
             }
             ConstValue value = self.eval_constant(unary.rhs)!;
-            if (value.kind == INT) return self.const_int(unary.op.span, -(long)value.data.ival);
+            if (value.kind == INT) {
+                if (value.data.ival == long::min) return self.const_error(unary.op.span, INTEGER_INTERMEDIATE_OVERFLOW);
+                return { .kind = INT, .data.ival = -value.data.ival };
+            }
             if (value.kind == FLOAT) {
                 return { .kind = FLOAT, .data = { .fval = -value.data.fval } };
             }
@@ -108,12 +110,13 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
             ExprIndex indexed = expr.data.index_expr;
             ConstValue base = self.eval_constant(indexed.base)!;
             ConstValue index = self.eval_constant(indexed.index)!;
-            String? scalar = string_scalar_at(base.data.sval, index.data.ival);
+            SourceSpan index_span = self.ast.expressions[indexed.index].span;
+            self.const_int(index_span, index.data.ival)!;
+            String? scalar = string_scalar_at(base.data.sval, (int)index.data.ival);
             if (catch err = scalar) {
-                SourceSpan span = self.ast.expressions[indexed.index].span;
                 switch (err) {
-                    case NEGATIVE_STRING_INDEX: return self.const_error(span, "string has negative index value.");
-                    case STRING_INDEX_OUT_OF_BOUNDS: return self.const_error(span, "string index is out of bounds.");
+                    case NEGATIVE_STRING_INDEX: return self.const_error(index_span, "string has negative index value.");
+                    case STRING_INDEX_OUT_OF_BOUNDS: return self.const_error(index_span, "string index is out of bounds.");
                     default: return self.const_error(expr.span, "string contains invalid UTF-8.");
                 }
             }
@@ -124,19 +127,21 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
             ExprCast cast = expr.data.cast_expr;
             ConstValue value = self.eval_constant(cast.value)!;
             TypeKind result = self.table.types[expr.type_id].kind;
-            if (value.kind == result) return value;
+            if (value.kind == result) return self.store_constant(expr.span, value, result);
             if (result == INT) {
                 int? integral = checked_float_to_int(value.data.fval);
                 if (catch err = integral) return self.const_error(expr.span, "float is outside the range of int.");
                 return { .kind = INT, .data.ival = integral };
             }
-            if (result == FLOAT) return { .kind = FLOAT, .data.fval = (float)value.data.ival };
+            if (result == FLOAT) return self.store_constant(expr.span, value, result);
             String text;
             switch (value.kind) {
                 case ENUM: return { .kind = STRING, .data.sval = value.data.sval };
                 case BOOL: return { .kind = STRING, .data.sval = value.data.bval ? "true" : "false" };
-                case INT: text = string::format(mem, "%d", value.data.ival);
-                case FLOAT: text = string::format(mem, "%.9g", value.data.fval);
+                case INT:
+                    self.const_int(expr.span, value.data.ival)!;
+                    text = string::format(mem, "%d", (int)value.data.ival);
+                case FLOAT: text = string::format(mem, "%.9g", (float)value.data.fval);
                 default: return self.const_error(expr.span, "value cannot be converted to string.");
             }
             self.image.folded_const_strings.push(text);
@@ -148,7 +153,7 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
             ExprId selected = condition.data.bval ? branch.then_expr : branch.else_expr;
             ConstValue value = self.eval_constant(selected)!;
             if (self.table.types[expr.type_id].kind == FLOAT && value.kind == INT) {
-                return { .kind = FLOAT, .data = { .fval = (float)value.data.ival } };
+                return { .kind = FLOAT, .data.fval = (double)value.data.ival };
             }
             return value;
 
@@ -183,13 +188,15 @@ fn ConstValue? Checker.eval_constant_binary(Checker* self, Token op, TypeKind ki
 
     if (kind == BOOL && (left.kind == INT || left.kind == FLOAT) &&
         (right.kind == INT || right.kind == FLOAT)) {
-        // Match runtime comparisons: keep integer pairs exact and promote mixed pairs to float.
-        bool integers = left.kind == INT && right.kind == INT;
-        double lhs = integers ? (double)left.data.ival :
-            (left.kind == INT ? (float)left.data.ival : left.data.fval);
-        double rhs = integers ? (double)right.data.ival :
-            (right.kind == INT ? (float)right.data.ival : right.data.fval);
-        bool? result = compare_numbers(comparison_opcode(op.kind) ?? CALL, lhs, rhs);
+        VmOp opcode = comparison_opcode(op.kind) ?? CALL;
+        bool? result;
+        if (left.kind == INT && right.kind == INT) {
+            result = compare_integers(opcode, left.data.ival, right.data.ival);
+        } else {
+            double lhs = left.kind == INT ? comparison_float(left.data.ival) : left.data.fval;
+            double rhs = right.kind == INT ? comparison_float(right.data.ival) : right.data.fval;
+            result = compare_numbers(opcode, lhs, rhs);
+        }
         if (catch err = result) return self.const_error(op.span, "unsupported constant operation.");
         return { .kind = BOOL, .data.bval = result };
     }
@@ -224,55 +231,39 @@ fn ConstValue? Checker.eval_constant_binary(Checker* self, Token op, TypeKind ki
         return { .kind = STRING, .data = { .sval = text } };
     }
 
+    VmOp opcode = numeric_opcode(op.kind) ?? CALL;
     if (kind == INT) {
-        long lhs = left.data.ival;
-        long rhs = right.data.ival;
-        switch (op.kind) {
-            case PLUS: return self.const_int(op.span, lhs + rhs);
-            case MINUS: return self.const_int(op.span, lhs - rhs);
-            case STAR: return self.const_int(op.span, lhs * rhs);
-            case PERCENT:
-                if (!rhs) return self.const_error(op.span, "integer remainder by zero in constant initializer.");
-                return self.const_int(op.span, lhs % rhs);
-            case HAT:
-                if (rhs < 0) {
-                    if (!lhs) return self.const_error(op.span, "zero raised to a negative exponent.");
-                    if (lhs == 1) return self.const_int(op.span, 1);
-                    if (lhs == -1) return self.const_int(op.span, rhs % 2 ? -1 : 1);
-                    return self.const_int(op.span, 0);
-                }
-                long result = 1;
-                while (rhs > 0) {
-                    if (rhs & 1) {
-                        result *= lhs;
-                        self.const_int(op.span, result)!;
-                    }
-                    rhs >>= 1;
-                    if (rhs > 0) {
-                        lhs *= lhs;
-                        self.const_int(op.span, lhs)!;
-                    }
-                }
-                return self.const_int(op.span, result);
-            default: break;
+        long? value = integer_arithmetic(opcode, left.data.ival, right.data.ival);
+        if (catch err = value) {
+            switch (err) {
+                case NUMERIC_OVERFLOW: return self.const_error(op.span, INTEGER_INTERMEDIATE_OVERFLOW);
+                case NUMERIC_ZERO_DIVISOR: return self.const_error(op.span, "integer remainder by zero in constant initializer.");
+                case NUMERIC_ZERO_NEGATIVE_POWER: return self.const_error(op.span, "zero raised to a negative exponent.");
+                default: return self.const_error(op.span, "unsupported constant operation.");
+            }
         }
+        return { .kind = INT, .data.ival = value };
     }
 
     if (kind == FLOAT) {
-        float lhs = left.kind == INT ? (float)left.data.ival : left.data.fval;
-        float rhs = right.kind == INT ? (float)right.data.ival : right.data.fval;
-        float result;
-        switch (op.kind) {
-            case PLUS: result = lhs + rhs;
-            case MINUS: result = lhs - rhs;
-            case STAR: result = lhs * rhs;
-            case SLASH: result = lhs / rhs;
-            case HAT: result = math::pow(lhs, rhs);
-            case PERCENT: result = (float)fmod(lhs, rhs);
-            default: return self.const_error(op.span, "unsupported float constant operation.");
-        }
-        return { .kind = FLOAT, .data = { .fval = result } };
+        double lhs = left.kind == INT ? (double)left.data.ival : left.data.fval;
+        double rhs = right.kind == INT ? (double)right.data.ival : right.data.fval;
+        double? value = float_arithmetic(opcode, lhs, rhs);
+        if (catch err = value) return self.const_error(op.span, "unsupported float constant operation.");
+        return { .kind = FLOAT, .data.fval = value };
     }
 
     return self.const_error(op.span, "unsupported constant operation.");
+}
+
+
+
+//---------------------------------------------------------
+fn ConstValue? Checker.store_constant(Checker* self, SourceSpan span, ConstValue value, TypeKind kind) {
+    if (kind == INT) return self.const_int(span, value.data.ival);
+    if (kind == FLOAT) {
+        float narrowed = value.kind == INT ? (float)value.data.ival : (float)value.data.fval;
+        return { .kind = FLOAT, .data.fval = narrowed };
+    }
+    return value;
 }
