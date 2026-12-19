@@ -1,0 +1,5 @@
+@test "expressions/ch33-unsupported-known-arithmetic-operand" {
+    list<int> items = [1]
+    var factor = 2
+    auto invalid = items * factor
+}

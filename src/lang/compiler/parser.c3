@@ -765,7 +765,10 @@ fn ExprId? Parser.infix(Parser* p, int min_precedence = 1, bool slice_selector =
         int precedence = infix_precedence(kind);
         if (precedence < min_precedence) return lhs;
         bool is_range = kind == RANGE || kind == RANGE_INCLUSIVE;
-        if (is_range && saw_range) return lhs;
+        if (is_range && saw_range) {
+            p.diagnostics.error(PARSER, p.next.span, "range operators cannot be chained without parentheses.");
+            return SRC_ERROR~;
+        }
 
         Token op = p.advance()!;
         if (is_range) {

@@ -728,3 +728,284 @@ fn ch32_int_return(int score) -> int {
     grid.insert(0, 42)
     int invalid = grid[max + max + 2]
 }
+
+
+// Chapter 33: Expression and Operator Semantics
+fn ch33_record(int value, int& trace) -> int {
+    trace = trace * 10 + value
+    return value
+}
+
+fn ch33_probe(bool result, int& calls) -> bool {
+    calls += 1
+    return result
+}
+
+fn ch33_dynamic_product(var factor, var scale) -> var {
+    return factor * scale
+}
+
+fn ch33_spend(int& hp) {
+    hp -= 1
+}
+
+@test "expressions/ch33-left-associative-subtraction-division" {
+    int score = 20
+    int penalty = 4
+    int extra = 3
+    int stock = 48
+    int bundles = 2
+    expect_eq(score - penalty - extra, 13)
+    expect_eq(score - (penalty - extra), 19)
+    expect_eq(stock / penalty / bundles, 6.0)
+    expect_eq(stock / (penalty / bundles), 24.0)
+}
+
+@test "expressions/ch33-cast-term-versus-expression" {
+    float base = 1.75
+    float adjustment = 2.75
+    auto term = base + adjustment as int
+    auto whole = (base + adjustment) as int
+    expect_eq(typeof(term) == float, true)
+    expect_eq(typeof(whole) == int, true)
+    expect_eq(term, 3.75)
+    expect_eq(whole, 4)
+}
+
+@test "expressions/ch33-postfix-power-cast-chain" {
+    list<float> levels = [2.5, 1.0]
+    int stage = 0
+    string label = "Level " + -levels[stage] ^ 2 as int as string
+    expect_eq(label, "Level -6")
+    expect_eq((-levels[stage]) ^ 2 as int, 6)
+    expect_eq((levels[stage] as int) ^ 2, 4)
+}
+
+@test "expressions/ch33-postfix-vector-arithmetic" {
+    obj player = { .position = [20.0, 30.0] }
+    vec2 offset = [2.0, -4.0]
+    vec2 step = -offset * 0.5
+    float x = player.position[0]
+    expect_eq(step.x + x, 19.0)
+    expect_eq(step.y, 2.0)
+}
+
+@test "expressions/ch33-member-reference-through-index" {
+    list<obj> enemies = [{ .hp = 6 }, { .hp = 12 }]
+    int active = 1
+    ch33_spend(&enemies[active].hp)
+    expect_eq(enemies[active].hp - 3, 8)
+    expect_eq(enemies[0].hp, 6)
+}
+
+@test "expressions/ch33-negated-membership-and-comparison" {
+    list<enum> items = []
+    expect_eq(!items.contains(:KEY) == true, true)
+    items.push(:KEY)
+    expect_eq(!items.contains(:KEY) == false, true)
+    int score = 12
+    int best = 9
+    expect_eq(score > best == items.contains(:KEY), true)
+}
+
+@test "expressions/ch33-right-associative-power-with-ordered-calls" {
+    int trace = 0
+    int value = ch33_record(2, &trace) ^ ch33_record(3, &trace) ^ ch33_record(2, &trace)
+    expect_eq(value, 512)
+    expect_eq(trace, 232)
+    trace = 0
+    int grouped = (ch33_record(2, &trace) ^ ch33_record(3, &trace)) ^ ch33_record(2, &trace)
+    expect_eq(grouped, 64)
+    expect_eq(trace, 232)
+}
+
+@test "expressions/ch33-power-operator-native-typing" {
+    int scale = 2
+    int count = 3
+    expect_eq(typeof(scale ^ count) == int, true)
+    expect_eq(typeof(scale ^ -count) == int, true)
+    expect_eq(typeof(scale ^ -3.0) == float, true)
+    expect_eq(scale ^ count == math::pow(scale, count), true)
+    expect_eq(scale ^ -3.0 == 0.125, true)
+}
+
+@test "expressions/ch33-dynamic-numeric-result" {
+    auto whole = ch33_dynamic_product(3, 2)
+    auto fractional = ch33_dynamic_product(3, 0.5)
+    expect_eq(typeof(whole) == var, true)
+    expect_eq(is_int(whole), true)
+    expect_eq(is_float(fractional), true)
+    expect_eq(whole as int, 6)
+    expect_eq(fractional as float, 1.5)
+}
+
+@test "expressions/ch33-dynamic-addition-dispatch" {
+    var left = "Item "
+    var right = "Key"
+    auto text = (left + right) + "!"
+    expect_eq(typeof(text) == var, true)
+    expect_eq(text as string, "Item Key!")
+    left = 7
+    right = 2
+    expect_eq((left + right) as int, 9)
+    expect_eq((left - right) as int, 5)
+    expect_eq((left / right) as float, 3.5)
+}
+
+@test "expressions/ch33-dynamic-arithmetic-preserves-intermediates" {
+    var base = 2_147_483_647
+    var increment = 1
+    expect_eq(((base + increment) - increment) as int, 2_147_483_647)
+    base = 16_777_216.0
+    expect_eq(((base + increment) - base) as int, 1)
+}
+
+@test "expressions/ch33-structural-equality-after-nested-update" {
+    obj player = { .hp = 20, .items = [:KEY] }
+    obj snapshot = { .items = [:KEY], .hp = 20 }
+    expect_eq(player == snapshot, true)
+    snapshot.items.push(:MAP)
+    expect_eq(player != snapshot, true)
+    expect_eq(player.items != snapshot.items, true)
+    expect_eq(player.items, [:KEY])
+}
+
+@test "expressions/ch33-exact-static-type-and-enum-comparisons" {
+    enum state = :PLAYING
+    list<int> scores = [1, 2]
+    expect_eq(state == :PLAYING && state != :PAUSED, true)
+    expect_eq(typeof(scores) == list<int> && typeof(scores) != list, true)
+    expect_eq(typeof(scores) == typeof(scores[0..1]), true)
+}
+
+@test "expressions/ch33-short-circuit-effects-all-paths" {
+    int calls = 0
+    bool enabled = false
+    expect_eq(enabled && ch33_probe(true, &calls), false)
+    expect_eq(!enabled || ch33_probe(false, &calls), true)
+    expect_eq(calls, 0)
+    enabled = true
+    expect_eq(enabled && ch33_probe(true, &calls), true)
+    expect_eq(!enabled || ch33_probe(false, &calls), false)
+    expect_eq(calls, 2)
+}
+
+@test "expressions/ch33-short-circuit-skips-cast" {
+    var payload = "Map"
+    bool numeric = false
+    expect_eq(numeric && payload as int > 0, false)
+    expect_eq(!numeric || payload as int > 0, true)
+    expect_eq(is_string(payload), true)
+}
+
+@test "expressions/ch33-type-inspection-skips-conditional-effects" {
+    int trace = 0
+    bool first = true
+    expect_eq(typeof(first ? ch33_record(1, &trace) : ch33_record(2, &trace)) == int, true)
+    expect_eq(trace, 0)
+    expect_eq(first ? ch33_record(3, &trace) : ch33_record(4, &trace), 3)
+    expect_eq(trace, 3)
+}
+
+@test "expressions/ch33-range-arithmetic-before-equality" {
+    int first_tile = 1
+    int end = 3
+    int stride = 2
+    expect_eq(first_tile + 1..=end * 2 by stride == [2, 4, 6], true)
+    expect_eq(first_tile + 1..=end * 2 by stride == [2, 4], false)
+    expect_eq(0..end * 2 by stride % 3 * 2, [0, 4])
+}
+
+@test "expressions/ch33-descending-slice-precedence-and-copy" {
+    list<int> values = [10, 20, 30, 40, 50]
+    int stride = 1
+    auto sample = values[2 * 2..=stride + 1 by -stride * 2]
+    expect_eq(sample, [50, 30])
+    sample[0] = 99
+    expect_eq(sample, [99, 30])
+    expect_eq(values[4], 50)
+    expect_eq(values[.. by -stride], [50, 40, 30, 20, 10])
+}
+
+@test "expressions/ch33-nested-ternary-groups-both-arms" {
+    bool outer = false
+    bool inner = true
+    expect_eq(outer ? 10 : inner ? 20 : 30, 20)
+    expect_eq(outer ? inner ? 10 : 20 : 30, 30)
+    outer = true
+    inner = false
+    expect_eq(outer ? 10 : inner ? 20 : 30, 10)
+    expect_eq(outer ? inner ? 10 : 20 : 30, 20)
+}
+
+@test "expressions/ch33-ternary-traces-condition-and-selected-arm" {
+    int trace = 0
+    int selected = ch33_record(1, &trace) == 1 && ch33_record(2, &trace) != 2 ? ch33_record(3, &trace) : ch33_record(4, &trace)
+    expect_eq(selected, 4)
+    expect_eq(trace, 124)
+}
+
+@test "expressions/ch33-ternary-range-selection-is-lazy" {
+    bool descending = true
+    int invalid = 0
+    list<int> selected = descending ? 6..0 by -2 : 0..6 by invalid
+    expect_eq(selected, [6, 4, 2])
+    descending = false
+    selected = descending ? 6..0 by invalid : 0..=6 by 2
+    expect_eq(selected, [0, 2, 4, 6])
+}
+
+@test "expressions/ch33-contextual-ternary-recursive-list-promotion" {
+    list<list<int>> original = [[1]]
+    bool present = true
+    list<list<float>> preview = present ? original : []
+    expect_eq(typeof(preview) == list<list<float>>, true)
+    preview[0].push(0.5)
+    expect_eq(preview, [[1.0, 0.5]])
+    expect_eq(original, [[1]])
+    present = false
+    preview = present ? original : [[2.5]]
+    expect_eq(preview, [[2.5]])
+}
+
+@test "expressions/ch33-folded-ordered-versus-equality-precedence" {
+    const bool FOLDED = 7 > 3 == 2 <= 2 && true
+    int a = 7
+    int b = 3
+    int c = 2
+    expect_eq(FOLDED, true)
+    expect_eq(a > b == c <= c && true, FOLDED)
+}
+
+@test "expressions/ch33-folded-string-equality-lazy-selection" {
+    const string KEY = "Map"
+    const bool EQUAL = "M" + "ap" == KEY
+    const bool UNEQUAL = ("M" + "ap") != "Key"
+    const int SELECTED = EQUAL && UNEQUAL ? 11 : 9 % 0
+    string prefix = "M"
+    string suffix = "ap"
+    expect_eq(prefix + suffix == KEY, EQUAL)
+    expect_eq(prefix + suffix != "Key", UNEQUAL)
+    expect_eq(SELECTED, 11)
+}
+
+@test "expressions/ch33-dynamic-multiply-string" {
+    ch33_dynamic_product("3", 2)
+}
+
+@test "expressions/ch33-selected-invalid-cast" {
+    var payload = "Map"
+    bool can_read = true
+    bool checked = can_read && payload as int > 0
+}
+
+@test "expressions/ch33-selected-zero-range-step" {
+    int stride = 0
+    bool ready = true
+    list<int> selected = ready ? 0..5 by stride : 1..2
+}
+
+@test "expressions/ch33-nonboolean-dynamic-condition" {
+    var condition = 1
+    int value = condition ? 1 : 2
+}

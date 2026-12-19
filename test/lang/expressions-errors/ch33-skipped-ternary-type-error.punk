@@ -1,0 +1,3 @@
+@test "expressions/ch33-skipped-ternary-type-error" {
+    int result = true ? 1 : "bad"
+}

@@ -1,0 +1,4 @@
+@test "expressions/ch33-assignment-is-not-an-expression" {
+    int x = 0
+    int result = (x = 1)
+}

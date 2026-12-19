@@ -1015,6 +1015,13 @@ fn TypeId? Checker.check_binary_types(Checker* self, SourceSpan span, TokenKind 
                     ? self.basic_types.type_float : self.basic_types.type_int;
             }
             if (op == PLUS && lhs.kind == STRING && rhs.kind == STRING) return self.basic_types.type_string;
+            // A var can supply a numeric operand or, for addition, a string.
+            // Keep the result dynamic until the VM sees the actual operand kinds.
+            if ((lhs.kind == VAR || rhs.kind == VAR) &&
+                (lhs_numeric || lhs.kind == VAR || (op == PLUS && lhs.kind == STRING)) &&
+                (rhs_numeric || rhs.kind == VAR || (op == PLUS && rhs.kind == STRING))) {
+                return self.basic_types.type_var;
+            }
     }
 
     self.diagnostics.report_checker_binary_has_incompatible_types(span, lhs.full_name, rhs.full_name);

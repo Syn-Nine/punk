@@ -1,0 +1,3 @@
+@test "expressions/ch33-static-nonbool-ternary-condition" {
+    int result = 1 ? 2 : 3
+}

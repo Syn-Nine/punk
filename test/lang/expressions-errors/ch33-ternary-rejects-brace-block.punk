@@ -1,0 +1,3 @@
+@test "expressions/ch33-ternary-rejects-brace-block" {
+    int result = true ? 1 : { 0 }
+}

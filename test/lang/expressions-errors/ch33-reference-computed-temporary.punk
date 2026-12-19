@@ -1,0 +1,8 @@
+fn ch33_spend(int& points) {
+    points -= 1
+}
+
+@test "expressions/ch33-reference-computed-temporary" {
+    int points = 5
+    ch33_spend(&(points + 1))
+}

@@ -1,0 +1,4 @@
+@test "expressions/ch33-skipped-static-type-error" {
+    int count = 4
+    bool available = false && count
+}

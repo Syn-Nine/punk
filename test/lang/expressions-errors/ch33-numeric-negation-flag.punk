@@ -1,0 +1,3 @@
+@test "expressions/ch33-numeric-negation-flag" {
+    bool invalid = !0
+}

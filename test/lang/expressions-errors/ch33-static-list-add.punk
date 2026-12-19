@@ -1,0 +1,4 @@
+@test "expressions/ch33-static-list-add" {
+    list<int> items = [1, 2]
+    auto invalid = items + 1
+}

@@ -1,0 +1,4 @@
+@test "expressions/ch33-chained-ordering" {
+    int x = 4
+    bool valid = 0 <= x < 8
+}

@@ -181,8 +181,9 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
 //---------------------------------------------------------
 fn ConstValue? Checker.eval_constant_binary(Checker* self, Token op, TypeKind kind, ConstValue left, ConstValue right) {
     
-    if (left.kind == ENUM && right.kind == ENUM) {
-        bool equal = left.data.sval == right.data.sval;
+    if ((op.kind == EQUAL_EQUAL || op.kind == BANG_EQUAL) && left.kind == right.kind &&
+        (left.kind == BOOL || left.kind == STRING || left.kind == ENUM)) {
+        bool equal = left.kind == BOOL ? left.data.bval == right.data.bval : left.data.sval == right.data.sval;
         return { .kind = BOOL, .data.bval = op.kind == EQUAL_EQUAL ? equal : !equal };
     }
 

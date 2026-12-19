@@ -1,0 +1,8 @@
+fn ch33_adjust(float& points) {
+    points += 0.5
+}
+
+@test "expressions/ch33-reference-cast-result" {
+    int points = 5
+    ch33_adjust(&(points as float))
+}

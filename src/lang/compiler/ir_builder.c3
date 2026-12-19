@@ -148,8 +148,9 @@ fn int IrBuilder.make_binary(IrBuilder* b, SourceSpan span, IrOp op, int lhs, in
     IrValueKind kind = INT;
     if (k0 == FLOAT || k1 == FLOAT) kind = FLOAT;
     if (op == DIV) kind = FLOAT;
-    if (op == CONCAT_STRING) kind = STRING;
     if (k0 == VECTOR || k1 == VECTOR) kind = VECTOR;
+    if (k0 == DYNAMIC || k1 == DYNAMIC) kind = DYNAMIC;
+    if (op == CONCAT_STRING) kind = STRING;
     switch (op) {
         case CMP_EQ:
         case CMP_NE:
