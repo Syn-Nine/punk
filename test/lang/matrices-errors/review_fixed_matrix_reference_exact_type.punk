@@ -1,0 +1,4 @@
+@test "matrices/review_fixed_matrix_reference_exact_type" {
+    mat<2,2,int> integer
+    float& wrong = &integer[0, 0]
+}

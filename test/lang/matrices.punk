@@ -782,3 +782,157 @@ fn select_lane(ivec3 value, int index) -> int {
     mat b = mat::eye(3)
     mat c = a + b
 }
+
+// Matrix review cases
+fn review_reshape_matrix(mat& target) {
+    ivec3 column = [10, 20, 30]
+    target = column
+}
+
+fn review_mark_matrix(int& trace, int digit, int result) -> int {
+    trace = trace * 10 + digit
+    return result
+}
+
+@test "matrices/review_generic_matrix_vector_equality" {
+    mat square = mat::eye(2)
+    mat column = [1, 0] as vec2
+    mat row = [1, 0] as mat<2,1>
+    expect_eq(square == column, false)
+    expect_eq(column == square, false)
+    expect_eq(square != column, true)
+    expect_eq(column == row, false)
+    expect_eq(square == mat::eye(2), true)
+}
+
+@test "matrices/review_signed_zero_product" {
+    mat<1,1> negative_zero = [-0.0]
+    mat<1,1> one = [1.0]
+    auto product = negative_zero * one
+    expect_eq(product[0, 0] == 0.0, true)
+    expect_eq(1.0 / product[0, 0] < 0.0, true)
+    mat<3,1> row = [-0.0, -0.0, -0.0]
+    vec3 column = [1, 1, 1]
+    expect_eq(1.0 / (row * column)[0, 0] < 0.0, true)
+}
+
+@test "matrices/review_square_float_cancellation" {
+    mat<3,3> large = [100000000000000000000.0, 1.0, -100000000000000000000.0,
+                     1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+    mat<3,3> basis = [1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0]
+    auto composition = large * basis
+    expect_eq(composition[0, 0], 1.0)
+    vec3 direction = [1, 1, 1]
+    expect_eq((large * direction).x, 1.0)
+}
+
+@test "matrices/review_nonfinite_product_and_shared_equality" {
+    float zero = 0.0
+    mat<1,1> infinite = [1.0 / zero]
+    mat<1,1> one = [1]
+    mat<1,1> none = [0]
+    auto infinite_product = infinite * one
+    auto invalid = infinite * none
+    auto snapshot = invalid
+    expect_eq(infinite_product[0, 0] > 3.0, true)
+    expect_eq(invalid[0, 0] == invalid[0, 0], false)
+    expect_eq(invalid == snapshot, false)
+}
+
+@test "matrices/review_runtime_shape_through_reference" {
+    mat target = mat::eye(2)
+    mat saved = target
+    review_reshape_matrix(&target)
+    expect_eq(target[0, 2], 30)
+    expect_eq(saved[1, 1], 1.0)
+}
+
+@test "matrices/review_compound_rectangular_product_and_copy" {
+    mat<2,3,int> grid = [1, 2, 3, 4, 5, 6]
+    mat<2,2,int> swap = [0, 1, 1, 0]
+    mat<2,3,int> snapshot = grid
+    grid *= swap
+    expect_eq(grid[0, 0], 2)
+    expect_eq(grid[1, 2], 5)
+    expect_eq(snapshot[0, 0], 1)
+    expect_eq(snapshot[1, 2], 6)
+}
+
+@test "matrices/review_nested_list_matrix_promotion_is_independent" {
+    list<list<mat<2,2,int>>> readings = [[[1, 2, 3, 4]]]
+    list<list<mat<2,2>>> transformed = readings
+    transformed[0][0][0, 1] = 0.25
+    expect_eq(transformed[0][0][0, 1], 0.25)
+    expect_eq(readings[0][0][0, 1], 3)
+    expect_eq(transformed[0][0][1, 1], 4.0)
+}
+
+@test "matrices/review_largest_identity_diagonal" {
+    int size = 256
+    mat identity = mat::eye(size)
+    expect_eq(identity[255, 255], 1.0)
+    expect_eq(identity[255, 254], 0.0)
+    expect_eq(identity[0, 255], 0.0)
+    identity[255, 255] = 2
+    expect_eq(identity[255, 255], 2.0)
+}
+
+@test "matrices/review_compound_target_coordinates_once" {
+    mat<2,2,int> grid = [1, 2, 3, 4]
+    int trace = 0
+    grid[review_mark_matrix(&trace, 2, 1), review_mark_matrix(&trace, 3, 0)] += review_mark_matrix(&trace, 1, 8)
+    expect_eq(trace, 123)
+    expect_eq(grid[1, 0], 10)
+    expect_eq(grid[0, 1], 3)
+}
+
+@test "matrices/review_reference_capture_coordinates_once" {
+    mat<2,2,int> grid = [1, 2, 3, 4]
+    int trace = 0
+    int& lane = &grid[review_mark_matrix(&trace, 1, 1), review_mark_matrix(&trace, 2, 1)]
+    lane += review_mark_matrix(&trace, 3, 10)
+    lane += 10
+    expect_eq(trace, 123)
+    expect_eq(grid[1, 1], 24)
+}
+
+@test "matrices/review_integer_boundary_add_and_scale" {
+    mat<1,1,int> ceiling = [2147483647]
+    mat<1,1,int> difference = [-1]
+    mat<1,1,int> result = ceiling + difference
+    expect_eq(result[0, 0], 2147483646)
+    expect_eq((-1 * ceiling)[0, 0], -2147483647)
+}
+
+@test "matrices/review_coordinate_write_requires_matrix" {
+    var value = [1, 2, 3]
+    value[0, 0] = 99
+}
+
+@test "matrices/review_coordinate_reference_requires_matrix" {
+    var value = { .first = 1 }
+    int& cell = &value[0, 0]
+}
+
+@test "matrices/review_generic_vector_checks_orientation" {
+    vec3 column = [1, 2, 3]
+    mat generic = column
+    float invalid = generic[1, 0]
+}
+
+@test "matrices/review_runtime_matrix_cast_nan" {
+    float zero = 0
+    mat<2,2> value = [1, 2, 3, zero / zero]
+    auto converted = value as mat<2,2,int>
+}
+
+@test "matrices/review_square_cannot_cast_to_vector" {
+    var dynamic = mat::eye(2)
+    vec4 invalid = dynamic as vec4
+}
+
+@test "matrices/review_generic_matrix_reference_exact_type" {
+    mat<2,2,int> integer = [1, 2, 3, 4]
+    mat runtime_shape = integer
+    float& wrong = &runtime_shape[0, 0]
+}

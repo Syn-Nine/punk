@@ -47,6 +47,10 @@ fn VmValue*? Vm.absolute_storage(Vm* self, SourceSpan span, int address) {
 
 //---------------------------------------------------------
 fn VmValue*? Vm.storage_child(Vm* self, SourceSpan span, VmValue* slot, VmValue key, TypeId* type = null) {
+    if (key.kind == MATRIX_CELL && !slot.kind.matrix_like()) {
+        self.diagnostics.error(VM, span, "two-coordinate indexing requires a matrix.");
+        return VM_ERROR~;
+    }
     if (slot.kind == OBJ) {
         VmObject* object = slot.data.object;
         VmMember* member = &object.members[self.object_member(span, object, key)!];
@@ -86,7 +90,7 @@ fn VmValue*? Vm.reference_path(Vm* self, SourceSpan span, VmReference* reference
             return VM_ERROR~;
         }
 
-        if ((slot.kind == MATRIX || slot.kind == VECTOR) && i + 1 == reference.path.len()) {
+        if (slot.kind.matrix_like() && i + 1 == reference.path.len()) {
             MatrixShape shape = slot.matrix_shape();
             int index = slot.kind == MATRIX || key.kind == MATRIX_CELL
                 ? self.matrix_offset(span, shape, key)!

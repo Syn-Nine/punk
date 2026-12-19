@@ -66,6 +66,17 @@ fn SuiteResult run_matrices_suite() {
         "checked_explicit_matrix_cast",
         "integer_matrix_mixed_arithmetic",
         "runtime_identity_and_heap_shape",
+        "review_generic_matrix_vector_equality",
+        "review_signed_zero_product",
+        "review_square_float_cancellation",
+        "review_nonfinite_product_and_shared_equality",
+        "review_runtime_shape_through_reference",
+        "review_compound_rectangular_product_and_copy",
+        "review_nested_list_matrix_promotion_is_independent",
+        "review_largest_identity_diagonal",
+        "review_compound_target_coordinates_once",
+        "review_reference_capture_coordinates_once",
+        "review_integer_boundary_add_and_scale",
     };
     RuntimeErrorSpec[*] runtime_errors = {
         { "vector_cast_overflow", "float vector component cannot be converted to int." },
@@ -86,6 +97,12 @@ fn SuiteResult run_matrices_suite() {
         { "runtime_stale_matrix_reference", "reference target was invalidated by replacement or structural mutation." },
         { "runtime_generic_wrong_component_write", "value is incompatible with the matrix component type." },
         { "runtime_generic_add_shape_error", "matrix addition and subtraction require matching dimensions." },
+        { "review_coordinate_write_requires_matrix", "two-coordinate indexing requires a matrix." },
+        { "review_coordinate_reference_requires_matrix", "two-coordinate indexing requires a matrix." },
+        { "review_generic_vector_checks_orientation", "matrix column is out of bounds." },
+        { "review_runtime_matrix_cast_nan", "float matrix component cannot be converted to int." },
+        { "review_square_cannot_cast_to_vector", "value is incompatible with the destination type." },
+        { "review_generic_matrix_reference_exact_type", "reference target must have exactly the declared value type." },
     };
     CompilerErrorSpec[*] compiler_errors = {
         { "rectangular_too_few", CHECKER, "matrix literal component count does not match its type." },
@@ -110,6 +127,18 @@ fn SuiteResult run_matrices_suite() {
         { "reject_matrix_scalar_addition", CHECKER, "binary operation has incompatible types `mat<2,2>` and `int`." },
         { "reject_implicit_matrix_narrowing", CHECKER, "assignment type is incompatible with target type `mat<2,2,int>`." },
         { "reject_oversized_product", CHECKER, "matrix result exceeds 65536 cells." },
+        { "review_skipped_invalid_product", CHECKER, "matrix multiplication requires left columns to equal right rows." },
+        { "review_matrix_literal_is_flat", CHECKER, "assignment type is incompatible with target type `int`." },
+        { "review_matrix_structural_access_requires_coordinates", CHECKER, "matrix indexing requires a column and row." },
+        { "review_fixed_matrix_reference_exact_type", CHECKER, "reference target must have exactly the declared value type." },
     };
-    return run_suite("matrices", &cases, &runtime_errors, &compiler_errors);
+    SuiteResult result = run_suite("matrices", &cases, &runtime_errors, &compiler_errors);
+    RuntimeErrorSpec[*] lifecycle = {
+        { "review_parallel_matrix_rollback", "reference target was invalidated by replacement or structural mutation." },
+        { "review_parallel_matrix_rollback_recovery", "" },
+        { "review_failed_matrix_component_conversion", "value is incompatible with the matrix component type." },
+        { "review_failed_matrix_component_conversion_recovery", "" },
+    };
+    run_lifecycle_cases(&result, "test/lang/matrices-lifecycle.punk", &lifecycle);
+    return result;
 }

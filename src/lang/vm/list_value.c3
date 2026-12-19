@@ -89,10 +89,6 @@ fn VmValue*? Vm.list_element(Vm* vm, SourceSpan span, VmList* list, int index) {
 fn VmValue? Vm.read_index(Vm* vm, SourceSpan span, VmValue base, VmValue index_value) {
     if (base.kind == MATRIX || index_value.kind == MATRIX_CELL) {
         MatrixShape shape = base.matrix_shape();
-        if (!shape.columns) {
-            vm.diagnostics.error(VM, span, "two-coordinate indexing requires a matrix.");
-            return VM_ERROR~;
-        }
         return matrix_component(base, vm.matrix_offset(span, shape, index_value)!);
     }
     if (base.kind == VECTOR) return vm.read_vector_index(span, base, index_value);
@@ -131,13 +127,10 @@ fn void? Vm.update_storage_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[
         }
     }
 
-    if (slot.kind == OBJ) {
-        return vm.update_object_path(span, slot, path, write);
-    }
-
-    if (slot.kind == MATRIX || (slot.kind == VECTOR && path[0].kind == MATRIX_CELL)) {
+    if (slot.kind == MATRIX || path[0].kind == MATRIX_CELL) {
         return vm.write_matrix_component(span, slot, path, write);
     }
+    if (slot.kind == OBJ) return vm.update_object_path(span, slot, path, write);
     if (slot.kind == VECTOR) return vm.write_vector_lane(span, slot, path, write);
     int index = vm.index_int(span, path[0])!;
     bool replace_element = path.len == 1 && write.kind == REPLACE;

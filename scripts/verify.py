@@ -1097,6 +1097,33 @@ def check_matrices_cli(executable, work, timeout):
                 and any(cmd["op"] == "circle" and cmd["pos"] == [20, 23] for cmd in frame["draw"]),
                 f"matrix reference update did not reach the transform and draw: {frame}")
 
+        shape_switch = f"{games}/review_shape_switch"
+        fields = ("--inspect", "active", "--inspect", "selected", "--draw")
+        identity = snapshot(run(shape_switch, 2, *fields))
+        switched = snapshot(run(shape_switch, 2, "--input", "2:START:down", *fields))
+        require(identity["state"] ==
+                {"active": {"columns": 2, "rows": 2, "components": [1, 0, 0, 1]}, "selected": 0}
+                and switched["state"] == {"active": [5, 6, 7], "selected": 6}
+                and any(cmd["op"] == "circle" and cmd["pos"] == [46, 80] for cmd in switched["draw"]),
+                f"shape switch did not update indexing and draw: {switched}")
+
+        aliases = f"{games}/review_reference_switch"
+        original = {"columns": 2, "rows": 2, "components": [1, 2, 3, 4]}
+        changed = {"columns": 2, "rows": 2, "components": [1, 2, 3, 6]}
+        frame = snapshot(run(aliases, 2, "--inspect", "baseline", "--inspect", "world"))
+        require(frame["state"] == {"baseline": original, "world": {"gain": changed}},
+                f"matrix cell writes modified the original matrix: {frame}")
+        stale = run(aliases, 2, "--input", "2:START:down", "--inspect", "world")
+        require(stale.returncode == 1 and not stale.stdout
+                and "reference target was invalidated by replacement or structural mutation." in stale.stderr
+                and "lane = 7.5" in stale.stderr,
+                f"matrix member replacement did not invalidate the cell reference: {stale.stderr}")
+
+        values = snapshot(run(f"{games}/review_nonfinite_snapshot", 0, "--inspect", "nested"))
+        require(values["state"] == {"nested": {"matrix": {
+            "columns": 2, "rows": 2, "components": [None, None, -1, 0],
+        }}}, f"nonfinite matrix components did not serialize as JSON null: {values}")
+
         cube = "examples/matrices/wireframe_cube"
         fields = ("--inspect", "pitch", "--inspect", "yaw", "--inspect", "roll",
                   "--inspect", "orientation", "--inspect", "paused", "--draw")
@@ -1146,6 +1173,11 @@ def check_matrices_cli(executable, work, timeout):
         resumed = snapshot(run(cube, 41, *pause, "--input", "41:START:down", *fields))
         require(not resumed["state"]["paused"] and resumed["state"]["orientation"] != actual,
                 f"cube did not resume: {resumed['state']}")
+
+        wrapped = snapshot(run(cube, 420, *fields))
+        require(math.isclose(wrapped["state"]["yaw"], (420 * 1.07 / 60) % math.tau, abs_tol=0.00006)
+                and sum(cmd["op"] == "line" for cmd in wrapped["draw"]) == 12,
+                f"cube rotation did not wrap while retaining its projected edges: {wrapped}")
 
         order = "examples/matrices/transform_order"
         initial = snapshot(run(order, 1, "--inspect", "swapped", "--draw"))

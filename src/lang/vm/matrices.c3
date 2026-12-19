@@ -27,6 +27,10 @@ fn void VmMatrix.release(VmMatrix* self) {
 
 
 //---------------------------------------------------------
+fn bool VmValueKind.matrix_like(VmValueKind self) => self == MATRIX || self == VECTOR;
+
+
+//---------------------------------------------------------
 fn MatrixShape VmValue.matrix_shape(VmValue self) {
     switch (self.kind) {
         case MATRIX: return self.data.matrix.shape;
@@ -78,6 +82,10 @@ fn void set_matrix_component(VmValue* value, int offset, VmValue cell) {
 
 //---------------------------------------------------------
 fn int? Vm.matrix_offset(Vm* vm, SourceSpan span, MatrixShape shape, VmValue key) {
+    if (!shape.columns) {
+        vm.diagnostics.error(VM, span, "two-coordinate indexing requires a matrix.");
+        return VM_ERROR~;
+    }
     if (key.kind != MATRIX_CELL) {
         vm.diagnostics.error(VM, span, "matrix indexing requires a column and row.");
         return VM_ERROR~;
@@ -181,28 +189,44 @@ fn VmValue? Vm.checked_matrix_component(Vm* vm, SourceSpan span, int128 value) {
 
 
 //---------------------------------------------------------
-fn VmValue? Vm.matrix_product_cell(Vm* vm, SourceSpan span, VmValue lhs, VmValue rhs,
+fn int matrix_integer_at(VmValue* value, int offset) {
+    return value.kind == VECTOR ? value.data.ivec[offset] : value.data.matrix.cells[offset].integer;
+}
+
+
+//---------------------------------------------------------
+fn double matrix_number_at(VmValue* value, int offset, bool integral) {
+    if (integral) return (double)matrix_integer_at(value, offset);
+    return value.kind == VECTOR ? value.data.fvec[offset] : value.data.matrix.cells[offset].real;
+}
+
+
+//---------------------------------------------------------
+fn VmValue? Vm.matrix_product_cell(Vm* vm, SourceSpan span, VmValue* lhs, VmValue* rhs,
     MatrixShape left, MatrixShape right, int column, int row) {
+    int first = row * left.columns;
     if (left.integral && right.integral) {
         int128 sum = 0;
         for (int k = 0; k < left.columns; k++) {
-            long a = matrix_component(lhs, row * left.columns + k).data.ival;
-            long b = matrix_component(rhs, k * right.columns + column).data.ival;
-            sum += (int128)a * b;
+            int a = matrix_integer_at(lhs, first + k);
+            int b = matrix_integer_at(rhs, k * right.columns + column);
+            sum += (int128)((long)a * b);
         }
         return vm.checked_matrix_component(span, sum);
     }
-    double sum = 0.0;
+    // Starting with the first term preserves negative zero when all terms are negative zero.
+    double sum = matrix_number_at(lhs, first, left.integral) * matrix_number_at(rhs, column, right.integral);
     double correction = 0.0;
-    for (int k = 0; k < left.columns; k++) {
-        double a = matrix_component(lhs, row * left.columns + k).numeric_float();
-        double b = matrix_component(rhs, k * right.columns + column).numeric_float();
+    for (int k = 1; k < left.columns; k++) {
+        double a = matrix_number_at(lhs, first + k, left.integral);
+        double b = matrix_number_at(rhs, k * right.columns + column, right.integral);
         double term = a * b;
         double next = sum + term;
         correction += math::abs(sum) >= math::abs(term) ? (sum - next) + term : (term - next) + sum;
         sum = next;
     }
-    return { .kind = FLOAT, .data.fval = (float)(math::is_inf(sum) || math::is_nan(sum) ? sum : sum + correction) };
+    if (correction != 0.0 && !math::is_inf(sum) && !math::is_nan(sum)) sum += correction;
+    return { .kind = FLOAT, .data.fval = (float)sum };
 }
 
 
@@ -226,7 +250,7 @@ fn VmValue? Vm.matrix_arithmetic(Vm* vm, SourceSpan span, VmOp op, VmValue lhs, 
         defer (catch err) product.clear_value();
         for (int row = 0; row < shape.rows; row++) {
             for (int column = 0; column < shape.columns; column++) {
-                VmValue component = vm.matrix_product_cell(span, lhs, rhs, left, right, column, row)!;
+                VmValue component = vm.matrix_product_cell(span, &lhs, &rhs, left, right, column, row)!;
                 set_matrix_component(&product, row * shape.columns + column, component);
             }
         }

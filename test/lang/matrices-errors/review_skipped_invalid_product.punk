@@ -1,0 +1,5 @@
+@test "matrices/review_skipped_invalid_product" {
+    mat<2,2> a
+    mat<3,3> b
+    mat selected = true ? a : a * b
+}

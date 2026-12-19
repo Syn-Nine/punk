@@ -1,0 +1,34 @@
+mat<2,2,int> review_grid = [1, 2, 3, 4]
+mat<2,2,int> review_other = [5, 6, 7, 8]
+mat review_dynamic = review_grid
+int review_effects = 0
+
+fn review_record_write() -> int {
+    review_effects += 1
+    return 99
+}
+
+@test "matrices/review_parallel_matrix_rollback" {
+    int& lane = &review_other[1, 1]
+    review_grid[0, 0], review_other, lane = review_record_write(), [9, 10, 11, 12], 42
+}
+
+@test "matrices/review_parallel_matrix_rollback_recovery" {
+    expect_eq(review_grid[0, 0], 1)
+    expect_eq(review_other[1, 1], 8)
+    expect_eq(review_dynamic[0, 0], 1)
+    expect_eq(review_effects, 1)
+    int& fresh = &review_other[1, 1]
+    fresh += 1
+    expect_eq(review_other[1, 1], 9)
+}
+
+@test "matrices/review_failed_matrix_component_conversion" {
+    review_grid[1, 1], review_dynamic[0, 1] = review_record_write(), "wrong"
+}
+
+@test "matrices/review_failed_matrix_component_conversion_recovery" {
+    expect_eq(review_grid[1, 1], 4)
+    expect_eq(review_dynamic[0, 1], 3)
+    expect_eq(review_effects, 2)
+}

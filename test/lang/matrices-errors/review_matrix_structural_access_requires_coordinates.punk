@@ -1,0 +1,4 @@
+@test "matrices/review_matrix_structural_access_requires_coordinates" {
+    mat<2,2> basis
+    float invalid = basis[1]
+}

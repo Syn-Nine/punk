@@ -12,8 +12,9 @@ fn bool? Vm.compare_values(Vm* vm, VmInst* inst, VmValue* lhs, VmValue* rhs) {
     bool equality = inst.op == CMP_EQ || inst.op == CMP_NE;
     bool numeric = (lhs.kind == INT || lhs.kind == FLOAT) && (rhs.kind == INT || rhs.kind == FLOAT);
     bool same_value_kind = lhs.kind == rhs.kind &&
-        (lhs.kind == BOOL || lhs.kind == ENUM || lhs.kind == STRING || lhs.kind == LIST || lhs.kind == OBJ || lhs.kind == TYPE_VALUE || lhs.kind == VECTOR || lhs.kind == MATRIX);
-    if (equality && same_value_kind) {
+        (lhs.kind == BOOL || lhs.kind == ENUM || lhs.kind == STRING || lhs.kind == LIST || lhs.kind == OBJ || lhs.kind == TYPE_VALUE);
+    bool matrices = lhs.kind.matrix_like() && rhs.kind.matrix_like();
+    if (equality && (same_value_kind || matrices)) {
         bool equal = VmValue.content_equals(*lhs, *rhs);
         return inst.op == CMP_EQ ? equal : !equal;
     }
