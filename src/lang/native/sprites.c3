@@ -34,7 +34,7 @@ fn bool sprite_png_dimensions(char[] data, RscTexture* texture) {
     return false;
 }
 
-fn void? Vm.read_sprite_atlas(Vm* self, String path, RscTexture* texture) {
+fn void? Vm.read_sprite_atlas(&self, String path, RscTexture* texture) {
     File? file = file::open(path, "rb");
     if (catch err = file) return self.native_fault("could not open sprite atlas.");
     defer file.close();

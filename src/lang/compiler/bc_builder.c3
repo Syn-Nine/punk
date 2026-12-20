@@ -13,14 +13,14 @@ struct BcBuilder {
 
 
 //---------------------------------------------------------
-fn void BcBuilder.init(BcBuilder* self, Diagnostics* diagnostics, IrBuilder* ir, ProgramImage* image) {
+fn void BcBuilder.init(&self, Diagnostics* diagnostics, IrBuilder* ir, ProgramImage* image) {
     self.ir = ir;
     self.image = image;
     self.diagnostics = diagnostics;
 }
 
 //---------------------------------------------------------
-fn void? BcBuilder.codegen(BcBuilder* self) {
+fn void? BcBuilder.codegen(&self) {
     self.diagnostics.info("Generating Bytecode Image");
 
     // Each enum spelling gets one identity for the entire program image.
@@ -63,7 +63,7 @@ fn void? BcBuilder.codegen(BcBuilder* self) {
 
 
 //---------------------------------------------------------
-fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
+fn void? BcBuilder.codegen_func(&self, int ftn) {
     IrFunction* ir_func = &self.ir.funcs[ftn];
     VmFunction func = {
         .name = ir_func.name,
@@ -86,13 +86,11 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
         switch (term.kind) {
             case JUMP:
                 fixups.push((int)self.image.code.len());
-                self.image.code.push({ .op = JUMP, .span = term.span, .src1 = term.jmp_tgt });
+                self.image.code.push(make_instruction(JUMP, term.span, src1: term.jmp_tgt));
             case RANGE_NEXT:
                 fixups.push((int)self.image.code.len());
-                self.image.code.push({
-                    .op = RANGE_NEXT, .span = term.span, .dst = term.condition, .src1 = term.range_end,
-                    .src2 = term.jmp_tgt, .src3 = term.false_tgt,
-                });
+                self.image.code.push(make_instruction(RANGE_NEXT, term.span, term.condition,
+                    term.range_end, term.jmp_tgt, term.false_tgt));
             case BRANCH:
                 if ((sz)block_starts.get(bidx)!! < self.image.code.len()) {
                     VmInst* producer = &self.image.code[self.image.code.len() - 1];
@@ -101,10 +99,8 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
                     }
                 }
                 fixups.push((int)self.image.code.len());
-                self.image.code.push({
-                    .op = BRANCH_BOOL, .span = term.span,
-                    .src1 = term.condition, .src2 = term.jmp_tgt, .src3 = term.false_tgt,
-                });
+                self.image.code.push(make_instruction(BRANCH_BOOL, term.span, src1: term.condition,
+                    src2: term.jmp_tgt, src3: term.false_tgt));
             default: break;
         }
     }
@@ -190,7 +186,7 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
 
 
 //---------------------------------------------------------
-fn int? BcBuilder.resolve_block_start(BcBuilder* self, HashMap{int, int}* starts, SourceSpan span, int id) {
+fn int? BcBuilder.resolve_block_start(&self, HashMap{int, int}* starts, SourceSpan span, int id) {
     int? address = starts.get(id);
     if (catch err = address) {
         self.diagnostics.error(BC_BUILDER, span, "branch target has no bytecode address.");
@@ -201,7 +197,7 @@ fn int? BcBuilder.resolve_block_start(BcBuilder* self, HashMap{int, int}* starts
 
 
 //---------------------------------------------------------
-fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, int* operand_count) {
+fn void? BcBuilder.codegen_block(&self, int bidx, int operand_base, int* operand_count) {
 
     IrInst[] instructions = self.ir.blocks[bidx].inst.array_view();
     foreach (i, ir_inst : instructions) {
@@ -270,15 +266,10 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
 
 
 //---------------------------------------------------------
-fn int BcBuilder.stage_operands(BcBuilder* self, IrInst inst, int base, int* capacity) {
+fn int BcBuilder.stage_operands(&self, IrInst inst, int base, int* capacity) {
     if (inst.src3 > *capacity) *capacity = inst.src3;
     for (int i = 0; i < inst.src3; i++) {
-        self.image.code.push({
-            .op = MOV,
-            .dst = base + i,
-            .src1 = self.ir.operands[(sz)inst.src2 + i],
-            .span = inst.span,
-        });
+        self.image.code.push(make_instruction(MOV, inst.span, base + i, self.ir.operands[(sz)inst.src2 + i]));
     }
     return base;
 }
@@ -303,4 +294,10 @@ fn void mark_object_int_pairs(VmInst[] block) {
         }
         i += 4;
     }
+}
+
+fn bool matches_opcodes(VmInst[] code, VmOp[] pattern) {
+    if (code.len < pattern.len) return false;
+    foreach (i, op : pattern) if (code[i].op != op) return false;
+    return true;
 }

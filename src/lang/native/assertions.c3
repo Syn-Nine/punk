@@ -1,8 +1,8 @@
 module punk;
 import std::math;
 
-fn void Compiler.register_assertion_natives(Compiler* self) {
-    TypeId variable = self.checker.basic_types.type_var;
+fn void Compiler.register_assertion_natives(&self) {
+    TypeId variable = TYPE_VAR;
     self.register_builtin("expect_eq", { variable, variable }, TYPE_INVALID, &native_expect_eq);
 }
 

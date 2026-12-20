@@ -1,6 +1,6 @@
 module punk;
 
-fn bool Compiler.is_native_call(Compiler* self, Expression* expr, NativeFnPtr native) {
+fn bool Compiler.is_native_call(&self, Expression* expr, NativeFnPtr native) {
     if (expr.kind != CALL) return false;
     Symbol* symbol = &self.resolver.table.symbols[expr.call_expr.symbol_id];
     return symbol.kind != FUNCTION && self.image.native_funcs[symbol.func_id].func == native;
@@ -8,7 +8,7 @@ fn bool Compiler.is_native_call(Compiler* self, Expression* expr, NativeFnPtr na
 
 // A list declared and read once at the end of its own lexical block is
 // unobservable. Select the required field without allocating the split list.
-fn bool? Compiler.codegen_split_length_block(Compiler* self, StmtBlock* block) {
+fn bool? Compiler.codegen_split_length_block(&self, StmtBlock* block) {
     if (block.body.len() != 2) return false;
     Statement* declaration = &self.ast.statements[block.body[0]];
     Statement* use = &self.ast.statements[block.body[1]];
@@ -16,19 +16,19 @@ fn bool? Compiler.codegen_split_length_block(Compiler* self, StmtBlock* block) {
     StmtVarDeclGroup* vars = &declaration.var_decl_group_stmt;
     StmtCompoundAssign* assign = &use.compound_assign_stmt;
     if (vars.reference || vars.symbols.len() != 1 || vars.exprs.len() != 1 || assign.op.kind != PLUS ||
-        assign.result_type != self.checker.basic_types.type_int ||
+        assign.result_type != TYPE_INT ||
         self.resolver.table.symbols[vars.symbols[0]].type_id != self.image.string_list_type) return false;
     int target_slot = self.plain_int_local(assign.target)!;
     if (target_slot < 0) return false;
-    Expression* target = &self.ast.expressions[self.ast.ungroup(assign.target)];
-    Expression* split = &self.ast.expressions[self.ast.ungroup(vars.exprs[0])];
-    Expression* length = &self.ast.expressions[self.ast.ungroup(assign.source)];
+    Expression* target = self.ast.ungrouped_expression(assign.target);
+    Expression* split = self.ast.ungrouped_expression(vars.exprs[0]);
+    Expression* length = self.ast.ungrouped_expression(assign.source);
     if (!self.is_native_call(split, &native_str_split) || split.call_expr.args.len() != 2 ||
         !self.is_native_call(length, &native_len) || length.call_expr.args.len() != 1) return false;
-    Expression* field = &self.ast.expressions[self.ast.ungroup(length.call_expr.args[0].value)];
+    Expression* field = self.ast.ungrouped_expression(length.call_expr.args[0].value);
     if (field.kind != INDEX) return false;
-    Expression* base = &self.ast.expressions[self.ast.ungroup(field.index_expr.base)];
-    Expression* key = &self.ast.expressions[self.ast.ungroup(field.index_expr.index)];
+    Expression* base = self.ast.ungrouped_expression(field.index_expr.base);
+    Expression* key = self.ast.ungrouped_expression(field.index_expr.index);
     if (base.kind != VAR || base.var_expr.symbol_id != vars.symbols[0] ||
         key.kind != LITERAL || key.literal.kind != INTEGER) return false;
     int? ordinal = key.literal.text.to_int();
@@ -38,9 +38,9 @@ fn bool? Compiler.codegen_split_length_block(Compiler* self, StmtBlock* block) {
     CallArgument second = split.call_expr.args[1];
     ExprId source = first.parameter == 0 ? first.value : second.value;
     ExprId delimiter = first.parameter == 1 ? first.value : second.value;
-    Expression* separator = &self.ast.expressions[self.ast.ungroup(delimiter)];
+    Expression* separator = self.ast.ungrouped_expression(delimiter);
     if (separator.kind != LITERAL || separator.literal.kind != STRING || !separator.literal.text.len ||
-        self.ast.expressions[source].type_id != self.checker.basic_types.type_string) return false;
+        self.ast.expression_at(source).type_id != TYPE_STRING) return false;
     int source_slot = self.plain_local(source)!;
     if (source_slot < 0) return false;
 

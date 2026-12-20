@@ -132,7 +132,7 @@ fn VmValue? Vm.replace_string_scalar(Vm* vm, SourceSpan span, String text, int i
 
 
 //---------------------------------------------------------
-fn void VmValue.clear_value(VmValue* self) {
+fn void VmValue.clear_value(&self) {
     switch (self.kind) {
         case REFERENCE: self.reference.release();
         case OBJ: self.object.release();
@@ -166,7 +166,7 @@ fn bool VmValueKind.owns_storage(VmValueKind kind) @inline {
 
 // transfer an owned result into this slot
 //---------------------------------------------------------
-fn void VmValue.replace_value(VmValue* self, VmValue value) {
+fn void VmValue.replace_value(&self, VmValue value) {
     if (self.kind.owns_storage()) self.clear_value();
     *self = value;
 }
@@ -185,7 +185,7 @@ fn void VmValue.retain(VmValue* value) @inline {
     }
 }
 
-fn void VmValue.copy_from(VmValue* self, VmValue* other) @inline {
+fn void VmValue.copy_from(&self, VmValue* other) @inline {
     if (!self.kind.owns_storage() && !other.kind.owns_storage()) {
         *self = *other;
     } else {
@@ -193,7 +193,7 @@ fn void VmValue.copy_from(VmValue* self, VmValue* other) @inline {
     }
 }
 
-fn void VmValue.copy_value(VmValue* self, VmValue value) {
+fn void VmValue.copy_value(&self, VmValue value) {
     // Retain before releasing the previous value, which may share ownership.
     value.retain();
     self.replace_value(value);

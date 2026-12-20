@@ -25,8 +25,7 @@ fn StmtId? Parser.function_stmt(Parser* p) {
             Token param = p.consume(IDENTIFIER, "expected a parameter name after its type.")!;
             ExprId default_value = p.match(EQUAL)! ? p.expression()! : EXPR_INVALID;
             if (reference && default_value != EXPR_INVALID) {
-                p.diagnostics.error(PARSER, param.span, "a reference parameter cannot have a default.");
-                return SRC_ERROR~;
+                return p.syntax_error(param.span, "a reference parameter cannot have a default.")~;
             }
             params.push({ .reference = reference, .name = param, .type = type,
                 .default_value = default_value, .symbol = SYMBOL_INVALID });
@@ -35,8 +34,7 @@ fn StmtId? Parser.function_stmt(Parser* p) {
     p.consume(R_PAREN, "expected ')' after the function parameters.")!;
     ExprId result = p.match(ARROW)! ? p.function_type()! : EXPR_INVALID;
     if (p.check(AMPERSAND)) {
-        p.diagnostics.error(PARSER, p.next.span, "a function cannot return a reference.");
-        return SRC_ERROR~;
+        return p.syntax_error(p.next.span, "a function cannot return a reference.")~;
     }
     StmtId body = p.block_stmt()!;
     span.end = p.ast.statements[body].span.end;
@@ -66,7 +64,7 @@ fn StmtId? Parser.return_stmt(Parser* p) {
 
 
 //---------------------------------------------------------
-fn void? Resolver.declare_function(Resolver* self, StmtId id, StmtFunction* function) {
+fn void? Resolver.declare_function(&self, StmtId id, StmtFunction* function) {
     Token name = function.name;
     if (self.table.lookup(name.text) != SYMBOL_INVALID) {
         self.diagnostics.error(RESOLVER, name.span, "function name is already declared.");
@@ -78,7 +76,7 @@ fn void? Resolver.declare_function(Resolver* self, StmtId id, StmtFunction* func
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_function(Resolver* self, StmtId id) {
+fn void? Resolver.resolve_function(&self, StmtId id) {
     StmtFunction* function = &self.ast.statements[id].function_stmt;
     self.storage_root = id;
     self.table.init_storage(id);
@@ -102,7 +100,7 @@ fn void? Resolver.resolve_function(Resolver* self, StmtId id) {
 
 
 //---------------------------------------------------------
-fn void? Checker.check_function_signature(Checker* self, StmtFunction* function) {
+fn void? Checker.check_function_signature(&self, StmtFunction* function) {
     List{CallParameter} params;
     defer params.free();
     foreach (param : function.params) {
@@ -119,7 +117,7 @@ fn void? Checker.check_function_signature(Checker* self, StmtFunction* function)
 
 
 //---------------------------------------------------------
-fn void? Checker.bind_arguments(Checker* self, SourceSpan span, Token callee,
+fn void? Checker.bind_arguments(&self, SourceSpan span, Token callee,
     CallParameter[] params, CallArgument[] args) {
     int positional = 0;
     while (positional < args.len && !args[positional].name.text.len) {
@@ -137,7 +135,7 @@ fn void? Checker.bind_arguments(Checker* self, SourceSpan span, Token callee,
         foreach (param : params) named.push(false);
         foreach (&arg : args[positional..]) {
             if (!arg.name.text.len) {
-                self.diagnostics.error(CHECKER, self.ast.expressions[arg.value].span,
+                self.diagnostics.error(CHECKER, self.ast.expression_span(arg.value),
                     "positional arguments must precede named arguments.");
                 return SRC_ERROR~;
             }
@@ -176,7 +174,7 @@ fn void? Checker.bind_arguments(Checker* self, SourceSpan span, Token callee,
 
 
 //---------------------------------------------------------
-fn void? Checker.check_return(Checker* self, SourceSpan span, ExprId value) {
+fn void? Checker.check_return(&self, SourceSpan span, ExprId value) {
     if (self.active_function == STMT_INVALID) {
         if (self.in_game_handler) {
             if (value == EXPR_INVALID) return;
@@ -189,11 +187,10 @@ fn void? Checker.check_return(Checker* self, SourceSpan span, ExprId value) {
     StmtFunction* function = &self.ast.statements[self.active_function].function_stmt;
     if (function.result == EXPR_INVALID) {
         if (value == EXPR_INVALID) return;
-        self.diagnostics.error(CHECKER, span, "a procedure cannot return a value.");
-        return SRC_ERROR~;
+        return self.type_error(span, "a procedure cannot return a value.")~;
     }
 
-    TypeId expected = self.ast.expressions[function.result].type_id;
+    TypeId expected = self.ast.expression_at(function.result).type_id;
     if (value == EXPR_INVALID) {
         self.diagnostics.error(CHECKER, span, string::format(mem,
             "return requires a value of type %s.", self.table.types[expected].full_name));
@@ -201,7 +198,7 @@ fn void? Checker.check_return(Checker* self, SourceSpan span, ExprId value) {
     }
     TypeId actual = self.check_expr(value, expected)!;
     if (!self.can_coerce(actual, expected)) {
-        self.diagnostics.error(CHECKER, self.ast.expressions[value].span, string::format(mem,
+        self.diagnostics.error(CHECKER, self.ast.expression_span(value), string::format(mem,
             "return has type %s but the function requires %s.",
             self.table.types[actual].full_name, self.table.types[expected].full_name));
         return SRC_ERROR~;
@@ -210,18 +207,18 @@ fn void? Checker.check_return(Checker* self, SourceSpan span, ExprId value) {
 
 
 //---------------------------------------------------------
-fn void? Compiler.return_codegen(Compiler* self, SourceSpan span, ExprId value) {
+fn void? Compiler.return_codegen(&self, SourceSpan span, ExprId value) {
     IrBuilder* builder = &self.ir_builder;
     if (value == EXPR_INVALID) {
         builder.make_ret_void(span);
         return;
     }
     StmtFunction* function = &self.ast.statements[self.active_frame_root].function_stmt;
-    TypeId expected = self.ast.expressions[function.result].type_id;
-    int reg = self.ast.expressions[value].type_id == expected ? self.plain_local(value)! : -1;
+    TypeId expected = self.ast.expression_at(function.result).type_id;
+    int reg = self.ast.expression_at(value).type_id == expected ? self.plain_local(value)! : -1;
     if (reg < 0) {
         reg = self.expr_codegen(value)!;
-        reg = self.codegen_store_coercion(span, reg, self.ast.expressions[value].type_id, expected)!;
+        reg = self.codegen_store_coercion(span, reg, self.ast.expression_at(value).type_id, expected)!;
     }
     IrBlock* block = builder.get_bp();
     block.inst.push({ .op = RET, .span = span, .src1 = reg });
@@ -230,7 +227,7 @@ fn void? Compiler.return_codegen(Compiler* self, SourceSpan span, ExprId value) 
 
 
 //---------------------------------------------------------
-fn void? Compiler.function_codegen(Compiler* self, StmtId id) {
+fn void? Compiler.function_codegen(&self, StmtId id) {
     StmtFunction* function = &self.ast.statements[id].function_stmt;
     Symbol* symbol = self.resolver.table.get_symbol_by_ref(function.symbol)!!;
     IrBuilder* builder = &self.ir_builder;
@@ -250,15 +247,13 @@ fn void? Compiler.function_codegen(Compiler* self, StmtId id) {
     }
     if (has_reference && has_default) {
         // Default expressions can replace storage captured by a supplied reference.
-        builder.get_bp().inst.push({
-            .op = VALIDATE_PARAMETERS, .span = function.name.span, .src1 = (int)function.params.len(),
-        });
+        builder.emit(VALIDATE_PARAMETERS, function.name.span, src1: (int)function.params.len());
     }
     self.stmt_codegen(function.body)!;
     if (builder.get_bp().term.kind == OPEN) {
         SourceSpan span = self.ast.statements[function.body].block_stmt.closing;
         if (function.result != EXPR_INVALID && builder.block_reachable(entry, builder.block_ptr)) {
-            TypeId result = self.ast.expressions[function.result].type_id;
+            TypeId result = self.ast.expression_at(function.result).type_id;
             self.diagnostics.error(CHECKER, span, string::format(mem,
                 "function `%s` can reach its end without returning %s.",
                 function.name.text, self.checker.table.types[result].full_name));
@@ -271,9 +266,9 @@ fn void? Compiler.function_codegen(Compiler* self, StmtId id) {
 
 
 //---------------------------------------------------------
-fn void? Compiler.codegen_parameter_default(Compiler* self, FunctionParameter param) {
+fn void? Compiler.codegen_parameter_default(&self, FunctionParameter param) {
     IrBuilder* builder = &self.ir_builder;
-    Expression* expr = &self.ast.expressions[param.default_value];
+    Expression* expr = self.ast.expression_at(param.default_value);
     SourceSpan span = expr.span;
     int slot = self.variable_storage(param.name, param.symbol)!.slot;
     int missing = builder.emit_value(BOOL, LOCAL_IS_UNSET, span, slot);
@@ -284,7 +279,7 @@ fn void? Compiler.codegen_parameter_default(Compiler* self, FunctionParameter pa
     builder.set_block(initialize);
     int first_temp = builder.get_fp().next_addr();
     int value = self.expr_codegen(param.default_value)!;
-    value = self.codegen_store_coercion(span, value, expr.type_id, self.ast.expressions[param.type].type_id)!;
+    value = self.codegen_store_coercion(span, value, expr.type_id, self.ast.expression_at(param.type).type_id)!;
     builder.make_store_var(STORE_LOCAL, span, slot, value);
     builder.release_temps(span, first_temp, builder.get_fp().next_addr());
     builder.end_jump(span, done);
@@ -293,7 +288,7 @@ fn void? Compiler.codegen_parameter_default(Compiler* self, FunctionParameter pa
 
 
 //---------------------------------------------------------
-fn bool IrBuilder.block_reachable(IrBuilder* self, int entry, int target) {
+fn bool IrBuilder.block_reachable(&self, int entry, int target) {
     List{int} pending;
     HashMap{int, bool} visited;
     defer pending.free();

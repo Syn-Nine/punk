@@ -6,16 +6,17 @@ fn bool code_is_reference_recurrence(VmInst[] code, int edge_index) {
     VmInst* edge = &code[edge_index];
     if (edge.op != RANGE_NEXT_LOCAL || edge_index - edge.src2 != 8) return false;
     VmInst[] body = code[edge.src2:8];
-    return body[0].op == STORE_LOCAL && body[0].src1 == edge.dst &&
-        body[1].op == LOAD_LOCAL &&
-        body[2].op == INT_RIGHT_CONST && body[2].src1 == body[1].dst && body[2].src2 == (int)VmOp.MUL &&
-        body[3].op == INT_RIGHT_CONST && body[3].src1 == body[0].dst &&
+    if (!matches_opcodes(body, { STORE_LOCAL, LOAD_LOCAL, INT_RIGHT_CONST, INT_RIGHT_CONST,
+        ADD, INT_RIGHT_CONST, STORE_LOCAL, JUMP })) return false;
+    return body[0].src1 == edge.dst &&
+        body[2].src1 == body[1].dst && body[2].src2 == (int)VmOp.MUL &&
+        body[3].src1 == body[0].dst &&
         body[3].src2 == (int)VmOp.MOD && body[3].src3 > 0 &&
-        body[4].op == ADD && body[4].src1 == body[2].dst && body[4].src2 == body[3].dst &&
-        body[5].op == INT_RIGHT_CONST && body[5].src1 == body[4].dst &&
+        body[4].src1 == body[2].dst && body[4].src2 == body[3].dst &&
+        body[5].src1 == body[4].dst &&
         body[5].src2 == (int)VmOp.MOD && body[5].src3 > 0 &&
-        body[6].op == STORE_LOCAL && body[6].dst == body[1].src1 && body[6].src1 == body[5].dst &&
-        body[7].op == JUMP && body[7].src1 == edge_index;
+        body[6].dst == body[1].src1 && body[6].src1 == body[5].dst &&
+        body[7].src1 == edge_index;
 }
 
 fn bool Vm.run_reference_recurrence(Vm* vm, VmValue[] frame, VmInst[] code, VmInst* edge) {
@@ -33,7 +34,7 @@ fn bool Vm.run_reference_recurrence(Vm* vm, VmValue[] frame, VmInst[] code, VmIn
     if (count <= 0) return false;
     // The dispatcher has already charged one instruction for this back edge.
     long cost = count * 13 + 4;
-    if (vm.limit_instructions && vm.instructions_remaining < cost) return false;
+    if (!vm.can_charge(cost)) return false;
     foreach (&op : body[:6]) if (frame[op.dst].kind.owns_storage()) return false;
 
     int coefficient = body[2].src3;
@@ -67,7 +68,7 @@ fn bool Vm.run_reference_recurrence(Vm* vm, VmValue[] frame, VmInst[] code, VmIn
     field.value.revision += (ulong)count;
     cursor.ival = last;
     vm.inst_ptr = edge.src3;
-    if (vm.limit_instructions) vm.instructions_remaining -= cost;
+    vm.charge(cost);
     return true;
 }
 

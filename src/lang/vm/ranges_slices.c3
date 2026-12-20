@@ -25,7 +25,7 @@ fn long sequence_count(long first, long end, long step, bool inclusive) {
 
 
 //---------------------------------------------------------
-fn void? Vm.check_sequence_step(Vm* self, SourceSpan span, int step, bool slice) {
+fn void? Vm.check_sequence_step(&self, SourceSpan span, int step, bool slice) {
     if (step != 0) return;
     self.diagnostics.report_vm_list_error(span, slice ? "slice step cannot be zero." : "range step cannot be zero.");
     return VM_ERROR~;
@@ -33,7 +33,7 @@ fn void? Vm.check_sequence_step(Vm* self, SourceSpan span, int step, bool slice)
 
 
 //---------------------------------------------------------
-fn VmValue? Vm.make_range_list(Vm* self, SourceSpan span, TypeId type_id, int lo, int hi, int step, bool inclusive) {
+fn VmValue? Vm.make_range_list(&self, SourceSpan span, TypeId type_id, int lo, int hi, int step, bool inclusive) {
     self.check_sequence_step(span, step, false)!;
     long count = sequence_count(lo, hi, step, inclusive);
     if (count > int::max || count > sz::max / VmValue::size) {
@@ -42,8 +42,7 @@ fn VmValue? Vm.make_range_list(Vm* self, SourceSpan span, TypeId type_id, int lo
     }
     VmList*? list = alloc::alloc_try(mem, VmList);
     if (catch err = list) {
-        self.diagnostics.error(VM, span, "could not allocate a range list.");
-        return VM_ERROR~;
+        return self.runtime_error(span, "could not allocate a range list.")~;
     }
     *list = { .refs = 1, .type_id = type_id };
     defer (catch err) free(list);
@@ -51,8 +50,7 @@ fn VmValue? Vm.make_range_list(Vm* self, SourceSpan span, TypeId type_id, int lo
     if (count > 0) {
         VmValue[]? items = alloc::alloc_array_try(mem, VmValue, (sz)count);
         if (catch err = items) {
-            self.diagnostics.error(VM, span, "could not allocate a range list.");
-            return VM_ERROR~;
+            return self.runtime_error(span, "could not allocate a range list.")~;
         }
         foreach (offset, &item : items) {
             *item = int_value((int)(lo + (long)offset * step));
@@ -85,7 +83,7 @@ fn SliceWindow slice_window(long len, VmValue lo, VmValue hi, long step, bool in
 
 
 //---------------------------------------------------------
-fn VmValue? Vm.slice_collection(Vm* self, SourceSpan span, VmValue base, VmValue lo, VmValue hi, int step, bool inclusive) {
+fn VmValue? Vm.slice_collection(&self, SourceSpan span, VmValue base, VmValue lo, VmValue hi, int step, bool inclusive) {
     self.check_sequence_step(span, step, true)!;
     if ((lo.kind != INVALID && lo.ival < 0) || (hi.kind != INVALID && hi.ival < 0)) {
         self.diagnostics.report_vm_list_error(span, "explicit slice bounds cannot be negative.");
@@ -114,7 +112,7 @@ fn VmValue? Vm.slice_collection(Vm* self, SourceSpan span, VmValue base, VmValue
 
 
 //---------------------------------------------------------
-fn VmValue? Vm.slice_string(Vm* self, SourceSpan span, VmValue source, VmValue lo, VmValue hi, int step, bool inclusive) {
+fn VmValue? Vm.slice_string(&self, SourceSpan span, VmValue source, VmValue lo, VmValue hi, int step, bool inclusive) {
     if (step == 1) return self.slice_contiguous_string(span, source, lo, hi, inclusive);
     String input = source.sval.text;
 
@@ -129,8 +127,7 @@ fn VmValue? Vm.slice_string(Vm* self, SourceSpan span, VmValue source, VmValue l
     offsets.push(input.len);
     String[]? parts = alloc::alloc_array_try(mem, String, (sz)window.count);
     if (catch err = parts) {
-        self.diagnostics.error(VM, span, "could not allocate a string slice.");
-        return VM_ERROR~;
+        return self.runtime_error(span, "could not allocate a string slice.")~;
     }
     defer free(parts.ptr);
     long index = window.first;
@@ -145,7 +142,7 @@ fn VmValue? Vm.slice_string(Vm* self, SourceSpan span, VmValue source, VmValue l
 
 //---------------------------------------------------------
 // Unit-stride slices only need two byte offsets, even for large strings.
-fn VmValue? Vm.slice_contiguous_string(Vm* self, SourceSpan span, VmValue source,
+fn VmValue? Vm.slice_contiguous_string(&self, SourceSpan span, VmValue source,
     VmValue lo, VmValue hi, bool inclusive) {
     String input = source.sval.text;
     long first = lo.kind == INVALID ? 0 : lo.ival;

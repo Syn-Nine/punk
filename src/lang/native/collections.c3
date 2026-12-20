@@ -2,40 +2,39 @@ module punk;
 import std::sort;
 
 //---------------------------------------------------------
-fn void Compiler.register_collection_natives(Compiler* self) {
-    BasicTypeIds types = self.checker.basic_types;
-    self.register_builtin("len", { types.type_sized }, types.type_int, &native_len);
-    CallParameter list = parameter(types.type_list_input, "xs");
-    CallParameter value = parameter(types.type_var, "value");
-    CallParameter object = parameter(types.type_obj, "object");
-    TypeId indices = self.checker.table.list_of(types.type_int);
-    self.register_named_builtin("list::find", { list, value }, types.type_int, &native_list_find);
+fn void Compiler.register_collection_natives(&self) {
+    self.register_builtin("len", { TYPE_SIZED }, TYPE_INT, &native_len);
+    CallParameter list = parameter(TYPE_LIST_INPUT, "xs");
+    CallParameter value = parameter(TYPE_VAR, "value");
+    CallParameter object = parameter(TYPE_OBJ, "object");
+    TypeId indices = self.checker.table.list_of(TYPE_INT);
+    self.register_named_builtin("list::find", { list, value }, TYPE_INT, &native_list_find);
     self.register_named_builtin("list::find_all", { list, value }, indices, &native_list_find_all);
-    self.register_named_builtin("list::count", { list, value }, types.type_int, &native_list_count);
-    self.register_named_builtin("list::unique", { list }, types.type_list, &native_list_unique);
-    CallParameter[*] operands = { list, parameter(types.type_list_input, "ys") };
+    self.register_named_builtin("list::count", { list, value }, TYPE_INT, &native_list_count);
+    self.register_named_builtin("list::unique", { list }, TYPE_LIST_DYNAMIC, &native_list_unique);
+    CallParameter[*] operands = { list, parameter(TYPE_LIST_INPUT, "ys") };
     NativeBinding[] bindings = {
         { "list::union", &native_list_union },
         { "list::intersect", &native_list_intersect },
         { "list::difference", &native_list_difference },
     };
-    self.register_named_group(bindings, &operands, types.type_list);
-    self.register_named_builtin("obj::keys", { object }, types.type_list, &native_obj_keys);
-    self.register_named_builtin("obj::values", { object }, types.type_list, &native_obj_values);
+    self.register_named_group(bindings, &operands, TYPE_LIST_DYNAMIC);
+    self.register_named_builtin("obj::keys", { object }, TYPE_LIST_DYNAMIC, &native_obj_keys);
+    self.register_named_builtin("obj::values", { object }, TYPE_LIST_DYNAMIC, &native_obj_values);
     self.register_named_builtin("obj::contains", {
-        object, parameter(types.type_var, "key", check: OBJECT_KEY),
-    }, types.type_bool, &native_obj_contains);
+        object, parameter(TYPE_VAR, "key", check: OBJECT_KEY),
+    }, TYPE_BOOL, &native_obj_contains);
     self.register_named_builtin("grid", {
-        parameter(types.type_int, "width"),
-        parameter(types.type_int, "height"),
+        parameter(TYPE_INT, "width"),
+        parameter(TYPE_INT, "height"),
     }, self.checker.table.list_of(indices), &native_grid);
     self.register_named_builtin("list::fill", {
-        parameter(types.type_var, "value"),
-        parameter(types.type_int, "count"),
-    }, types.type_list, &native_list_fill);
+        parameter(TYPE_VAR, "value"),
+        parameter(TYPE_INT, "count"),
+    }, TYPE_LIST_DYNAMIC, &native_list_fill);
     self.register_named_builtin("list::permsort", {
-        parameter(types.type_list_input, "xs", check: ORDERABLE_LIST),
-        parameter(types.type_bool, "descending", optional: true),
+        parameter(TYPE_LIST_INPUT, "xs", check: ORDERABLE_LIST),
+        parameter(TYPE_BOOL, "descending", optional: true),
     }, indices, &native_list_permsort);
 }
 

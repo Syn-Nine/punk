@@ -92,7 +92,7 @@ fn bool? Vm.try_integer_leaf(Vm* vm, VmFunction* function, VmValue[] args, int d
 
 fn bool? Vm.finish_integer_leaf(Vm* vm, int count, int dst, long result) @inline {
     if (!fits_int(result)) return false;
-    if (vm.limit_instructions) vm.instructions_remaining -= count;
+    vm.charge(count);
     if (dst >= 0) vm.reg(dst)!.replace_value(int_value((int)result));
     return true;
 }

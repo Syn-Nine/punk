@@ -7,7 +7,7 @@ struct AssignmentBackup {
 
 // The store sequence cannot call functions or resize the register stack.
 // Keeping one owned copy of each root also makes nested writes detach it.
-fn void Vm.backup_assignment_slot(Vm* self, VmValue* slot) {
+fn void Vm.backup_assignment_slot(&self, VmValue* slot) {
     foreach (backup : self.assignment_backups) {
         if (backup.slot == slot) return;
     }
@@ -16,7 +16,7 @@ fn void Vm.backup_assignment_slot(Vm* self, VmValue* slot) {
     self.assignment_backups.push(backup);
 }
 
-fn void Vm.finish_assignment(Vm* self, bool commit) {
+fn void Vm.finish_assignment(&self, bool commit) {
     foreach (&backup : self.assignment_backups) {
         if (commit) {
             backup.original.clear_value();

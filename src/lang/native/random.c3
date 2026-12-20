@@ -6,53 +6,50 @@ import std::math::random;
 fn int new_game_seed() => (int)(uint)(random::rnd() * 0x1.0p32);
 
 //---------------------------------------------------------
-fn void Compiler.register_random_natives(Compiler* self) {
-    BasicTypeIds types = self.checker.basic_types;
+fn void Compiler.register_random_natives(&self) {
     CallParameter[*] bounds = {
-        parameter(types.type_var, "lower", optional: true),
-        parameter(types.type_var, "upper", optional: true),
+        parameter(TYPE_VAR, "lower", optional: true),
+        parameter(TYPE_VAR, "upper", optional: true),
     };
-    self.register_named_builtin("rand", &bounds, types.type_var, &native_rand, &check_rand_result);
-    self.register_named_builtin("random::rand", &bounds, types.type_var, &native_rand, &check_rand_result);
+    self.register_named_builtin("rand", &bounds, TYPE_VAR, &native_rand, &check_rand_result);
+    self.register_named_builtin("random::rand", &bounds, TYPE_VAR, &native_rand, &check_rand_result);
     self.register_named_builtin("random::srand", {
-        parameter(types.type_int, "seed"),
+        parameter(TYPE_INT, "seed"),
     }, TYPE_INVALID, &native_srand);
     self.register_named_builtin("random::chance", {
-        parameter(types.type_float, "probability"),
-    }, types.type_bool, &native_chance);
+        parameter(TYPE_FLOAT, "probability"),
+    }, TYPE_BOOL, &native_chance);
     self.register_named_builtin("random::shuffle", {
-        { .type = types.type_list_input, .name = "xs", .reference = true, .check = STRUCTURAL_WRITE },
+        { .type = TYPE_LIST_INPUT, .name = "xs", .reference = true, .check = STRUCTURAL_WRITE },
     }, TYPE_INVALID, &native_shuffle);
     self.register_named_builtin("random::sample", {
-        parameter(types.type_list_input, "xs"),
-        parameter(types.type_int, "count"),
-        parameter(types.type_bool, "replacement", optional: true),
-    }, types.type_list, &native_sample, &check_sample_result);
+        parameter(TYPE_LIST_INPUT, "xs"),
+        parameter(TYPE_INT, "count"),
+        parameter(TYPE_BOOL, "replacement", optional: true),
+    }, TYPE_LIST_DYNAMIC, &native_sample, &check_sample_result);
     self.register_named_builtin("random::weighted_index", {
-        parameter(types.type_list_input, "weights", check: NUMERIC_WEIGHTS),
-    }, types.type_int, &native_weighted_index);
+        parameter(TYPE_LIST_INPUT, "weights", check: NUMERIC_WEIGHTS),
+    }, TYPE_INT, &native_weighted_index);
 }
 
 
 //---------------------------------------------------------
 fn TypeId? check_rand_result(Checker* checker, CallArgument[] args) {
-    BasicTypeIds types = checker.basic_types;
-    if (!args.len) return types.type_float;
-    TypeId result = types.type_int;
+    if (!args.len) return TYPE_FLOAT;
+    TypeId result = TYPE_INT;
     foreach (arg : args) {
         Expression* value = &checker.ast.expressions[arg.value];
         Type type = checker.table.types[value.type_id];
         if (args.len == 1 && type.kind == LIST) return type.child_id;
         switch (type.kind) {
-            case VAR: result = types.type_var;
+            case VAR: result = TYPE_VAR;
             case FLOAT:
-                if (result != types.type_var) result = types.type_float;
+                if (result != TYPE_VAR) result = TYPE_FLOAT;
             case INT:
                 break;
             default:
                 String message = args.len == 1 ? "rand requires a numeric bound or a list." : "rand bounds must be numeric.";
-                checker.diagnostics.error(CHECKER, value.span, message);
-                return SRC_ERROR~;
+                return checker.type_error(value.span, message)~;
         }
     }
     return result;
@@ -67,22 +64,21 @@ fn TypeId? check_sample_result(Checker* checker, CallArgument[] args) {
         if (checker.table.types[source_type].kind == LIST) return source_type;
         break;
     }
-    return checker.basic_types.type_list;
+    return TYPE_LIST_DYNAMIC;
 }
 
 
 //---------------------------------------------------------
-fn void? Checker.check_weight_types(Checker* self, SourceSpan span, Type list) {
+fn void? Checker.check_weight_types(&self, SourceSpan span, Type list) {
     if (list.kind != LIST) return;
     TypeKind element = self.table.types[list.child_id].kind;
     if (element == INT || element == FLOAT || element == VAR) return;
-    self.diagnostics.error(CHECKER, span, "weighted_index requires numeric weights.");
-    return SRC_ERROR~;
+    return self.type_error(span, "weighted_index requires numeric weights.")~;
 }
 
 
 //---------------------------------------------------------
-fn ulong Vm.next_random(Vm* self) {
+fn ulong Vm.next_random(&self) {
     // SplitMix64 gives each VM its own reproducible sequence.
     self.random_state += 0x9E3779B97F4A7C15ul;
     ulong value = self.random_state;
@@ -93,7 +89,7 @@ fn ulong Vm.next_random(Vm* self) {
 
 
 //---------------------------------------------------------
-fn ulong Vm.random_below(Vm* self, ulong bound) {
+fn ulong Vm.random_below(&self, ulong bound) {
     // Reject the incomplete residue class to avoid modulo bias.
     ulong threshold = (0ul - bound) % bound;
     ulong value;
@@ -105,7 +101,7 @@ fn ulong Vm.random_below(Vm* self, ulong bound) {
 
 
 //---------------------------------------------------------
-fn double Vm.random_unit(Vm* self) => (double)(self.next_random() >> 11) * (1.0 / 9007199254740992.0);
+fn double Vm.random_unit(&self) => (double)(self.next_random() >> 11) * (1.0 / 9007199254740992.0);
 
 
 //---------------------------------------------------------

@@ -50,7 +50,7 @@ fn bool ObjectKeyFact.equals(ObjectKeyFact a, ObjectKeyFact b) {
 
 
 //---------------------------------------------------------
-fn int ObjectShape.find(ObjectShape* self, ObjectKeyFact key) {
+fn int ObjectShape.find(&self, ObjectKeyFact key) {
     foreach (i, field : self.fields) {
         if (ObjectKeyFact.equals(key, field.key)) return (int)i;
     }
@@ -59,14 +59,14 @@ fn int ObjectShape.find(ObjectShape* self, ObjectKeyFact key) {
 
 
 //---------------------------------------------------------
-fn int Checker.save_object_shape(Checker* self, ObjectShape shape) {
+fn int Checker.save_object_shape(&self, ObjectShape shape) {
     self.object_shapes.push(shape);
     return (int)self.object_shapes.len();
 }
 
 
 //---------------------------------------------------------
-fn int Checker.merge_object_shapes(Checker* self, int lhs, int rhs) {
+fn int Checker.merge_object_shapes(&self, int lhs, int rhs) {
     if (lhs == rhs) return lhs;
     if (!lhs || !rhs) return 0;
     ObjectShape left = self.object_shapes[(sz)lhs - 1];
@@ -85,7 +85,7 @@ fn int Checker.merge_object_shapes(Checker* self, int lhs, int rhs) {
 
 
 //---------------------------------------------------------
-fn int Symbol.known_object_shape(Symbol* self) {
+fn int Symbol.known_object_shape(&self) {
     if ((self.kind == LOCAL_VAR || self.kind == FUNCTION_PARAM) && !self.reference && !self.aliased_shape) {
         return self.object_shape;
     }
@@ -94,7 +94,7 @@ fn int Symbol.known_object_shape(Symbol* self) {
 
 
 //---------------------------------------------------------
-fn List{int} Checker.snapshot_object_shapes(Checker* self) {
+fn List{int} Checker.snapshot_object_shapes(&self) {
     List{int} snapshot;
     foreach (symbol : self.symbols.symbols) snapshot.push(symbol.object_shape);
     return snapshot;
@@ -102,13 +102,13 @@ fn List{int} Checker.snapshot_object_shapes(Checker* self) {
 
 
 //---------------------------------------------------------
-fn void Checker.restore_object_shapes(Checker* self, List{int}* snapshot) {
+fn void Checker.restore_object_shapes(&self, List{int}* snapshot) {
     foreach (i, shape : *snapshot) self.symbols.symbols[i].object_shape = shape;
 }
 
 
 //---------------------------------------------------------
-fn void Checker.join_object_shapes(Checker* self, List{int}* snapshot) {
+fn void Checker.join_object_shapes(&self, List{int}* snapshot) {
     foreach (i, shape : *snapshot) {
         Symbol* symbol = &self.symbols.symbols[i];
         symbol.object_shape = self.merge_object_shapes(shape, symbol.object_shape);
@@ -117,7 +117,7 @@ fn void Checker.join_object_shapes(Checker* self, List{int}* snapshot) {
 
 
 //---------------------------------------------------------
-fn ObjectKeyFact? Ast.literal_object_key(Ast* self, ExprId id) {
+fn ObjectKeyFact? Ast.literal_object_key(&self, ExprId id) {
     Expression* expr = &self.expressions[self.ungroup(id)];
     if (expr.kind == UNARY && expr.unary_expr.op.kind == MINUS) {
         if (self.is_int_min_magnitude(expr.unary_expr.rhs)) return { .numeric = true, .number = int::min };
@@ -138,66 +138,62 @@ fn ObjectKeyFact? Ast.literal_object_key(Ast* self, ExprId id) {
 
 
 //---------------------------------------------------------
-fn void? Checker.check_object_key(Checker* self, ExprId id, TypeId type) {
-    TypeKind kind = self.table.types[type].kind;
+fn void? Checker.check_object_key(&self, ExprId id, TypeId type) {
+    TypeKind kind = self.kind_of(type);
     if (kind == INT || kind == STRING || kind == ENUM || kind == VAR) return;
-    self.diagnostics.error(CHECKER, self.ast.expressions[id].span, "object keys must be int, string, or enum.");
-    return SRC_ERROR~;
+    return self.type_error(self.ast.expression_span(id), "object keys must be int, string, or enum.")~;
 }
 
 
 //---------------------------------------------------------
-fn TypeId? Checker.check_object_literal(Checker* self, Expression* expr) {
+fn TypeId? Checker.check_object_literal(&self, Expression* expr) {
     ObjectShape shape = { .complete = true };
     defer (catch err) shape.fields.free();
     foreach (&field : expr.object_expr.fields) {
         ObjectKeyFact key = { .text = field.name.text };
         if (shape.find(key) >= 0) {
-            self.diagnostics.error(CHECKER, field.name.span, "duplicate object key.");
-            return SRC_ERROR~;
+            return self.type_error(field.name.span, "duplicate object key.")~;
         }
         TypeId expected = field.annotation == EXPR_INVALID ? TYPE_INVALID : self.check_expr(field.annotation)!;
         TypeId actual = self.check_expr(field.value, expected)!;
-        if (actual == self.basic_types.type_inspection && expected == TYPE_INVALID) {
-            self.diagnostics.error(CHECKER, field.name.span, "object members cannot store a type inspection result.");
-            return SRC_ERROR~;
+        if (actual == TYPE_INSPECTION && expected == TYPE_INVALID) {
+            return self.type_error(field.name.span, "object members cannot store a type inspection result.")~;
         }
         field.type_id = expected == TYPE_INVALID ? actual : expected;
         self.check_assignment_store(field.value, actual, field.type_id)!;
-        int nested = field.type_id == self.basic_types.type_obj ? self.ast.expressions[field.value].shape : 0;
+        int nested = field.type_id == TYPE_OBJ ? self.ast.expression_at(field.value).shape : 0;
         shape.fields.push({ key, field.type_id, nested });
     }
     expr.shape = self.save_object_shape(shape);
-    return self.basic_types.type_obj;
+    return TYPE_OBJ;
 }
 
 
 //---------------------------------------------------------
-fn TypeId? Checker.check_object_index(Checker* self, Expression* expression, TypeId index) {
+fn TypeId? Checker.check_object_index(&self, Expression* expression, TypeId index) {
     ExprIndex expr = expression.index_expr;
     self.check_object_key(expr.index, index)!;
     expression.shape = 0;
-    int shape_id = self.ast.expressions[expr.base].shape;
+    int shape_id = self.ast.expression_at(expr.base).shape;
     ObjectKeyFact? key = self.ast.literal_object_key(expr.index);
-    if (catch err = key) return self.basic_types.type_var;
-    if (!shape_id) return self.basic_types.type_var;
+    if (catch err = key) return TYPE_VAR;
+    if (!shape_id) return TYPE_VAR;
     ObjectShape* shape = &self.object_shapes[(sz)shape_id - 1];
     int field = shape.find(key);
     if (field >= 0) {
         expression.shape = shape.fields[field].shape;
         return shape.fields[field].type_id;
     }
-    if (!shape.complete) return self.basic_types.type_var;
-    self.diagnostics.error(CHECKER, expression.span, "object key does not exist.");
-    return SRC_ERROR~;
+    if (!shape.complete) return TYPE_VAR;
+    return self.type_error(expression.span, "object key does not exist.")~;
 }
 
 
 //---------------------------------------------------------
 // Target expressions describe the values seen before the stores. Follow the
 // current binding when updating shape facts so earlier stores are preserved.
-fn int Checker.current_object_shape(Checker* self, ExprId id) {
-    Expression* expr = &self.ast.expressions[self.ast.ungroup(id)];
+fn int Checker.current_object_shape(&self, ExprId id) {
+    Expression* expr = self.ast.ungrouped_expression(id);
     if (expr.kind == VAR) return self.symbols.symbols[expr.var_expr.symbol_id].object_shape;
     if (expr.kind != INDEX) return 0;
 
@@ -213,8 +209,8 @@ fn int Checker.current_object_shape(Checker* self, ExprId id) {
 
 
 //---------------------------------------------------------
-fn void Checker.set_object_shape(Checker* self, ExprId id, int shape) {
-    Expression* expr = &self.ast.expressions[self.ast.ungroup(id)];
+fn void Checker.set_object_shape(&self, ExprId id, int shape) {
+    Expression* expr = self.ast.ungrouped_expression(id);
     if (expr.kind == VAR) {
         self.symbols.symbols[expr.var_expr.symbol_id].object_shape = shape;
         return;
@@ -247,22 +243,21 @@ fn void Checker.set_object_shape(Checker* self, ExprId id, int shape) {
 
 
 //---------------------------------------------------------
-fn TypeId? Checker.check_object_method(Checker* self, ExprListMethod* expr, bool value_required) {
+fn TypeId? Checker.check_object_method(&self, ExprListMethod* expr, bool value_required) {
     int arity;
     switch (expr.name.text) {
         case "is_empty": arity = 0;
         case "contains": arity = 1;
         case "insert": arity = 2;
         default:
-            self.diagnostics.error(CHECKER, expr.name.span, "unknown object method.");
-            return SRC_ERROR~;
+            return self.type_error(expr.name.span, "unknown object method.")~;
     }
     if (!expr.qualified()) self.bind_collection_arguments(expr, true, arity)!;
-    if (arity == 0) return self.basic_types.type_bool;
+    if (arity == 0) return TYPE_BOOL;
     ExprId key_expr = expr.operands[0];
     TypeId key_type = self.check_expr(key_expr)!;
     self.check_object_key(key_expr, key_type)!;
-    if (arity == 1) return self.basic_types.type_bool;
+    if (arity == 1) return TYPE_BOOL;
     if (value_required) {
         self.diagnostics.report_checker_function_has_no_return_type(expr.name);
         return SRC_ERROR~;
@@ -270,11 +265,10 @@ fn TypeId? Checker.check_object_method(Checker* self, ExprListMethod* expr, bool
     self.check_writable_target(expr.receiver)!;
     self.check_structural_write(expr.receiver)!;
     TypeId type = self.check_expr(expr.operands[1])!;
-    if (type == self.basic_types.type_inspection) {
-        self.diagnostics.error(CHECKER, expr.name.span, "object members cannot store a type inspection result.");
-        return SRC_ERROR~;
+    if (type == TYPE_INSPECTION) {
+        return self.type_error(expr.name.span, "object members cannot store a type inspection result.")~;
     }
-    int old = self.ast.expressions[expr.receiver].shape;
+    int old = self.ast.expression_at(expr.receiver).shape;
     ObjectKeyFact? key = self.ast.literal_object_key(key_expr);
     if (catch err = key) {
         if (old) {
@@ -289,28 +283,27 @@ fn TypeId? Checker.check_object_method(Checker* self, ExprListMethod* expr, bool
     if (old) {
         ObjectShape before = self.object_shapes[(sz)old - 1];
         if (before.find(key) >= 0) {
-            self.diagnostics.error(CHECKER, self.ast.expressions[key_expr].span, "duplicate object key.");
-            return SRC_ERROR~;
+            return self.type_error(self.ast.expression_span(key_expr), "duplicate object key.")~;
         }
         updated.complete = before.complete;
         foreach (field : before.fields) updated.fields.push(field);
     }
-    updated.fields.push({ key, type, self.ast.expressions[expr.operands[1]].shape });
+    updated.fields.push({ key, type, self.ast.expression_at(expr.operands[1]).shape });
     self.set_object_shape(expr.receiver, self.save_object_shape(updated));
     return TYPE_INVALID;
 }
 
 
 //---------------------------------------------------------
-fn void Checker.forget_target_shape(Checker* self, ExprId target) {
+fn void Checker.forget_target_shape(&self, ExprId target) {
     ExprId root = self.ast.index_root(target);
-    Expression* expr = &self.ast.expressions[self.ast.ungroup(root)];
+    Expression* expr = self.ast.ungrouped_expression(root);
     if (expr.kind == VAR) self.symbols.symbols[expr.var_expr.symbol_id].object_shape = 0;
 }
 
 
 //---------------------------------------------------------
-fn void Checker.forget_loop_writes(Checker* self, StmtId id) {
+fn void Checker.forget_loop_writes(&self, StmtId id) {
     Statement* stmt = &self.ast.statements[id];
     switch (stmt.kind) {
         case BLOCK:
@@ -323,7 +316,7 @@ fn void Checker.forget_loop_writes(Checker* self, StmtId id) {
         case ASSIGN:
             foreach (target : stmt.assign_stmt.targets) self.forget_target_shape(target);
         case EXPRESSION:
-            Expression* expr = &self.ast.expressions[stmt.expression];
+            Expression* expr = self.ast.expression_at(stmt.expression);
             if (expr.kind == LIST_METHOD && expr.list_method_expr.name.text == "insert") {
                 ExprId receiver = expr.list_method_expr.receiver;
                 if (receiver != EXPR_INVALID) self.forget_target_shape(receiver);
@@ -334,7 +327,7 @@ fn void Checker.forget_loop_writes(Checker* self, StmtId id) {
 
 
 //---------------------------------------------------------
-fn int? Compiler.codegen_object_literal(Compiler* self, SourceSpan span, ExprObject literal) {
+fn int? Compiler.codegen_object_literal(&self, SourceSpan span, ExprObject literal) {
     IrBuilder* b = &self.ir_builder;
     List{ObjectFieldInitializer} fields;
     defer fields.free();

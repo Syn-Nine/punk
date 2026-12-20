@@ -63,7 +63,7 @@ fn void Ast.destroy(Ast* ast) {
 
 
 //---------------------------------------------------------
-fn ExprId Ast.ungroup(Ast* self, ExprId id) {
+fn ExprId Ast.ungroup(&self, ExprId id) {
     while (self.expressions[id].kind == GROUP) {
         id = self.expressions[id].grouped;
     }
@@ -73,7 +73,7 @@ fn ExprId Ast.ungroup(Ast* self, ExprId id) {
 
 //---------------------------------------------------------
 // The signed minimum has a magnitude one larger than int::max.
-fn bool Ast.is_int_min_magnitude(Ast* self, ExprId id) {
+fn bool Ast.is_int_min_magnitude(&self, ExprId id) {
     Expression* operand = &self.expressions[self.ungroup(id)];
     return operand.kind == LITERAL &&
         operand.literal.kind == INTEGER &&
@@ -82,7 +82,7 @@ fn bool Ast.is_int_min_magnitude(Ast* self, ExprId id) {
 
 
 //---------------------------------------------------------
-fn ExprId Ast.index_root(Ast* self, ExprId id) {
+fn ExprId Ast.index_root(&self, ExprId id) {
     id = self.ungroup(id);
     while (self.expressions[id].kind == INDEX) {
         id = self.ungroup(self.expressions[id].index_expr.base);
@@ -92,7 +92,7 @@ fn ExprId Ast.index_root(Ast* self, ExprId id) {
 
 
 //---------------------------------------------------------
-fn bool? Ast.type_comparison(Ast* self, ExprBinary expr) {
+fn bool? Ast.type_comparison(&self, ExprBinary expr) {
    if (expr.op.kind != EQUAL_EQUAL && expr.op.kind != BANG_EQUAL) return IR_ERROR~;
    TypeId lhs = self.inspected_type(expr.lhs);
    TypeId rhs = self.inspected_type(expr.rhs);
@@ -102,8 +102,14 @@ fn bool? Ast.type_comparison(Ast* self, ExprBinary expr) {
 
 
 //---------------------------------------------------------
-fn TypeId Ast.inspected_type(Ast* self, ExprId id) {
+fn TypeId Ast.inspected_type(&self, ExprId id) {
    Expression* expr = &self.expressions[self.ungroup(id)];
    if (expr.kind != TYPEOF && expr.kind != TYPE_VALUE) return TYPE_INVALID;
    return expr.type_inspection.inspected;
 }
+
+fn Expression* Ast.expression_at(&self, ExprId id) @inline => &self.expressions[id];
+
+fn Expression* Ast.ungrouped_expression(&self, ExprId id) => self.expression_at(self.ungroup(id));
+
+fn SourceSpan Ast.expression_span(&self, ExprId id) @inline => self.expressions[id].span;

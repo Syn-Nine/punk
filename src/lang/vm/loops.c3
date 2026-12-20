@@ -24,7 +24,7 @@ fn void? Vm.report_structural_iteration_write(Vm* vm, SourceSpan span, bool obje
 
 
 //---------------------------------------------------------
-fn void Vm.enter_for_storage(Vm* self, int slot, VmValue[] path, bool object) {
+fn void Vm.enter_for_storage(&self, int slot, VmValue[] path, bool object) {
     ForStorageGuard guard = { .slot = slot, .object = object };
     guard.indices.init(mem, (sz)path.len);
     foreach (index : path) {
@@ -37,7 +37,7 @@ fn void Vm.enter_for_storage(Vm* self, int slot, VmValue[] path, bool object) {
 
 
 //---------------------------------------------------------
-fn void Vm.enter_for_snapshot(Vm* self, VmValue value) {
+fn void Vm.enter_for_snapshot(&self, VmValue value) {
     ForStorageGuard guard = { .detached = true };
     guard.snapshot.copy_value(value);
     self.for_storage_guards.push(guard);
@@ -45,7 +45,7 @@ fn void Vm.enter_for_snapshot(Vm* self, VmValue value) {
 
 
 //---------------------------------------------------------
-fn void Vm.leave_for_storage(Vm* self) {
+fn void Vm.leave_for_storage(&self) {
     ForStorageGuard guard = self.for_storage_guards.pop()!!;
     if (guard.detached) guard.snapshot.clear_value();
     foreach (&index : guard.indices) index.clear_value();
@@ -64,10 +64,9 @@ fn bool ForStorageGuard.is_at_or_below(ForStorageGuard* guard, int slot, VmValue
 
 
 //---------------------------------------------------------
-fn VmValue*? Vm.for_storage_value(Vm* self, SourceSpan span) {
+fn VmValue*? Vm.for_storage_value(&self, SourceSpan span) {
     if (!self.for_storage_guards.len()) {
-        self.diagnostics.error(VM, span, "traversal has no active storage guard.");
-        return VM_ERROR~;
+        return self.runtime_error(span, "traversal has no active storage guard.")~;
     }
     ForStorageGuard* guard = &self.for_storage_guards[self.for_storage_guards.len() - 1];
     if (guard.detached) return &guard.snapshot;
@@ -76,7 +75,7 @@ fn VmValue*? Vm.for_storage_value(Vm* self, SourceSpan span) {
 
 
 //---------------------------------------------------------
-fn void? Vm.check_for_storage_write(Vm* self, SourceSpan span, int slot, VmValue[] path, StorageWrite write) {
+fn void? Vm.check_for_storage_write(&self, SourceSpan span, int slot, VmValue[] path, StorageWrite write) {
     foreach (&guard : self.for_storage_guards) {
         if (!guard.is_at_or_below(slot, path)) continue;
         if (path.len == guard.indices.len() || write.kind == REPLACE) {

@@ -36,8 +36,7 @@ fn void? Vm.invoke_native(Vm* vm, VmInst* inst, VmValue[] registers, VmValue[] a
 fn void? Vm.charge_argument_staging(Vm* vm, SourceSpan span, int count) @inline {
     if (!vm.limit_instructions) return;
     if (vm.instructions_remaining < count) {
-        vm.diagnostics.error(VM, span, "headless instruction limit exceeded.");
-        return VM_ERROR~;
+        return vm.runtime_error(span, "headless instruction limit exceeded.")~;
     }
     vm.instructions_remaining -= count;
 }
@@ -51,8 +50,7 @@ fn void? Vm.execute(Vm* vm) {
     while (true) {
         VmInst* inst = &code[vm.inst_ptr++];
         if (vm.limit_instructions && vm.instructions_remaining-- <= 0) {
-            vm.diagnostics.error(VM, inst.span, "headless instruction limit exceeded.");
-            return VM_ERROR~;
+            return vm.runtime_error(inst.span, "headless instruction limit exceeded.")~;
         }
         VmOp operation = inst.op;
         switch (operation) {
@@ -197,8 +195,7 @@ fn void? Vm.execute(Vm* vm) {
                 // Charge for the addition, move, jump, comparison and branch.
                 if (vm.limit_instructions) {
                     if (vm.instructions_remaining < 4) {
-                        vm.diagnostics.error(VM, inst.span, "headless instruction limit exceeded.");
-                        return VM_ERROR~;
+                        return vm.runtime_error(inst.span, "headless instruction limit exceeded.")~;
                     }
                     vm.instructions_remaining -= 4;
                 }
@@ -212,14 +209,14 @@ fn void? Vm.execute(Vm* vm) {
                 }
                 vm.inst_ptr = inst.src2;
                 if (operation == RANGE_NEXT_LOCAL && !vm.assignment_active &&
-                    (!vm.limit_instructions || vm.instructions_remaining > 0)) {
+                    vm.can_charge(1)) {
                     // The integer binding cannot be the root of a collection guard.
                     VmValue* binding = vm.frame_register(registers, code[inst.src2].dst)!;
                     if (binding.kind == INT && !binding.wide) {
                         binding.ival = cursor.ival;
                         binding.revision++;
                         vm.inst_ptr++;
-                        if (vm.limit_instructions) vm.instructions_remaining--;
+                        vm.charge(1);
                     }
                 }
 
@@ -416,28 +413,28 @@ fn void? Vm.execute(Vm* vm) {
 
             //---------------------------------------------
             case VECTOR_PRODUCT_PAIR:
-                if ((!vm.limit_instructions || vm.instructions_remaining >= 16) &&
+                if (vm.can_charge(16) &&
                     vm.execute_vector_product_pair(registers, inst)) {
                     vm.inst_ptr += 14;
-                    if (vm.limit_instructions) vm.instructions_remaining -= 16;
+                    vm.charge(16);
                     break;
                 }
                 nextcase INDEX_STATIC_KEY;
 
             case VECTOR_COMPONENT_PRODUCT:
-                if ((!vm.limit_instructions || vm.instructions_remaining >= 2) &&
+                if (vm.can_charge(2) &&
                     product_of_vector_components(registers, inst)) {
                     vm.inst_ptr += 2;
-                    if (vm.limit_instructions) vm.instructions_remaining -= 2;
+                    vm.charge(2);
                     break;
                 }
                 nextcase INDEX_STATIC_KEY;
 
             case INDEX_STATIC_ADD_PAIR:
-                if ((!vm.limit_instructions || vm.instructions_remaining >= 4) &&
+                if (vm.can_charge(4) &&
                     vm.add_object_int_pair(registers, inst)) {
                     int skipped = 4;
-                    if (inst.run_length == 6 && (!vm.limit_instructions || vm.instructions_remaining >= 5)) {
+                    if (inst.run_length == 6 && vm.can_charge(5)) {
                         VmValue* sum = &registers[inst[4].dst];
                         VmValue* local = &registers[inst[5].dst];
                         if (!vm.assignment_active && local.kind == INT && !sum.wide) {
@@ -448,7 +445,7 @@ fn void? Vm.execute(Vm* vm) {
                         }
                     }
                     vm.inst_ptr += skipped;
-                    if (vm.limit_instructions) vm.instructions_remaining -= skipped;
+                    vm.charge(skipped);
                     break;
                 }
                 nextcase INDEX_STATIC_INT;
@@ -465,9 +462,9 @@ fn void? Vm.execute(Vm* vm) {
                     int index = vm.object_string_member(inst.span, base.object, key.sval.text)!;
                     VmValue* value = &base.object.members[index].value;
                     if ((inst.op == INDEX_STATIC_INT || inst.op == INDEX_STATIC_ADD_PAIR) && value.kind == INT && !value.wide &&
-                        (!vm.limit_instructions || vm.instructions_remaining > 0)) {
+                        vm.can_charge(1)) {
                         VmInst* cast = &code[vm.inst_ptr++];
-                        if (vm.limit_instructions) vm.instructions_remaining--;
+                        vm.charge(1);
                         dst.copy_from(value);
                         vm.frame_register(registers, cast.dst)!.copy_from(dst);
                         break;
@@ -476,8 +473,7 @@ fn void? Vm.execute(Vm* vm) {
                 } else if (base.kind == VECTOR && key.sval.text.len == 1) {
                     int lane = (int)inst.vector_lane - 1;
                     if ((uint)lane >= (uint)base.vector.lanes) {
-                        vm.diagnostics.error(VM, inst.span, "vector component index is out of range or is not a single component.");
-                        return VM_ERROR~;
+                        return vm.runtime_error(inst.span, "vector component index is out of range or is not a single component.")~;
                     }
                     if (base.vector.integral) {
                         dst.set_stored_int(base.ivec[lane]);
@@ -489,10 +485,10 @@ fn void? Vm.execute(Vm* vm) {
                 }
 
             case LIST_DIVIDE_ACCUMULATE:
-                if ((!vm.limit_instructions || vm.instructions_remaining >= 3) &&
+                if (vm.can_charge(3) &&
                     vm.accumulate_list_quotient(registers, inst)) {
                     vm.inst_ptr += 3;
-                    if (vm.limit_instructions) vm.instructions_remaining -= 3;
+                    vm.charge(3);
                     break;
                 }
                 nextcase INDEX_REFERENCE;
@@ -526,8 +522,8 @@ fn void? Vm.execute(Vm* vm) {
                     dst.replace_value(vm.read_index(inst.span, *base, *index)!);
                 }
                 if ((inst.op == INDEX_VALUE_STORE || inst.op == FOR_INDEX_VALUE_STORE) &&
-                    (!vm.limit_instructions || vm.instructions_remaining > 0)) {
-                    if (vm.limit_instructions) vm.instructions_remaining--;
+                    vm.can_charge(1)) {
+                    vm.charge(1);
                     inst = &code[vm.inst_ptr++];
                     nextcase STORE_LOCAL;
                 }
@@ -556,10 +552,10 @@ fn void? Vm.execute(Vm* vm) {
                 vm.update_integer_element(registers, inst)!;
 
             case INDEX_STORE_PAIR:
-                if ((!vm.limit_instructions || vm.instructions_remaining > 0) &&
+                if (vm.can_charge(1) &&
                     vm.try_store_two_int_members(registers, inst)) {
                     vm.inst_ptr++;
-                    if (vm.limit_instructions) vm.instructions_remaining--;
+                    vm.charge(1);
                     break;
                 }
                 nextcase INDEX_STORE_STATIC;
@@ -652,8 +648,7 @@ fn void? Vm.execute(Vm* vm) {
                 if (!ready) {
                     foreach (slot : vm.static_initializers) {
                         if (slot != inst.src1) continue;
-                        vm.diagnostics.error(VM, inst.span, "static initializer re-entered its own declaration.");
-                        return VM_ERROR~;
+                        return vm.runtime_error(inst.span, "static initializer re-entered its own declaration.")~;
                     }
                     vm.static_initializers.push(inst.src1);
                 }
@@ -667,8 +662,7 @@ fn void? Vm.execute(Vm* vm) {
             case LOAD_GLOBAL:
                 VmValue* src = vm.global_at(inst.src1)!;
                 if (src.kind == INVALID) {
-                    vm.diagnostics.error(VM, inst.span, "global variable was read before initialization.");
-                    return VM_ERROR~;
+                    return vm.runtime_error(inst.span, "global variable was read before initialization.")~;
                 }
                 VmValue* dst = vm.frame_register(registers, inst.dst)!;
                 dst.copy_value(*src);
@@ -698,10 +692,10 @@ fn void? Vm.execute(Vm* vm) {
 
             //---------------------------------------------
             case FLOAT_PAIR_STORE:
-                if ((!vm.limit_instructions || vm.instructions_remaining >= 2) &&
+                if (vm.can_charge(2) &&
                     vm.store_float_pair(registers, inst)) {
                     vm.inst_ptr += 2;
-                    if (vm.limit_instructions) vm.instructions_remaining -= 2;
+                    vm.charge(2);
                     break;
                 }
                 nextcase FLOAT_CONST;
@@ -715,19 +709,19 @@ fn void? Vm.execute(Vm* vm) {
                 vm.frame_register(registers, inst.dst)!.set_wide_float(result);
 
             case INT_CONST_STORE:
-                if ((!vm.limit_instructions || vm.instructions_remaining > 0) &&
+                if (vm.can_charge(1) &&
                     vm.store_integer_constant_result(registers, inst)) {
                     vm.inst_ptr++;
-                    if (vm.limit_instructions) vm.instructions_remaining--;
+                    vm.charge(1);
                     break;
                 }
                 nextcase INT_RIGHT_CONST;
 
             case INT_CONST_PAIR:
-                if ((!vm.limit_instructions || vm.instructions_remaining > 0) &&
+                if (vm.can_charge(1) &&
                     run_integer_constant_pair(registers, inst)) {
                     vm.inst_ptr++;
-                    if (vm.limit_instructions) vm.instructions_remaining--;
+                    vm.charge(1);
                     break;
                 }
                 nextcase INT_RIGHT_CONST;
@@ -756,8 +750,7 @@ fn void? Vm.execute(Vm* vm) {
                         break;
                     }
                 } else if (source.kind != FLOAT) {
-                    vm.diagnostics.error(VM, inst.span, "arithmetic requires numeric operands.");
-                    return VM_ERROR~;
+                    return vm.runtime_error(inst.span, "arithmetic requires numeric operands.")~;
                 }
                 dst.replace_value(vm.scalar_arithmetic(inst.span, op, *source, int_value(right))!);
 
@@ -782,10 +775,10 @@ fn void? Vm.execute(Vm* vm) {
                     result = vm.compare_values(&comparison, lhs, &right)!;
                 }
                 dst.set_boolean(result);
-                if (inst.op == INT_RIGHT_COMPARE_BRANCH && (!vm.limit_instructions || vm.instructions_remaining > 0)) {
+                if (inst.op == INT_RIGHT_COMPARE_BRANCH && vm.can_charge(1)) {
                     VmInst* branch = &code[vm.inst_ptr];
                     vm.inst_ptr = result ? branch.src2 : branch.src3;
-                    if (vm.limit_instructions) vm.instructions_remaining--;
+                    vm.charge(1);
                 }
 
             //---------------------------------------------
@@ -795,22 +788,22 @@ fn void? Vm.execute(Vm* vm) {
                 // A stored integer local cannot be the root of a collection guard.
                 if (target.kind == INT && operand.kind == INT && !target.wide && !operand.wide &&
                     !vm.assignment_active &&
-                    (!vm.limit_instructions || vm.instructions_remaining > 0)) {
+                    vm.can_charge(1)) {
                     long sum = (long)target.ival + operand.ival;
                     if (fits_int(sum)) {
                         target.ival = (int)sum;
                         target.revision++;
                         vm.inst_ptr++; // The integer result has already reached its destination.
-                        if (vm.limit_instructions) vm.instructions_remaining--;
+                        vm.charge(1);
                         break;
                     }
                 }
                 if (target.kind == FLOAT && !target.wide && (operand.kind == INT || operand.kind == FLOAT) &&
-                    !vm.assignment_active && (!vm.limit_instructions || vm.instructions_remaining > 0)) {
+                    !vm.assignment_active && vm.can_charge(1)) {
                     target.fval = (float)((double)target.fval + operand.number_as_double());
                     target.revision++;
                     vm.inst_ptr++;
-                    if (vm.limit_instructions) vm.instructions_remaining--;
+                    vm.charge(1);
                     break;
                 }
                 // Keep the separate store for overflow, guards, or exhausted
@@ -818,10 +811,10 @@ fn void? Vm.execute(Vm* vm) {
                 operation = ADD;
                 nextcase ADD;
             case ARITHMETIC_STORE:
-                if ((!vm.limit_instructions || vm.instructions_remaining > 0) &&
+                if (vm.can_charge(1) &&
                     vm.store_arithmetic_result(registers, inst)) {
                     vm.inst_ptr++;
-                    if (vm.limit_instructions) vm.instructions_remaining--;
+                    vm.charge(1);
                     break;
                 }
                 operation = inst.first_op;
@@ -897,25 +890,24 @@ fn void? Vm.execute(Vm* vm) {
                     break;
                 }
                 if (!lhs.kind.scalar_number() || !rhs.kind.scalar_number()) {
-                    vm.diagnostics.error(VM, inst.span, "arithmetic requires numeric operands.");
-                    return VM_ERROR~;
+                    return vm.runtime_error(inst.span, "arithmetic requires numeric operands.")~;
                 }
                 dst.replace_value(vm.scalar_arithmetic(inst.span, operation, *lhs, *rhs)!);
 
             //---------------------------------------------
             case JUMP:
-                if (inst.src3 && (!vm.limit_instructions || vm.instructions_remaining >= inst.src3)) {
+                if (inst.src3 && vm.can_charge(inst.src3)) {
                     vm.inst_ptr = inst.src2;
-                    if (vm.limit_instructions) vm.instructions_remaining -= inst.src3;
+                    vm.charge(inst.src3);
                 } else {
                     vm.inst_ptr = inst.src1;
                 }
 
             //---------------------------------------------
             case BRANCH_ADD_LOCAL:
-                if ((!vm.limit_instructions || vm.instructions_remaining >= 3) &&
+                if (vm.can_charge(3) &&
                     vm.try_branch_accumulation(registers, code, inst)) {
-                    if (vm.limit_instructions) vm.instructions_remaining -= 3;
+                    vm.charge(3);
                     break;
                 }
                 nextcase BRANCH_BOOL;
@@ -960,10 +952,10 @@ fn void? Vm.execute(Vm* vm) {
                         value = vm.compare_values(&comparison, lhs, rhs)!;
                     }
                     dst.set_boolean(value);
-                    if (!vm.limit_instructions || vm.instructions_remaining > 0) {
+                    if (vm.can_charge(1)) {
                         VmInst* branch = &code[vm.inst_ptr];
                         vm.inst_ptr = value ? branch.src2 : branch.src3;
-                        if (vm.limit_instructions) vm.instructions_remaining--;
+                        vm.charge(1);
                     }
                 } else {
                     dst.set_boolean(vm.compare_values(inst, lhs, rhs)!);
@@ -989,8 +981,7 @@ fn void? Vm.execute(Vm* vm) {
                 if (src.kind == INT) {
                     long value = src.integer();
                     if (value == long::min) {
-                        vm.diagnostics.error(VM, inst.span, INTEGER_INTERMEDIATE_OVERFLOW);
-                        return VM_ERROR~;
+                        return vm.runtime_error(inst.span, INTEGER_INTERMEDIATE_OVERFLOW)~;
                     }
                     dst.replace_value(integer_result(-value));
                 } else {
@@ -1003,18 +994,18 @@ fn void? Vm.execute(Vm* vm) {
                 vm.frame_register(registers, inst.dst)!.replace_value(bool_value(local.kind == INVALID));
 
             case LOCAL_BRANCH:
-                if (!vm.limit_instructions || vm.instructions_remaining > 0) {
+                if (vm.can_charge(1)) {
                     VmValue* source = vm.frame_register(registers, inst.src1)!;
                     if (source.kind == BOOL) {
                         VmValue* test = vm.frame_register(registers, inst.dst)!;
                         test.copy_from(source);
                         VmInst* branch = &code[vm.inst_ptr];
-                        if (branch.op == BRANCH_ADD_LOCAL && (!vm.limit_instructions || vm.instructions_remaining >= 4) &&
+                        if (branch.op == BRANCH_ADD_LOCAL && vm.can_charge(4) &&
                             vm.try_branch_accumulation(registers, code, branch)) {
-                            if (vm.limit_instructions) vm.instructions_remaining -= 4;
+                            vm.charge(4);
                         } else {
                             vm.inst_ptr = test.bval ? branch.src2 : branch.src3;
-                            if (vm.limit_instructions) vm.instructions_remaining--;
+                            vm.charge(1);
                         }
                         break;
                     }

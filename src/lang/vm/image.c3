@@ -66,7 +66,7 @@ struct ProgramImage {
 
 
 //---------------------------------------------------------
-fn void ProgramImage.destroy(ProgramImage* self) {
+fn void ProgramImage.destroy(&self) {
     self.code.free();
     self.vector_operands.free();
     self.borrowed_operands.free();
@@ -96,13 +96,13 @@ fn void ProgramImage.destroy(ProgramImage* self) {
 
 
 //---------------------------------------------------------
-fn void ProgramImage.init(ProgramImage* self, Diagnostics* diagnostics) {
+fn void ProgramImage.init(&self, Diagnostics* diagnostics) {
     self.diagnostics = diagnostics;
 }
 
 
 //---------------------------------------------------------
-fn void ProgramImage.register_native(ProgramImage* self, String name, SignatureId sig_id, NativeFnPtr func, EaseCurve curve = null) {
+fn void ProgramImage.register_native(&self, String name, SignatureId sig_id, NativeFnPtr func, EaseCurve curve = null) {
     FuncId idx = (int)self.native_funcs.len();
     self.native_funcs.push({ func, curve });
     self.symbols.declare(name, FUNCTION_NATIVE, {}, STORAGE_INVALID, idx, sig_id);
@@ -110,6 +110,6 @@ fn void ProgramImage.register_native(ProgramImage* self, String name, SignatureI
 
 
 //---------------------------------------------------------
-fn void ProgramImage.reserve_globals(ProgramImage* self, int count) {
+fn void ProgramImage.reserve_globals(&self, int count) {
     self.global_count = count;
 }

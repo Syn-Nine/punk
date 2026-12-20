@@ -7,7 +7,7 @@ enum ListSetOperation {
 }
 
 //---------------------------------------------------------
-fn void VmList.append_distinct(VmList* self, VmValue item) {
+fn void VmList.append_distinct(&self, VmValue item) {
     if (self.find_value(item) >= 0) return;
     VmValue retained = { .kind = INVALID };
     retained.copy_value(item);

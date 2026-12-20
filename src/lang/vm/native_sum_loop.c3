@@ -11,12 +11,14 @@ fn bool code_is_native_sum_loop(VmInst[] code, int ip) {
     VmInst* sum = &body[3];
     VmInst* store = &body[4];
     int binding = body[0].dst;
-    if (body[0].op != STORE_LOCAL || body[0].src1 != edge.dst ||
-        load.op != ADD || (load.src1 != binding && load.src2 != binding) ||
-        call.op != CALL_NATIVE_TEMP || call.src3 != 1 || call.src2 != load.dst || call.dst < 0 ||
-        sum.op != ADD_STORE_LOCAL || sum.src2 != call.dst ||
-        store.op != STORE_LOCAL || store.src1 != sum.dst || store.dst != sum.src1 ||
-        body[5].op != JUMP || body[5].src1 != ip) return false;
+    if (!matches_opcodes(body, { STORE_LOCAL, ADD, CALL_NATIVE_TEMP, ADD_STORE_LOCAL,
+        STORE_LOCAL, JUMP })) return false;
+    if (body[0].src1 != edge.dst ||
+        (load.src1 != binding && load.src2 != binding) ||
+        call.src3 != 1 || call.src2 != load.dst || call.dst < 0 ||
+        sum.src2 != call.dst ||
+        store.src1 != sum.dst || store.dst != sum.src1 ||
+        body[5].src1 != ip) return false;
 
     // Only the loop binding and accumulator may change either input.
     int offset = load.src1 == binding ? load.src2 : load.src1;
@@ -55,8 +57,7 @@ fn bool? Vm.run_native_sum_loop(Vm* vm, VmInst[] code, VmValue[] frame, VmInst* 
         vm.cursor_span = &edge.span;
         if (budgeted) {
             if (vm.instructions_remaining < edge_cost) {
-                vm.diagnostics.error(VM, edge.span, "headless instruction limit exceeded.");
-                return VM_ERROR~;
+                return vm.runtime_error(edge.span, "headless instruction limit exceeded.")~;
             }
             vm.instructions_remaining -= edge_cost;
         }

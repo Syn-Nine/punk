@@ -19,7 +19,7 @@ struct MatrixCoordinate {
 
 
 //---------------------------------------------------------
-fn void VmMatrix.release(VmMatrix* self) {
+fn void VmMatrix.release(&self) {
     if (--self.refs) return;
     free(self.cells.ptr);
     free(self);
@@ -83,21 +83,17 @@ fn void set_matrix_component(VmValue* value, int offset, VmValue cell) {
 //---------------------------------------------------------
 fn int? Vm.matrix_offset(Vm* vm, SourceSpan span, MatrixShape shape, VmValue key) {
     if (!shape.columns) {
-        vm.diagnostics.error(VM, span, "two-coordinate indexing requires a matrix.");
-        return VM_ERROR~;
+        return vm.runtime_error(span, "two-coordinate indexing requires a matrix.")~;
     }
     if (key.kind != MATRIX_CELL) {
-        vm.diagnostics.error(VM, span, "matrix indexing requires a column and row.");
-        return VM_ERROR~;
+        return vm.runtime_error(span, "matrix indexing requires a column and row.")~;
     }
     MatrixCoordinate index = key.coordinate;
     if (index.column < 0 || index.column >= shape.columns) {
-        vm.diagnostics.error(VM, span, "matrix column is out of bounds.");
-        return VM_ERROR~;
+        return vm.runtime_error(span, "matrix column is out of bounds.")~;
     }
     if (index.row < 0 || index.row >= shape.rows) {
-        vm.diagnostics.error(VM, span, "matrix row is out of bounds.");
-        return VM_ERROR~;
+        return vm.runtime_error(span, "matrix row is out of bounds.")~;
     }
     return index.row * shape.columns + index.column;
 }
@@ -107,16 +103,14 @@ fn int? Vm.matrix_offset(Vm* vm, SourceSpan span, MatrixShape shape, VmValue key
 fn VmValue? Vm.matrix_component_for_store(Vm* vm, SourceSpan span, bool integral, VmValue source) {
     if (!integral && source.kind == INT) return float_value((float)source.integer());
     if (source.kind == (integral ? INT : FLOAT)) return vm.narrow_value(span, source);
-    vm.diagnostics.error(VM, span, "value is incompatible with the matrix component type.");
-    return VM_ERROR~;
+    return vm.runtime_error(span, "value is incompatible with the matrix component type.")~;
 }
 
 
 //---------------------------------------------------------
 fn void? Vm.write_matrix_component(Vm* vm, SourceSpan span, VmValue* slot, VmValue[] path, StorageWrite write) {
     if (path.len != 1 || write.kind != REPLACE) {
-        vm.diagnostics.error(VM, span, "only a single matrix component can be written.");
-        return VM_ERROR~;
+        return vm.runtime_error(span, "only a single matrix component can be written.")~;
     }
     MatrixShape shape = slot.matrix_shape();
     int offset = vm.matrix_offset(span, shape, path[0])!;
@@ -149,8 +143,7 @@ fn VmValue? Vm.convert_matrix(Vm* vm, SourceSpan span, VmValue source, VmType ta
     MatrixShape to = target.matrix_shape();
     if (!from.columns || (to.columns && (!from.same_dimensions(to) ||
         (to.integral && !from.integral && !explicit_cast)))) {
-        vm.diagnostics.error(VM, span, "value is incompatible with the destination type.");
-        return VM_ERROR~;
+        return vm.runtime_error(span, "value is incompatible with the destination type.")~;
     }
     if (!to.columns || from.integral == to.integral) {
         VmValue retained;
@@ -165,8 +158,7 @@ fn VmValue? Vm.convert_matrix(Vm* vm, SourceSpan span, VmValue source, VmType ta
         if (to.integral) {
             int? integer = checked_float_to_int(cell.fval);
             if (catch err = integer) {
-                vm.diagnostics.error(VM, span, "float matrix component cannot be converted to int.");
-                return VM_ERROR~;
+                return vm.runtime_error(span, "float matrix component cannot be converted to int.")~;
             }
             cell = int_value(integer);
         } else {
@@ -181,8 +173,7 @@ fn VmValue? Vm.convert_matrix(Vm* vm, SourceSpan span, VmValue source, VmType ta
 //---------------------------------------------------------
 fn VmValue? Vm.checked_matrix_component(Vm* vm, SourceSpan span, int128 value) {
     if (value < int::min || value > int::max) {
-        vm.diagnostics.error(VM, span, "integer matrix component is outside the range of int.");
-        return VM_ERROR~;
+        return vm.runtime_error(span, "integer matrix component is outside the range of int.")~;
     }
     return int_value((int)value);
 }
@@ -238,13 +229,11 @@ fn VmValue? Vm.matrix_arithmetic(Vm* vm, SourceSpan span, VmOp op, VmValue lhs, 
     MatrixShape shape = left.columns ? left : right;
     if (pair && op == MUL) {
         if (left.columns != right.rows) {
-            vm.diagnostics.error(VM, span, "matrix multiplication requires left columns to equal right rows.");
-            return VM_ERROR~;
+            return vm.runtime_error(span, "matrix multiplication requires left columns to equal right rows.")~;
         }
         shape = { right.columns, left.rows, left.integral && right.integral };
         if (!shape.valid()) {
-            vm.diagnostics.error(VM, span, "matrix result exceeds 65536 cells.");
-            return VM_ERROR~;
+            return vm.runtime_error(span, "matrix result exceeds 65536 cells.")~;
         }
         VmValue product = new_matrix_value(shape);
         defer (catch err) product.clear_value();
@@ -259,15 +248,13 @@ fn VmValue? Vm.matrix_arithmetic(Vm* vm, SourceSpan span, VmOp op, VmValue lhs, 
 
     if (pair) {
         if (!left.same_dimensions(right) || (op != ADD && op != SUB)) {
-            vm.diagnostics.error(VM, span, "matrix addition and subtraction require matching dimensions.");
-            return VM_ERROR~;
+            return vm.runtime_error(span, "matrix addition and subtraction require matching dimensions.")~;
         }
         shape.integral = left.integral && right.integral;
     } else {
         VmValue scalar = left.columns ? rhs : lhs;
         if (op != MUL || (!scalar.kind.scalar_number())) {
-            vm.diagnostics.error(VM, span, "matrix arithmetic requires compatible matrix or scalar operands.");
-            return VM_ERROR~;
+            return vm.runtime_error(span, "matrix arithmetic requires compatible matrix or scalar operands.")~;
         }
         shape.integral &= scalar.kind == INT;
     }

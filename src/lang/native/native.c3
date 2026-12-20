@@ -45,7 +45,7 @@ fn void Compiler.register_punk_natives(Compiler* self) {
     self.register_io_natives();
 }
 
-fn void Compiler.register_builtin(Compiler* self, String name, TypeId[] params, TypeId result, NativeFnPtr func, bool variadic = false) {
+fn void Compiler.register_builtin(&self, String name, TypeId[] params, TypeId result, NativeFnPtr func, bool variadic = false) {
     List{CallParameter} arguments;
     defer arguments.free();
     foreach (type : params) arguments.push({ .type = type });
@@ -53,14 +53,14 @@ fn void Compiler.register_builtin(Compiler* self, String name, TypeId[] params, 
     self.image.register_native(name, signature, func);
 }
 
-fn void Compiler.register_named_builtin(Compiler* self, String name, CallParameter[] params, TypeId result, NativeFnPtr func,
+fn void Compiler.register_named_builtin(&self, String name, CallParameter[] params, TypeId result, NativeFnPtr func,
     CallResultType infer_result = null, EaseCurve curve = null) {
     SignatureId signature = self.checker.signatures.insert(params, result, false, binds_arguments: true);
     self.checker.signatures.sigs[signature].infer_result = infer_result;
     self.image.register_native(name, signature, func, curve);
 }
 
-fn void Compiler.register_named_group(Compiler* self, NativeBinding[] bindings, CallParameter[] params, TypeId result) {
+fn void Compiler.register_named_group(&self, NativeBinding[] bindings, CallParameter[] params, TypeId result) {
     foreach (binding : bindings) self.register_named_builtin(binding.name, params, result, binding.fn_ptr);
 }
 

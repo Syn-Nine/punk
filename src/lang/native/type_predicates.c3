@@ -1,8 +1,8 @@
 module punk;
 
-fn void Compiler.register_type_predicates(Compiler* self) {
-    TypeId[1] param = { self.checker.basic_types.type_var };
-    TypeId result = self.checker.basic_types.type_bool;
+fn void Compiler.register_type_predicates(&self) {
+    TypeId[1] param = { TYPE_VAR };
+    TypeId result = TYPE_BOOL;
     self.register_builtin("is_int", &param, result, &native_is_int);
     self.register_builtin("is_float", &param, result, &native_is_float);
     self.register_builtin("is_bool", &param, result, &native_is_bool);

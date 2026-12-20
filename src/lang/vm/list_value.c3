@@ -55,9 +55,9 @@ fn VmList*? Vm.require_list(Vm* vm, SourceSpan span, VmValue value) {
 
 
 //---------------------------------------------------------
-fn int VmList.find_value(VmList* self, VmValue needle) => self.search(needle, first_only: true);
+fn int VmList.find_value(&self, VmValue needle) => self.search(needle, first_only: true);
 
-fn int VmList.search(VmList* self, VmValue needle, bool first_only = false, VmListItems* positions = null) {
+fn int VmList.search(&self, VmValue needle, bool first_only = false, VmListItems* positions = null) {
     int matches = 0;
     if (self.items.packed) {
         if (needle.kind != INT && needle.kind != FLOAT) return first_only ? -1 : 0;

@@ -13,14 +13,14 @@ fn bool VectorShape.same_dimensions(VectorShape self, VectorShape other) =>
 
 
 //---------------------------------------------------------
-fn TypeId Checker.vector_type(Checker* self, VectorShape shape) {
+fn TypeId Checker.vector_type(&self, VectorShape shape) {
     String[3] column = { "vec2", "vec3", "vec4" };
     String[3] int_column = { "ivec2", "ivec3", "ivec4" };
     String[3] row = { "mat<2,1>", "mat<3,1>", "mat<4,1>" };
     String[3] int_row = { "mat<2,1,int>", "mat<3,1,int>", "mat<4,1,int>" };
     String name = shape.row ? (shape.integral ? int_row : row)[shape.lanes - 2]
                             : (shape.integral ? int_column : column)[shape.lanes - 2];
-    TypeId element = shape.integral ? self.basic_types.type_int : self.basic_types.type_float;
+    TypeId element = shape.integral ? TYPE_INT : TYPE_FLOAT;
     return self.table.insert({
         .name = name, .full_name = name, .kind = VECTOR,
         .child_kind = shape.integral ? INT : FLOAT, .child_id = element, .vector = shape,
@@ -29,11 +29,10 @@ fn TypeId Checker.vector_type(Checker* self, VectorShape shape) {
 
 
 //---------------------------------------------------------
-fn TypeId? Checker.check_vector_literal(Checker* self, SourceSpan span, ExprList expr, TypeId type) {
+fn TypeId? Checker.check_vector_literal(&self, SourceSpan span, ExprList expr, TypeId type) {
     Type vector = self.table.types[type];
     if (expr.items.len() != vector.vector.lanes) {
-        self.diagnostics.error(CHECKER, span, "vector literal component count does not match its type.");
-        return SRC_ERROR~;
+        return self.type_error(span, "vector literal component count does not match its type.")~;
     }
     foreach (item : expr.items) {
         TypeId actual = self.check_expr(item, vector.child_id)!;
@@ -67,29 +66,27 @@ fn bool valid_vector_selector(String mask, int lanes) {
 
 
 //---------------------------------------------------------
-fn TypeId? Checker.check_vector_index(Checker* self, Expression* expression, Type vector, TypeId index) {
+fn TypeId? Checker.check_vector_index(&self, Expression* expression, Type vector, TypeId index) {
     ExprId selector = self.ast.ungroup(expression.index_expr.index);
-    Expression* key = &self.ast.expressions[selector];
+    Expression* key = self.ast.expression_at(selector);
     if (key.kind == LITERAL && key.literal.kind == STRING) {
         String mask = key.literal.text;
         if (!valid_vector_selector(mask, vector.vector.lanes)) {
-            self.diagnostics.error(CHECKER, key.span, "invalid vector component or swizzle for this shape.");
-            return SRC_ERROR~;
+            return self.type_error(key.span, "invalid vector component or swizzle for this shape.")~;
         }
         if (mask.len == 1) return vector.child_id;
         vector.vector.lanes = (char)mask.len;
         return self.vector_type(vector.vector);
     }
-    if (index == self.basic_types.type_int) return vector.child_id;
-    self.diagnostics.error(CHECKER, key.span, "vector index must be an int or a literal component selector.");
-    return SRC_ERROR~;
+    if (index == TYPE_INT) return vector.child_id;
+    return self.type_error(key.span, "vector index must be an int or a literal component selector.")~;
 }
 
 
 //---------------------------------------------------------
-fn TypeId? Checker.check_vector_binary(Checker* self, SourceSpan span, TokenKind op, Type lhs, Type rhs) {
+fn TypeId? Checker.check_vector_binary(&self, SourceSpan span, TokenKind op, Type lhs, Type rhs) {
     if (lhs.kind == VECTOR && rhs.kind == VECTOR && lhs.vector.same_dimensions(rhs.vector)) {
-        if (op == EQUAL_EQUAL || op == BANG_EQUAL) return self.basic_types.type_bool;
+        if (op == EQUAL_EQUAL || op == BANG_EQUAL) return TYPE_BOOL;
         if (op == PLUS || op == MINUS) {
             lhs.vector.integral = lhs.vector.integral && rhs.vector.integral;
             return self.vector_type(lhs.vector);

@@ -43,7 +43,7 @@ fn String collection_receiver_name(bool object) {
 
 
 //---------------------------------------------------------
-fn void? Checker.bind_collection_arguments(Checker* self, ExprListMethod* expr, bool object, int arity = -1) {
+fn void? Checker.bind_collection_arguments(&self, ExprListMethod* expr, bool object, int arity = -1) {
     bool qualified = expr.qualified();
     StorageWriteKind operation = collection_write_kind(expr.name.text);
     if (arity < 0) arity = collection_write_arity(operation);
@@ -65,25 +65,25 @@ fn void? Checker.bind_collection_arguments(Checker* self, ExprListMethod* expr, 
 
 
 //---------------------------------------------------------
-fn void Checker.bind_native_collection_method(Checker* self, ExprListMethod* expr, TypeKind owner) {
+fn void Checker.bind_native_collection_method(&self, ExprListMethod* expr, TypeKind owner) {
     if (expr.native_symbol != SYMBOL_INVALID) return;
     String family;
     TypeId receiver_type;
     switch (owner) {
         case STRING:
             family = "str";
-            receiver_type = self.basic_types.type_string;
+            receiver_type = TYPE_STRING;
         case OBJ:
         case VAR:
             if (owner == OBJ || expr.name.text == "keys" || expr.name.text == "values") {
                 family = "obj";
-                receiver_type = self.basic_types.type_obj;
+                receiver_type = TYPE_OBJ;
                 break;
             }
             nextcase LIST;
         case LIST:
             family = "list";
-            receiver_type = self.basic_types.type_list_input;
+            receiver_type = TYPE_LIST_INPUT;
         default:
             return;
     }
@@ -103,9 +103,9 @@ fn void Checker.bind_native_collection_method(Checker* self, ExprListMethod* exp
 
 
 //---------------------------------------------------------
-fn void? Checker.check_list_order(Checker* self, SourceSpan span, Type list) {
+fn void? Checker.check_list_order(&self, SourceSpan span, Type list) {
     if (list.kind != LIST) return;
-    TypeKind element = self.table.types[list.child_id].kind;
+    TypeKind element = self.kind_of(list.child_id);
     if (element == VAR || element == INT || element == FLOAT || element == STRING) return;
     self.diagnostics.report_checker_list_error(span, "list sort requires numeric or string elements.");
     return SRC_ERROR~;

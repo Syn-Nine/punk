@@ -11,11 +11,11 @@ struct InlineListStorage (Allocator) {
     VmValue[*] elements;
 }
 
-fn void*? InlineListStorage.acquire(InlineListStorage* self, sz bytes, AllocInitType init, sz alignment) @dynamic {
+fn void*? InlineListStorage.acquire(&self, sz bytes, AllocInitType init, sz alignment) @dynamic {
     return self.backing.acquire(bytes, init, alignment);
 }
 
-fn void*? InlineListStorage.resize(InlineListStorage* self, void* previous, sz bytes, sz alignment) @dynamic {
+fn void*? InlineListStorage.resize(&self, void* previous, sz bytes, sz alignment) @dynamic {
     if (previous != &self.elements[0]) return self.backing.resize(previous, bytes, alignment);
     void* replacement = self.backing.acquire(bytes, NO_ZERO, alignment)!;
     sz original = self.bytes;
@@ -23,7 +23,7 @@ fn void*? InlineListStorage.resize(InlineListStorage* self, void* previous, sz b
     return replacement;
 }
 
-fn void InlineListStorage.release(InlineListStorage* self, void* previous, bool aligned) @dynamic {
+fn void InlineListStorage.release(&self, void* previous, bool aligned) @dynamic {
     if (previous != &self.elements[0]) self.backing.release(previous, aligned);
 }
 

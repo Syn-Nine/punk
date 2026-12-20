@@ -15,13 +15,12 @@ struct AudioClip {
     int rate;
 }
 
-fn void Compiler.register_audio_natives(Compiler* self) {
-    BasicTypeIds types = self.checker.basic_types;
+fn void Compiler.register_audio_natives(&self) {
     self.register_named_builtin("audio::load", {
-        parameter(types.type_string, "path"),
-    }, types.type_int, &native_audio_load);
+        parameter(TYPE_STRING, "path"),
+    }, TYPE_INT, &native_audio_load);
     self.register_named_builtin("audio::play", {
-        parameter(types.type_int, "clip"),
+        parameter(TYPE_INT, "clip"),
     }, TYPE_INVALID, &native_audio_play);
 }
 
@@ -43,26 +42,22 @@ fn VmValue? native_audio_load(Vm* vm, VmValue[] args) {
     }
     File? file = file::open(path, "rb");
     if (catch err = file) {
-        vm.diagnostics.error(VM, *vm.cursor_span, "could not open audio clip.");
-        return VM_ERROR~;
+        return vm.runtime_error(*vm.cursor_span, "could not open audio clip.")~;
     }
     defer file.close();
     long? size = file.size();
     if (catch err = size) {
-        vm.diagnostics.error(VM, *vm.cursor_span, "could not read audio clip.");
-        return VM_ERROR~;
+        return vm.runtime_error(*vm.cursor_span, "could not read audio clip.")~;
     }
     if (size <= 0 || size > MAX_FILE_BYTES) vm.native_fault("audio clip has an invalid file size.")!;
     char[]? data = alloc::alloc_array_try(mem, char, (sz)size);
     if (catch err = data) {
-        vm.diagnostics.error(VM, *vm.cursor_span, "could not allocate audio file data.");
-        return VM_ERROR~;
+        return vm.runtime_error(*vm.cursor_span, "could not allocate audio file data.")~;
     }
     defer free(data.ptr);
     sz? bytes = file.read(data);
     if (catch err = bytes) {
-        vm.diagnostics.error(VM, *vm.cursor_span, "could not read audio clip.");
-        return VM_ERROR~;
+        return vm.runtime_error(*vm.cursor_span, "could not read audio clip.")~;
     }
     if (bytes != size) vm.native_fault("could not read audio clip.")!;
 
@@ -92,7 +87,7 @@ fn VmValue? native_audio_play(Vm* vm, VmValue[] args) {
     return {};
 }
 
-fn void Platform.clear_audio_clips(Platform* self) {
+fn void Platform.clear_audio_clips(&self) {
     foreach (clip : self.audio_clips) {
         free_ogg(clip.samples.ptr);
         free(clip.path.ptr);

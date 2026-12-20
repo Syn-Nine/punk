@@ -11,11 +11,6 @@ import std::collections;
 // Ordinary IR instructions use the bytecode opcode directly.
 alias IrOp = VmOp;
 
-enum IrValueKind {
-    BOOL, INT, FLOAT, STRING, ENUM, LIST, OBJ, DYNAMIC, TYPE_VALUE, REFERENCE, VECTOR, MATRIX,
-    INVALID,
-}
-
 enum IrTermKind {
     OPEN, JUMP, BRANCH, RANGE_NEXT, RET_VALUE, RET_VOID, CONTROL,
 }
@@ -28,7 +23,7 @@ enum IrTermKind {
 alias IrInst = VmInst;
 
 struct IrValue {
-    IrValueKind kind;
+    TypeKind kind;
     union {
         int ival;
         float fval;
@@ -77,7 +72,7 @@ struct IrBuilder {
 //---------------------------------------------------------
 
 //---------------------------------------------------------
-fn void IrBuilder.init(IrBuilder* self, Diagnostics* diagnostics) {
+fn void IrBuilder.init(&self, Diagnostics* diagnostics) {
     self.diagnostics = diagnostics;
 }
     
@@ -113,15 +108,15 @@ fn int IrBuilder.make_basic_block(IrBuilder* b) {
 //---------------------------------------------------------
 fn int IrBuilder.make_binary(IrBuilder* b, SourceSpan span, IrOp op, int lhs, int rhs) {
     IrFunction* fp = b.get_fp();
-    IrValueKind k0 = fp.values[lhs].kind;
-    IrValueKind k1 = fp.values[rhs].kind;
-    IrValueKind kind = INT;
+    TypeKind k0 = fp.values[lhs].kind;
+    TypeKind k1 = fp.values[rhs].kind;
+    TypeKind kind = INT;
     if (k0 == FLOAT || k1 == FLOAT) kind = FLOAT;
     if (op == DIV) kind = FLOAT;
     if (k0 == VECTOR || k1 == VECTOR) kind = VECTOR;
     // A product of two vectors can also produce a heap-backed matrix.
     if (k0 == MATRIX || k1 == MATRIX || (op == MUL && k0 == VECTOR && k1 == VECTOR)) kind = MATRIX;
-    if (k0 == DYNAMIC || k1 == DYNAMIC) kind = DYNAMIC;
+    if (k0 == VAR || k1 == VAR) kind = VAR;
     if (op == CONCAT_STRING) kind = STRING;
     switch (op) {
         case CMP_EQ:
@@ -189,9 +184,9 @@ fn int IrBuilder.pack_operands(IrBuilder* b, int[] operands) {
 fn void IrBuilder.release_temps(IrBuilder* b, SourceSpan span, int first, int end) {
     IrFunction* func = b.get_fp();
     for (int reg = first; reg < end; reg++) {
-        IrValueKind kind = func.values[reg].kind;
-        if (kind == LIST || kind == OBJ || kind == STRING || kind == DYNAMIC || kind == REFERENCE || kind == MATRIX) {
-            b.get_bp().inst.push({ .op = RELEASE_TEMPS, .span = span, .src1 = reg, .src2 = end - reg });
+        TypeKind kind = func.values[reg].kind;
+        if (kind == LIST || kind == OBJ || kind == STRING || kind == VAR || kind == REFERENCE || kind == MATRIX) {
+            b.emit(RELEASE_TEMPS, span, src1: reg, src2: end - reg);
             return;
         }
     }
@@ -199,7 +194,7 @@ fn void IrBuilder.release_temps(IrBuilder* b, SourceSpan span, int first, int en
 
 
 //---------------------------------------------------------
-fn int IrBuilder.make_call(IrBuilder* b, SourceSpan span, IrOp op, int id, List{int} args, IrValueKind result_kind) {
+fn int IrBuilder.make_call(IrBuilder* b, SourceSpan span, IrOp op, int id, List{int} args, TypeKind result_kind) {
     IrBlock* bp = b.get_bp();
     int dst = -1;
     if (result_kind != INVALID) dst = b.reserve_value(result_kind);
@@ -238,7 +233,7 @@ fn bool IrBuilder.known_stored_int(IrBuilder* b, int value) {
 
 
 //---------------------------------------------------------
-fn int IrBuilder.make_load_var(IrBuilder* b, IrOp op, IrValueKind kind, SourceSpan span, int slot) {
+fn int IrBuilder.make_load_var(IrBuilder* b, IrOp op, TypeKind kind, SourceSpan span, int slot) {
     return b.emit_value(kind, op, span, slot);
 }
 
@@ -261,10 +256,10 @@ fn int IrBuilder.load_static(IrBuilder* b, SourceSpan span, IrOp op, IrValue val
 
 
 //---------------------------------------------------------
-fn int IrBuilder.emit_value(IrBuilder* b, IrValueKind kind, IrOp op, SourceSpan span,
+fn int IrBuilder.emit_value(IrBuilder* b, TypeKind kind, IrOp op, SourceSpan span,
     int src1 = 0, int src2 = 0, int src3 = 0) {
     int dst = b.reserve_value(kind);
-    b.get_bp().inst.push({ .op = op, .span = span, .dst = dst, .src1 = src1, .src2 = src2, .src3 = src3 });
+    b.emit(op, span, dst, src1, src2, src3);
     return dst;
 }
 
@@ -296,7 +291,7 @@ fn int IrBuilder.make_not(IrBuilder* b, SourceSpan span, int expr) {
 
 
 //---------------------------------------------------------
-fn int IrBuilder.reserve_value(IrBuilder* b, IrValueKind kind) {
+fn int IrBuilder.reserve_value(IrBuilder* b, TypeKind kind) {
     IrFunction* func = b.get_fp();
     int dst = func.next_addr();
     func.values.push({ .kind = kind });
@@ -306,7 +301,7 @@ fn int IrBuilder.reserve_value(IrBuilder* b, IrValueKind kind) {
 
 //---------------------------------------------------------
 fn void IrBuilder.emit_mov(IrBuilder* b, SourceSpan span, int dst, int src) {
-    b.get_bp().inst.push({ .op = MOV, .span = span, .dst = dst, .src1 = src });
+    b.emit(MOV, span, dst, src);
 }
 
 
@@ -358,14 +353,14 @@ fn int IrBuilder.make_static_string(IrBuilder* b, SourceSpan span, String value)
 
 //---------------------------------------------------------
 fn void IrBuilder.end_control(IrBuilder* b, SourceSpan span, IrOp op) {
-    b.get_bp().inst.push({ .op = op, .span = span });
+    b.emit(op, span);
     b.get_bp().term = { .kind = CONTROL, .span = span };
 }
 
 
 //---------------------------------------------------------
 fn void IrBuilder.make_store_var(IrBuilder* b, IrOp op, SourceSpan span, int slot, int src) {
-    b.get_bp().inst.push({ .op = op, .dst = slot, .src1 = src, .span = span });
+    b.emit(op, span, slot, src);
 }
 
 
@@ -413,11 +408,11 @@ fn void? IrBuilder.verify_func(IrBuilder* b, int ftn) {
             }
             bool valid = term.condition >= 0 && term.condition < function.values.len();
             if (valid) {
-                IrValueKind kind = function.values[term.condition].kind;
+                TypeKind kind = function.values[term.condition].kind;
                 valid = term.kind == RANGE_NEXT
                     ? kind == INT && term.range_end >= 0 && term.range_end < function.values.len() &&
                         function.values[term.range_end].kind == INT
-                    : kind == BOOL || kind == DYNAMIC;
+                    : kind == BOOL || kind == VAR;
             }
             if (!valid) {
                 b.diagnostics.report_irbuilder_func_failed_invalid_branch_condition(term.span);
@@ -431,4 +426,12 @@ fn void? IrBuilder.verify_func(IrBuilder* b, int ftn) {
 //---------------------------------------------------------
 fn bool IrBuilder.valid_target(IrBuilder* b, int ftn, int target) {
     return target >= 0 && target < b.blocks.len() && b.blocks[target].ftn == ftn;
+}
+
+fn void IrBuilder.emit(&self, IrOp op, SourceSpan span, int dst = 0, int src1 = 0, int src2 = 0, int src3 = 0) {
+    self.get_bp().inst.push(make_instruction(op, span, dst, src1, src2, src3));
+}
+
+fn VmInst make_instruction(VmOp op, SourceSpan span, int dst = 0, int src1 = 0, int src2 = 0, int src3 = 0) {
+    return { .op = op, .span = span, .dst = dst, .src1 = src1, .src2 = src2, .src3 = src3 };
 }

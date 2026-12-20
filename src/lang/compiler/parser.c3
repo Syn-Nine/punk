@@ -260,13 +260,11 @@ fn StmtId? Parser.statement(Parser* p) {
         case QUIT: return p.keyword_stmt(QUIT);
         case L_BRACE: return p.block_stmt();
         case AT:
-            p.diagnostics.error(PARSER, p.next.span, "game handlers must be declared at module scope.");
-            return SRC_ERROR~;
+            return p.syntax_error(p.next.span, "game handlers must be declared at module scope.")~;
         case IDENTIFIER:
             if (p.check_next(L_PAREN)) return p.call_stmt();
         case TYPE_KIND:
-            p.diagnostics.error(PARSER, p.next.span, "TypeKind is not a user-declarable type.");
-            return SRC_ERROR~;
+            return p.syntax_error(p.next.span, "TypeKind is not a user-declarable type.")~;
         default: break;
     }
     if (!p.check_namespace()! && (p.check(CONST) || p.check(STATIC) || p.check(AUTO) || p.check_any_basic_type())) {
@@ -397,19 +395,16 @@ fn StmtId? Parser.handler_stmt(Parser* p) {
                 case "released": handler.input_edge = RELEASE;
                 case "held": handler.input_edge = HOLD;
                 default:
-                    p.diagnostics.error(PARSER, edge.span, "input condition must be pressed, released, or held.");
-                    return SRC_ERROR~;
+                    return p.syntax_error(edge.span, "input condition must be pressed, released, or held.")~;
             }
             p.consume(L_PAREN, "expected '(' after the input condition.")!;
             if (!p.check(COLON)) {
-                p.diagnostics.error(PARSER, p.next.span, "expected an enum input action.");
-                return SRC_ERROR~;
+                return p.syntax_error(p.next.span, "expected an enum input action.")~;
             }
             Token action = p.enum_token()!;
             handler.action = input_action((String)action.text[1..]);
             if (handler.action == INVALID) {
-                p.diagnostics.error(PARSER, action.span, "unknown input action.");
-                return SRC_ERROR~;
+                return p.syntax_error(action.span, "unknown input action.")~;
             }
             p.consume(R_PAREN, "expected ')' after the input action.")!;
         case "start": handler.kind = START;
@@ -526,8 +521,7 @@ fn StmtId? Parser.var_declaration_stmt(Parser* p) {
     ExprId type = inferred ? EXPR_INVALID : p.parse_type()!;
     bool reference = !inferred && p.match(AMPERSAND)!;
     if (reference && (is_const || is_static)) {
-        p.diagnostics.error(PARSER, span, "reference bindings are only allowed as locals and parameters.");
-        return SRC_ERROR~;
+        return p.syntax_error(span, "reference bindings are only allowed as locals and parameters.")~;
     }
 
     List{Token} ids;
@@ -550,12 +544,10 @@ fn StmtId? Parser.var_declaration_stmt(Parser* p) {
 
     // get initializers
     if (inferred && !p.check(EQUAL)) {
-        p.diagnostics.error(PARSER, span, "auto requires an initializer.");
-        return SRC_ERROR~;
+        return p.syntax_error(span, "auto requires an initializer.")~;
     }
     if (reference && !p.check(EQUAL)) {
-        p.diagnostics.error(PARSER, span, "a reference requires an initializer.");
-        return SRC_ERROR~;
+        return p.syntax_error(span, "a reference requires an initializer.")~;
     }
     if (is_const && !p.check(EQUAL)) {
         p.diagnostics.report_parser_consume_error(p.peek().span, "expected a constant initializer.");
@@ -626,7 +618,7 @@ fn TokenKind compound_binary_operator(TokenKind kind) {
 
 //---------------------------------------------------------
 fn StmtId? Parser.assign_stmt(Parser* p, ExprId first_target) {
-    SourceSpan span = p.ast.expressions[first_target].span;
+    SourceSpan span = p.ast.expression_span(first_target);
     StmtAssign assign;
     defer (catch err) {
         assign.targets.free();
@@ -662,7 +654,7 @@ fn StmtId? Parser.assign_stmt(Parser* p, ExprId first_target) {
 
 //---------------------------------------------------------
 fn StmtId? Parser.compound_assignment_stmt(Parser* p, ExprId target, TokenKind binary_op) {
-    SourceSpan span = p.ast.expressions[target].span;
+    SourceSpan span = p.ast.expression_span(target);
     
     Token op = p.advance()!;         // consume compound operator
     op.kind = binary_op;         // replace kind with non-compound kind
@@ -697,7 +689,7 @@ fn StmtId? Parser.expr_stmt(Parser* p) {
 
 //---------------------------------------------------------
 fn StmtId Parser.expression_statement(Parser* p, ExprId expr) {
-    return p.push_stmt({ .kind = EXPRESSION, .expression = expr, .span = p.ast.expressions[expr].span });
+    return p.push_stmt({ .kind = EXPRESSION, .expression = expr, .span = p.ast.expression_span(expr) });
 }
 
 
@@ -705,12 +697,10 @@ fn StmtId Parser.expression_statement(Parser* p, ExprId expr) {
 fn ExprId? Parser.expression(Parser* p, bool slice_selector = false) {
     ExprId expr = p.ternary(slice_selector)!;
     if (p.check(AMPERSAND)) {
-        p.diagnostics.error(PARSER, p.next.span, "'&' marks a reference and cannot be used as a binary operator.");
-        return SRC_ERROR~;
+        return p.syntax_error(p.next.span, "'&' marks a reference and cannot be used as a binary operator.")~;
     }
     if (p.check(IN)) {
-        p.diagnostics.error(PARSER, p.next.span, "use contains() to test membership.");
-        return SRC_ERROR~;
+        return p.syntax_error(p.next.span, "use contains() to test membership.")~;
     }
     return expr;
 }
@@ -737,8 +727,7 @@ fn ExprId? Parser.ternary(Parser* p, bool slice_selector) {
 //---------------------------------------------------------
 fn ExprId? Parser.ternary_arm(Parser* p) {
     if (p.check(L_BRACE)) {
-        p.diagnostics.error(PARSER, p.next.span, "a ternary branch requires an expression in place of a brace block.");
-        return SRC_ERROR~;
+        return p.syntax_error(p.next.span, "a ternary branch requires an expression in place of a brace block.")~;
     }
     return p.expression();
 }
@@ -778,8 +767,7 @@ fn ExprId? Parser.infix(Parser* p, int min_precedence = 1, bool slice_selector =
         if (precedence < min_precedence) return lhs;
         bool is_range = kind == RANGE || kind == RANGE_INCLUSIVE;
         if (is_range && saw_range) {
-            p.diagnostics.error(PARSER, p.next.span, "range operators cannot be chained without parentheses.");
-            return SRC_ERROR~;
+            return p.syntax_error(p.next.span, "range operators cannot be chained without parentheses.")~;
         }
 
         Token op = p.advance()!;
@@ -868,7 +856,7 @@ fn ExprId? Parser.cast(Parser* p) {
         }
         // Only list casts can have a type argument. A scalar cast can be followed by '<'.
         ExprId target = p.parse_type(p.check(VAR_LIST))!;
-        span.end = p.ast.expressions[target].span.end;
+        span.end = p.ast.expression_span(target).end;
         expr = p.new_cast_expr(span, expr, target);
     }
     return expr;
@@ -917,14 +905,14 @@ fn ExprId? Parser.indexed(Parser* p) {
             }
             if (p.match(COMMA)!) {
                 ExprId row = p.expression()!;
-                SourceSpan coordinate_span = p.ast.expressions[index].span;
+                SourceSpan coordinate_span = p.ast.expression_span(index);
                 coordinate_span.end = p.previous.span.end;
                 index = p.push_expr({ .kind = COORDINATE, .span = coordinate_span,
                     .coordinate_expr = { index, row } });
             }
             Token end = p.close_expression_delimiter(R_BRACKET, "expected ']' after index.")!;
             span.end = end.span.end;
-            Expression* selector = &p.ast.expressions[index];
+            Expression* selector = p.ast.expression_at(index);
             if (selector.kind == RANGE) {
                 expr = p.push_expr({ .kind = SLICE, .span = span,
                     .slice_expr = { .base = expr, .range = selector.range_expr } });
@@ -953,7 +941,7 @@ fn ExprId? Parser.primary(Parser* p) {
     if (p.check_any_basic_type()) {
         if (p.check_namespace()!) return p.qualified_call();
         ExprId type = p.parse_type()!;
-        return p.push_expr({ .kind = TYPE_VALUE, .span = p.ast.expressions[type].span,
+        return p.push_expr({ .kind = TYPE_VALUE, .span = p.ast.expression_span(type),
             .type_inspection.subject = type });
     }
     switch (p.next.kind) {
@@ -1083,10 +1071,9 @@ fn ExprId? Parser.qualified_call(Parser* p) {
     String receiver_name = collection_receiver_name(family.kind == VAR_OBJ);
     foreach (i, arg : args) {
         if (arg.name.text != receiver_name && (i != 0 || arg.name.text.len)) continue;
-        Expression* marker = &p.ast.expressions[p.ast.ungroup(arg.value)];
+        Expression* marker = p.ast.ungrouped_expression(arg.value);
         if (marker.kind != UNARY || marker.unary_expr.op.kind != AMPERSAND) {
-            p.diagnostics.error(PARSER, marker.span, "an explicit reference argument is required.");
-            return SRC_ERROR~;
+            return p.syntax_error(marker.span, "an explicit reference argument is required.")~;
         }
         receiver = marker.unary_expr.rhs;
         break;
@@ -1238,4 +1225,8 @@ fn ExprId Parser.new_unary_expr(Parser* p, Token op, ExprId rhs) {
         .unary_expr = { op, rhs },
         .span = op.span,
     });
+}
+fn fault Parser.syntax_error(Parser* p, SourceSpan span, String message) {
+    p.diagnostics.error(PARSER, span, message);
+    return SRC_ERROR;
 }

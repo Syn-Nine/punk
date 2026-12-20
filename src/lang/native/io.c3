@@ -1,7 +1,7 @@
 module punk;
 import std::io;
 
-fn void Compiler.register_io_natives(Compiler* self) {
+fn void Compiler.register_io_natives(&self) {
     self.register_builtin("print", {}, TYPE_INVALID, &native_print, true);
 }
 

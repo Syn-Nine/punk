@@ -2,45 +2,43 @@ module punk;
 import std::math;
 
 //---------------------------------------------------------
-fn void Compiler.register_drawing_natives(Compiler* self) {
-    BasicTypeIds types = self.checker.basic_types;
-    CallParameter pos = parameter(types.type_draw_pair, "pos");
-    CallParameter color = parameter(types.type_int, "color");
-    CallParameter alpha = parameter(types.type_float, "alpha", optional: true);
+fn void Compiler.register_drawing_natives(&self) {
+    CallParameter pos = parameter(TYPE_DRAW_PAIR, "pos");
+    CallParameter color = parameter(TYPE_INT, "color");
+    CallParameter alpha = parameter(TYPE_FLOAT, "alpha", optional: true);
     self.register_named_builtin("clear", { color }, TYPE_INVALID, &native_clear);
     self.register_named_builtin("screenshot", {
-        parameter(types.type_string, "filename"),
+        parameter(TYPE_STRING, "filename"),
     }, TYPE_INVALID, &native_screenshot);
     self.register_named_builtin("pixel", { pos, color, alpha }, TYPE_INVALID, &native_pixel);
     self.register_named_builtin("rectangle", {
-        pos, parameter(types.type_draw_pair, "size"), color, alpha,
+        pos, parameter(TYPE_DRAW_PAIR, "size"), color, alpha,
     }, TYPE_INVALID, &native_rect);
     self.register_named_builtin("line", {
-        parameter(types.type_draw_pair, "from"), parameter(types.type_draw_pair, "to"), color, alpha,
+        parameter(TYPE_DRAW_PAIR, "from"), parameter(TYPE_DRAW_PAIR, "to"), color, alpha,
     }, TYPE_INVALID, &native_line);
     self.register_named_builtin("circle", {
-        pos, parameter(types.type_int, "radius"), color, alpha,
+        pos, parameter(TYPE_INT, "radius"), color, alpha,
     }, TYPE_INVALID, &native_circle);
     self.register_named_builtin("text", {
-        parameter(types.type_string, "label"), parameter(types.type_float, "x"),
-        parameter(types.type_float, "y"), color,
-        parameter(types.type_enum, "align", optional: true), alpha,
+        parameter(TYPE_STRING, "label"), parameter(TYPE_FLOAT, "x"),
+        parameter(TYPE_FLOAT, "y"), color,
+        parameter(TYPE_ENUM, "align", optional: true), alpha,
     }, TYPE_INVALID, &native_text);
     self.register_named_builtin("sprite::load", {
-        parameter(types.type_string, "path"), parameter(types.type_int, "frame_width"),
-        parameter(types.type_int, "frame_height"),
-    }, types.type_int, &native_sprite_load);
+        parameter(TYPE_STRING, "path"), parameter(TYPE_INT, "frame_width"),
+        parameter(TYPE_INT, "frame_height"),
+    }, TYPE_INT, &native_sprite_load);
     self.register_named_builtin("sprite::draw", {
-        parameter(types.type_int, "atlas"), parameter(types.type_int, "frame"), pos,
-        parameter(types.type_bool, "flip_x", optional: true), alpha,
+        parameter(TYPE_INT, "atlas"), parameter(TYPE_INT, "frame"), pos,
+        parameter(TYPE_BOOL, "flip_x", optional: true), alpha,
     }, TYPE_INVALID, &native_sprite);
 }
 
 
 //---------------------------------------------------------
 fn void? Vm.native_fault(Vm* vm, String message) {
-    vm.diagnostics.error(VM, *vm.cursor_span, message);
-    return VM_ERROR~;
+    return vm.runtime_error(*vm.cursor_span, message)~;
 }
 
 
@@ -64,7 +62,7 @@ fn bool finite_coordinate(float value) => !math::is_nan(value) && !math::is_inf(
 
 
 //---------------------------------------------------------
-fn float? Vm.drawing_alpha(Vm* self, VmValue value) {
+fn float? Vm.drawing_alpha(&self, VmValue value) {
     if (value.kind == INVALID) return 1.0f;
     float alpha = value.stored_float();
     if (!(alpha >= 0.0f && alpha <= 1.0f)) {

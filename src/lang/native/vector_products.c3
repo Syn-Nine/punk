@@ -2,8 +2,8 @@ module punk;
 import std::math;
 
 //---------------------------------------------------------
-fn void Compiler.register_vector_natives(Compiler* self) {
-    TypeId dynamic_type = self.checker.basic_types.type_var;
+fn void Compiler.register_vector_natives(&self) {
+    TypeId dynamic_type = TYPE_VAR;
     CallParameter[] pair = { parameter(dynamic_type, "a"), parameter(dynamic_type, "b") };
     self.register_named_builtin("dot", pair, dynamic_type, &native_dot, &infer_dot);
     self.register_named_builtin("cross", pair, dynamic_type, &native_cross, &infer_cross);
@@ -16,7 +16,7 @@ fn TypeId? infer_cross(Checker* checker, CallArgument[] args) => checker.check_v
 
 
 //---------------------------------------------------------
-fn TypeId? Checker.check_vector_product(Checker* self, CallArgument[] args, bool cross) {
+fn TypeId? Checker.check_vector_product(&self, CallArgument[] args, bool cross) {
     Type[2] operands;
     bool dynamic = false;
     foreach (arg : args) {
@@ -31,15 +31,14 @@ fn TypeId? Checker.check_vector_product(Checker* self, CallArgument[] args, bool
         }
         operands[arg.parameter] = operand;
     }
-    if (dynamic) return self.basic_types.type_var;
+    if (dynamic) return TYPE_VAR;
     if (operands[0].vector.lanes != operands[1].vector.lanes) {
-        self.diagnostics.error(CHECKER, self.ast.expressions[args[1].value].span, "dot requires equal vector component counts.");
-        return SRC_ERROR~;
+        return self.type_error(self.ast.expressions[args[1].value].span, "dot requires equal vector component counts.")~;
     }
     VectorShape result = operands[0].vector;
     result.integral = result.integral && operands[1].vector.integral;
     if (cross) return self.vector_type(result);
-    return result.integral ? self.basic_types.type_int : self.basic_types.type_float;
+    return result.integral ? TYPE_INT : TYPE_FLOAT;
 }
 
 

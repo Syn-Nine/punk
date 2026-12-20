@@ -1,23 +1,22 @@
 module punk;
 
 //---------------------------------------------------------
-fn void Compiler.register_input_natives(Compiler* self) {
-    BasicTypeIds types = self.checker.basic_types;
-    CallParameter[*] action = { parameter(types.type_enum, "action") };
+fn void Compiler.register_input_natives(&self) {
+    CallParameter[*] action = { parameter(TYPE_ENUM, "action") };
     NativeBinding[] bindings = {
         { "pressed", &native_pressed },
         { "held", &native_held },
         { "released", &native_released },
     };
-    self.register_named_group(bindings, &action, types.type_bool);
-    TypeId pair = self.checker.table.list_of(types.type_int);
+    self.register_named_group(bindings, &action, TYPE_BOOL);
+    TypeId pair = self.checker.table.list_of(TYPE_INT);
     self.register_named_builtin("direction", {}, pair, &native_direction);
     self.register_named_builtin("mouse_position", {}, pair, &native_mouse_position);
-    self.register_named_builtin("mouse_inside", {}, types.type_bool, &native_mouse_inside);
+    self.register_named_builtin("mouse_inside", {}, TYPE_BOOL, &native_mouse_inside);
     self.register_named_builtin("gamepad_axis", {
-        parameter(types.type_enum, "axis"),
-    }, types.type_float, &native_gamepad_axis);
-    self.register_named_builtin("gamepad_connected", {}, types.type_bool, &native_gamepad_connected);
+        parameter(TYPE_ENUM, "axis"),
+    }, TYPE_FLOAT, &native_gamepad_axis);
+    self.register_named_builtin("gamepad_connected", {}, TYPE_BOOL, &native_gamepad_connected);
 }
 
 

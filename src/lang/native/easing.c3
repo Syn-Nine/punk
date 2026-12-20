@@ -17,8 +17,8 @@ struct EasingBinding {
     EaseCurve curve;
 }
 
-fn void Compiler.register_easing_natives(Compiler* self) {
-    TypeId real = self.checker.basic_types.type_float;
+fn void Compiler.register_easing_natives(&self) {
+    TypeId real = TYPE_FLOAT;
     CallParameter[] progress = { parameter(real, "t") };
     EasingBinding[*] bindings = {
         { "math::easing::linear", &ease::linear },

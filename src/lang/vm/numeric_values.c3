@@ -34,48 +34,40 @@ fn double VmValue.number_as_double(VmValue* value) @inline {
     return value.wide ? value.wide_float : (double)value.fval;
 }
 
-fn void VmValue.set_stored_int(VmValue* slot, int value) @inline {
+fn void VmValue.prepare_scalar(VmValue* slot, VmValueKind kind, bool wide = false) @inline {
     if (slot.kind.owns_storage()) slot.clear_value();
-    slot.kind = INT;
-    slot.wide = false;
-    slot.ival = value;
+    slot.kind = kind;
+    slot.wide = wide;
     slot.revision = 0;
+}
+
+fn void VmValue.set_stored_int(VmValue* slot, int value) @inline {
+    slot.prepare_scalar(INT);
+    slot.ival = value;
 }
 
 fn void VmValue.set_stored_float(VmValue* slot, float value) @inline {
-    if (slot.kind.owns_storage()) slot.clear_value();
-    slot.kind = FLOAT;
-    slot.wide = false;
+    slot.prepare_scalar(FLOAT);
     slot.fval = value;
-    slot.revision = 0;
 }
 
 fn void VmValue.set_wide_float(VmValue* slot, double value) @inline {
-    if (slot.kind.owns_storage()) slot.clear_value();
-    slot.kind = FLOAT;
-    slot.wide = true;
+    slot.prepare_scalar(FLOAT, wide: true);
     slot.wide_float = value;
-    slot.revision = 0;
 }
 
 fn void VmValue.set_integer_result(VmValue* slot, long value) @inline {
-    if (slot.kind.owns_storage()) slot.clear_value();
-    slot.kind = INT;
-    slot.wide = !fits_int(value);
+    slot.prepare_scalar(INT, wide: !fits_int(value));
     if (slot.wide) {
         slot.wide_int = value;
     } else {
         slot.ival = (int)value;
     }
-    slot.revision = 0;
 }
 
 fn void VmValue.set_boolean(VmValue* slot, bool value) @inline {
-    if (slot.kind.owns_storage()) slot.clear_value();
-    slot.kind = BOOL;
-    slot.wide = false;
+    slot.prepare_scalar(BOOL);
     slot.bval = value;
-    slot.revision = 0;
 }
 
 fn VmValue integer_result(long value) {
@@ -96,8 +88,7 @@ fn VmValue? Vm.narrow_value(Vm* vm, SourceSpan span, VmValue value) {
     if (!value.wide) return value;
     if (value.kind == FLOAT) return float_value((float)value.wide_float);
     if (!fits_int(value.wide_int)) {
-        vm.diagnostics.error(VM, span, "integer value is outside the range of int.");
-        return VM_ERROR~;
+        return vm.runtime_error(span, "integer value is outside the range of int.")~;
     }
     return int_value((int)value.wide_int);
 }

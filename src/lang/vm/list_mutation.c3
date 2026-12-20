@@ -41,7 +41,7 @@ fn bool Vm.try_append_list_value(Vm* vm, VmValue* target, VmValue* source) @inli
     return true;
 }
 
-fn void? Vm.mutate_list(Vm* self, SourceSpan span, VmValue* slot, StorageWrite write) {
+fn void? Vm.mutate_list(&self, SourceSpan span, VmValue* slot, StorageWrite write) {
     VmList* list = self.require_list(span, *slot)!;
     sz count = list.items.len();
     switch (write.kind) {
@@ -104,7 +104,7 @@ fn void? Vm.mutate_list(Vm* self, SourceSpan span, VmValue* slot, StorageWrite w
 
 
 //---------------------------------------------------------
-fn void? Vm.validate_list_order(Vm* self, SourceSpan span, VmList* list) {
+fn void? Vm.validate_list_order(&self, SourceSpan span, VmList* list) {
     if (!list.items.len()) return;
     bool strings = list.items[0].kind == STRING;
     foreach (item : list.items) {

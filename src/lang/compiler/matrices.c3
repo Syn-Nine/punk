@@ -53,7 +53,7 @@ fn MatrixShape VmType.matrix_shape(VmType self) {
 
 
 //---------------------------------------------------------
-fn MatrixShape? Parser.matrix_type_shape(Parser* self, Token family) {
+fn MatrixShape? Parser.matrix_type_shape(&self, Token family) {
     if (family.text != "mat") {
         return { 1, family.text[family.text.len - 1] - '0', family.text[0] == 'i' };
     }
@@ -69,16 +69,15 @@ fn MatrixShape? Parser.matrix_type_shape(Parser* self, Token family) {
     self.consume(GREATER, "expected '>' after matrix dimensions.")!;
     MatrixShape shape = { columns.text.to_int() ?? 0, rows.text.to_int() ?? 0, integral };
     if (!shape.valid()) {
-        self.diagnostics.error(PARSER, family.span, "matrix dimensions must be positive and contain at most 65536 cells.");
-        return SRC_ERROR~;
+        return self.syntax_error(family.span, "matrix dimensions must be positive and contain at most 65536 cells.")~;
     }
     return shape;
 }
 
 
 //---------------------------------------------------------
-fn TypeId Checker.matrix_type(Checker* self, MatrixShape shape) {
-    if (!shape.columns) return self.basic_types.type_matrix;
+fn TypeId Checker.matrix_type(&self, MatrixShape shape) {
+    if (!shape.columns) return TYPE_MATRIX;
     VectorShape vector = shape.vector_shape();
     if (vector.lanes) return self.vector_type(vector);
 
@@ -90,7 +89,7 @@ fn TypeId Checker.matrix_type(Checker* self, MatrixShape shape) {
     self.table.owned_type_names.push(name);
     return self.table.insert({
         .kind = MATRIX, .name = name, .full_name = name, .matrix = shape,
-        .child_id = shape.integral ? self.basic_types.type_int : self.basic_types.type_float,
+        .child_id = shape.integral ? TYPE_INT : TYPE_FLOAT,
         .child_kind = shape.integral ? INT : FLOAT,
     });
 }
@@ -107,15 +106,13 @@ fn bool matrix_can_convert(Type source, Type target, bool explicit_cast = false)
 
 
 //---------------------------------------------------------
-fn TypeId? Checker.check_matrix_literal(Checker* self, SourceSpan span, ExprList expr, TypeId type) {
+fn TypeId? Checker.check_matrix_literal(&self, SourceSpan span, ExprList expr, TypeId type) {
     Type matrix = self.table.types[type];
     if (!matrix.matrix.columns) {
-        self.diagnostics.error(CHECKER, span, "a matrix literal requires a fixed matrix type.");
-        return SRC_ERROR~;
+        return self.type_error(span, "a matrix literal requires a fixed matrix type.")~;
     }
     if (expr.items.len() != (sz)(matrix.matrix.columns * matrix.matrix.rows)) {
-        self.diagnostics.error(CHECKER, span, "matrix literal component count does not match its type.");
-        return SRC_ERROR~;
+        return self.type_error(span, "matrix literal component count does not match its type.")~;
     }
     foreach (item : expr.items) {
         TypeId actual = self.check_expr(item, matrix.child_id)!;
@@ -126,38 +123,35 @@ fn TypeId? Checker.check_matrix_literal(Checker* self, SourceSpan span, ExprList
 
 
 //---------------------------------------------------------
-fn void? Checker.check_coordinate(Checker* self, ExprCoordinate coord) {
+fn void? Checker.check_coordinate(&self, ExprCoordinate coord) {
     foreach (axis : (ExprId[2]){coord.column, coord.row}) {
         TypeId type = self.check_expr(axis)!;
-        if (type != self.basic_types.type_int && type != self.basic_types.type_var) {
-            self.diagnostics.error(CHECKER, self.ast.expressions[axis].span, "matrix coordinates must have type int.");
-            return SRC_ERROR~;
+        if (type != TYPE_INT && type != TYPE_VAR) {
+            return self.type_error(self.ast.expression_span(axis), "matrix coordinates must have type int.")~;
         }
     }
 }
 
 
 //---------------------------------------------------------
-fn TypeId? Checker.check_matrix_binary(Checker* self, SourceSpan span, TokenKind op, Type lhs, Type rhs) {
+fn TypeId? Checker.check_matrix_binary(&self, SourceSpan span, TokenKind op, Type lhs, Type rhs) {
     MatrixShape left = lhs.matrix_shape();
     MatrixShape right = rhs.matrix_shape();
     if (lhs.kind.matrix_like() && rhs.kind.matrix_like()) {
         if (!left.columns || !right.columns) {
-            if (op == EQUAL_EQUAL || op == BANG_EQUAL) return self.basic_types.type_bool;
-            if (op == STAR || op == PLUS || op == MINUS) return self.basic_types.type_matrix;
+            if (op == EQUAL_EQUAL || op == BANG_EQUAL) return TYPE_BOOL;
+            if (op == STAR || op == PLUS || op == MINUS) return TYPE_MATRIX;
         } else if (op == STAR) {
             if (left.columns != right.rows) {
-                self.diagnostics.error(CHECKER, span, "matrix multiplication requires left columns to equal right rows.");
-                return SRC_ERROR~;
+                return self.type_error(span, "matrix multiplication requires left columns to equal right rows.")~;
             }
             MatrixShape shape = { right.columns, left.rows, left.integral && right.integral };
             if (!shape.valid()) {
-                self.diagnostics.error(CHECKER, span, "matrix result exceeds 65536 cells.");
-                return SRC_ERROR~;
+                return self.type_error(span, "matrix result exceeds 65536 cells.")~;
             }
             return self.matrix_type(shape);
         } else if (left.same_dimensions(right)) {
-            if (op == EQUAL_EQUAL || op == BANG_EQUAL) return self.basic_types.type_bool;
+            if (op == EQUAL_EQUAL || op == BANG_EQUAL) return TYPE_BOOL;
             if (op == PLUS || op == MINUS) {
                 left.integral &= right.integral;
                 return self.matrix_type(left);

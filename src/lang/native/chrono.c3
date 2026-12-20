@@ -4,17 +4,16 @@ import std::time::datetime;
 
 
 //---------------------------------------------------------
-fn void Compiler.register_chrono_natives(Compiler* self) {
-    BasicTypeIds types = self.checker.basic_types;
-    self.register_named_builtin("chrono::ticks", {}, types.type_int, &native_chrono_ticks);
-    self.register_named_builtin("chrono::elapsed", {}, types.type_float, &native_chrono_elapsed);
-    self.register_named_builtin("chrono::monotonic", {}, types.type_float, &native_chrono_monotonic);
-    self.register_named_builtin("chrono::utc", {}, types.type_obj, &native_chrono_utc);
+fn void Compiler.register_chrono_natives(&self) {
+    self.register_named_builtin("chrono::ticks", {}, TYPE_INT, &native_chrono_ticks);
+    self.register_named_builtin("chrono::elapsed", {}, TYPE_FLOAT, &native_chrono_elapsed);
+    self.register_named_builtin("chrono::monotonic", {}, TYPE_FLOAT, &native_chrono_monotonic);
+    self.register_named_builtin("chrono::utc", {}, TYPE_OBJ, &native_chrono_utc);
     self.register_named_builtin("chrono::date", {
-        parameter(types.type_int, "year"),
-        parameter(types.type_int, "month"),
-        parameter(types.type_int, "day"),
-    }, types.type_obj, &native_chrono_date);
+        parameter(TYPE_INT, "year"),
+        parameter(TYPE_INT, "month"),
+        parameter(TYPE_INT, "day"),
+    }, TYPE_OBJ, &native_chrono_date);
 }
 
 

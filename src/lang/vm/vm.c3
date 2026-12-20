@@ -240,7 +240,7 @@ struct Vm {
 //---------------------------------------------------------
 
 //---------------------------------------------------------
-fn void? Vm.init(Vm* self, Diagnostics* diagnostics, ProgramImage* image, int seed) {
+fn void? Vm.init(&self, Diagnostics* diagnostics, ProgramImage* image, int seed) {
     self.diagnostics = diagnostics;
     self.image = image;
     self.frame_ptr = -1;
@@ -248,8 +248,7 @@ fn void? Vm.init(Vm* self, Diagnostics* diagnostics, ProgramImage* image, int se
     self.monotonic_start = clock::now();
     char[]? scratch = alloc::alloc_array_try(mem, char, MAX_STRING_SCRATCH_BYTES);
     if (catch err = scratch) {
-        self.diagnostics.error(VM, {}, "could not allocate the string scratch buffer.");
-        return VM_ERROR~;
+        return self.runtime_error({}, "could not allocate the string scratch buffer.")~;
     }
     self.string_scratch = scratch.ptr;
     if (catch err = self.stack.create()) {
@@ -269,7 +268,7 @@ fn void? Vm.init(Vm* self, Diagnostics* diagnostics, ProgramImage* image, int se
 
 
 //---------------------------------------------------------
-fn void Vm.destroy(Vm* self) {
+fn void Vm.destroy(&self) {
     free(self.string_scratch);
     foreach (&value : self.globals) {
         value.clear_value();
@@ -283,18 +282,17 @@ fn void Vm.destroy(Vm* self) {
 
 
 //---------------------------------------------------------
-fn void? Vm.initialize_game(Vm* self) {
+fn void? Vm.initialize_game(&self) {
     self.dispatch_global()!;
     if (self.control == RUNNING) self.dispatch_game_handler(START)!;
 }
 
 
 //---------------------------------------------------------
-fn void? Vm.dispatch_global(Vm* self) {
+fn void? Vm.dispatch_global(&self) {
     int? ftn = self.image.func_lookup.get("__global");
     if (catch err = ftn) {
-        self.diagnostics.error(VM, {}, "program image has no global initializer.");
-        return VM_ERROR~;
+        return self.runtime_error({}, "program image has no global initializer.")~;
     }
     if (self.control == STOP || self.control == QUIT) return;
     self.control = RUNNING;
@@ -304,14 +302,14 @@ fn void? Vm.dispatch_global(Vm* self) {
 
 
 //---------------------------------------------------------
-fn void? Vm.dispatch_game_handler(Vm* self, HandlerKind kind) {
+fn void? Vm.dispatch_game_handler(&self, HandlerKind kind) {
     int stored = self.image.game_handlers[kind];
     if (stored) self.run_root(stored - 1)!;
 }
 
 
 //---------------------------------------------------------
-fn void? Vm.dispatch_test(Vm* self, String name) {
+fn void? Vm.dispatch_test(&self, String name) {
     int? ftn = self.image.func_lookup.get(string::format(tmem, "__test_%s", name));
     if (catch err = ftn) {
         self.diagnostics.error(LANG_TEST, {}, string::format(mem, "test case `%s` not found.", name));
@@ -323,7 +321,7 @@ fn void? Vm.dispatch_test(Vm* self, String name) {
 
 
 //---------------------------------------------------------
-fn void? Vm.run_root(Vm* self, int func_idx) {
+fn void? Vm.run_root(&self, int func_idx) {
     if (self.control != RUNNING) return;
     self.push_frame(func_idx, -1, {})!;
     defer {
@@ -335,16 +333,14 @@ fn void? Vm.run_root(Vm* self, int func_idx) {
 
 
 //---------------------------------------------------------
-fn void? Vm.push_frame(Vm* self, int func_idx, int dst, SourceSpan span, int initialized_parameters = 0) {
+fn void? Vm.push_frame(&self, int func_idx, int dst, SourceSpan span, int initialized_parameters = 0) {
     if (self.frame_ptr + 1 >= MAX_FRAME_DEPTH) {
-        self.diagnostics.error(VM, span, "call frame limit exceeded.");
-        return VM_ERROR~;
+        return self.runtime_error(span, "call frame limit exceeded.")~;
     }
     VmFunction* func = &self.image.functions[func_idx];
     if (catch err = self.stack.ensure_capacity(func.register_count)) {
         String message = err == VM_ERROR ? "register stack limit exceeded." : "could not grow the register stack.";
-        self.diagnostics.error(VM, span, message);
-        return VM_ERROR~;
+        return self.runtime_error(span, message)~;
     }
 
     int base = self.stack.count;
@@ -368,7 +364,7 @@ fn void? Vm.push_frame(Vm* self, int func_idx, int dst, SourceSpan span, int ini
 
 
 //---------------------------------------------------------
-fn void Vm.pop_frame(Vm* self) {
+fn void Vm.pop_frame(&self) {
     VmFrame frame = self.frames[self.frame_ptr--];
     while (self.static_initializers.len() > frame.static_init_base) self.static_initializers.pop()!!;
     while (self.for_storage_guards.len() > frame.for_storage_base) self.leave_for_storage();
@@ -382,13 +378,13 @@ fn void Vm.pop_frame(Vm* self) {
 
 
 //---------------------------------------------------------
-fn void Vm.unwind_frames(Vm* self) {
+fn void Vm.unwind_frames(&self) {
     while (self.frame_ptr >= 0) self.pop_frame();
 }
 
 
 //---------------------------------------------------------
-fn void? Vm.validate_call_references(Vm* self, SourceSpan span, VmValue[] args) {
+fn void? Vm.validate_call_references(&self, SourceSpan span, VmValue[] args) {
     foreach (arg : args) {
         if (arg.kind == REFERENCE) self.resolve_reference(span, arg.reference)!;
     }
@@ -396,11 +392,10 @@ fn void? Vm.validate_call_references(Vm* self, SourceSpan span, VmValue[] args) 
 
 
 //---------------------------------------------------------
-fn void? Vm.call_user(Vm* self, VmInst inst) {
+fn void? Vm.call_user(&self, VmInst inst) {
     if (inst.src1 < 0 || inst.src1 >= self.image.functions.len() ||
         inst.src3 != self.image.functions[inst.src1].param_count) {
-        self.diagnostics.error(VM, inst.span, "invalid function call target or argument count.");
-        return VM_ERROR~;
+        return self.runtime_error(inst.span, "invalid function call target or argument count.")~;
     }
     VmValue[] operands = self.instruction_operands(inst.span, inst.src2, inst.src3)!;
     self.narrow_operands(inst.span, operands)!;
@@ -421,7 +416,7 @@ fn void? Vm.call_user(Vm* self, VmInst inst) {
 
 
 //---------------------------------------------------------
-fn void? Vm.return_from_frame(Vm* self, VmValue* source) {
+fn void? Vm.return_from_frame(&self, VmValue* source) {
     int dst = self.current_frame().return_register;
     VmValue result = { .kind = INVALID };
     if (dst >= 0 && source != null) {
@@ -437,7 +432,7 @@ fn void? Vm.return_from_frame(Vm* self, VmValue* source) {
 
 
 //---------------------------------------------------------
-fn void Vm.reserve_globals(Vm* self) {
+fn void Vm.reserve_globals(&self) {
     for (int i = 0; i < self.image.global_count; i++) {
         self.globals.push({ .kind = INVALID });
     }
@@ -445,13 +440,13 @@ fn void Vm.reserve_globals(Vm* self) {
 
 
 //---------------------------------------------------------
-fn VmFrame* Vm.current_frame(Vm* self) {
+fn VmFrame* Vm.current_frame(&self) {
     return &self.frames[self.frame_ptr];
 }
 
 
 //---------------------------------------------------------
-fn VmValue[] Vm.frame_registers(Vm* self) @inline {
+fn VmValue[] Vm.frame_registers(&self) @inline {
     if (self.frame_ptr < 0) return {};
     VmFrame* frame = self.current_frame();
     return self.stack.data[frame.register_base:frame.register_count];
@@ -459,7 +454,7 @@ fn VmValue[] Vm.frame_registers(Vm* self) @inline {
 
 
 //---------------------------------------------------------
-fn VmValue*? Vm.frame_register(Vm* self, VmValue[] registers, int idx) @inline {
+fn VmValue*? Vm.frame_register(&self, VmValue[] registers, int idx) @inline {
     if ((uint)idx >= registers.len) {
         self.diagnostics.report_vm_invalid_register_address(idx, (int)registers.len);
         return VM_ERROR~;
@@ -469,7 +464,7 @@ fn VmValue*? Vm.frame_register(Vm* self, VmValue[] registers, int idx) @inline {
 
 
 //---------------------------------------------------------
-fn VmValue*? Vm.reg(Vm* self, int idx) @inline {
+fn VmValue*? Vm.reg(&self, int idx) @inline {
     if (self.frame_ptr < 0) {
         self.diagnostics.report_vm_invalid_frame_ptr();
         return VM_ERROR~;
@@ -479,7 +474,7 @@ fn VmValue*? Vm.reg(Vm* self, int idx) @inline {
 
 
 //---------------------------------------------------------
-fn VmValue*? Vm.global_at(Vm* self, int idx) {
+fn VmValue*? Vm.global_at(&self, int idx) {
     if (idx < 0 || idx >= self.globals.len()) {
         self.diagnostics.report_vm_invalid_global_address(idx, (int)self.globals.len());
         return VM_ERROR~;
@@ -532,4 +527,15 @@ fn sz? VmValue.to_format(&self, Formatter* formatter) @dynamic {
             break;
     }
     return formatter.print(out.str_view());
+}
+
+fn fault Vm.runtime_error(Vm* vm, SourceSpan span, String message) {
+    vm.diagnostics.error(VM, span, message);
+    return VM_ERROR;
+}
+
+fn bool Vm.can_charge(Vm* vm, long count) @inline => !vm.limit_instructions || vm.instructions_remaining >= count;
+
+fn void Vm.charge(Vm* vm, long count) @inline {
+    if (vm.limit_instructions) vm.instructions_remaining -= count;
 }

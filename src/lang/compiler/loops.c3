@@ -9,13 +9,13 @@ struct LoopTargets {
 
 
 //---------------------------------------------------------
-fn void Compiler.jump_if_open(Compiler* self, SourceSpan span, int target) {
+fn void Compiler.jump_if_open(&self, SourceSpan span, int target) {
     if (self.ir_builder.get_bp().term.kind == OPEN) self.ir_builder.end_jump(span, target);
 }
 
 
 //---------------------------------------------------------
-fn void? Compiler.codegen_loop_body(Compiler* self, SourceSpan span, StmtId body, LoopTargets targets) {
+fn void? Compiler.codegen_loop_body(&self, SourceSpan span, StmtId body, LoopTargets targets) {
     LoopTargets outer = self.loop_targets;
     self.loop_targets = targets;
     defer self.loop_targets = outer;
@@ -25,7 +25,7 @@ fn void? Compiler.codegen_loop_body(Compiler* self, SourceSpan span, StmtId body
 
 
 //---------------------------------------------------------
-fn void? Compiler.codegen_while(Compiler* self, SourceSpan span, StmtWhile stmt) {
+fn void? Compiler.codegen_while(&self, SourceSpan span, StmtWhile stmt) {
     IrBuilder* b = &self.ir_builder;
     int check = b.make_basic_block();
     int body = b.make_basic_block();
@@ -41,7 +41,7 @@ fn void? Compiler.codegen_while(Compiler* self, SourceSpan span, StmtWhile stmt)
         // The bool stays live through the branch.
         b.release_temps(span, first, condition);
         b.release_temps(span, condition + 1, b.get_fp().next_addr());
-        b.end_branch(self.ast.expressions[stmt.condition].span, condition, body, exit);
+        b.end_branch(self.ast.expression_span(stmt.condition), condition, body, exit);
     }
 
     b.set_block(body);
@@ -51,16 +51,16 @@ fn void? Compiler.codegen_while(Compiler* self, SourceSpan span, StmtWhile stmt)
 
 
 //---------------------------------------------------------
-fn int? Compiler.codegen_range_bound(Compiler* self, ExprId id) {
-    Expression* expr = &self.ast.expressions[id];
+fn int? Compiler.codegen_range_bound(&self, ExprId id) {
+    Expression* expr = self.ast.expression_at(id);
     int value = self.expr_codegen(id)!;
-    TypeId type = self.checker.basic_types.type_int;
+    TypeId type = TYPE_INT;
     return self.ir_builder.emit_value(INT, COERCE_VALUE, expr.span, value, type);
 }
 
 
 //---------------------------------------------------------
-fn int? Compiler.codegen_range(Compiler* self, SourceSpan span, TypeId type, ExprRange range) {
+fn int? Compiler.codegen_range(&self, SourceSpan span, TypeId type, ExprRange range) {
     int lo = self.codegen_range_bound(range.lo)!;
     int hi = self.codegen_range_bound(range.hi)!;
     int step = self.codegen_range_step(span, range.step)!;
@@ -70,14 +70,14 @@ fn int? Compiler.codegen_range(Compiler* self, SourceSpan span, TypeId type, Exp
 
 
 //---------------------------------------------------------
-fn int? Compiler.codegen_range_step(Compiler* self, SourceSpan span, ExprId step) {
+fn int? Compiler.codegen_range_step(&self, SourceSpan span, ExprId step) {
     if (step == EXPR_INVALID) return self.ir_builder.make_int(span, 1);
     return self.codegen_range_bound(step);
 }
 
 
 //---------------------------------------------------------
-fn int? Compiler.codegen_slice(Compiler* self, SourceSpan span, TypeId type, ExprSlice slice) {
+fn int? Compiler.codegen_slice(&self, SourceSpan span, TypeId type, ExprSlice slice) {
     IrBuilder* b = &self.ir_builder;
     int first = b.get_fp().next_addr();
     int base = self.expr_codegen(slice.base)!;
@@ -88,7 +88,7 @@ fn int? Compiler.codegen_slice(Compiler* self, SourceSpan span, TypeId type, Exp
     int lo = range.lo == EXPR_INVALID ? omitted : self.codegen_range_bound(range.lo)!;
     int hi = range.hi == EXPR_INVALID ? omitted : self.codegen_range_bound(range.hi)!;
     int step = self.codegen_range_step(span, range.step)!;
-    IrValueKind kind = self.ir_value_kind(span, self.checker.table.types[type].kind)!;
+    TypeKind kind = self.result_kind(span, type)!;
     int result = b.emit_value(kind, SLICE_VALUE, span, (int)range.inclusive, b.pack_operands({ base, lo, hi, step }), 4);
     b.release_temps(span, first, result);
     return result;
@@ -96,11 +96,11 @@ fn int? Compiler.codegen_slice(Compiler* self, SourceSpan span, TypeId type, Exp
 
 
 //---------------------------------------------------------
-fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
+fn void? Compiler.codegen_for(&self, SourceSpan span, StmtFor stmt) {
     IrBuilder* b = &self.ir_builder;
     int first = b.get_fp().next_addr();
     int source_id = self.ast.ungroup(stmt.source);
-    Expression* source = &self.ast.expressions[source_id];
+    Expression* source = self.ast.expression_at(source_id);
     bool is_range = source.kind == RANGE;
     bool inclusive = is_range && source.range_expr.inclusive;
     int cursor, end, list_register;
@@ -118,10 +118,10 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
         }
     } else {
         int root = source_id;
-        while (self.ast.expressions[root].kind == INDEX) {
-            root = self.ast.ungroup(self.ast.expressions[root].index_expr.base);
+        while (self.ast.expression_at(root).kind == INDEX) {
+            root = self.ast.ungroup(self.ast.expression_at(root).index_expr.base);
         }
-        Expression* base = &self.ast.expressions[root];
+        Expression* base = self.ast.expression_at(root);
         guard_storage = base.kind == VAR;
         if (guard_storage && source_id != root) {
             list_register = self.codegen_for_path(source_id, &captured_path, capture_parents: true)!;
@@ -134,14 +134,12 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
         if (guard_storage) {
             ExprVar variable = base.var_expr;
             StorageLocation loc = self.variable_storage(variable.id, variable.symbol_id)!;
-            b.get_bp().inst.push({
-                .op = ENTER_FOR_STORAGE, .span = span, .dst = loc.kind == GLOBAL_SLOT ? ~loc.slot : loc.slot,
-                .src1 = list_register, .src2 = b.pack_operands(captured_path.array_view()), .src3 = (int)captured_path.len(),
-            });
+            b.emit(ENTER_FOR_STORAGE, span, loc.kind == GLOBAL_SLOT ? ~loc.slot : loc.slot,
+                list_register, b.pack_operands(captured_path.array_view()), (int)captured_path.len());
         }
     }
 
-    SourceSpan step_span = step < 0 ? span : self.ast.expressions[source.range_expr.step].span;
+    SourceSpan step_span = step < 0 ? span : self.ast.expression_span(source.range_expr.step);
     int one = step < 0 && inclusive ? b.make_int(span, 1) : -1;
     int check = b.make_basic_block();
     int body = b.make_basic_block();
@@ -159,7 +157,7 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
     int element = cursor;
     if (!is_range) {
         if (stmt.pair) {
-            element = b.emit_value(DYNAMIC, OBJECT_KEY, span, list_register, cursor);
+            element = b.emit_value(VAR, OBJECT_KEY, span, list_register, cursor);
         }
         // Keep the original indices or keys. Addressable sources may have new
         // values at those positions, without re-evaluating any index expression.
@@ -167,7 +165,7 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
         SymbolId symbol = stmt.pair ? stmt.value_symbol : stmt.symbol_id;
         Token name = stmt.pair ? stmt.value_binding : stmt.binding;
         TypeId type = self.resolver.table.symbols[symbol].type_id;
-        IrValueKind kind = self.ir_value_kind(name.span, self.checker.table.types[type].kind)!;
+        TypeKind kind = self.result_kind(name.span, type)!;
         int value = guard_storage
             ? b.emit_value(kind, FOR_INDEX_VALUE, span, 0, element)
             : b.emit_value(kind, INDEX_VALUE, span, list_register, element);
@@ -201,21 +199,21 @@ fn void? Compiler.codegen_for(Compiler* self, SourceSpan span, StmtFor stmt) {
     }
 
     b.set_block(exit);
-    if (guard_storage) b.get_bp().inst.push({ .op = LEAVE_FOR_STORAGE, .span = span });
+    if (guard_storage) b.emit(LEAVE_FOR_STORAGE, span);
     StorageLocation binding = self.variable_storage(stmt.binding, stmt.symbol_id)!;
-    b.get_bp().inst.push({ .op = RELEASE_TEMPS, .span = span, .src1 = binding.slot, .src2 = 1 });
+    b.emit(RELEASE_TEMPS, span, src1: binding.slot, src2: 1);
     if (stmt.pair) {
         StorageLocation value_slot = self.variable_storage(stmt.value_binding, stmt.value_symbol)!;
-        b.get_bp().inst.push({ .op = RELEASE_TEMPS, .span = span, .src1 = value_slot.slot, .src2 = 1 });
+        b.emit(RELEASE_TEMPS, span, src1: value_slot.slot, src2: 1);
     }
     b.release_temps(span, first, end + 1);
 }
 
 
 //---------------------------------------------------------
-fn int? Compiler.codegen_for_path(Compiler* self, ExprId id, List{int}* indices, bool capture_parents = false) {
+fn int? Compiler.codegen_for_path(&self, ExprId id, List{int}* indices, bool capture_parents = false) {
     id = self.ast.ungroup(id);
-    Expression* expr = &self.ast.expressions[id];
+    Expression* expr = self.ast.expression_at(id);
     if (expr.kind != INDEX) return self.expr_codegen(id);
 
     int base = -1;
@@ -227,7 +225,7 @@ fn int? Compiler.codegen_for_path(Compiler* self, ExprId id, List{int}* indices,
     int index = self.expr_codegen(expr.index_expr.index)!;
     if (capture_parents) indices.push(base);
     indices.push(index);
-    IrValueKind kind = self.ir_value_kind(expr.span, self.checker.table.types[expr.type_id].kind)!;
+    TypeKind kind = self.result_kind(expr.span, expr.type_id)!;
     int result = self.ir_builder.emit_value(kind, INDEX_VALUE, expr.span, base, index);
     if (!capture_parents && !borrowed) self.ir_builder.release_temps(expr.span, base, base + 1);
     return result;

@@ -6,20 +6,21 @@ fn bool code_is_packed_copy_loop(VmInst[] code, int edge_index) {
     VmInst* edge = &code[edge_index];
     if (edge.op != RANGE_NEXT_LOCAL || edge_index - edge.src2 != 8) return false;
     VmInst[] ops = code[edge.src2:8];
+    if (!matches_opcodes(ops, { STORE_LOCAL, STORE_LOCAL, INT_RIGHT_CONST, INT_RIGHT_CONST,
+        INDEX_UPDATE_INT, LOAD_LOCAL, INDEX_STORE_ONE, JUMP })) return false;
     int binding = ops[0].dst;
     int snapshot = ops[1].dst;
     int source = ops[1].src1;
     int output = ops[6].dst;
     if (source == snapshot || source == output || snapshot == output ||
         binding == source || binding == snapshot || binding == output) return false;
-    return ops[0].op == STORE_LOCAL && ops[0].src1 == edge.dst && ops[1].op == STORE_LOCAL &&
-        ops[2].op == INT_RIGHT_CONST && ops[2].src1 == binding && ops[2].src2 == (int)VmOp.ADD &&
-        ops[3].op == INT_RIGHT_CONST && ops[3].src1 == binding && ops[3].src2 == (int)VmOp.MOD &&
-        ops[3].src3 > 0 && ops[4].op == INDEX_UPDATE_INT && ops[4].dst == snapshot &&
+    return ops[0].src1 == edge.dst && ops[2].src1 == binding && ops[2].src2 == (int)VmOp.ADD &&
+        ops[3].src1 == binding && ops[3].src2 == (int)VmOp.MOD &&
+        ops[3].src3 > 0 && ops[4].dst == snapshot &&
         ops[4].src1 == ops[2].dst && ops[4].src2 == ops[3].dst &&
-        ops[5].op == LOAD_LOCAL && ops[5].src1 == binding &&
-        ops[6].op == INDEX_STORE_ONE && ops[6].src1 == snapshot && ops[6].src2 == ops[5].dst &&
-        ops[7].op == JUMP && ops[7].src1 == edge_index;
+        ops[5].src1 == binding &&
+        ops[6].src1 == snapshot && ops[6].src2 == ops[5].dst &&
+        ops[7].src1 == edge_index;
 }
 
 fn long apply_packed_update(VmOp op, int item, int operand) @inline {
@@ -66,7 +67,7 @@ fn bool Vm.run_packed_copy_loop(Vm* vm, VmValue[] frame, VmInst[] code, VmInst* 
     if (!fits_int(low) || !fits_int(high) || !packed_update_fits(operation, values, (int)low, (int)high)) return false;
     long count = (long)end - first;
     long cost = count * 14 + 4;
-    if (vm.limit_instructions && vm.instructions_remaining < cost) return false;
+    if (!vm.can_charge(cost)) return false;
 
     bool masked = (divisor & (divisor - 1)) == 0;
     int index;
@@ -90,6 +91,6 @@ fn bool Vm.run_packed_copy_loop(Vm* vm, VmValue[] frame, VmInst[] code, VmInst* 
     frame[ops[5].dst].copy_from(binding);
     cursor.ival = end;
     vm.inst_ptr = edge.src3;
-    if (vm.limit_instructions) vm.instructions_remaining -= cost;
+    vm.charge(cost);
     return true;
 }

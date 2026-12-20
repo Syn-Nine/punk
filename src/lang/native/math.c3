@@ -1,10 +1,10 @@
 module punk;
 import std::math;
 
-fn void Compiler.register_math_natives(Compiler* self) {
-    TypeId integer = self.checker.basic_types.type_int;
-    TypeId real = self.checker.basic_types.type_float;
-    TypeId numeric = self.checker.basic_types.type_numeric;
+fn void Compiler.register_math_natives(&self) {
+    TypeId integer = TYPE_INT;
+    TypeId real = TYPE_FLOAT;
+    TypeId numeric = TYPE_NUMERIC;
 
     CallParameter[] scalar = { parameter(real, "x") };
     CallParameter[] pair = { parameter(real, "a"), parameter(real, "b") };

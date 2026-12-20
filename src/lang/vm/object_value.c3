@@ -20,7 +20,7 @@ fn VmValue new_object(sz capacity = 0) {
     return { .kind = OBJ, .object = object };
 }
 
-fn void VmObject.release(VmObject* self) {
+fn void VmObject.release(&self) {
     if (--self.refs) return;
     foreach (&entry : self.members) {
         entry.key.clear_value();
@@ -30,7 +30,7 @@ fn void VmObject.release(VmObject* self) {
     free(self);
 }
 
-fn VmObject* VmObject.detach(VmObject* self, VmValue* slot) {
+fn VmObject* VmObject.detach(&self, VmValue* slot) {
     if (self.refs == 1) return self;
     VmValue value = new_object();
     VmObject* copy = value.object;
@@ -47,8 +47,7 @@ fn VmObject* VmObject.detach(VmObject* self, VmValue* slot) {
 
 fn VmObject*? Vm.require_object(Vm* vm, SourceSpan span, VmValue value) {
     if (value.kind == OBJ) return value.object;
-    vm.diagnostics.error(VM, span, "expected an object.");
-    return VM_ERROR~;
+    return vm.runtime_error(span, "expected an object.")~;
 }
 
 // Enum keys use their spelling, while enum payloads retain their own kind.
@@ -63,8 +62,7 @@ fn VmValue normalize_object_key(VmValue value) {
 fn VmValue? Vm.object_key(Vm* vm, SourceSpan span, VmValue key) {
     key = normalize_object_key(key);
     if (key.kind == INT || key.kind == STRING) return vm.narrow_value(span, key);
-    vm.diagnostics.error(VM, span, "object keys must be int, string, or enum.");
-    return VM_ERROR~;
+    return vm.runtime_error(span, "object keys must be int, string, or enum.")~;
 }
 
 fn bool object_keys_equal(VmValue left, VmValue right) {
@@ -79,7 +77,7 @@ fn bool object_keys_equal(VmValue left, VmValue right) {
     return left.kind == STRING && left.sval.text == right.sval.text;
 }
 
-fn int VmObject.find(VmObject* self, VmValue key) {
+fn int VmObject.find(&self, VmValue key) {
     if (key.kind == STRING) {
         foreach (i, &member : self.members) {
             if (member.key.kind == STRING && member.key.sval.text == key.sval.text) return (int)i;
@@ -102,15 +100,13 @@ fn int? Vm.object_member(Vm* vm, SourceSpan span, VmObject* object, VmValue key)
     if (key.kind == STRING) return vm.object_string_member(span, object, key.sval.text);
     int index = object.find(key);
     if (index >= 0) return index;
-    vm.diagnostics.error(VM, span, "object key does not exist.");
-    return VM_ERROR~;
+    return vm.runtime_error(span, "object key does not exist.")~;
 }
 
 fn int? Vm.object_string_member(Vm* vm, SourceSpan span, VmObject* object, String key) @inline {
     int index = vm.find_string_member(object, key);
     if (index >= 0) return index;
-    vm.diagnostics.error(VM, span, "object key does not exist.");
-    return VM_ERROR~;
+    return vm.runtime_error(span, "object key does not exist.")~;
 }
 
 fn int Vm.find_string_member(Vm* vm, VmObject* object, String key) @inline {
@@ -159,7 +155,7 @@ fn bool Vm.try_store_int_member(Vm* vm, VmValue* root, VmValue* key, VmValue* so
 }
 
 fn bool Vm.try_execute_member_update(Vm* vm, VmValue[] frame, VmInst* inst) {
-    if (vm.limit_instructions && vm.instructions_remaining < inst.src3) return false;
+    if (!vm.can_charge(inst.src3)) return false;
     VmValue* rhs = &frame[inst.src1];
     if (rhs.kind != INT || rhs.wide) return false;
     VmObject* object = vm.unique_object_receiver(&frame[inst.dst]);
@@ -184,8 +180,7 @@ fn void? Vm.insert_member(Vm* vm, SourceSpan span, VmValue* slot, VmValue key, V
     VmObject* object = vm.require_object(span, *slot)!;
     key = vm.object_key(span, key)!;
     if (object.find(key) >= 0) {
-        vm.diagnostics.error(VM, span, "object key already exists.");
-        return VM_ERROR~;
+        return vm.runtime_error(span, "object key already exists.")~;
     }
     VmMember member = { .value = vm.coerce_value(span, value, type)!, .type_id = type };
     member.key.copy_value(key);
@@ -207,7 +202,7 @@ fn void? Vm.update_object_path(Vm* vm, SourceSpan span, VmValue* slot, VmValue[]
     return vm.update_storage_path(span, &member.value, path[1:path.len - 1], write);
 }
 
-fn bool VmObject.content_equals(VmObject* self, VmObject* other) {
+fn bool VmObject.content_equals(&self, VmObject* other) {
     if (self.members.len() != other.members.len()) return false;
     foreach (member : self.members) {
         int index = other.find(member.key);

@@ -3,24 +3,23 @@ import std::math;
 
 
 //---------------------------------------------------------
-fn void Compiler.register_string_number_natives(Compiler* self) {
-    BasicTypeIds types = self.checker.basic_types;
-    CallParameter text = parameter(types.type_string, "text");
-    CallParameter integer = parameter(types.type_int, "value");
+fn void Compiler.register_string_number_natives(&self) {
+    CallParameter text = parameter(TYPE_STRING, "text");
+    CallParameter integer = parameter(TYPE_INT, "value");
     self.register_named_builtin("str::format_int", {
-        integer, parameter(types.type_int, "width", optional: true),
-    }, types.type_string, &native_str_format_int);
+        integer, parameter(TYPE_INT, "width", optional: true),
+    }, TYPE_STRING, &native_str_format_int);
     self.register_named_builtin("str::format_float", {
-        parameter(types.type_float, "value"),
-        parameter(types.type_int, "precision", optional: true),
-    }, types.type_string, &native_str_format_float);
-    self.register_named_builtin("str::hex", { integer }, types.type_string, &native_str_hex);
+        parameter(TYPE_FLOAT, "value"),
+        parameter(TYPE_INT, "precision", optional: true),
+    }, TYPE_STRING, &native_str_format_float);
+    self.register_named_builtin("str::hex", { integer }, TYPE_STRING, &native_str_hex);
     self.register_named_builtin("str::try_as_int", {
-        text, { .type = types.type_int, .name = "result", .reference = true },
-    }, types.type_bool, &native_str_try_as_int);
+        text, { .type = TYPE_INT, .name = "result", .reference = true },
+    }, TYPE_BOOL, &native_str_try_as_int);
     self.register_named_builtin("str::try_as_float", {
-        text, { .type = types.type_float, .name = "result", .reference = true },
-    }, types.type_bool, &native_str_try_as_float);
+        text, { .type = TYPE_FLOAT, .name = "result", .reference = true },
+    }, TYPE_BOOL, &native_str_try_as_float);
 }
 
 

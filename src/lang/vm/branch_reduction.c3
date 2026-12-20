@@ -157,7 +157,7 @@ fn bool Vm.run_branch_reduction(Vm* vm, VmValue[] frame, VmInst* edge) {
         sum += addend * plan.arms[arm].sign;
         if (!fits_int(sum)) return false;
     }
-    if (vm.limit_instructions && vm.instructions_remaining < budget) return false;
+    if (!vm.can_charge(budget)) return false;
     cursor.ival = end;
     binding.ival = end - 1;
     binding.wide = false;
@@ -168,6 +168,6 @@ fn bool Vm.run_branch_reduction(Vm* vm, VmValue[] frame, VmInst* edge) {
     total.ival = (int)sum;
     total.revision += (ulong)count;
     vm.inst_ptr = edge.src3;
-    if (vm.limit_instructions) vm.instructions_remaining -= budget;
+    vm.charge(budget);
     return true;
 }

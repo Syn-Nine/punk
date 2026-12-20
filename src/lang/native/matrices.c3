@@ -2,10 +2,10 @@ module punk;
 
 
 //---------------------------------------------------------
-fn void Compiler.register_matrix_natives(Compiler* self) {
-    TypeId integer = self.checker.basic_types.type_int;
+fn void Compiler.register_matrix_natives(&self) {
+    TypeId integer = TYPE_INT;
     self.register_named_builtin("mat::eye", { parameter(integer, "size") },
-        self.checker.basic_types.type_matrix, &native_matrix_eye);
+        TYPE_MATRIX, &native_matrix_eye);
 }
 
 

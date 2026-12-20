@@ -40,7 +40,7 @@ fn bool Vm.run_affine_call_loop(Vm* vm, VmValue[] frame, VmInst[] code, VmInst* 
     long last_input = (long)basis.ival + end - 1;
     if (!fits_int(first_input) || !fits_int(last_input)) return false;
     long cost = count * (14L + function.code_count) + 4;
-    if (vm.limit_instructions && vm.instructions_remaining < cost) return false;
+    if (!vm.can_charge(cost)) return false;
 
     AffinePlan* plan = &vm.image.affine_plans[(sz)function.affine_plan - 1];
     long[2] factors;
@@ -67,6 +67,6 @@ fn bool Vm.run_affine_call_loop(Vm* vm, VmValue[] frame, VmInst[] code, VmInst* 
     state.revision += (ulong)count;
     cursor.ival = end;
     vm.inst_ptr = edge.src3;
-    if (vm.limit_instructions) vm.instructions_remaining -= cost;
+    vm.charge(cost);
     return true;
 }

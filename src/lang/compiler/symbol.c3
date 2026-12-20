@@ -107,7 +107,7 @@ struct SymbolTable {
 //---------------------------------------------------------
 
 //---------------------------------------------------------
-fn void SymbolTable.init(SymbolTable* self) {
+fn void SymbolTable.init(&self) {
     *self = {};
     self.scopes.push({ .parent = SCOPE_NONE });
     self.current = 0;
@@ -115,7 +115,7 @@ fn void SymbolTable.init(SymbolTable* self) {
 
 
 //---------------------------------------------------------
-fn void SymbolTable.destroy(SymbolTable* self) {
+fn void SymbolTable.destroy(&self) {
     for (int i = 0; i < self.scopes.len(); i++) {
         self.scopes[i].declarations.free();
     }
@@ -128,14 +128,14 @@ fn void SymbolTable.destroy(SymbolTable* self) {
 
 
 //---------------------------------------------------------
-fn void SymbolTable.reset(SymbolTable* self) {
+fn void SymbolTable.reset(&self) {
     self.destroy();
     self.init();
 }
 
 
 //---------------------------------------------------------
-fn ScopeId SymbolTable.current_scope(SymbolTable* self) {
+fn ScopeId SymbolTable.current_scope(&self) {
     return self.current;
 }
 
@@ -148,7 +148,7 @@ fn ScopeId SymbolTable.current_scope(SymbolTable* self) {
 
 
 //---------------------------------------------------------
-fn ScopeId SymbolTable.enter_scope(SymbolTable* self) {
+fn ScopeId SymbolTable.enter_scope(&self) {
     ScopeId parent = self.current;
     ScopeId child = (ScopeId)self.scopes.len();
     self.scopes.push({ .parent = parent });
@@ -158,7 +158,7 @@ fn ScopeId SymbolTable.enter_scope(SymbolTable* self) {
 
 
 //---------------------------------------------------------
-fn void? SymbolTable.leave_scope(SymbolTable* self) {
+fn void? SymbolTable.leave_scope(&self) {
     if (self.current == SCOPE_NONE) return SYMBOL_ERROR~;
     ScopeId parent = self.scopes[self.current].parent;
     if (parent == SCOPE_NONE) return SYMBOL_ERROR~;
@@ -219,7 +219,7 @@ fn SymbolDeclareResult SymbolTable.declare(
 
 
 //---------------------------------------------------------
-fn SymbolId SymbolTable.lookup(SymbolTable* self, String name) {
+fn SymbolId SymbolTable.lookup(&self, String name) {
     // io::printfn("symbol lookup: %s", name);
     ScopeId scope = self.current;
     // recursive lookup
@@ -234,7 +234,7 @@ fn SymbolId SymbolTable.lookup(SymbolTable* self, String name) {
 
 
 //---------------------------------------------------------
-fn Symbol*? SymbolTable.get_symbol_by_ref(SymbolTable* self, SymbolId id) {
+fn Symbol*? SymbolTable.get_symbol_by_ref(&self, SymbolId id) {
     if (id < 0 || id >= self.symbols.len()) return SYMBOL_ERROR~;
     return &self.symbols[id];
 }
@@ -248,7 +248,7 @@ fn Symbol*? SymbolTable.get_symbol_by_ref(SymbolTable* self, SymbolId id) {
 
 
 //---------------------------------------------------------
-fn Symbol*? SymbolTable.require_symbol(SymbolTable* self, SymbolId id, Token token, Diagnostics* diagnostics) {
+fn Symbol*? SymbolTable.require_symbol(&self, SymbolId id, Token token, Diagnostics* diagnostics) {
     Symbol*? symbol = self.get_symbol_by_ref(id);
     if (catch err = symbol) {
         diagnostics.report_symbol_failed_to_get_symbol_ref(token);
@@ -259,14 +259,14 @@ fn Symbol*? SymbolTable.require_symbol(SymbolTable* self, SymbolId id, Token tok
 
 
 //---------------------------------------------------------
-fn void SymbolTable.init_storage(SymbolTable* self, StmtId root) {
+fn void SymbolTable.init_storage(&self, StmtId root) {
     // io::printfn("init storage: %d", root);
     self.storage.alloca_count.set(root, 0);
 }
 
 
 //---------------------------------------------------------
-fn StorageId SymbolTable.make_storage(SymbolTable* self, StorageKind kind, StmtId root) {
+fn StorageId SymbolTable.make_storage(&self, StorageKind kind, StmtId root) {
     // increment alloca count for frame root
     // io::printfn("make storage: %d", root);
     int slot = self.storage.alloca_count.get(root)!!;

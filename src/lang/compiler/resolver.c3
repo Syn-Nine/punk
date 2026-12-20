@@ -31,20 +31,20 @@ struct Resolver {
 
 
 //---------------------------------------------------------
-fn void Resolver.destroy(Resolver* self) {
+fn void Resolver.destroy(&self) {
     self.table.destroy();
 }
 
 
 //---------------------------------------------------------
-fn void Resolver.init(Resolver* self, Diagnostics* diagnostics) {
+fn void Resolver.init(&self, Diagnostics* diagnostics) {
     self.diagnostics = diagnostics;
     self.table.init();
 }
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve(Resolver* self, Ast* ast, ProgramImage* image, StmtId global_block) {
+fn void? Resolver.resolve(&self, Ast* ast, ProgramImage* image, StmtId global_block) {
     self.ast = ast;
     self.image = image;
 
@@ -78,7 +78,7 @@ fn void? Resolver.resolve(Resolver* self, Ast* ast, ProgramImage* image, StmtId 
 
 
 //---------------------------------------------------------
-fn void Resolver.leave_scope(Resolver* self, SourceSpan span) {
+fn void Resolver.leave_scope(&self, SourceSpan span) {
     if (catch err = self.table.leave_scope()) {
         self.diagnostics.error(RESOLVER, span, "cannot leave the current symbol scope.");
     }
@@ -86,7 +86,7 @@ fn void Resolver.leave_scope(Resolver* self, SourceSpan span) {
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_handler(Resolver* self, int idx) {
+fn void? Resolver.resolve_handler(&self, int idx) {
     StmtHandler* stmt = &self.ast.statements[idx].handler_stmt;
     if (stmt.kind == EVERY) self.resolve_expr(stmt.period)!;
     self.table.enter_scope();
@@ -96,7 +96,7 @@ fn void? Resolver.resolve_handler(Resolver* self, int idx) {
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_stmt(Resolver* self, StmtId idx) {
+fn void? Resolver.resolve_stmt(&self, StmtId idx) {
     Statement* stmt = &self.ast.statements[idx];
 
     switch (stmt.kind) {
@@ -136,7 +136,7 @@ fn void? Resolver.resolve_stmt(Resolver* self, StmtId idx) {
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_block(Resolver* self, StmtBlock* stmt) {
+fn void? Resolver.resolve_block(&self, StmtBlock* stmt) {
     foreach (s : stmt.body) {
         self.resolve_stmt(s)!;
     }    
@@ -144,7 +144,7 @@ fn void? Resolver.resolve_block(Resolver* self, StmtBlock* stmt) {
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_nested_block(Resolver* self, StmtBlock* stmt) {
+fn void? Resolver.resolve_nested_block(&self, StmtBlock* stmt) {
     bool prev_nested = self.in_nested_block;
     self.in_nested_block = true;
     self.table.enter_scope();
@@ -157,7 +157,7 @@ fn void? Resolver.resolve_nested_block(Resolver* self, StmtBlock* stmt) {
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_call(Resolver* self, Token name, List{CallArgument} args, SymbolId* sym_id,
+fn void? Resolver.resolve_call(&self, Token name, List{CallArgument} args, SymbolId* sym_id,
     bool uses_result = false, String qualifier = "") {
     // resolve symbol of function
     
@@ -180,7 +180,7 @@ fn void? Resolver.resolve_call(Resolver* self, Token name, List{CallArgument} ar
     if (uses_result && caller.kind == FUNCTION && sym.kind == FUNCTION) {
         StmtId callee = sym.location.function_stmt;
         ExprId result = self.ast.statements[callee].function_stmt.result;
-        if (result != EXPR_INVALID && self.ast.expressions[result].type_expr.family.kind == VAR_OBJ) {
+        if (result != EXPR_INVALID && self.ast.expression_at(result).type_expr.family.kind == VAR_OBJ) {
             caller.function_stmt.object_callees.push(callee);
         }
     }
@@ -191,7 +191,7 @@ fn void? Resolver.resolve_call(Resolver* self, Token name, List{CallArgument} ar
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_stmt_if(Resolver* self, StmtIf* stmt) {
+fn void? Resolver.resolve_stmt_if(&self, StmtIf* stmt) {
     self.resolve_expr(stmt.condition)!;
     self.resolve_stmt(stmt.then_branch)!;
     if (stmt.else_branch != STMT_INVALID) self.resolve_stmt(stmt.else_branch)!;
@@ -199,7 +199,7 @@ fn void? Resolver.resolve_stmt_if(Resolver* self, StmtIf* stmt) {
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_stmt_assign(Resolver* self, StmtAssign* stmt) {
+fn void? Resolver.resolve_stmt_assign(&self, StmtAssign* stmt) {
     // resolve sources
     foreach (source : stmt.sources) {
         self.resolve_expr(source)!;
@@ -213,14 +213,14 @@ fn void? Resolver.resolve_stmt_assign(Resolver* self, StmtAssign* stmt) {
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_smt_compound_assign(Resolver* self, StmtCompoundAssign* stmt) {
+fn void? Resolver.resolve_smt_compound_assign(&self, StmtCompoundAssign* stmt) {
     self.resolve_expr(stmt.source)!;
     self.resolve_expr(stmt.target)!;
 }
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_stmt_var_decl_group(Resolver* self, SourceSpan span, StmtVarDeclGroup* stmt, StmtKind kind) {
+fn void? Resolver.resolve_stmt_var_decl_group(&self, SourceSpan span, StmtVarDeclGroup* stmt, StmtKind kind) {
     bool is_const = kind == CONST;
     bool is_static = kind == STATIC_DECL_GROUP;
     bool persistent = is_static || self.in_global;
@@ -272,7 +272,7 @@ fn void? Resolver.resolve_stmt_var_decl_group(Resolver* self, SourceSpan span, S
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_for(Resolver* self, StmtFor* stmt) {
+fn void? Resolver.resolve_for(&self, StmtFor* stmt) {
     self.resolve_expr(stmt.source)!;
     self.table.enter_scope();
     defer self.leave_scope(stmt.binding.span);
@@ -309,8 +309,8 @@ fn void? Resolver.resolve_for(Resolver* self, StmtFor* stmt) {
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_expr(Resolver* self, ExprId idx, bool uses_result = true) {
-    Expression* expr = &self.ast.expressions[idx];
+fn void? Resolver.resolve_expr(&self, ExprId idx, bool uses_result = true) {
+    Expression* expr = self.ast.expression_at(idx);
     
     switch (expr.kind) {
         case BINARY: return self.resolve_expr_binary(&expr.binary_expr)!;
@@ -366,7 +366,7 @@ fn void? Resolver.resolve_expr(Resolver* self, ExprId idx, bool uses_result = tr
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_range(Resolver* self, ExprRange range) {
+fn void? Resolver.resolve_range(&self, ExprRange range) {
     foreach (id : (ExprId[3]) { range.lo, range.hi, range.step }) {
         if (id != EXPR_INVALID) self.resolve_expr(id)!;
     }
@@ -374,14 +374,14 @@ fn void? Resolver.resolve_range(Resolver* self, ExprRange range) {
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_expr_binary(Resolver* self, ExprBinary* expr) {
+fn void? Resolver.resolve_expr_binary(&self, ExprBinary* expr) {
     self.resolve_expr(expr.lhs)!;
     self.resolve_expr(expr.rhs)!;
 }
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_expr_index(Resolver* self, ExprIndex* expr) {
+fn void? Resolver.resolve_expr_index(&self, ExprIndex* expr) {
     self.resolve_expr(expr.base)!;
     self.resolve_expr(expr.index)!;
 }
@@ -391,14 +391,14 @@ fn void? Resolver.resolve_expr_index(Resolver* self, ExprIndex* expr) {
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_expr_ternary(Resolver* self, ExprTernary* expr) {
+fn void? Resolver.resolve_expr_ternary(&self, ExprTernary* expr) {
     self.resolve_expr(expr.condition)!;
     self.resolve_expr(expr.then_expr)!;
     return self.resolve_expr(expr.else_expr)!;
 }
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_expr_var(Resolver* self, Token name, SymbolId* sym_id) {
+fn void? Resolver.resolve_expr_var(&self, Token name, SymbolId* sym_id) {
     SymbolId id = self.table.lookup(name.text);
     // io::printfn("resolver looking up: %s = %d", expr.id.text, id);
     if (id == SYMBOL_INVALID) {

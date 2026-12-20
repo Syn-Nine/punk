@@ -3,18 +3,17 @@ import std::collections::list;
 
 
 //---------------------------------------------------------
-fn void Compiler.register_string_natives(Compiler* self) {
-    BasicTypeIds types = self.checker.basic_types;
-    TypeId text = types.type_string;
+fn void Compiler.register_string_natives(&self) {
+    TypeId text = TYPE_STRING;
     TypeId strings = self.checker.table.list_of(text);
     CallParameter subject = parameter(text, "text");
     CallParameter needle = parameter(text, "needle");
     CallParameter separator = parameter(text, "separator");
-    self.register_named_builtin("str::find", { subject, needle }, types.type_int, &native_str_find);
+    self.register_named_builtin("str::find", { subject, needle }, TYPE_INT, &native_str_find);
     self.register_named_builtin("str::split", { subject, separator }, strings, &native_str_split);
     self.register_named_builtin("str::lines", { subject }, strings, &native_str_lines);
     self.register_named_builtin("str::join", {
-        parameter(types.type_list_input, "parts"), separator,
+        parameter(TYPE_LIST_INPUT, "parts"), separator,
     }, text, &native_str_join);
     self.register_named_builtin("str::replace", {
         subject, needle, parameter(text, "replacement"),
@@ -29,12 +28,12 @@ fn void Compiler.register_string_natives(Compiler* self) {
     self.register_named_group(bindings, { subject }, text);
     self.register_named_builtin("str::starts_with", {
         subject, parameter(text, "prefix"),
-    }, types.type_bool, &native_str_starts_with);
+    }, TYPE_BOOL, &native_str_starts_with);
     self.register_named_builtin("str::ends_with", {
         subject, parameter(text, "suffix"),
-    }, types.type_bool, &native_str_ends_with);
+    }, TYPE_BOOL, &native_str_ends_with);
     self.register_named_builtin("str::repeat", {
-        subject, parameter(types.type_int, "count"),
+        subject, parameter(TYPE_INT, "count"),
     }, text, &native_str_repeat);
     self.register_string_number_natives();
 }
