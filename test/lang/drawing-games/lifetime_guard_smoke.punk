@@ -16,5 +16,5 @@ draw {
     current.push(frames + 2)
     expect_eq(len(current), 2 + frames)
     clear(BLACK)
-    rect([20, 30], [first + frames, 4], MINT)
+    rectangle([20, 30], [first + frames, 4], MINT)
 }

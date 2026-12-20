@@ -25,7 +25,7 @@ draw {
     clear(NAVY)
     text("SPRITE WALK", 160, 16, WHITE, align = :CENTER)
     text("LEFT AND RIGHT TO MOVE", 160, 36, PALE_BLUE, align = :CENTER)
-    rect([0, 120], [320, 60], DARK_TEAL)
+    rectangle([0, 120], [320, 60], DARK_TEAL)
     line([0, 120], [319, 120], MINT)
     int row = facing < 0 ? 4 : 0
     sprite(atlas, row + frame, [x - 4.0, 108.0])

@@ -22,7 +22,7 @@ fn visit_start() -> int {
 }
 
 fn request_restart() {
-    restart()
+    restart
     expect_eq(false, true)
 }
 
@@ -64,6 +64,6 @@ fn nested_outer(int divisor) -> int {
 }
 
 @test "scope_and_static/unexpected-restart" {
-    restart()
+    restart
     expect_eq(false, true)
 }

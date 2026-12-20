@@ -14,6 +14,6 @@ on pressed(:START) {
 
 draw {
     clear(BLACK)
-    rect([x, 40], [8, 8], RED)
+    rectangle([x, 40], [8, 8], RED)
     text("ENTER TO MOVE THE MARKER", 160, 145, WHITE, align = :CENTER)
 }

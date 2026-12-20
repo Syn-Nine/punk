@@ -1,1 +1,1 @@
-@test "scope_and_static/restart-has-no-result" { int x = restart() }
+@test "scope_and_static/restart-has-no-result" { int x = restart }

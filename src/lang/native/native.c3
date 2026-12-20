@@ -42,7 +42,6 @@ fn void Compiler.register_punk_natives(Compiler* self) {
     self.register_type_predicates();
     self.register_assertion_natives();
     self.register_io_natives();
-    self.register_builtin("restart", {}, TYPE_INVALID, &native_restart);
 }
 
 fn void Compiler.register_builtin(Compiler* self, String name, TypeId[] params, TypeId result, NativeFnPtr func, bool variadic = false) {
@@ -62,11 +61,6 @@ fn void Compiler.register_named_builtin(Compiler* self, String name, CallParamet
 
 fn void Compiler.register_named_group(Compiler* self, NativeBinding[] bindings, CallParameter[] params, TypeId result) {
     foreach (binding : bindings) self.register_named_builtin(binding.name, params, result, binding.fn_ptr);
-}
-
-fn VmValue? native_restart(Vm* vm, VmValue[] args) {
-    vm.restart_requested = true;
-    return {};
 }
 
 fn VmValue Vm.native_error(Vm* vm, String message) {

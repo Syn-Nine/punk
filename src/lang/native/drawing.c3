@@ -9,7 +9,7 @@ fn void Compiler.register_drawing_natives(Compiler* self) {
     CallParameter alpha = parameter(types.type_float, "alpha", optional: true);
     self.register_named_builtin("clear", { color }, TYPE_INVALID, &native_clear);
     self.register_named_builtin("pixel", { pos, color, alpha }, TYPE_INVALID, &native_pixel);
-    self.register_named_builtin("rect", {
+    self.register_named_builtin("rectangle", {
         pos, parameter(types.type_list_input, "size"), color, alpha,
     }, TYPE_INVALID, &native_rect);
     self.register_named_builtin("line", {

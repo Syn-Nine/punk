@@ -46,7 +46,7 @@ fn void? Vm.charge_argument_staging(Vm* vm, SourceSpan span, int count) @inline 
 //---------------------------------------------------------
 fn void? Vm.execute(Vm* vm) {
     VmInst[] code = vm.image.code.array_view();
-    if (vm.frame_ptr < 0 || vm.diagnostics.has_errors || vm.restart_requested) return;
+    if (vm.frame_ptr < 0 || vm.diagnostics.has_errors || vm.control != RUNNING) return;
     VmValue[] registers = vm.frame_registers();
     while (true) {
         VmInst* inst = &code[vm.inst_ptr++];
@@ -186,7 +186,7 @@ fn void? Vm.execute(Vm* vm) {
                 nextcase RANGE_NEXT;
             case RANGE_NEXT_NATIVE:
                 if (vm.run_native_sum_loop(code, registers, inst)!) {
-                    if (vm.diagnostics.has_errors || vm.restart_requested) return;
+                    if (vm.diagnostics.has_errors || vm.control != RUNNING) return;
                     break;
                 }
                 operation = RANGE_NEXT_LOCAL;
@@ -1067,14 +1067,14 @@ fn void? Vm.execute(Vm* vm) {
                     args[i] = slot < 0 ? vm.image.statics[(sz)~slot] : *vm.frame_register(registers, slot)!;
                 }
                 vm.invoke_native(inst, registers, args[:inst.src3])!;
-                if (vm.diagnostics.has_errors || vm.restart_requested) return;
+                if (vm.diagnostics.has_errors || vm.control != RUNNING) return;
 
             case CALL_NATIVE_LOCAL_NUMBER:
                 vm.charge_argument_staging(inst.span, 1)!;
                 VmValue* source = vm.frame_register(registers, inst.src2)!;
                 VmValue[1] args = { source.wide ? vm.narrow_value(inst.span, *source)! : *source };
                 vm.invoke_native(inst, registers, args[..])!;
-                if (vm.diagnostics.has_errors || vm.restart_requested) return;
+                if (vm.diagnostics.has_errors || vm.control != RUNNING) return;
 
             case CALL_NATIVE_TEMP:
                 vm.charge_argument_staging(inst.span, inst.src3)!;
@@ -1085,7 +1085,7 @@ fn void? Vm.execute(Vm* vm) {
                 if (argument.kind == REFERENCE) vm.resolve_reference(inst.span, argument.reference)!;
                 vm.invoke_native(inst, registers, argument[:1])!;
                 // Native bindings can report a diagnostic without returning a fault.
-                if (vm.diagnostics.has_errors || vm.restart_requested) return;
+                if (vm.diagnostics.has_errors || vm.control != RUNNING) return;
 
             case CALL_NATIVE:
                 VmValue[] args = vm.instruction_operands(inst.span, inst.src2, inst.src3)!;
@@ -1094,7 +1094,7 @@ fn void? Vm.execute(Vm* vm) {
                 vm.validate_call_references(inst.span, args)!;
                 vm.invoke_native(inst, registers, args)!;
                 // Native bindings can report a diagnostic without returning a fault.
-                if (vm.diagnostics.has_errors || vm.restart_requested) return;
+                if (vm.diagnostics.has_errors || vm.control != RUNNING) return;
 
             //---------------------------------------------
             case CALL_USER_TEMP:
@@ -1115,8 +1115,12 @@ fn void? Vm.execute(Vm* vm) {
                 vm.validate_call_references(call_span, parameters)!;
 
             //---------------------------------------------
+            case RESTART:
             case STOP:
-                vm.unwind_frames();
+            case QUIT:
+                vm.cursor_span = &inst.span;
+                vm.control = operation == RESTART ? VmControl.RESTART :
+                    operation == STOP ? VmControl.STOP : VmControl.QUIT;
                 return;
             case RET:
                 VmValue* source = vm.frame_register(registers, inst.src1)!;

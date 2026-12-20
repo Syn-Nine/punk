@@ -117,7 +117,10 @@ fn void? Resolver.resolve_stmt(Resolver* self, StmtId idx) {
             loop_stmt.borrows.count = self.ast.borrowed_roots.len() - loop_stmt.borrows.start;
         case FOR: self.resolve_for(&stmt.for_stmt)!;
         case BREAK:
-        case CONTINUE: return;
+        case CONTINUE:
+        case RESTART:
+        case STOP:
+        case QUIT: return;
         case EXPRESSION: self.resolve_expr(stmt.expression, uses_result: false)!;
         case ASSIGN: self.resolve_stmt_assign(&stmt.assign_stmt)!;
         case COMPOUND_ASSIGN: self.resolve_smt_compound_assign(&stmt.compound_assign_stmt)!;

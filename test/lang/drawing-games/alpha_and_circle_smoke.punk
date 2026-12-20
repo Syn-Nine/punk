@@ -6,8 +6,8 @@ draw {
     clear(BLACK)
     pixel([5, 5], WHITE, alpha = half_alpha)
     line([5, 8], [12, 8], WHITE, alpha = 0.25)
-    rect([5, 12], [4, 4], WHITE, alpha = 1)
-    rect([5, 12], [4, 4], RED, alpha = 0)
+    rectangle([5, 12], [4, 4], WHITE, alpha = 1)
+    rectangle([5, 12], [4, 4], RED, alpha = 0)
     circle([30, 30], 6, WHITE, alpha = half_alpha)
     circle([0, 60], 6, RED)
     circle([319, 179], 0, WHITE)
@@ -19,5 +19,5 @@ draw {
     sprite(atlas, 2, [120, 90])
     sprite(atlas, 6, [140, 90], alpha = 0)
     pixel([6, 5], BLANK, alpha = 1)
-    rect([15, 12], [0, 4], WHITE, alpha = half_alpha)
+    rectangle([15, 12], [0, 4], WHITE, alpha = half_alpha)
 }

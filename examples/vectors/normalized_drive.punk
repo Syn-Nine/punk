@@ -29,7 +29,7 @@ draw {
     clear(INK)
     text("NORMALIZED DRIVE", 160, 6, WHITE, align = :CENTER)
     text("ARROWS MOVE  /  ENTER RESETS", 160, 25, MINT, align = :CENTER)
-    rect([8, 51], [304, 96], NAVY)
+    rectangle([8, 51], [304, 96], NAVY)
     vec2 tip = position + movement * 0.22
     line([position.x, position.y], [tip.x, tip.y], MINT)
     circle([position.x, position.y], 5, WHITE)

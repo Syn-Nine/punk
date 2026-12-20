@@ -4,7 +4,7 @@ int held_updates = 0
 
 start {
     if rand(2) == 0 {
-        restart()
+        restart
     }
 }
 

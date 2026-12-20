@@ -236,11 +236,11 @@ fn StmtId? Parser.statement(Parser* p) {
         case WHILE:
         case LOOP: return p.while_stmt();
         case FOR: return p.for_stmt();
-        case BREAK:
-        case CONTINUE:
-            Token control = p.advance()!;
-            p.consume_eol()!;
-            return p.push_stmt({ .kind = control.kind == BREAK ? BREAK : CONTINUE, .span = control.span });
+        case BREAK: return p.keyword_stmt(BREAK);
+        case CONTINUE: return p.keyword_stmt(CONTINUE);
+        case RESTART: return p.keyword_stmt(RESTART);
+        case STOP: return p.keyword_stmt(STOP);
+        case QUIT: return p.keyword_stmt(QUIT);
         case L_BRACE: return p.block_stmt();
         case AT:
             p.diagnostics.error(PARSER, p.next.span, "game handlers must be declared at module scope.");
@@ -261,6 +261,12 @@ fn StmtId? Parser.statement(Parser* p) {
 
 
 //---------------------------------------------------------
+fn StmtId? Parser.keyword_stmt(Parser* p, StmtKind kind) {
+    Token keyword = p.advance()!;
+    p.consume_eol()!;
+    return p.push_stmt({ .kind = kind, .span = keyword.span });
+}
+
 fn StmtId? Parser.block_stmt(Parser* p, bool consume_end = true) {
     // io::printn("block_stmt");
     SourceSpan span = p.peek().span;

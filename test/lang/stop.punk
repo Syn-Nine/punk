@@ -1,0 +1,81 @@
+game "Test stop"
+int mode = 0
+int trace = 0
+
+fn interrupt() -> int {
+    stop
+}
+
+start {
+    if mode == 1 {
+        trace = 10
+        stop
+        trace = 99
+    }
+}
+
+update {
+    if mode != 0 { trace = 20 }
+    if mode == 2 {
+        stop
+        trace = 99
+    }
+}
+
+every 0.001 {
+    if mode == 3 {
+        trace = 30
+        stop
+        trace = 99
+    }
+}
+
+every 0.001 {
+    if mode == 3 { trace = 99 }
+}
+
+on pressed(:START) {
+    if mode == 4 {
+        trace = 40
+        stop
+        trace = 99
+    }
+}
+
+draw {
+    if mode == 5 {
+        trace = 50
+        stop
+        trace = 99
+    }
+}
+
+@test "stop/inside-function" {
+    trace = 60
+    trace = interrupt()
+    trace = 99
+}
+
+@test "stop/inside-list-loop" {
+    list<int> values = [1, 2, 3]
+    for value in values {
+        trace += value
+        if value == 2 { stop }
+    }
+    trace = 99
+}
+
+@test "stop/inside-while-loop" {
+    while true {
+        trace += 1
+        if trace == 2 { stop }
+    }
+    trace = 99
+}
+
+@test "stop/untaken-branch" {
+    int value = 0
+    if value != 0 { stop }
+    else { value = 5 }
+    expect_eq(value, 5)
+}

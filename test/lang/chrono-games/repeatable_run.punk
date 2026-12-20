@@ -13,7 +13,7 @@ update {
 }
 
 on pressed(:START) {
-    restart()
+    restart
 }
 
 @test "chrono/repeatable_run_pending" {

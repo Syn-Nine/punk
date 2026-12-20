@@ -14,5 +14,5 @@ update {
 draw {
     clear(BLACK)
     text("ARROWS OR D-PAD TO MOVE", 160, 145, WHITE, align = :CENTER)
-    rect([x as int, y as int], [8, 8], RED)
+    rectangle([x as int, y as int], [8, 8], RED)
 }

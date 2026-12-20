@@ -17,7 +17,7 @@ enum IrValueKind {
 }
 
 enum IrTermKind {
-    OPEN, JUMP, BRANCH, RANGE_NEXT, RET_VALUE, RET_VOID,
+    OPEN, JUMP, BRANCH, RANGE_NEXT, RET_VALUE, RET_VOID, CONTROL,
 }
 
 
@@ -356,9 +356,9 @@ fn int IrBuilder.make_static_string(IrBuilder* b, SourceSpan span, String value)
 
 
 //---------------------------------------------------------
-fn void IrBuilder.make_stop(IrBuilder* b, SourceSpan span) {
-    // io::printfn("make_halt");
-    b.get_bp().inst.push({ .op = STOP, .span = span });
+fn void IrBuilder.end_control(IrBuilder* b, SourceSpan span, IrOp op) {
+    b.get_bp().inst.push({ .op = op, .span = span });
+    b.get_bp().term = { .kind = CONTROL, .span = span };
 }
 
 

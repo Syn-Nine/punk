@@ -88,6 +88,7 @@ fn SdlAppResult sdl_app_iter(void* appstate) {
     Session* session = appstate;
 
     if (catch err = session.game.frame()) return FAILURE;
+    if (session.platform.vm.control == QUIT) return SUCCESS;
     
     session.platform.present();
 

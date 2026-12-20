@@ -7,7 +7,7 @@ list<list<int>> hazards = [[16, 32], [40, 32], [64, 32]]
 draw {
     clear(BLACK)
     for pos in hazards {
-        rect(pos, [6, 6], RED)
+        rectangle(pos, [6, 6], RED)
     }
     text("ONE RECTANGLE PER HAZARD", 160, 145, WHITE, align = :CENTER)
 }

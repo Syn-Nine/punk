@@ -76,7 +76,7 @@ enum VmOp : char {
     NEG,
     NOT,
 
-    STOP, RUN_SCALARS, INT_CONST_PAIR, INT_CONST_STORE, VECTOR_COMPONENT_PRODUCT, VECTOR_PRODUCT_PAIR,
+    STOP, RESTART, QUIT, RUN_SCALARS, INT_CONST_PAIR, INT_CONST_STORE, VECTOR_COMPONENT_PRODUCT, VECTOR_PRODUCT_PAIR,
     LIST_DIVIDE_ACCUMULATE, ARITHMETIC_STORE, FLOAT_PAIR_STORE,
 
     CALL, CALL_NATIVE, CALL_NATIVE_TEMP, CALL_NATIVE_LOCAL_NUMBER, CALL_READONLY_STRINGS, CALL_USER, CALL_USER_TEMP, VALIDATE_PARAMETERS,
@@ -196,6 +196,17 @@ struct Handler {
     bool has_guard;
 }
 
+enum VmControl { RUNNING, RESTART, STOP, QUIT }
+
+fn String VmControl.keyword(VmControl control) {
+    switch (control) {
+        case RESTART: return "restart";
+        case STOP: return "stop";
+        case QUIT: return "quit";
+        case RUNNING: return "";
+    }
+}
+
 struct Vm {
     VmValue reference_lane; // Scalar materialized by a component reference read.
     ProgramImage* image;
@@ -211,7 +222,7 @@ struct Vm {
     List{ForStorageGuard} for_storage_guards;
     List{int} static_initializers;
     int[64] object_member_hints;
-    bool restart_requested;
+    VmControl control;
     ulong random_state;
     int simulation_ticks;
     Clock monotonic_start;
@@ -274,7 +285,7 @@ fn void Vm.destroy(Vm* self) {
 //---------------------------------------------------------
 fn void? Vm.initialize_game(Vm* self) {
     self.dispatch_global()!;
-    if (!self.restart_requested) self.dispatch_game_handler(START)!;
+    if (self.control == RUNNING) self.dispatch_game_handler(START)!;
 }
 
 
@@ -285,7 +296,8 @@ fn void? Vm.dispatch_global(Vm* self) {
         self.diagnostics.error(VM, {}, "program image has no global initializer.");
         return VM_ERROR~;
     }
-    self.restart_requested = false;
+    if (self.control == STOP || self.control == QUIT) return;
+    self.control = RUNNING;
     foreach (&value : self.globals) value.clear_value();
     return self.run_root(ftn);
 }
@@ -312,6 +324,7 @@ fn void? Vm.dispatch_test(Vm* self, String name) {
 
 //---------------------------------------------------------
 fn void? Vm.run_root(Vm* self, int func_idx) {
+    if (self.control != RUNNING) return;
     self.push_frame(func_idx, -1, {})!;
     defer {
         if (self.assignment_active) self.finish_assignment(false);

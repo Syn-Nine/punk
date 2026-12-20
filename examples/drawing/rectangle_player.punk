@@ -6,6 +6,6 @@ list<int> pos = [30, 40]
 list<int> size = [8, 6]
 
 draw {
-    rect(pos, size, RED)
+    rectangle(pos, size, RED)
     text("RECTANGLE FROM POSITION AND SIZE", 160, 145, WHITE, align = :CENTER)
 }

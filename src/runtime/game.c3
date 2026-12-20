@@ -55,10 +55,10 @@ fn void? Game.frame(Game* self) {
         self.platform.first_frame();
         self.first_frame = false;
         self.begin_simulation()!;
-    } else if (self.platform.vm.restart_requested) {
+    } else if (self.platform.vm.control == RESTART) {
         self.begin_simulation()!;
     }
-    if (self.platform.vm.restart_requested) return;
+    if (self.platform.vm.control != RUNNING) return;
     long delta_ns = self.platform.delta_ticks_ns();
     
     // determine how many simulation steps to perform
@@ -66,7 +66,7 @@ fn void? Game.frame(Game* self) {
     
     for (int step = 0; step < steps; step++) {
         self.step_simulation()!;
-        if (self.platform.vm.restart_requested) return;
+        if (self.platform.vm.control != RUNNING) return;
     }
 
     self.dispatch_draw()!;
@@ -101,7 +101,7 @@ fn void? Game.begin_simulation(Game* self) {
 fn void? Game.step_simulation(Game* self) {
     Vm* vm = &self.platform.vm;
     self.input.process();
-    if (vm.restart_requested) {
+    if (vm.control != RUNNING) {
         // This tick was skipped, but its events still update physical held state.
         self.input.clear_edges();
         return;
@@ -111,12 +111,12 @@ fn void? Game.step_simulation(Game* self) {
         return VM_ERROR~;
     }
     self.dispatch_bindings()!;
-    if (vm.restart_requested) return;
+    if (vm.control != RUNNING) return;
     vm.dispatch_game_handler(UPDATE)!;
     if (self.diagnostics.has_errors) return VM_ERROR~;
-    if (vm.restart_requested) return;
+    if (vm.control != RUNNING) return;
     self.dispatch_timers()!;
-    if (!vm.restart_requested) vm.simulation_ticks++;
+    if (vm.control == RUNNING) vm.simulation_ticks++;
 }
 
 
@@ -133,7 +133,7 @@ fn void? Game.dispatch_bindings(Game* self) {
         if (!active) continue;
         vm.run_root(binding.function)!;
         if (self.diagnostics.has_errors) return VM_ERROR~;
-        if (vm.restart_requested) return;
+        if (vm.control != RUNNING) return;
     }
 }
 
@@ -141,6 +141,7 @@ fn void? Game.dispatch_bindings(Game* self) {
 // run game draw block
 //---------------------------------------------------------
 fn void? Game.build_draw_frame(Game* self) {
+    if (self.platform.vm.control != RUNNING) return;
     if (self.graphics.queue.commands.ptr == null) {
         self.graphics.queue.commands = mem::new_array(DrawCmd, MAX_DRAW_QUEUE_SIZE);
         self.scratch.bytes = mem::new_array(char, MAX_SCRATCH_BYTES);
@@ -161,7 +162,7 @@ fn void? Game.build_draw_frame(Game* self) {
 
 fn void? Game.dispatch_draw(Game* self) => @pool() {
     self.build_draw_frame()!;
-    self.platform.draw(&self.graphics, &self.scratch);
+    if (self.platform.vm.control != QUIT) self.platform.draw(&self.graphics, &self.scratch);
 }
 
 
@@ -179,6 +180,6 @@ fn void? Game.dispatch_timers(Game* self) {
         *phase = (CLOCK_STEP_NS - until_due) % timer.period_ns;
         vm.run_root(timer.function)!;
         if (self.diagnostics.has_errors) return VM_ERROR~;
-        if (vm.restart_requested) return;
+        if (vm.control != RUNNING) return;
     }
 }

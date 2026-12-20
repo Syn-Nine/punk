@@ -1,5 +1,5 @@
 @start {
-    restart()
+    restart
 }
 
 @test "scope_and_static/unexpected-restart" {

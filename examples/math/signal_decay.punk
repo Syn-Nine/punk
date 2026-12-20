@@ -19,8 +19,8 @@ draw {
     text("SIGNAL DECAY", 160, 16, WHITE, align = :CENTER)
     text("ENTER / START TO RECHARGE", 160, 38, MINT, align = :CENTER)
     text("SIGNAL HALVES EVERY SECOND", 160, 64, WHITE, align = :CENTER)
-    rect([40, 98], [240, 16], DENIM)
-    rect([40, 98], [240.0 * signal, 16], MINT)
+    rectangle([40, 98], [240, 16], DENIM)
+    rectangle([40, 98], [240.0 * signal, 16], MINT)
     line([160, 94], [160, 118], WHITE)
     text((math::round(100.0 * signal) as int as string) + "% REMAINING", 160, 136, WHITE, align = :CENTER)
 }

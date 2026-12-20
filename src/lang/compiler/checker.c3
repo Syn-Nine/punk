@@ -219,6 +219,9 @@ fn void? Checker.check_stmt(Checker* self, StmtId idx) {
                 return SRC_ERROR~;
             }
             self.reachable = false;
+        case RESTART:
+        case STOP:
+        case QUIT: self.reachable = false;
         case EXPRESSION:
             ExprId id = stmt.expression;
             Expression* expr = &self.ast.expressions[id];

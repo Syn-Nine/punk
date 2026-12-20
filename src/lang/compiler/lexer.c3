@@ -137,12 +137,14 @@ fn TokenKind keyword_kind(String text) {
         case "loop": return LOOP;
         case "break": return BREAK;
         case "continue": return CONTINUE;
+        case "restart": return RESTART;
+        case "stop": return STOP;
+        case "quit": return QUIT;
         case "else": return ELSE;
         case "pi": return PI;
         case "true": return TRUE;
         case "false": return FALSE;
         case "start": return START;
-        case "stop": return STOP;
         case "bool": return VAR_BOOL;
         case "enum": return VAR_ENUM;
         case "float": return VAR_FLOAT;

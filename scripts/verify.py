@@ -528,6 +528,26 @@ def check_headless_cli(executable, work, timeout):
             raise ValueError(message)
 
     try:
+        for statement, flag in (("stop", "stopped"), ("quit", "quit_requested")):
+            for handler, body, completed, expected in (
+                ("start", f"start {{ state = 1; {statement}; state = 99 }}\n"
+                          "update { state = 99 }\n", 0, 1),
+                ("update", f"update {{ state += 1; if state == 3 {{ {statement} }} }}\n", 2, 3),
+            ):
+                fixture = work / f"{statement}-{handler}.punk"
+                fixture.write_text("int state = 0\n" + body + "draw { state = 99 }\n", encoding="utf-8")
+                result = subprocess.run(
+                    [executable, "run", str(fixture), "--headless", "--ticks", "5",
+                     "--draw", "--inspect", "state"],
+                    cwd=work, capture_output=True, text=True, timeout=timeout,
+                )
+                terminal = snapshot(result)
+                require(terminal[flag] and not terminal["restart_pending"]
+                        and terminal["stopped"] != terminal["quit_requested"]
+                        and terminal["simulation_ticks"] == completed
+                        and terminal["state"] == {"state": expected} and terminal["draw"] == [],
+                        f"{statement} during {handler} produced {terminal}")
+
         zero = snapshot(run_game("step_counter", 0, "--inspect", "steps", "--inspect", "draws"))
         require(zero["simulation_ticks"] == 0 and zero["state"] == {"steps": 0, "draws": 0},
                 f"zero-tick snapshot was {zero}")
@@ -760,13 +780,13 @@ def check_input_drawing_cli(executable, work, timeout):
                     f"{game}: expected {diagnostic!r}, got {failed.returncode}: {failed.stderr}")
         alpha_errors = [
             ("pixel([0, 0], WHITE, alpha = -0.01)", "drawing alpha must be a finite number between 0 and 1."),
-            ("rect([0, 0], [4, 4], WHITE, alpha = 255)", "drawing alpha must be a finite number between 0 and 1."),
+            ("rectangle([0, 0], [4, 4], WHITE, alpha = 255)", "drawing alpha must be a finite number between 0 and 1."),
             ("line([0, 0], [4, 4], WHITE, alpha = 1.0 / zero)", "drawing alpha must be a finite number between 0 and 1."),
             ("circle([0, 0], 4, WHITE, alpha = zero / zero)", "drawing alpha must be a finite number between 0 and 1."),
             ('text("A", 0, 0, WHITE, alpha = "half")', "expected argument type `float`."),
             ("pixel([0, 0], WHITE, alpha = true)", "expected argument type `float`."),
-            ("rect([0, 0], [4, 4], WHITE, alpha = 1, alpha = 0)",
-             "parameter `alpha` of function `rect` already has an argument."),
+            ("rectangle([0, 0], [4, 4], WHITE, alpha = 1, alpha = 0)",
+             "parameter `alpha` of function `rectangle` already has an argument."),
             ("pixel([0, 0], WHITE, opacity = 0.5)", "function `pixel` has no parameter named `opacity`."),
         ]
         invalid_alpha = work / "invalid_alpha.punk"
@@ -1335,15 +1355,10 @@ def check_game_paths_and_examples(executable, work, timeout):
         import os
         os.mkfifo(pipe, mode=0o600)
         for flags in [(), ("--headless", "--ticks", "0")]:
-            for path, diagnostic in (
-                ("examples", "game path must have a .punk extension."),
-                (folder, "existing regular .punk file."),
-                ("missing.punk", "existing regular .punk file."),
-                (non_punk, "game path must have a .punk extension."),
-                (pipe, "existing regular .punk file."),
-            ):
+            for path in ("examples", folder, "missing.punk", non_punk, pipe):
                 result = run(path, *flags)
-                if result.returncode != 1 or result.stdout or diagnostic not in result.stderr:
+                if (result.returncode != 1 or result.stdout
+                        or "game path must refer to a .punk file." not in result.stderr):
                     raise ValueError(f"{path}: received exit {result.returncode}: {result.stderr}")
         named = work / "Valid Example.punk"
         named.write_text('game "Valid Example"\nint result = 42\n', encoding="utf-8")

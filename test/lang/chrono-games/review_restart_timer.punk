@@ -2,7 +2,7 @@ game "Restart Timer"
 list<int> fired = []
 
 on pressed(:START) {
-    restart()
+    restart
 }
 
 every 0.05 {

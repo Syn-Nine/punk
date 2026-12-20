@@ -65,6 +65,8 @@ fn int run_lang_tests() {
         &run_loops_suite,
         &run_functions_suite,
         &run_scope_and_static_suite,
+        &run_stop_suite,
+        &run_quit_suite,
         &run_inference_suite,
         &run_conversion_suite,
         &run_objects_suite,
@@ -235,16 +237,19 @@ fn void run_case(SuiteResult* result, TestSession* session, String name, String 
 //---------------------------------------------------------
 fn bool execute_case(TestSession* session, String name, String expected_error, ExpectedSpan expected_span = {}) {
     Vm* vm = &session.platform.vm;
+    vm.control = RUNNING;
     if (catch err = vm.initialize_game()) return false;
     if (session.diagnostics.has_errors) return false;
-    if (vm.restart_requested) {
-        session.diagnostics.error(LANG_TEST, *vm.cursor_span, "restart interrupted test startup.");
+    if (vm.control != RUNNING) {
+        session.diagnostics.error(LANG_TEST, *vm.cursor_span,
+            string::tformat("%s interrupted test startup.", vm.control.keyword()));
         return false;
     }
 
     fault result = @catch(vm.dispatch_test(name));
-    if (vm.restart_requested) {
-        session.diagnostics.error(LANG_TEST, *vm.cursor_span, "restart interrupted the test body.");
+    if (vm.control != RUNNING) {
+        session.diagnostics.error(LANG_TEST, *vm.cursor_span,
+            string::tformat("%s interrupted the test body.", vm.control.keyword()));
         return false;
     }
     if (!expected_error.len) return !result && !session.diagnostics.has_errors;

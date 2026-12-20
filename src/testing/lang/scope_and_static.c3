@@ -40,7 +40,8 @@ fn SuiteResult run_scope_and_static_suite() {
         { "constant-from-static", CHECKER, "constant initializer requires an earlier constant.", { 3, 23, 7 } },
         { "static-shadows-constant", RESOLVER, "attempted to shadow constant in declaration `LIMIT`.", { 2, 25, 5 } },
         { "static-cannot-see-new-binding", RESOLVER, "failed to resolve identifier `seed`.", { 1, 32, 4 } },
-        { "restart-has-no-result", CHECKER, "function `restart` has no return type.", { 1, 58, 7 } },
+        { "restart-has-no-result", PARSER, "expected expression.", { 1, 58, 7 } },
+        { "restart-call-syntax", PARSER, "expected end of line.", { 1, 16, 1 } },
     };
     SuiteResult result = run_suite("scope_and_static", &cases, &runtime_errors, &compiler_errors);
     result.cases_run++;
@@ -89,10 +90,10 @@ fn void? check_scope_lifecycle(TestSession* session) {
     if (session.diagnostics.has_errors) return punk::VM_ERROR~;
 
     vm.dispatch_test("scope_and_static/retry-and-request-restart")!;
-    if (!vm.restart_requested || session.diagnostics.has_errors) return punk::VM_ERROR~;
+    if (vm.control != RESTART || session.diagnostics.has_errors) return punk::VM_ERROR~;
     vm.initialize_game()!;
     vm.dispatch_test("scope_and_static/verify-restarted-state")!;
-    if (vm.restart_requested || session.diagnostics.has_errors) return punk::VM_ERROR~;
+    if (vm.control == RESTART || session.diagnostics.has_errors) return punk::VM_ERROR~;
 }
 
 fn bool verify_restart_interruption(String path, String expected, ExpectedSpan expected_span) {

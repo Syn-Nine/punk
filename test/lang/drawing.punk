@@ -203,7 +203,7 @@ fn face_direction(int previous, int move) -> int {
 }
 
 @test "drawing/rect_requires_draw_handler" {
-    rect([0, 0], [8, 8], RED)
+    rectangle([0, 0], [8, 8], RED)
 }
 
 @test "drawing/sprite_loading_requires_game" {

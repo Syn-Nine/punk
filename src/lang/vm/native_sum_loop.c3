@@ -80,7 +80,7 @@ fn bool? Vm.run_native_sum_loop(Vm* vm, VmInst[] code, VmValue[] frame, VmInst* 
 
         VmValue result = native.func(vm, argument[:1]) ?? { .kind = INVALID };
         if (argument.kind.owns_storage()) argument.clear_value();
-        if (vm.diagnostics.has_errors || vm.restart_requested || result.kind != INT || result.wide) {
+        if (vm.diagnostics.has_errors || vm.control != RUNNING || result.kind != INT || result.wide) {
             result_slot.replace_value(result);
             return true;
         }

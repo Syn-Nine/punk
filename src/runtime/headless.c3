@@ -69,7 +69,9 @@ fn void? Game.run_headless(Game* self, int ticks, TimedInput[] events = {}) {
     validate_headless_inputs(self.diagnostics, ticks, events)!;
     usz next_event = 0;
     for (long tick = 1; tick <= ticks; tick++) {
-        if (self.platform.vm.restart_requested) self.begin_simulation()!;
+        if (self.platform.vm.control == STOP || self.platform.vm.control == QUIT) break;
+        if (self.platform.vm.control == RESTART) self.begin_simulation()!;
+        if (self.platform.vm.control == STOP || self.platform.vm.control == QUIT) break;
         while (next_event < events.len && events[next_event].tick == tick) {
             TimedInput event = events[next_event++];
             self.input.push({ .kind = event.kind, .action = event.action, .down = event.down,

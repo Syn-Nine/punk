@@ -207,6 +207,9 @@ fn void? Compiler.stmt_codegen(Compiler* self, int idx) {
         case FOR:             return self.codegen_for(span, stmt.for_stmt);
         case BREAK:           self.ir_builder.end_jump(span, self.loop_targets.exit); return;
         case CONTINUE:        self.ir_builder.end_jump(span, self.loop_targets.next); return;
+        case RESTART:         self.ir_builder.end_control(span, RESTART); return;
+        case STOP:            self.ir_builder.end_control(span, STOP); return;
+        case QUIT:            self.ir_builder.end_control(span, QUIT); return;
         case EXPRESSION:      self.stmt_codegen_expr(span, stmt)!;
         case ASSIGN:          self.stmt_codegen_assign(&stmt.assign_stmt)!;
         case COMPOUND_ASSIGN: self.stmt_codegen_compound_assign(&stmt.compound_assign_stmt)!;

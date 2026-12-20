@@ -22,6 +22,6 @@ draw {
     clear(BLACK)
     for i in 0..len(roster) {
         obj unit = roster[i]
-        rect([50, 50 + i * 40], [(unit.hp as int) * 10, 8], unit.id == selected_id ? MINT : WHITE)
+        rectangle([50, 50 + i * 40], [(unit.hp as int) * 10, 8], unit.id == selected_id ? MINT : WHITE)
     }
 }

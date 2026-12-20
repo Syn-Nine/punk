@@ -94,7 +94,7 @@ fn int run_headless_cli(String[] args) {
     defer snapshot.free();
     if (catch err = session.launch_headless(args[0], options.seed, options.instructions)) return 1;
     if (catch err = session.game.run_headless(options.ticks, options.inputs.array_view())) return 1;
-    if (options.draw && !session.platform.vm.restart_requested) {
+    if (options.draw && session.platform.vm.control == RUNNING) {
         if (catch err = session.game.build_draw_frame()) return 1;
     }
     if (catch err = build_headless_snapshot(&session.platform.vm, &snapshot, &options)) {
@@ -106,8 +106,9 @@ fn int run_headless_cli(String[] args) {
 }
 
 fn void? build_headless_snapshot(Vm* vm, DString* out, HeadlessOptions* options) {
-    out.appendf("{\"format_version\":1,\"ticks\":%d,\"simulation_ticks\":%d,\"seed\":%d,\"restart_pending\":%s,\"inputs\":[",
-        options.ticks, vm.simulation_ticks, options.seed, vm.restart_requested ? "true" : "false");
+    out.appendf("{\"format_version\":1,\"ticks\":%d,\"simulation_ticks\":%d,\"seed\":%d,\"restart_pending\":%s,\"stopped\":%s,\"quit_requested\":%s,\"inputs\":[",
+        options.ticks, vm.simulation_ticks, options.seed, vm.control == RESTART ? "true" : "false",
+        vm.control == STOP ? "true" : "false", vm.control == QUIT ? "true" : "false");
     foreach (index, event : options.inputs) {
         if (out.len() >= HEADLESS_SNAPSHOT_LIMIT) return HEADLESS_SNAPSHOT_SIZE~;
         if (index) out.append_char(',');
