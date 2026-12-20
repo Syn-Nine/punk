@@ -18,7 +18,7 @@ const int MAX_STACK_SIZE = 64 * 1024 * 1024;
 // ENUMERATIONS
 //---------------------------------------------------------
 
-enum VmOp {
+enum VmOp : char {
     LOAD_INT,
     LOAD_FLOAT,
     LOAD_STRING, LOAD_TYPE,
@@ -30,8 +30,8 @@ enum VmOp {
     RANGE_LIST, RANGE_TEST, RANGE_ADVANCE, RANGE_NEXT, RANGE_NEXT_LOCAL, RANGE_NEXT_NATIVE, RANGE_NEXT_LIST, SLICE_VALUE,
     ENTER_FOR_STORAGE, FOR_STORAGE_VALUE, FOR_INDEX_VALUE, INDEX_VALUE_STORE, FOR_INDEX_VALUE_STORE,
     LEAVE_FOR_STORAGE,
-    MAKE_REFERENCE,
-    INDEX_VALUE, INDEX_REFERENCE, INDEX_STATIC_KEY, INDEX_STATIC_INT, VALIDATE_REFERENCE,
+    MAKE_REFERENCE, BIND_LOCAL_LIST_REFERENCE,
+    INDEX_VALUE, INDEX_REFERENCE, INDEX_STATIC_KEY, INDEX_STATIC_INT, INDEX_STATIC_ADD_PAIR, VALIDATE_REFERENCE,
     INDEX_STORE, INDEX_STORE_ONE, INDEX_STORE_STATIC, INDEX_UPDATE_INT, MAKE_REFERENCE_SHORT,
     TRY_MEMBER_ADD, TRY_MEMBER_SUB, TRY_MEMBER_MUL,
     BEGIN_ASSIGNMENT, END_ASSIGNMENT,
@@ -56,10 +56,10 @@ enum VmOp {
     CAST_TO_STRING,
 
     ADD, ADD_STORE_LOCAL, INT_RIGHT_CONST, INT_RIGHT_COMPARE, INT_RIGHT_COMPARE_BRANCH,
-    SUB,
+    SUB, FLOAT_CONST,
     MUL,
     LOOP_MUL_ADD,
-    LOOP_MOD_ACCUMULATE,
+    LOOP_MOD_ACCUMULATE, LOOP_DOT_PACK, INT_DIV_CONST,
     DIV,
     POW,
     MOD,
@@ -71,21 +71,22 @@ enum VmOp {
     CMP_GT,
     CMP_GE,
     JUMP,
-    BRANCH_BOOL,
+    BRANCH_BOOL, BRANCH_ADD_LOCAL, LOCAL_BRANCH, COMPARE_BRANCH, INDEX_STORE_PAIR,
 
     NEG,
     NOT,
 
-    STOP,
+    STOP, RUN_SCALARS, INT_CONST_PAIR, INT_CONST_STORE, VECTOR_COMPONENT_PRODUCT, VECTOR_PRODUCT_PAIR,
+    LIST_DIVIDE_ACCUMULATE, ARITHMETIC_STORE, FLOAT_PAIR_STORE,
 
-    CALL, CALL_NATIVE, CALL_NATIVE_TEMP, CALL_READONLY_STRINGS, CALL_USER, CALL_USER_TEMP, VALIDATE_PARAMETERS,
+    CALL, CALL_NATIVE, CALL_NATIVE_TEMP, CALL_NATIVE_LOCAL_NUMBER, CALL_READONLY_STRINGS, CALL_USER, CALL_USER_TEMP, VALIDATE_PARAMETERS,
     MOV,
 
     RET,
     RET_VOID,
 }
 
-enum VmValueKind {
+enum VmValueKind : char {
     BOOL, INT, FLOAT, STRING, ENUM, LIST, OBJ, TYPE_VALUE, REFERENCE, VECTOR, MATRIX, MATRIX_CELL,
     INVALID,
 }
@@ -99,6 +100,9 @@ enum VmValueKind {
 struct VmInst {
     SourceSpan span;
     VmOp op;
+    VmOp first_op;
+    char run_length;
+    char vector_lane; // Static component index plus one, or zero.
     int dst;
     int src1;
     int src2;
@@ -172,6 +176,7 @@ struct VmFunction {
     int register_count;
     int param_count;
     bool integer_leaf;
+    bool numeric_leaf;
 }
 
 
@@ -340,7 +345,9 @@ fn void? Vm.push_frame(Vm* self, int func_idx, int dst, SourceSpan span, int ini
     };
     self.stack.count += func.register_count;
     foreach (&value : self.stack.data[base + initialized_parameters:func.register_count - initialized_parameters]) {
-        *value = { .kind = INVALID };
+        value.kind = INVALID;
+        value.revision = 0;
+        value.wide = false;
     }
     self.inst_ptr = func.code_start;
 }
@@ -385,6 +392,7 @@ fn void? Vm.call_user(Vm* self, VmInst inst) {
     self.narrow_operands(inst.span, operands)!;
     VmFunction* function = &self.image.functions[inst.src1];
     if (function.integer_leaf && self.try_integer_leaf(function, operands, inst.dst)!) return;
+    if (function.numeric_leaf && self.try_numeric_leaf(function, operands, inst.dst)!) return;
     self.validate_call_references(inst.span, operands)!;
     int args_base = self.current_frame().register_base + inst.src2;
     self.push_frame(inst.src1, inst.dst, inst.span, initialized_parameters: inst.src3)!;

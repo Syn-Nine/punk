@@ -71,3 +71,20 @@ fn int? Compiler.codegen_reference(Compiler* self, ExprId target, SourceSpan spa
     return builder.emit_value(REFERENCE, MAKE_REFERENCE, span,
         address, builder.pack_operands(path.array_view()), (int)path.len());
 }
+
+fn bool? Compiler.emit_list_reference_binding(Compiler* self, StmtVarDeclGroup stmt) {
+    Expression* marker = &self.ast.expressions[self.ast.ungroup(stmt.exprs[0])];
+    Expression* target = &self.ast.expressions[self.ast.ungroup(marker.unary_expr.rhs)];
+    if (target.kind != INDEX) return false;
+    Expression* root = &self.ast.expressions[self.ast.ungroup(target.index_expr.base)];
+    if (self.checker.table.types[root.type_id].kind != LIST) return false;
+    int base = self.plain_local(target.index_expr.base)!;
+    StorageLocation destination = self.variable_storage(stmt.ids[0], stmt.symbols[0])!;
+    int index = self.plain_int_local(target.index_expr.index)!;
+    if (base < 0 || destination.kind == GLOBAL_SLOT || index < 0) return false;
+    self.ir_builder.get_bp().inst.push({
+        .op = BIND_LOCAL_LIST_REFERENCE, .span = marker.span, .dst = destination.slot,
+        .src1 = base, .src2 = index, .src3 = self.resolver.table.symbols[stmt.symbols[0]].type_id,
+    });
+    return true;
+}

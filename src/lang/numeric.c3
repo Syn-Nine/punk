@@ -88,7 +88,18 @@ fn double comparison_float(long value) {
 
 
 //---------------------------------------------------------
-fn bool? compare_integers(VmOp op, long lhs, long rhs) {
-    int order = lhs < rhs ? -1 : (lhs > rhs ? 1 : 0);
-    return compare_numbers(op, order, 0);
+fn int divide_by_positive_constant(int value, int divisor, int shift) @inline {
+    return shift < 0 ? value / divisor : (value + (value < 0 ? divisor - 1 : 0)) >> shift;
+}
+
+fn bool? compare_integers(VmOp op, long lhs, long rhs) @inline {
+    switch (op) {
+        case CMP_EQ: return lhs == rhs;
+        case CMP_NE: return lhs != rhs;
+        case CMP_LT: return lhs < rhs;
+        case CMP_LE: return lhs <= rhs;
+        case CMP_GT: return lhs > rhs;
+        case CMP_GE: return lhs >= rhs;
+        default: return VM_ERROR~;
+    }
 }

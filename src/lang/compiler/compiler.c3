@@ -299,6 +299,7 @@ fn void? Compiler.stmt_static_decl_group(Compiler* self, SourceSpan span, StmtVa
 
 //---------------------------------------------------------
 fn void? Compiler.stmt_var_decl_group(Compiler* self, StmtVarDeclGroup stmt) {
+    if (stmt.reference && stmt.symbols.len() == 1 && self.emit_list_reference_binding(stmt)!) return;
     List{int} values; defer values.free();
 
     foreach (i, id : stmt.symbols) {
@@ -684,6 +685,25 @@ fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, Symbo
             }
         }
     }
+    if (native == &native_div && args.len() == 2) {
+        ExprId dividend = args[args[0].parameter == 0 ? 0 : 1].value;
+        ExprId divisor = args[args[0].parameter == 1 ? 0 : 1].value;
+        int slot = self.plain_int_local(dividend)!;
+        Expression* literal = &self.ast.expressions[self.ast.ungroup(divisor)];
+        if (slot >= 0 && literal.kind == LITERAL && literal.literal.kind == INTEGER) {
+            int? value = literal.literal.text.to_int();
+            if (try value && value > 0) return self.codegen_constant_divide(span, slot, value);
+        }
+    }
+    if (!user_call && args.len() == 1 && signature.param_count == 1 && signature.infer_result == null &&
+        self.checker.signatures.params[signature.param_start].type == self.ast.expressions[args[0].value].type_id &&
+        result_type != TYPE_INVALID) {
+        int slot = self.plain_number_local(args[0].value)!;
+        if (slot >= 0) {
+            IrValueKind result = self.ir_value_kind(span, self.checker.table.types[result_type].kind)!;
+            return self.ir_builder.emit_value(result, CALL_NATIVE_LOCAL_NUMBER, span, callee.func_id, slot, 1);
+        }
+    }
     if (signature.binds_arguments) {
         // An unwritten frame register carries an omitted argument to the callee.
         int unset = args.len() < signature.param_count ? self.ir_builder.reserve_value(INVALID) : -1;
@@ -718,7 +738,13 @@ fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, Symbo
         IrOp? intrinsic = IR_ERROR~;
         IrValueKind first = function.values[values[0]].kind;
         if (values.len() == 2) {
-            IrValueKind second = function.values[values[1]].kind;
+            IrValue divisor = function.values[values[1]];
+            if (native == &native_div && first == INT && divisor.kind == INT && divisor.constant && divisor.ival > 0) {
+                int result = self.codegen_constant_divide(span, values[0], divisor.ival);
+                self.ir_builder.release_temps(span, first_temp, end_temp);
+                return result;
+            }
+            IrValueKind second = divisor.kind;
             if (native == &native_dot && first == VECTOR && second == VECTOR) intrinsic = DOT_VECTOR;
             if (native == &native_str_starts_with && first == STRING && second == STRING) intrinsic = STRING_PREFIX;
         }
@@ -753,6 +779,15 @@ fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, Symbo
 
 
 //---------------------------------------------------------
+fn int Compiler.codegen_constant_divide(Compiler* self, SourceSpan span, int dividend, int divisor) {
+    int shift = -1;
+    if ((divisor & (divisor - 1)) == 0) {
+        shift = 0;
+        for (int power = divisor; power > 1; power >>= 1) shift++;
+    }
+    return self.ir_builder.emit_value(INT, INT_DIV_CONST, span, dividend, divisor, shift);
+}
+
 fn int? Compiler.codegen_readonly_string_call(Compiler* self, SourceSpan span, int function,
     List{CallArgument} args, TypeId result_type) {
     IrBuilder* builder = &self.ir_builder;
@@ -919,6 +954,9 @@ fn int? Compiler.codegen_list_literal(Compiler* self, SourceSpan span, TypeId ty
     List{int} items;
     defer items.free();
     TypeId element = self.checker.table.types[type].child_id;
+    IrBuilder* builder = &self.ir_builder;
+    int block = builder.block_ptr;
+    sz first = builder.get_bp().inst.len();
     foreach (id : expr.items) {
         Expression* item = &self.ast.expressions[id];
         int value = self.expr_codegen(id)!;
@@ -928,7 +966,14 @@ fn int? Compiler.codegen_list_literal(Compiler* self, SourceSpan span, TypeId ty
     TypeKind type_kind = self.checker.table.types[type].kind;
     IrValueKind kind = self.ir_value_kind(span, type_kind)!;
     IrOp op = type_kind == VECTOR ? VECTOR_NEW : (type_kind == MATRIX ? MATRIX_NEW : LIST_NEW);
-    return self.ir_builder.emit_value(kind, op, span, type, start, (int)items.len());
+    int result = builder.emit_value(kind, op, span, type, start, (int)items.len());
+    // Only expression-local temporaries belong to this candidate region.
+    if (op == VECTOR_NEW && items.len() == 2 && block == builder.block_ptr &&
+        builder.get_bp().inst.len() - first == 15) {
+        IrInst* initial = &builder.get_bp().inst[first];
+        if (initial.op == INDEX_STATIC_KEY) initial.first_op = VECTOR_PRODUCT_PAIR;
+    }
+    return result;
 }
 
 
@@ -1078,7 +1123,7 @@ fn int? Compiler.expr_codegen_binary(Compiler* self, SourceSpan span, ExprBinary
     int rhs_slot = self.plain_number_local(expr.rhs)!;
     int lhs = -1;
     // Direct ordinary-local reads are safe when the right side cannot write.
-    if (rhs_slot >= 0 || right.kind == LITERAL) lhs = self.plain_number_local(expr.lhs)!;
+    if (rhs_slot >= 0 || self.read_only_selector(rhs_id)) lhs = self.plain_number_local(expr.lhs)!;
     if (lhs < 0) lhs = self.expr_codegen(expr.lhs)!;
     int rhs = rhs_slot >= 0 ? rhs_slot : self.expr_codegen(expr.rhs)!;
 
@@ -1100,6 +1145,24 @@ fn int? Compiler.expr_codegen_binary(Compiler* self, SourceSpan span, ExprBinary
                 if (try op) {
                     code.pop()!!;
                     return builder.emit_value(BOOL, INT_RIGHT_COMPARE, expr.op.span, lhs, (int)op, value.ival);
+                }
+            }
+        }
+    }
+    if ((lhs_type == self.checker.basic_types.type_int || lhs_type == self.checker.basic_types.type_float) &&
+        right.type_id == self.checker.basic_types.type_float) {
+        IrBuilder* builder = &self.ir_builder;
+        IrValue value = builder.get_fp().values[rhs];
+        List{IrInst}* code = &builder.get_bp().inst;
+        if (value.constant && value.kind == FLOAT && !code.is_empty()) {
+            IrInst last = (*code)[code.len() - 1];
+            if (last.op == LOAD_FLOAT && last.dst == rhs) {
+                VmOp? op = numeric_opcode(expr.op.kind);
+                if (try op) {
+                    if (op == ADD || op == SUB || op == MUL || op == DIV) {
+                        code.pop()!!;
+                        return builder.emit_value(FLOAT, FLOAT_CONST, expr.op.span, lhs, (int)op, bitcast(value.fval, int));
+                    }
                 }
             }
         }

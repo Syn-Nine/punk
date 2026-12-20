@@ -58,6 +58,26 @@ fn void VmValue.set_wide_float(VmValue* slot, double value) @inline {
     slot.revision = 0;
 }
 
+fn void VmValue.set_integer_result(VmValue* slot, long value) @inline {
+    if (slot.kind.owns_storage()) slot.clear_value();
+    slot.kind = INT;
+    slot.wide = !fits_int(value);
+    if (slot.wide) {
+        slot.wide_int = value;
+    } else {
+        slot.ival = (int)value;
+    }
+    slot.revision = 0;
+}
+
+fn void VmValue.set_boolean(VmValue* slot, bool value) @inline {
+    if (slot.kind.owns_storage()) slot.clear_value();
+    slot.kind = BOOL;
+    slot.wide = false;
+    slot.bval = value;
+    slot.revision = 0;
+}
+
 fn VmValue integer_result(long value) {
     if (fits_int(value)) return int_value((int)value);
     return { .kind = INT, .wide = true, .wide_int = value };

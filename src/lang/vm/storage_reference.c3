@@ -146,12 +146,19 @@ fn VmValue*? Vm.resolve_reference(Vm* self, SourceSpan span, VmReference* refere
     }
     VmValue* element = self.local_list_reference(reference);
     if (element != null) return element;
+    VmMember* member = self.local_list_member_reference(reference);
+    if (member != null && member.value.kind != INVALID) return &member.value;
     return self.reference_path(span, reference);
 }
 
 fn VmValue* Vm.local_list_reference(Vm* vm, VmReference* reference, bool unique = false) @inline {
     int address = reference.address;
-    if ((uint)address >= (uint)vm.stack.count || reference.path.keys.len != 1) return null;
+    if (reference.path.keys.len != 1) return null;
+    return vm.reference_list_element(reference, address, unique);
+}
+
+fn VmValue* Vm.reference_list_element(Vm* vm, VmReference* reference, int address, bool unique) @inline {
+    if ((uint)address >= (uint)vm.stack.count) return null;
     VmValue* root = &vm.stack.data[address];
     if (root.kind != LIST || root.revision != reference.revisions[0]) return null;
     VmList* list = root.list;
@@ -164,6 +171,18 @@ fn VmValue* Vm.local_list_reference(Vm* vm, VmReference* reference, bool unique 
 
 
 //---------------------------------------------------------
+fn VmMember* Vm.local_list_member_reference(Vm* vm, VmReference* reference, bool unique = false) @inline {
+    if (reference.path.keys.len != 2) return null;
+    VmValue* element = vm.reference_list_element(reference, reference.address, unique);
+    if (element == null || element.kind != OBJ || element.revision != reference.revisions[1]) return null;
+    VmObject* object = element.object;
+    if (unique && object.refs != 1) return null;
+    VmValue* key = &reference.path.keys[1];
+    if (key.kind != STRING) return null;
+    int index = vm.find_string_member(object, key.sval.text);
+    return index < 0 ? null : &object.members[index];
+}
+
 fn VmValue? Vm.capture_reference(Vm* self, SourceSpan span, int address, VmValue[] path, TypeId type) {
     if (address >= 0) address += self.current_frame().register_base;
     VmValue* slot = self.absolute_storage(span, address)!;
@@ -270,6 +289,18 @@ fn void? Vm.write_storage(Vm* self, SourceSpan span, int address, VmValue[] path
     VmReference* reference = root.reference;
     if (path.len <= 1 && write.kind == REPLACE && write.value.kind == INT && !write.value.wide &&
         !self.assignment_active && self.for_storage_guards.is_empty()) {
+        if (!path.len) {
+            VmMember* member = self.local_list_member_reference(reference, unique: true);
+            if (member != null && member.value.kind == INT) {
+                TypeKind kind = self.image.value_types[member.type_id].kind;
+                if (kind == INT || kind == VAR) {
+                    member.value.ival = write.value.ival;
+                    member.value.wide = false;
+                    member.value.revision++;
+                    return;
+                }
+            }
+        }
         bool unique = true;
         TypeId type = TYPE_INVALID;
         VmValue* leaf = self.reference_path(span, reference, unique: &unique, leaf_type: &type)!;
@@ -308,4 +339,27 @@ fn void? Vm.write_storage_root(Vm* self, SourceSpan span, int address, VmValue* 
     if (!self.for_storage_guards.is_empty()) self.check_for_storage_write(span, address, path, write)!;
     if (self.assignment_active) self.backup_assignment_slot(root);
     return self.update_storage_path(span, root, path, write);
+}
+
+fn bool Vm.bind_local_list_reference(Vm* vm, VmValue* dst, VmValue* root, VmValue* key, int slot, TypeId type) {
+    if (root.kind != LIST || key.kind != INT || key.wide) return false;
+    VmList* list = root.list;
+    if (list.items.packed || (uint)key.ival >= list.items.values.len() ||
+        list.items.values[key.ival].kind == INVALID ||
+        vm.image.value_types[list.type_id].child_id != type) return false;
+    VmReference* reference;
+    if (dst.kind == REFERENCE && dst.reference.refs == 1 && dst.reference.path.keys.len == 1) {
+        reference = dst.reference;
+        if (reference.path.keys[0].kind.owns_storage()) reference.path.keys[0].clear_value();
+    } else {
+        reference = mem::malloc(VmReference::size);
+        reference.refs = 1;
+        reference.path.keys = reference.short_path[:1];
+        reference.revisions = reference.short_revisions[:1];
+        dst.replace_value({ .kind = REFERENCE, .reference = reference });
+    }
+    reference.address = vm.current_frame().register_base + slot;
+    reference.path.keys[0] = *key;
+    reference.revisions[0] = root.revision;
+    return true;
 }

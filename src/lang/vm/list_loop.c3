@@ -1,4 +1,5 @@
 module punk;
+import std::math;
 
 // A straight-line list loop with scalar or vector work can share one dispatch
 // for its back edge and body. The original bytecode remains the fallback.
@@ -45,11 +46,13 @@ fn bool code_is_list_loop(VmInst[] code, int edge_ip) {
 
 // These bytecodes retain the original instructions following them. The normal
 // dispatcher can still execute the same operations when the fast loop exits.
-fn void fuse_list_loop_body(VmInst[] body) {
+fn void fuse_list_loop_body(ProgramImage* image, VmInst[] body) {
     foreach (i, &op : body) {
         if (i + 1 >= body.len) break;
         VmInst* next = &body[i + 1];
-        if (op.op == MUL && next.op == ADD && (next.src1 == op.dst) != (next.src2 == op.dst)) {
+        if (op.op == DOT_VECTOR && i + 3 < body.len && can_pack_dots(image, body[i:4])) {
+            op.op = LOOP_DOT_PACK;
+        } else if (op.op == MUL && next.op == ADD && (next.src1 == op.dst) != (next.src2 == op.dst)) {
             op.op = LOOP_MUL_ADD;
         } else if (op.op == INT_RIGHT_CONST && op.src2 == (int)VmOp.MOD && op.src3 > 0 &&
             (op.src3 & (op.src3 - 1)) == 0 && next.op == ADD_STORE_LOCAL &&
@@ -110,6 +113,21 @@ fn bool Vm.try_list_loop(Vm* vm, VmValue[] frame, VmInst[] code, VmInst* edge) {
     // The dispatcher already charged one unit for the first edge.
     long entire_cost = iterations * iteration_cost + 4;
     bool bulk = budgeted && vm.instructions_remaining >= entire_cost;
+    bool reduced = false;
+    if ((!budgeted || bulk) && iterations > 0) {
+        if (integers.ptr != null) {
+            reduced = run_packed_remainder_reduction(frame, instructions, integers[initial + 1:(sz)iterations]);
+        } else {
+            reduced = vm.run_vector_projection_reduction(frame, instructions,
+                items.values.array_view()[initial + 1:(sz)iterations]);
+        }
+    }
+    if (reduced) {
+        cursor.ival = bound;
+        vm.inst_ptr = edge.src3;
+        if (bulk) vm.instructions_remaining -= entire_cost;
+        return true;
+    }
     bool incremental = budgeted && !bulk;
     int edge_cost = 4;
     while (true) {
@@ -176,7 +194,7 @@ fn bool Vm.try_list_loop(Vm* vm, VmValue[] frame, VmInst[] code, VmInst* edge) {
 fn int list_loop_operand_cost(VmInst[] instructions) {
     int cost = 0;
     foreach (&inst : instructions) {
-        if (inst.op == DOT_VECTOR) cost += 2;
+        if (inst.op == DOT_VECTOR || inst.op == LOOP_DOT_PACK) cost += 2;
         if (inst.op == VECTOR_NEW) cost += inst.src3;
     }
     return cost;
@@ -229,6 +247,9 @@ fn bool Vm.list_loop_instruction(Vm* vm, VmValue[] frame, VmInst* inst, int* con
             VmValue element = list.list.items[index.ival];
             if (!list_loop_value(element.kind)) return false;
             *dst = element;
+        case LOOP_DOT_PACK:
+            if (!vm.pack_three_dots(frame, inst)) return false;
+            *consumed = 4;
         case DOT_VECTOR:
             VmValue* lhs = &frame[inst.src1];
             VmValue* rhs = &frame[inst.src2];
@@ -335,5 +356,194 @@ fn bool Vm.list_loop_instruction(Vm* vm, VmValue[] frame, VmInst* inst, int* con
             list_loop_set_integer(dst, value);
         default: return false;
     }
+    return true;
+}
+
+// Fuse a checked remainder reduction over packed integers. Work stays in
+// unboxed locals until all increments fit, so overflow can replay at the
+// original storage instruction with the original source span.
+fn bool run_packed_remainder_reduction(VmValue[] frame, VmInst[] body, int[] elements) {
+    if (body.len != 7 || body[2].op != LOOP_MUL_ADD || body[4].op != LOOP_MOD_ACCUMULATE) return false;
+    VmInst* product = &body[2];
+    VmInst* add = &body[3];
+    VmInst* modulo = &body[4];
+    VmInst* accumulate = &body[5];
+    int binding = body[1].dst;
+    int plus = add.src1 == product.dst ? add.src2 : add.src1;
+    if (modulo.src1 != add.dst || accumulate.src1 == binding || accumulate.src1 == body[0].dst ||
+        accumulate.src1 == product.dst || accumulate.src1 == add.dst || accumulate.src1 == modulo.dst) return false;
+
+    int[3] sources = { product.src1, product.src2, plus };
+    int[3] constants;
+    bool[3] varies;
+    foreach (i, source : sources) {
+        varies[i] = source == binding;
+        if (varies[i]) continue;
+        if (source == body[0].dst || source == product.dst || source == add.dst ||
+            source == modulo.dst || source == accumulate.src1) return false;
+        VmValue* operand = &frame[source];
+        if (operand.kind != INT || operand.wide) return false;
+        constants[i] = operand.ival;
+    }
+    VmValue* target = &frame[accumulate.src1];
+    if (target.kind != INT || target.wide) return false;
+    int divisor = modulo.src3;
+    uint mask = (uint)(divisor - 1);
+    long total = target.ival;
+    long last_product;
+    long last_sum;
+    int residue;
+    foreach (element : elements) {
+        int left = varies[0] ? element : constants[0];
+        int right = varies[1] ? element : constants[1];
+        int extra = varies[2] ? element : constants[2];
+        last_product = (long)left * right;
+        last_sum = last_product + extra;
+        residue = (int)((ulong)last_sum & mask);
+        if (last_sum < 0 && residue != 0) residue -= divisor;
+        total += residue;
+        if (!fits_int(total)) return false;
+    }
+
+    int last_element = elements[elements.len - 1];
+    frame[body[0].dst].set_stored_int(last_element);
+    ulong revision = frame[binding].revision + (ulong)elements.len;
+    frame[binding].set_stored_int(last_element);
+    frame[binding].revision = revision;
+    list_loop_set_integer(&frame[product.dst], last_product);
+    list_loop_set_integer(&frame[add.dst], last_sum);
+    frame[modulo.dst].set_stored_int(residue);
+    target.ival = (int)total;
+    target.revision += (ulong)elements.len;
+    return true;
+}
+
+fn bool can_pack_dots(ProgramImage* image, VmInst[] body) {
+    VmInst* constructor = &body[3];
+    if (body[1].op != DOT_VECTOR || body[2].op != DOT_VECTOR ||
+        constructor.op != VECTOR_NEW || constructor.src3 != 3 ||
+        image.value_types[constructor.src1].vector.integral) return false;
+    foreach (i, &dot : body[:3]) {
+        if (dot.src1 != body[0].src1 ||
+            image.vector_operands[(sz)constructor.src2 + i] != dot.dst) return false;
+        foreach (&other : body[:3]) {
+            if (dot.dst == other.src1 || dot.dst == other.src2) return false;
+        }
+    }
+    return true;
+}
+
+struct DotProjection {
+    WideVectorFloats[4] coefficients;
+    int lanes;
+}
+
+fn bool read_dot_projection(VmValue[] frame, VmInst* inst, int lanes, DotProjection* projection) {
+    VmValue* a = &frame[inst[0].src2];
+    VmValue* b = &frame[inst[1].src2];
+    VmValue* c = &frame[inst[2].src2];
+    if (a.kind != VECTOR || b.kind != VECTOR || c.kind != VECTOR ||
+        a.vector.integral || b.vector.integral || c.vector.integral ||
+        a.vector.lanes != lanes || b.vector.lanes != lanes || c.vector.lanes != lanes) return false;
+    for (int lane = 0; lane < lanes; lane++) {
+        projection.coefficients[lane] = { a.fvec[lane], b.fvec[lane], c.fvec[lane], 0 };
+    }
+    projection.lanes = lanes;
+    return true;
+}
+
+fn VectorFloats DotProjection.apply(DotProjection* projection, VectorFloats input) @inline {
+    // Each result lane has the same compensated sum and rounding as dot().
+    WideVectorFloats sum = projection.coefficients[0] * input[0];
+    WideVectorFloats correction = {};
+    for (int lane = 1; lane < projection.lanes; lane++) {
+        WideVectorFloats term = projection.coefficients[lane] * input[lane];
+        WideVectorFloats next = sum + term;
+        correction += math::select(math::abs(sum).comp_ge(math::abs(term)), (sum - next) + term, (term - next) + sum);
+        sum = next;
+    }
+    VectorFloats result = (VectorFloats)math::select(math::abs(sum).comp_le((WideVectorFloats)double::max), sum + correction, sum);
+    result[3] = 0.0;
+    return result;
+}
+
+fn bool Vm.pack_three_dots(Vm* vm, VmValue[] frame, VmInst* inst) {
+    VmValue* input = &frame[inst.src1];
+    if (input.kind != VECTOR || input.vector.integral) return false;
+    DotProjection projection;
+    if (!read_dot_projection(frame, inst, input.vector.lanes, &projection)) return false;
+    VectorFloats result = projection.apply(input.fvec);
+    for (int lane = 0; lane < 3; lane++) frame[inst[lane].dst].set_stored_float(result[lane]);
+    VectorShape shape = vm.image.value_types[inst[3].src1].vector;
+    frame[inst[3].dst] = { .kind = VECTOR, .vector = shape, .fvec = result };
+    vm.cursor_span = &inst[2].span;
+    return true;
+}
+
+// A projection followed by an offset, dot, int conversion, and reduction
+// can reuse its invariant coefficients without repeatedly staging vectors.
+fn bool Vm.run_vector_projection_reduction(Vm* vm, VmValue[] frame, VmInst[] body, VmValue[] elements) {
+    if (body.len != 13 || body[2].op != LOOP_DOT_PACK || body[6].op != STORE_LOCAL ||
+        body[7].op != ADD || body[8].op != STORE_LOCAL || body[9].op != DOT_VECTOR ||
+        body[10].op != CAST_TO_INT || body[11].op != ADD_STORE_LOCAL || body[12].op != STORE_LOCAL) return false;
+
+    int binding = body[1].dst;
+    int transformed = body[6].dst;
+    int accumulator = body[11].src1;
+    if (body[2].src1 != binding || body[6].src1 != body[5].dst || body[7].src1 != transformed ||
+        body[8].src1 != body[7].dst || body[8].dst != transformed || body[9].src1 != transformed ||
+        body[10].src1 != body[9].dst || body[11].src2 != body[10].dst ||
+        body[12].dst != accumulator || body[12].src1 != body[11].dst) return false;
+
+    // Check the inputs once only when the loop cannot change any coefficient.
+    foreach (&op : body) {
+        if (op.dst == body[2].src2 || op.dst == body[3].src2 || op.dst == body[4].src2 ||
+            op.dst == body[7].src2 || op.dst == body[9].src2) return false;
+    }
+    VmValue* offset = &frame[body[7].src2];
+    VmValue* weights = &frame[body[9].src2];
+    VmValue* target = &frame[accumulator];
+    VectorShape shape = vm.image.value_types[body[5].src1].vector;
+    if (target.kind != INT || target.wide || offset.kind != VECTOR || weights.kind != VECTOR ||
+        offset.vector.integral || weights.vector.integral ||
+        !offset.vector.same_dimensions(shape) || weights.vector.lanes != shape.lanes) return false;
+    DotProjection projection;
+    int lanes = elements[0].vector.lanes;
+    if (elements[0].kind != VECTOR || elements[0].vector.integral ||
+        !read_dot_projection(frame, &body[2], lanes, &projection)) return false;
+
+    long total = target.ival;
+    VectorFloats projected;
+    VectorFloats adjusted;
+    float weighted;
+    int converted;
+    foreach (&element : elements) {
+        if (element.kind != VECTOR || element.vector.integral || element.vector.lanes != lanes) return false;
+        projected = projection.apply(element.fvec);
+        adjusted = projected + offset.fvec;
+        weighted = dot_float_lanes(adjusted, weights.fvec, shape.lanes);
+        int? integer = checked_float_to_int((double)weighted);
+        if (catch err = integer) return false;
+        converted = integer;
+        total += converted;
+        if (!fits_int(total)) return false;
+    }
+
+    ulong count = (ulong)elements.len;
+    ulong binding_revision = frame[binding].revision + count;
+    frame[body[0].dst] = elements[elements.len - 1];
+    frame[binding] = frame[body[0].dst];
+    frame[binding].revision = binding_revision;
+    for (int i = 0; i < 3; i++) frame[body[2 + i].dst].set_stored_float(projected[i]);
+    frame[body[5].dst] = { .kind = VECTOR, .vector = shape, .fvec = projected };
+    frame[body[7].dst] = { .kind = VECTOR, .vector = shape, .fvec = adjusted };
+    ulong transformed_revision = frame[transformed].revision + count * 2;
+    frame[transformed] = frame[body[7].dst];
+    frame[transformed].revision = transformed_revision;
+    frame[body[9].dst].set_stored_float(weighted);
+    frame[body[10].dst].set_stored_int(converted);
+    target.ival = (int)total;
+    target.revision += count;
+    vm.cursor_span = &body[9].span;
     return true;
 }

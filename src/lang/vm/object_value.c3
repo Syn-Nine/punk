@@ -212,3 +212,39 @@ fn bool VmObject.content_equals(VmObject* self, VmObject* other) {
     }
     return true;
 }
+
+fn bool Vm.add_object_int_pair(Vm* vm, VmValue[] frame, VmInst* inst) {
+    VmValue* receiver = &frame[inst.src1];
+    if (inst.src3 >= 0 && receiver.kind == REFERENCE) receiver = vm.local_list_reference(receiver.reference);
+    if (receiver == null || receiver.kind != OBJ) return false;
+    VmObject* object = receiver.object;
+    int lhs = vm.find_string_member(object, vm.image.statics[inst[0].src2].sval.text);
+    int rhs = vm.find_string_member(object, vm.image.statics[inst[2].src2].sval.text);
+    if (lhs < 0 || rhs < 0) return false;
+    VmValue* left = &object.members[lhs].value;
+    VmValue* right = &object.members[rhs].value;
+    if (left.kind != INT || right.kind != INT || left.wide || right.wide) return false;
+    for (int i = 0; i < 5; i++) if (frame[inst[i].dst].kind.owns_storage()) return false;
+    frame[inst[0].dst] = *left;
+    frame[inst[1].dst] = *left;
+    frame[inst[2].dst] = *right;
+    frame[inst[3].dst] = *right;
+    frame[inst[4].dst].set_integer_result((long)left.ival + right.ival);
+    return true;
+}
+
+fn bool Vm.try_store_two_int_members(Vm* vm, VmValue[] frame, VmInst* inst) {
+    VmValue* left = &frame[inst[0].src1];
+    VmValue* right = &frame[inst[1].src1];
+    if (left.kind != INT || right.kind != INT || left.wide || right.wide) return false;
+    VmObject* object = vm.unique_object_receiver(&frame[inst.dst]);
+    if (object == null) return false;
+    VmMember* a = vm.try_int_member(object, vm.image.statics[inst[0].src2].sval.text);
+    VmMember* b = vm.try_int_member(object, vm.image.statics[inst[1].src2].sval.text);
+    if (a == null || b == null) return false;
+    a.value.ival = left.ival;
+    a.value.revision++;
+    b.value.ival = right.ival;
+    b.value.revision++;
+    return true;
+}

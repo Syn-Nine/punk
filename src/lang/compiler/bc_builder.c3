@@ -126,7 +126,23 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
             code[ip].op = RANGE_NEXT_NATIVE;
         } else if (code_is_list_loop(code, ip)) {
             code[ip].op = RANGE_NEXT_LIST;
-            fuse_list_loop_body(code[(sz)code[ip].src2:ip - code[ip].src2 - 1]);
+            fuse_list_loop_body(self.image, code[(sz)code[ip].src2:ip - code[ip].src2 - 1]);
+        }
+    }
+
+    foreach (ip : fixups) {
+        VmInst[] code = self.image.code.array_view();
+        VmInst* jump = &code[ip];
+        if (jump.op != JUMP) continue;
+        int target = jump.src1;
+        int hops = 0;
+        while (hops < 16 && code[target].op == JUMP) {
+            target = code[target].src1;
+            hops++;
+        }
+        if (hops > 0 && code[target].op != JUMP) {
+            jump.src2 = target;
+            jump.src3 = hops;
         }
     }
 
@@ -134,6 +150,24 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
     func.code_count = (int)self.image.code.len() - func.code_start;
     func.integer_leaf = ir_func.user_defined && integer_leaf_body(func,
         self.image.code.array_view()[func.code_start:func.code_count]);
+    func.numeric_leaf = ir_func.user_defined && !func.integer_leaf && numeric_leaf_body(self.image, func,
+        self.image.code.array_view()[func.code_start:func.code_count]);
+    if (!func.integer_leaf && !func.numeric_leaf) {
+        VmInst[] code = self.image.code.array_view();
+        foreach (ip : fixups) {
+            if (code[ip].op == BRANCH_BOOL) mark_branch_accumulation(code, ip, func.code_start);
+        }
+        foreach (i, block : ir_func.block_ptrs) {
+            int start = block_starts.get(block)!!;
+            int end = i + 1 < ir_func.block_ptrs.len()
+                ? block_starts.get(ir_func.block_ptrs[i + 1])!! : (int)code.len;
+            if (start < end && (code[start].op == INDEX_VALUE_STORE || code[start].op == FOR_INDEX_VALUE_STORE)) continue;
+            VmInst[] body = code[start:end - start];
+            mark_object_int_pairs(body);
+            mark_arithmetic_pairs(self.image, body);
+            mark_scalar_runs(body);
+        }
+    }
     self.image.functions.push(func);
 }
 
@@ -155,6 +189,10 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
     IrInst[] instructions = self.ir.blocks[bidx].inst.array_view();
     foreach (i, ir_inst : instructions) {
         VmInst vm_inst = ir_inst;
+        if (ir_inst.op == INDEX_STATIC_KEY) {
+            String selector = self.image.statics[ir_inst.src2].sval.text;
+            if (selector.len == 1) vm_inst.vector_lane = (char)(vector_component(selector[0]) + 1);
+        }
         if ((ir_inst.op == INDEX_VALUE || ir_inst.op == FOR_INDEX_VALUE) && i + 1 < instructions.len) {
             IrInst store = instructions[i + 1];
             if (store.op == STORE_LOCAL && store.src1 == ir_inst.dst) {
@@ -226,4 +264,26 @@ fn int BcBuilder.stage_operands(BcBuilder* self, IrInst inst, int base, int* cap
         });
     }
     return base;
+}
+
+fn void mark_object_int_pairs(VmInst[] block) {
+    for (int i = 0; i + 1 < (int)block.len; i++) {
+        VmInst* first = &block[i];
+        VmInst* next = first + 1;
+        if (first.op == INDEX_STORE_STATIC && next.op == INDEX_STORE_STATIC && first.dst == next.dst) {
+            first.op = INDEX_STORE_PAIR;
+            i++;
+            continue;
+        }
+        if (i + 4 >= (int)block.len) continue;
+        VmInst* second = first + 2;
+        VmInst* sum = first + 4;
+        if (first.op != INDEX_STATIC_INT || second.op != INDEX_STATIC_INT ||
+            first.src1 != second.src1 || sum.op != ADD || sum.src1 != first[1].dst || sum.src2 != second[1].dst) continue;
+        first.op = INDEX_STATIC_ADD_PAIR;
+        if (i + 5 < (int)block.len && first[5].op == STORE_LOCAL && first[5].src1 == sum.dst) {
+            first.run_length = 6;
+        }
+        i += 4;
+    }
 }

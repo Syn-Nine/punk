@@ -25,6 +25,10 @@ fn bool Vm.try_append_list_value(Vm* vm, VmValue* target, VmValue* source) @inli
         case FLOAT: matches = element == FLOAT || element == VAR;
         case OBJ: matches = element == OBJ || element == VAR;
         case STRING: matches = element == STRING || element == VAR;
+        case VECTOR:
+            VectorShape shape = vm.image.value_types[child].vector;
+            matches = element == VAR || (element == VECTOR && source.vector.integral == shape.integral &&
+                source.vector.same_dimensions(shape));
         case LIST:
             matches = source.list != target.list && (element == VAR || (element == LIST && source.list.type_id == child));
         default: return false;

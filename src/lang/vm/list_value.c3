@@ -38,6 +38,7 @@ fn VmValue Vm.new_typed_list(Vm* vm, TypeId type, VmValue[] items) {
     foreach (&value : items) {
         if (value.kind != INT || value.wide) return new_list_value(type, items);
     }
+    if (items.len <= 16) return { .kind = LIST, .list = new_inline_integer_list(type, items) };
     VmList* list = allocate_list(type);
     list.items.packed = true;
     list.items.integers.init(mem, (sz)items.len);
@@ -124,6 +125,10 @@ fn bool Vm.try_store_list_element(Vm* vm, VmValue[] registers, int dst, VmValue*
     switch (vm.image.value_types[element_type].kind) {
         case INT: if (source.kind != INT || source.wide) return false;
         case FLOAT: if (source.kind != FLOAT) return false;
+        case VECTOR:
+            VectorShape shape = vm.image.value_types[element_type].vector;
+            if (source.kind != VECTOR || source.vector.integral != shape.integral ||
+                !source.vector.same_dimensions(shape)) return false;
         case LIST: if (source.kind != LIST || source.list.type_id != element_type) return false;
         default: return false;
     }

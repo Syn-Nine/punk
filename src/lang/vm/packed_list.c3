@@ -39,6 +39,28 @@ fn VmValue new_inline_value_list(TypeId type, sz count) {
     return { .kind = LIST, .list = &storage.list };
 }
 
+fn VmList* new_inline_integer_list(TypeId type, VmValue[] items) {
+    sz capacity = items.len > 8 ? (sz)items.len : 8;
+    InlineListStorage* storage = allocate_inline_list(type, capacity * int::size);
+    storage.items.packed = true;
+    int* buffer = (int*)&storage.elements[0];
+    storage.items.integers.init_wrapping_array(storage, buffer[:capacity]);
+    storage.items.integers.clear();
+    foreach (&item : items) storage.items.integers.push(item.ival);
+    return &storage.list;
+}
+
+fn VmList* new_packed_integer_result(TypeId type, int[] items) {
+    sz capacity = items.len > 8 ? (sz)items.len : 8;
+    InlineListStorage* storage = allocate_inline_list(type, capacity * int::size);
+    storage.items.packed = true;
+    int* buffer = (int*)&storage.elements[0];
+    storage.items.integers.init_wrapping_array(storage, buffer[:capacity]);
+    storage.items.integers.clear();
+    storage.items.integers.push_all(items);
+    return &storage.list;
+}
+
 fn VmList* detach_packed_list(VmValue* slot, VmList* original) {
     int[] values = original.items.integers.array_view();
     sz count = (sz)values.len;

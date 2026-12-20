@@ -213,8 +213,11 @@ fn void? Compiler.return_codegen(Compiler* self, SourceSpan span, ExprId value) 
     }
     StmtFunction* function = &self.ast.statements[self.active_frame_root].function_stmt;
     TypeId expected = self.ast.expressions[function.result].type_id;
-    int reg = self.expr_codegen(value)!;
-    reg = self.codegen_store_coercion(span, reg, self.ast.expressions[value].type_id, expected)!;
+    int reg = self.ast.expressions[value].type_id == expected ? self.plain_local(value)! : -1;
+    if (reg < 0) {
+        reg = self.expr_codegen(value)!;
+        reg = self.codegen_store_coercion(span, reg, self.ast.expressions[value].type_id, expected)!;
+    }
     IrBlock* block = builder.get_bp();
     block.inst.push({ .op = RET, .span = span, .src1 = reg });
     block.term = { .kind = RET_VALUE, .span = span };
