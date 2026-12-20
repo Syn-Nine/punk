@@ -1273,3 +1273,116 @@ fn ch36_touch_shape(obj& state) -> int {
     expect_eq(entry.weights, [3.0, 4.0])
     expect_eq(tickets[0], [5.0])
 }
+
+fn multiline_reward(int base) -> int {
+    return (
+        base
+        + (2
+            * 3)
+        - 1
+    )
+}
+
+@test "expressions/multiline-group-operators-and-comments" {
+    int score = (
+        multiline_reward(5)
+        // First part is grouped above.
+        + 6 /* A comment can also contain
+               a physical line break. */ * 2
+    )
+    int next = 7
+    expect_eq(score, 22)
+    expect_eq(next, 7)
+}
+
+@test "expressions/multiline-call-arguments" {
+    auto cells = grid(
+        height
+            = 1
+              + 1,
+        width =
+            1
+    )
+    expect_eq(
+        cells,
+        [[0, 0], [0, 1]]
+    )
+}
+
+@test "expressions/multiline-nested-literals-and-postfix" {
+    obj entry = {
+        .weights = [
+            (2)
+            + 3,
+            12
+            - 6,
+        ],
+        .name = (
+            "power"
+            + "up"
+        ),
+    }
+    expect_eq(entry.name, "powerup")
+    int pick = (
+        entry
+            .weights
+            [
+                1
+            ]
+        - 2
+    )
+    expect_eq(pick, 4)
+}
+
+@test "expressions/multiline-typeof-qualified-call-and-ternary" {
+    bool flag = true
+    expect_eq(typeof(
+        math::abs
+        (
+            flag
+            ?
+                -4
+            :
+                9
+        )
+    ) == int, true)
+    expect_eq((flag
+        ? 4
+        : 9
+    ), 4)
+}
+
+@test "expressions/multiline-index-range-and-coordinate" {
+    list<int> values = [10, 20, 30, 40]
+    expect_eq(values[
+        1
+        ..
+        3
+    ], [20, 30])
+    expect_eq(values[
+        2 ..
+    ], [30, 40])
+    mat<2,2,int> source = [1, 2, 3, 4]
+    expect_eq(source[
+        1,
+        0
+    ], 2)
+}
+
+@test "expressions/multiline-closers-preserve-statement-boundaries" {
+    int count = (
+        1
+    )
+    count += [
+        2,
+    ][
+        0
+    ] /* statement separator
+    */ count += 3
+    if (count
+        == 6) {
+        count += 7
+        count += 8; count += 9
+    }
+    expect_eq(count, 30)
+}

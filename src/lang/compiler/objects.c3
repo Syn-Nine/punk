@@ -23,7 +23,7 @@ struct ObjectShape {
 
 //---------------------------------------------------------
 fn ExprId? Parser.object_literal(Parser* p) {
-    SourceSpan span = p.advance()!.span;
+    SourceSpan span = p.open_expression_delimiter()!.span;
     List{ObjectField} fields;
     defer (catch err) fields.free();
     while (p.match(EOL)!) {}
@@ -38,7 +38,7 @@ fn ExprId? Parser.object_literal(Parser* p) {
         if (!p.match(COMMA)!) break;
         while (p.match(EOL)!) {}
     }
-    span.end = p.consume(R_BRACE, "expected '}' after the object literal.")!.span.end;
+    span.end = p.close_expression_delimiter(R_BRACE, "expected '}' after the object literal.")!.span.end;
     return p.push_expr({ .kind = OBJECT_LITERAL, .span = span, .object_expr.fields = fields });
 }
 

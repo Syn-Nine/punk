@@ -255,7 +255,7 @@ fn Token? Lexer.scan_string(Lexer* lex) {
 
 
 //---------------------------------------------------------
-fn Token? Lexer.scan_token(Lexer* lex) {
+fn Token? Lexer.scan_token(Lexer* lex, bool skip_newlines = false) {
     while (true) {
         if (lex.is_at_end()) return { EOF, "", { lex.file, lex.line, lex.current, lex.current } };
 
@@ -299,6 +299,7 @@ fn Token? Lexer.scan_token(Lexer* lex) {
             case '\n':
                 Token newline = lex.new_token(EOL);
                 lex.line++;
+                if (skip_newlines) continue;
                 return newline;
 
             case '/':
@@ -309,7 +310,7 @@ fn Token? Lexer.scan_token(Lexer* lex) {
                 }
                 if (lex.match('*')) {
                     Token separator = lex.scan_block_comment()!;
-                    if (separator.kind == EOL) return separator;
+                    if (!skip_newlines && separator.kind == EOL) return separator;
                     lex.start = lex.current;
                     continue;
                 }

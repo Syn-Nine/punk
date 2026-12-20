@@ -23,7 +23,8 @@ int input_delay
 fn move() {
     auto head = snake[0]
     ivec2 next = head + dir
-    if next.x < 0 || next.x >= COLUMNS || next.y < 0 || next.y >= ROWS || snake.contains(next) {
+    if (next.x < 0 || next.x >= COLUMNS || next.y < 0 || next.y >= ROWS ||
+       snake.contains(next)) {
         state = :DIED
     } else {
         snake.push_front(next)

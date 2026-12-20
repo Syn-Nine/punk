@@ -15,6 +15,7 @@ struct Parser {
     Token next;
     Token next_next;
     Token previous;
+    int expression_depth;
     Ast* ast;
     ProgramImage* image;
     Diagnostics* diagnostics;
@@ -29,13 +30,29 @@ struct Parser {
 fn Token? Parser.advance(Parser* p) {
     p.previous = p.next;
     p.next = p.next_next;
-    p.next_next = p.lexer.scan_token()!;
+    bool in_expression = p.expression_depth > 0;
+    if (in_expression && p.next.kind == EOL && p.next.text == "\n") {
+        p.next = p.lexer.scan_token(skip_newlines: true)!;
+    }
+    // Keep newlines after a closer until its parser decides which context follows.
+    bool skip_newlines = in_expression && !p.check_any(TokenKind.R_PAREN, TokenKind.R_BRACKET, TokenKind.R_BRACE);
+    p.next_next = p.lexer.scan_token(skip_newlines)!;
     if (p.previous.kind == STRING) p.previous.text = p.decode_string_escapes(p.previous.text);
     return p.previous;
 }
 
 
 //---------------------------------------------------------
+fn Token? Parser.open_expression_delimiter(Parser* p) {
+    p.expression_depth++;
+    return p.advance();
+}
+
+fn Token? Parser.close_expression_delimiter(Parser* p, TokenKind kind, String message) {
+    p.expression_depth--;
+    return p.consume(kind, message);
+}
+
 fn String Parser.decode_string_escapes(Parser* p, String input) {
     usz first = 0;
     while (first + 1 < input.len) {
@@ -432,7 +449,7 @@ fn StmtId? Parser.handler_stmt(Parser* p) {
 
 //---------------------------------------------------------
 fn List{CallArgument}? Parser.call_arguments(Parser* p) {
-    p.advance()!; // consume '('
+    p.open_expression_delimiter()!; // consume '('
     List{CallArgument} args;
     defer (catch err) args.free();
     if (!p.check(R_PAREN)) {
@@ -447,7 +464,7 @@ fn List{CallArgument}? Parser.call_arguments(Parser* p) {
             p.consume(COMMA, "expected ',' after parameter.")!;
         } while (true);
     }
-    p.consume(R_PAREN, "expected ')' after expression.")!;
+    p.close_expression_delimiter(R_PAREN, "expected ')' after expression.")!;
     return args;
 }
 
@@ -797,7 +814,7 @@ fn bool? Parser.slice_starts_step(Parser* p) {
         // "by by" can supply a step named by. If another operand follows,
         // the first by instead supplies the bound and the second is the marker.
         Lexer lookahead = p.lexer;
-        Token after = lookahead.scan_token()!;
+        Token after = lookahead.scan_token(skip_newlines: p.expression_depth > 0)!;
         if ((after.kind == L_PAREN || after.kind == L_BRACKET) &&
             p.next_next.span.end == after.span.start) return true;
         return !range_operand_can_start(after.kind);
@@ -874,7 +891,8 @@ fn ExprId? Parser.indexed(Parser* p) {
     SourceSpan span = p.peek().span;
     ExprId expr = p.primary()!;
     while (true) {
-        if (p.match(L_BRACKET)!) {
+        if (p.check(L_BRACKET)) {
+            p.open_expression_delimiter()!;
             ExprId index;
             if (p.check(RANGE) || p.check(RANGE_INCLUSIVE)) {
                 Token op = p.advance()!;
@@ -889,7 +907,7 @@ fn ExprId? Parser.indexed(Parser* p) {
                 index = p.push_expr({ .kind = COORDINATE, .span = coordinate_span,
                     .coordinate_expr = { index, row } });
             }
-            Token end = p.consume(R_BRACKET, "expected ']' after index.")!;
+            Token end = p.close_expression_delimiter(R_BRACKET, "expected ']' after index.")!;
             span.end = end.span.end;
             Expression* selector = &p.ast.expressions[index];
             if (selector.kind == RANGE) {
@@ -935,14 +953,15 @@ fn ExprId? Parser.primary(Parser* p) {
         case PI: return p.new_pi_expr(p.advance()!);
         case TYPEOF:
             SourceSpan span = p.advance()!.span;
+            p.expression_depth++;
             p.consume(L_PAREN, "expected '(' after typeof.")!;
             ExprId subject = p.expression()!;
-            span.end = p.consume(R_PAREN, "expected ')' after the inspected expression.")!.span.end;
+            span.end = p.close_expression_delimiter(R_PAREN, "expected ')' after the inspected expression.")!.span.end;
             return p.push_expr({ .kind = TYPEOF, .span = span, .type_inspection.subject = subject });
         case L_PAREN:
-            SourceSpan span = p.advance()!.span;
+            SourceSpan span = p.open_expression_delimiter()!.span;
             ExprId expr = p.expression()!;
-            span.end = p.consume(R_PAREN, "expected ')' after expression.")!.span.end;
+            span.end = p.close_expression_delimiter(R_PAREN, "expected ')' after expression.")!.span.end;
             return p.new_group_expr(span, expr);
         case IDENTIFIER:
             if (p.check_namespace()!) return p.qualified_call();
@@ -956,7 +975,7 @@ fn ExprId? Parser.primary(Parser* p) {
 
 //---------------------------------------------------------
 fn ExprId? Parser.list_literal(Parser* p) {
-    SourceSpan span = p.advance()!.span;
+    SourceSpan span = p.open_expression_delimiter()!.span;
     ExprIdList items;
     defer (catch err) items.free();
     while (p.match(EOL)!) {}
@@ -966,7 +985,7 @@ fn ExprId? Parser.list_literal(Parser* p) {
         if (!p.match(COMMA)!) break;
         while (p.match(EOL)!) {}
     }
-    Token end = p.consume(R_BRACKET, "expected ']' after list literal.")!;
+    Token end = p.close_expression_delimiter(R_BRACKET, "expected ']' after list literal.")!;
     span.end = end.span.end;
     return p.push_expr({ .kind = LIST_LITERAL, .span = span, .list_expr = { .items = items } });
 }
@@ -998,11 +1017,12 @@ fn bool? Parser.check_namespace(Parser* p) {
     // A compact ternary can also put two colons before an enum arm.
     // Only a chain ending in a function call is a namespace here.
     Lexer lookahead = p.lexer;
+    bool skip_newlines = p.expression_depth > 0;
     for (;;) {
-        lookahead.scan_token()!; // second colon
-        Token member = lookahead.scan_token()!;
+        lookahead.scan_token(skip_newlines)!; // second colon
+        Token member = lookahead.scan_token(skip_newlines)!;
         if (member.kind != IDENTIFIER) return false;
-        Token next = lookahead.scan_token()!;
+        Token next = lookahead.scan_token(skip_newlines)!;
         if (!p.namespace_separator(member, next)) return next.kind == L_PAREN;
     }
 }

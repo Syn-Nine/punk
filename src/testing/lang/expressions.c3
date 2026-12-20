@@ -2,6 +2,12 @@ module punk::testing::lang;
 
 fn SuiteResult run_expressions_suite() {
     String[*] cases = {
+        "multiline-group-operators-and-comments",
+        "multiline-call-arguments",
+        "multiline-nested-literals-and-postfix",
+        "multiline-typeof-qualified-call-and-ternary",
+        "multiline-index-range-and-coordinate",
+        "multiline-closers-preserve-statement-boundaries",
         "treasure-reward",
         "shield-damage",
         "fractional-movement",
@@ -132,6 +138,10 @@ fn SuiteResult run_expressions_suite() {
         { "ch33-nonboolean-dynamic-condition", "expected a bool operand.", { 1010, 17, 9 } },
     };
     CompilerErrorSpec[*] compiler_errors = {
+        { "multiline-call-requires-comma", PARSER, "expected ',' after parameter.", { 3, 5, 1 } },
+        { "multiline-list-requires-comma", PARSER, "expected ']' after list literal.", { 3, 5, 1 } },
+        { "multiline-group-rejects-semicolon", PARSER, "expected ')' after expression.", { 2, 6, 1 } },
+        { "multiline-outside-delimiters-is-statement-break", PARSER, "expected expression.", { 1, 16, 1 } },
         { "division-narrowing", CHECKER, "assignment type is incompatible with target type `int`.", { 4, 17, 15 } },
         { "non-boolean-operand", CHECKER, "logical operand must have type bool.", { 4, 25, 5 } },
         { "integer-literal-overflow", COMPILER, "integer literal is outside the range of int.", { 2, 17, 13 } },
