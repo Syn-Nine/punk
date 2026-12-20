@@ -49,3 +49,10 @@ Add `--draw` to a headless run to collect the final frame’s ordered draw comma
 ```sh
 build/punk run examples/input/directional_movement.punk --headless --ticks 4 --input 1:RIGHT:down --inspect x --draw
 ```
+
+## Screenshots
+
+Call `screenshot("filename.png")` from a game to save the scaled game image after drawing. The PNG matches the current window’s pixel dimensions and includes any letterboxing. Use a plain `.png` filename. Punk saves the file in the directory where you launched it.
+
+Press **F12** to capture the current frame. Each launch starts with `screenshot.png`, followed by `screenshot-1.png`, `screenshot-2.png`, and so on. Punk attempts to overwrite existing files and advances to the next name if an existing file cannot be overwritten. The console reports each save or failure. Captures require the desktop renderer.
+

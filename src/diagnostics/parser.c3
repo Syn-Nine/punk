@@ -43,12 +43,13 @@ fn void Diagnostics.report_parser_expected_expression(Diagnostics* self, Token t
 
 
 //---------------------------------------------------------
-fn void Diagnostics.report_parser_expected_handler_kind(Diagnostics* self, Token token) {
+fn void Diagnostics.report_parser_expected_handler_kind(Diagnostics* self, Token token, String help) {
     Diagnostic d = {
         .severity = ERROR,
         .component = PARSER,
         .span = token.span,
         .message = string::format(mem, "unexpected handler kind `%s`.", token.text),
+		.help = help,
     };
     self.push(d);
 }

@@ -8,6 +8,9 @@ fn void Compiler.register_drawing_natives(Compiler* self) {
     CallParameter color = parameter(types.type_int, "color");
     CallParameter alpha = parameter(types.type_float, "alpha", optional: true);
     self.register_named_builtin("clear", { color }, TYPE_INVALID, &native_clear);
+    self.register_named_builtin("screenshot", {
+        parameter(types.type_string, "filename"),
+    }, TYPE_INVALID, &native_screenshot);
     self.register_named_builtin("pixel", { pos, color, alpha }, TYPE_INVALID, &native_pixel);
     self.register_named_builtin("rectangle", {
         pos, parameter(types.type_list_input, "size"), color, alpha,
@@ -86,6 +89,16 @@ fn Vec2? Vm.drawing_point(Vm* vm, VmValue value) {
 
 
 //---------------------------------------------------------
+fn VmValue? native_screenshot(Vm* vm, VmValue[] args) {
+    String filename = args[0].sval.text;
+    if (vm.game == null) {
+        report_screenshot_failure(filename);
+    } else {
+        vm.game.platform.request_screenshot(filename);
+    }
+    return {};
+}
+
 fn VmValue? native_clear(Vm* vm, VmValue[] args) {
     vm.require_draw()!;
     Color color = vm.drawing_color(args[0])!;

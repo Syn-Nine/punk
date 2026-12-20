@@ -162,7 +162,9 @@ fn void? Game.build_draw_frame(Game* self) {
 
 fn void? Game.dispatch_draw(Game* self) => @pool() {
     self.build_draw_frame()!;
-    if (self.platform.vm.control != QUIT) self.platform.draw(&self.graphics, &self.scratch);
+    if (self.platform.vm.control != QUIT || !self.platform.screenshots.is_empty()) {
+        self.platform.draw(&self.graphics, &self.scratch);
+    }
 }
 
 

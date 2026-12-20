@@ -3,6 +3,7 @@
 //---------------------------------------------------------
 module punk;
 import std::io;
+import std::collections;
 import sdl3;
 import std::math;
 
@@ -64,6 +65,8 @@ struct Platform {
     Fonts fonts;
     long prev_ticks;
     bool headless;
+    List{String} screenshots;
+    ulong screenshot_index;
     SpriteTextureLoader load_sprite_texture;
     SpriteTextureReleaser release_sprite_texture;
 }
@@ -239,6 +242,15 @@ fn void? Platform.init(Platform* self, Diagnostics* diagnostics) {
         return SDL_ERROR~;
     }
 
+    // A capture requested before the first draw has a defined black framebuffer.
+    if (!sdl3::setRenderTarget(self.renderer, self.framebuffer) ||
+        !sdl3::setRenderDrawColor(self.renderer, 0, 0, 0, 255) ||
+        !sdl3::renderClear(self.renderer) ||
+        !sdl3::setRenderTarget(self.renderer, null)) {
+        self.diagnostics.report_platform_sdl_error("clear the framebuffer", sdl3::getError());
+        return SDL_ERROR~;
+    }
+
     self.fonts.init(self.renderer, tamzen16_fnt[..], self.diagnostics)!;
 }
 
@@ -322,17 +334,20 @@ fn void Platform.clear_sprite_resources(Platform* self) {
 }
 
 
-// draw framebuffer
+// Compose the scaled frame on the window target for presentation or capture.
 //---------------------------------------------------------
-fn void Platform.present(Platform* self) {
+fn bool Platform.compose_window(Platform* self) {
     SdlRenderer* renderer = self.renderer;
-    sdl3::setRenderTarget(renderer, null);
-    sdl3::setRenderDrawBlendMode(renderer, NONE);
-    sdl3::setRenderDrawColor(renderer, 0, 0, 0, 255);
-    sdl3::renderClear(renderer);
     SdlFRect rect = { 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT };
-    sdl3::renderTexture(renderer, self.framebuffer, null, &rect);
-    sdl3::renderPresent(renderer);
+    return sdl3::setRenderTarget(renderer, null) &&
+        sdl3::setRenderDrawBlendMode(renderer, NONE) &&
+        sdl3::setRenderDrawColor(renderer, 0, 0, 0, 255) &&
+        sdl3::renderClear(renderer) &&
+        sdl3::renderTexture(renderer, self.framebuffer, null, &rect);
+}
+
+fn void Platform.present(Platform* self) {
+    if (self.compose_window()) sdl3::renderPresent(self.renderer);
 }
 
 
@@ -392,6 +407,8 @@ fn void Platform.shutdown(Platform* self) {
     self.diagnostics.info("Shutting Down Desktop Platform");
 
     self.fonts.shutdown();
+    self.clear_screenshot_requests();
+    self.screenshots.free();
 
     self.clear_sprite_resources();
     free(self.resources.db.ptr);

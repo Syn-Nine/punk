@@ -403,7 +403,9 @@ fn StmtId? Parser.handler_stmt(Parser* p) {
             Token name = p.consume(STRING, "expected name for test case.")!;
             handler.test_name = name.text;
         default:
-            p.diagnostics.report_parser_expected_handler_kind(id);
+            String help;
+			if (id.text == "init") help = "Did you mean `start`?";
+			p.diagnostics.report_parser_expected_handler_kind(id, help);
             return SRC_ERROR~;
     }
 
