@@ -358,10 +358,10 @@ fn ConstValue? Checker.eval_aggregate_arithmetic(Checker* self, SourceSpan span,
         (operation == MUL && lhs.kind == VECTOR && rhs.kind == VECTOR);
     VmValue? result;
     if (matrix) {
-    	result = evaluator.matrix_arithmetic(span, operation, lhs, rhs);
+        result = evaluator.matrix_arithmetic(span, operation, lhs, rhs);
     }
     else {
-    	result = evaluator.vector_arithmetic(span, operation, lhs, rhs);
+        result = evaluator.vector_arithmetic(span, operation, lhs, rhs);
     }
     if (catch err = result) return self.aggregate_fold_error(span, &diagnostics);
     return self.save_const_aggregate(result);

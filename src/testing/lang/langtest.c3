@@ -89,7 +89,7 @@ fn int run_lang_tests() {
     }
 
     io::printn("\nLanguage test summary");
-	io::printn("------------------------------------------------");
+    io::printn("------------------------------------------------");
     io::printfn("%-20s %8s %8s %8s", "Suite", "Run", "Failed", "Skipped");
     SuiteResult total = { .name = "Total" };
     foreach (result : results) {
@@ -98,7 +98,7 @@ fn int run_lang_tests() {
         total.failures += result.failures;
         total.skipped += result.skipped;
     }
-	io::printn("------------------------------------------------");
+    io::printn("------------------------------------------------");
     print_suite_result(total);
     return total.failures || total.skipped ? 1 : 0;
 }

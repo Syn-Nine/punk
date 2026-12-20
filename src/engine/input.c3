@@ -19,8 +19,8 @@ enum InputAction : int {
     START,
     MOUSE_LEFT,
     MOUSE_RIGHT,
-	//
-	SPACE,
+    //
+    SPACE,
     //
     INVALID
 }

@@ -26,6 +26,7 @@
       "link-args": [
         "--use-port=sdl3",
         "-sALLOW_MEMORY_GROWTH=1",
+        "-g0 -03",
         "-sEXPORTED_RUNTIME_METHODS=callMain",
         "--shell-file",
         "web/shell.html",

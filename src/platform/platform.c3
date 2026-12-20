@@ -312,8 +312,8 @@ fn void? Platform.load_cart(Platform* self, Cart* cart, String path, int seed = 
 //---------------------------------------------------------
 fn String game_path_error(String path) {
     if (!path.ends_with(".punk") || !file::is_file(path)) {
-		return "game path must refer to a .punk file.";
-	}
+        return "game path must refer to a .punk file.";
+    }
     return "";
 }
 

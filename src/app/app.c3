@@ -163,7 +163,9 @@ fn SdlAppResult sdl_app_evt(void* appstate, SdlEvent* event) {
                 .down = event.type == GAMEPAD_BUTTON_DOWN });
 
         case KEY_DOWN:
-            if (event.key.scancode == ESCAPE) return SUCCESS;
+            $if !$feat(EMSCRIPTEN):
+                if (event.key.scancode == ESCAPE) return SUCCESS;
+            $endif
             if (event.key.scancode == F12) {
                 if (!event.key.repeat) session.platform.save_numbered_screenshot();
                 break;
