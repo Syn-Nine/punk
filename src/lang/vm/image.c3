@@ -21,6 +21,12 @@ struct ObjectFieldInitializer {
     TypeId type;
 }
 
+struct SplitFieldPlan {
+    SourceSpan length_span;
+    String separator;
+    int index;
+}
+
 struct ProgramImage {
     List{VmInst} code;
     List{int} vector_operands;
@@ -32,6 +38,10 @@ struct ProgramImage {
     List{VmType} value_types;
     List{String} folded_const_strings;
     List{VmFunction} functions;
+    List{AffinePlan} affine_plans;
+    List{BranchReduction} branch_reductions;
+    List{RecordUpdatePlan} record_updates;
+    List{SplitFieldPlan} split_fields;
     List{NativeFn} native_funcs;
     HashMap{String,int} func_lookup;
     Diagnostics* diagnostics;
@@ -70,6 +80,10 @@ fn void ProgramImage.destroy(ProgramImage* self) {
     }
     self.folded_const_strings.free();
     self.functions.free();
+    self.affine_plans.free();
+    self.branch_reductions.free();
+    self.record_updates.free();
+    self.split_fields.free();
     self.native_funcs.free();
     self.func_lookup.free();
     self.global_names.free();

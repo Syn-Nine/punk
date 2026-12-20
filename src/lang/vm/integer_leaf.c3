@@ -47,6 +47,12 @@ fn bool? Vm.try_integer_leaf(Vm* vm, VmFunction* function, VmValue[] args, int d
         if (argument.kind != INT) return false;
         registers[i] = argument.ival;
     }
+    if (function.affine_plan) {
+        AffinePlan* plan = &vm.image.affine_plans[(sz)function.affine_plan - 1];
+        long value = plan.expression.constant;
+        for (int i = 0; i < plan.slots; i++) value += plan.expression.factors[i] * registers[plan.sources[i]];
+        return vm.finish_integer_leaf(count, dst, affine_remainder(value, plan.divisor));
+    }
     VmInst[] instructions = vm.image.code.array_view()[function.code_start:count];
     if (count == 2 && instructions[0].op == INT_RIGHT_CONST) {
         VmInst* op = &instructions[0];

@@ -124,6 +124,14 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
         VmInst[] code = self.image.code.array_view();
         if (code_is_native_sum_loop(code, ip)) {
             code[ip].op = RANGE_NEXT_NATIVE;
+        } else if (self.image.prepare_branch_reduction(code, ip)) {
+            code[ip].op = RANGE_NEXT_BRANCH_REDUCTION;
+        } else if (self.image.code_is_affine_call_loop(code, ip)) {
+            code[ip].op = RANGE_NEXT_AFFINE_CALL;
+        } else if (code_is_packed_copy_loop(code, ip)) {
+            code[ip].op = RANGE_NEXT_PACKED_COPIES;
+        } else if (code_is_reference_recurrence(code, ip)) {
+            code[ip].op = RANGE_NEXT_REFERENCE_RECURRENCE;
         } else if (code_is_list_loop(code, ip)) {
             code[ip].op = RANGE_NEXT_LIST;
             fuse_list_loop_body(self.image, code[(sz)code[ip].src2:ip - code[ip].src2 - 1]);
@@ -152,6 +160,7 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
         self.image.code.array_view()[func.code_start:func.code_count]);
     func.numeric_leaf = ir_func.user_defined && !func.integer_leaf && numeric_leaf_body(self.image, func,
         self.image.code.array_view()[func.code_start:func.code_count]);
+    self.image.prepare_affine_plan(&func);
     if (!func.integer_leaf && !func.numeric_leaf) {
         VmInst[] code = self.image.code.array_view();
         foreach (ip : fixups) {
@@ -166,6 +175,9 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
             mark_object_int_pairs(body);
             mark_arithmetic_pairs(self.image, body);
             mark_scalar_runs(body);
+        }
+        foreach (ip : fixups) {
+            if (self.image.prepare_record_update(code, ip)) code[ip].op = RANGE_NEXT_RECORD_UPDATE;
         }
     }
     self.image.functions.push(func);

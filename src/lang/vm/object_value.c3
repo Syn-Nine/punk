@@ -10,6 +10,7 @@ struct VmMember {
 struct VmObject {
     List{VmMember} members;
     usz refs;
+    int literal_layout; // One plus the initializer offset, or zero for open layouts.
 }
 
 fn VmValue new_object(sz capacity = 0) {
@@ -34,6 +35,7 @@ fn VmObject* VmObject.detach(VmObject* self, VmValue* slot) {
     VmValue value = new_object();
     VmObject* copy = value.object;
     copy.members.push_all(self.members.array_view());
+    copy.literal_layout = self.literal_layout;
     foreach (&member : copy.members) {
         member.key.retain();
         member.value.retain();
@@ -189,6 +191,7 @@ fn void? Vm.insert_member(Vm* vm, SourceSpan span, VmValue* slot, VmValue key, V
     member.key.copy_value(key);
     object = object.detach(slot);
     object.members.push(member);
+    object.literal_layout = 0;
     slot.revision++;
 }
 

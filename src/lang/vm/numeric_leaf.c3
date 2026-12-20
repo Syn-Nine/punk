@@ -242,6 +242,14 @@ fn bool? Vm.try_numeric_leaf(Vm* vm, VmFunction* function, VmValue[] args, int d
             case RANGE_NEXT_LOCAL:
                 NumericRegister* stop = &locals[inst.src1];
                 if (left < 4 || dst.kind != INT || stop.kind != INT) return false;
+                if (function.affine_plan) {
+                    AffinePlan* plan = &vm.image.affine_plans[(sz)function.affine_plan - 1];
+                    if (inst == code + plan.edge && result_list == plan.list_slot &&
+                        append_affine_tail(plan, locals[..], items[..], &item_count, &left, dst.integer, stop.integer)) {
+                        ip = code + inst.src3;
+                        break;
+                    }
+                }
                 left -= 4;
                 ip = code + (++dst.integer < stop.integer ? inst.src2 : inst.src3);
             case JUMP:

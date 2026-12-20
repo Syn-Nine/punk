@@ -271,6 +271,7 @@ fn void? Compiler.stmt_codegen_if(Compiler* self, SourceSpan span, StmtIf branch
 
 //---------------------------------------------------------
 fn void? Compiler.stmt_codegen_block(Compiler* self, StmtBlock* stmt) {
+    if (self.codegen_split_length_block(stmt)!) return;
     foreach (s : stmt.body) {
         if (self.ir_builder.get_bp().term.kind != OPEN) break;
         self.stmt_codegen(s)!;
@@ -661,6 +662,18 @@ fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, Symbo
         if (slots[0] >= 0 && slots[1] >= 0) {
             IrValueKind result = self.ir_value_kind(span, self.checker.table.types[result_type].kind)!;
             return self.ir_builder.emit_value(result, DOT_VECTOR, span, slots[0], slots[1]);
+        }
+    }
+    if (native == &native_str_starts_with && args.len() == 2) {
+        ExprId source = args[args[0].parameter == 0 ? 0 : 1].value;
+        ExprId prefix = args[args[0].parameter == 1 ? 0 : 1].value;
+        Expression* literal = &self.ast.expressions[self.ast.ungroup(prefix)];
+        int slot = self.plain_local(source)!;
+        if (slot >= 0 && self.ast.expressions[source].type_id == self.checker.basic_types.type_string &&
+            literal.kind == LITERAL && literal.literal.kind == STRING) {
+            int constant = (int)self.ir_builder.statics.len();
+            self.ir_builder.statics.push({ .kind = STRING, .sval = literal.literal.text });
+            return self.ir_builder.emit_value(BOOL, STRING_PREFIX_LITERAL, span, slot, constant);
         }
     }
     if (native == &native_str_split || native == &native_str_lines || native == &native_str_replace) {

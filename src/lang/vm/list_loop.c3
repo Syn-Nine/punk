@@ -116,7 +116,9 @@ fn bool Vm.try_list_loop(Vm* vm, VmValue[] frame, VmInst[] code, VmInst* edge) {
     bool reduced = false;
     if ((!budgeted || bulk) && iterations > 0) {
         if (integers.ptr != null) {
-            reduced = run_packed_remainder_reduction(frame, instructions, integers[initial + 1:(sz)iterations]);
+            int[] input = integers[initial + 1:(sz)iterations];
+            reduced = run_packed_index_reduction(frame, instructions, input) ||
+                run_packed_remainder_reduction(frame, instructions, input);
         } else {
             reduced = vm.run_vector_projection_reduction(frame, instructions,
                 items.values.array_view()[initial + 1:(sz)iterations]);
@@ -545,5 +547,39 @@ fn bool Vm.run_vector_projection_reduction(Vm* vm, VmValue[] frame, VmInst[] bod
     target.ival = (int)total;
     target.revision += count;
     vm.cursor_span = &body[9].span;
+    return true;
+}
+
+// Accumulate packed table entries selected by another packed list. Leave all
+// registers untouched on failure so an invalid index or sum faults normally.
+fn bool run_packed_index_reduction(VmValue[] frame, VmInst[] body, int[] indices) {
+    if (body.len != 5 || body[2].op != INDEX_VALUE || body[2].src2 != body[1].dst ||
+        body[3].op != ADD_STORE_LOCAL || body[3].src2 != body[2].dst) return false;
+    int table_slot = body[2].src1;
+    int accumulator = body[3].src1;
+    foreach (&op : body[:3]) {
+        if (op.dst == table_slot || op.dst == accumulator) return false;
+    }
+    VmValue* table = &frame[table_slot];
+    VmValue* target = &frame[accumulator];
+    if (table.kind != LIST || !table.list.items.packed || target.kind != INT || target.wide) return false;
+    int[] values = table.list.items.integers.array_view();
+    long sum = target.ival;
+    int last;
+    foreach (index : indices) {
+        if ((uint)index >= values.len) return false;
+        last = values[index];
+        sum += last;
+        if (!fits_int(sum)) return false;
+    }
+    int index = indices[indices.len - 1];
+    frame[body[0].dst].set_stored_int(index);
+    VmValue* binding = &frame[body[1].dst];
+    ulong revision = binding.revision + (ulong)indices.len;
+    binding.set_stored_int(index);
+    binding.revision = revision;
+    frame[body[2].dst].set_stored_int(last);
+    target.ival = (int)sum;
+    target.revision += (ulong)indices.len;
     return true;
 }

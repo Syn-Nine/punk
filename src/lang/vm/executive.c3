@@ -161,6 +161,26 @@ fn void? Vm.execute(Vm* vm) {
                 vm.frame_register(registers, inst.dst)!.replace_value(bool_value(more));
 
             //---------------------------------------------
+            case RANGE_NEXT_RECORD_UPDATE:
+                if (vm.run_record_update_loop(registers, inst)) break;
+                operation = RANGE_NEXT_LOCAL;
+                nextcase RANGE_NEXT_LOCAL;
+            case RANGE_NEXT_BRANCH_REDUCTION:
+                if (vm.run_branch_reduction(registers, inst)) break;
+                operation = RANGE_NEXT_LOCAL;
+                nextcase RANGE_NEXT_LOCAL;
+            case RANGE_NEXT_AFFINE_CALL:
+                if (vm.run_affine_call_loop(registers, code, inst)) break;
+                operation = RANGE_NEXT_LOCAL;
+                nextcase RANGE_NEXT_LOCAL;
+            case RANGE_NEXT_PACKED_COPIES:
+                if (vm.run_packed_copy_loop(registers, code, inst)) break;
+                operation = RANGE_NEXT_LOCAL;
+                nextcase RANGE_NEXT_LOCAL;
+            case RANGE_NEXT_REFERENCE_RECURRENCE:
+                if (vm.run_reference_recurrence(registers, code, inst)) break;
+                operation = RANGE_NEXT_LOCAL;
+                nextcase RANGE_NEXT_LOCAL;
             case RANGE_NEXT_LIST:
                 if (vm.try_list_loop(registers, code, inst)) break;
                 nextcase RANGE_NEXT;
@@ -270,6 +290,7 @@ fn void? Vm.execute(Vm* vm) {
                     });
                 }
                 object.revision = fields.len;
+                if (fields.len) object.object.literal_layout = inst.src2 + 1;
                 vm.frame_register(registers, inst.dst)!.replace_value(object);
 
             //---------------------------------------------
@@ -327,6 +348,19 @@ fn void? Vm.execute(Vm* vm) {
                     success = true;
                 }
                 vm.frame_register(registers, inst.dst)!.replace_value(bool_value(success));
+
+            case STRING_PREFIX_LITERAL:
+                vm.charge_argument_staging(inst.span, 2)!;
+                String text = vm.frame_register(registers, inst.src1)!.sval.text;
+                String prefix = vm.image.statics[inst.src2].sval.text;
+                vm.frame_register(registers, inst.dst)!.set_boolean(text.starts_with(prefix));
+
+            case SPLIT_FIELD_LENGTH:
+                vm.charge_argument_staging(inst.span, 3)!;
+                String text = vm.frame_register(registers, inst.src1)!.sval.text;
+                SplitFieldPlan* plan = &vm.image.split_fields[inst.src2];
+                int length = vm.split_field_length(inst.span, text, plan)!;
+                vm.frame_register(registers, inst.dst)!.set_stored_int(length);
 
             case STRING_PREFIX:
                 vm.charge_argument_staging(inst.span, 2)!;
