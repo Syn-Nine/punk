@@ -513,3 +513,32 @@ obj assignment_live_object = { .rows = [[1, 2]], .title = "Étage" }
     expect_eq(values, [9, 2])
     expect_eq(saved, [1, 2, 3])
 }
+
+
+//-----------------------------------------------------------------------------
+@test "variables/per-declarator-initializers" {
+    int columns = 38, rows = 18
+    int width = columns * 8, height = rows * 8
+    expect_eq([columns, rows, width, height], [38, 18, 304, 144])
+    columns = 40
+    expect_eq(width, 304)
+}
+
+//-----------------------------------------------------------------------------
+@test "variables/per-declarator-types" {
+    bool left = true, right = false
+    string first = "up", second = "down"
+    float low = 1.25, high = 2.5
+    expect_eq(left && !right, true)
+    expect_eq(first + second, "updown")
+    expect_eq(low + high, 3.75)
+}
+
+
+//-----------------------------------------------------------------------------
+@test "variables/per-declarator-list-copies" {
+    list<int> a = [1], b = [2, 3]
+    a.push(4)
+    expect_eq(a, [1, 4])
+    expect_eq(b, [2, 3])
+}

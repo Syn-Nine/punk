@@ -14,6 +14,7 @@ struct ConstValue {
         double fval;
         bool bval;
         String sval;
+        VmValue* aggregate; // borrowed from Checker.constant_aggregates
     }
 }
 
@@ -68,6 +69,13 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
                     return self.const_error(token.span, "unsupported constant literal.");
             }
 
+        case LIST_LITERAL:
+            Type type = self.table.types[expr.type_id];
+            if (!type.kind.matrix_like() || !type.matrix_shape().valid()) {
+                return self.const_error(expr.span, "expression is not supported in a constant initializer.");
+            }
+            return self.eval_aggregate_literal(expr.span, type.matrix_shape(), expr.list_expr);
+
         case PI:
             return { .kind = FLOAT, .fval = PI };
 
@@ -95,6 +103,9 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
                 return self.const_int(unary.op.span, (long)int::min);
             }
             ConstValue value = self.eval_constant(unary.rhs)!;
+            if (value.kind.matrix_like()) {
+                return self.eval_aggregate_arithmetic(unary.op.span, MUL, value, { .kind = INT, .ival = -1 });
+            }
             if (value.kind == INT) {
                 if (value.ival == long::min) return self.const_error(unary.op.span, INTEGER_INTERMEDIATE_OVERFLOW);
                 return { .kind = INT, .ival = -value.ival };
@@ -107,6 +118,8 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
         case INDEX:
             ExprIndex indexed = expr.index_expr;
             ConstValue base = self.eval_constant(indexed.base)!;
+            if (base.kind.matrix_like()) return self.eval_aggregate_index(expr.span, base, indexed.index);
+            if (base.kind != STRING) return self.const_error(expr.span, "expression is not supported in a constant initializer.");
             ConstValue index = self.eval_constant(indexed.index)!;
             SourceSpan index_span = self.ast.expressions[indexed.index].span;
             self.const_int(index_span, index.ival)!;
@@ -125,6 +138,8 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
             ExprCast cast = expr.cast_expr;
             ConstValue value = self.eval_constant(cast.value)!;
             TypeKind result = self.table.types[expr.type_id].kind;
+            if (result.matrix_like()) return self.convert_const_aggregate(expr.span, value, expr.type_id, true);
+            if (value.kind.matrix_like()) return self.const_error(expr.span, "unsupported constant conversion.");
             if (value.kind == result) return self.store_constant(expr.span, value, result);
             if (result == INT) {
                 int? integral = checked_float_to_int(value.fval);
@@ -150,6 +165,9 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
             ConstValue condition = self.eval_constant(branch.condition)!;
             ExprId selected = condition.bval ? branch.then_expr : branch.else_expr;
             ConstValue value = self.eval_constant(selected)!;
+            if (self.table.types[expr.type_id].kind.matrix_like()) {
+                return self.convert_const_aggregate(expr.span, value, expr.type_id, false);
+            }
             if (self.table.types[expr.type_id].kind == FLOAT && value.kind == INT) {
                 return { .kind = FLOAT, .fval = (double)value.ival };
             }
@@ -168,6 +186,15 @@ fn ConstValue? Checker.eval_constant(Checker* self, ExprId id) {
             if (try inspected) return { .kind = BOOL, .bval = inspected };
             ConstValue left = self.eval_constant(binary.lhs)!;
             ConstValue right = self.eval_constant(binary.rhs)!;
+            if (left.kind.matrix_like() || right.kind.matrix_like()) {
+                if (binary.op.kind == EQUAL_EQUAL || binary.op.kind == BANG_EQUAL) {
+                    bool equal = left.kind.matrix_like() && right.kind.matrix_like() &&
+                        VmValue.content_equals(*left.aggregate, *right.aggregate);
+                    return { .kind = BOOL, .bval = binary.op.kind == EQUAL_EQUAL ? equal : !equal };
+                }
+                VmOp operation = numeric_opcode(binary.op.kind) ?? CALL;
+                return self.eval_aggregate_arithmetic(binary.op.span, operation, left, right);
+            }
             return self.eval_constant_binary(binary.op, self.table.types[expr.type_id].kind, left, right);
 
         default:
@@ -265,4 +292,129 @@ fn ConstValue? Checker.store_constant(Checker* self, SourceSpan span, ConstValue
         return { .kind = FLOAT, .fval = narrowed };
     }
     return value;
+}
+
+
+//---------------------------------------------------------
+// Aggregates use the VM's checked numeric operations, but are owned by the
+// checker during folding. A ProgramImage retains the values that are emitted.
+fn ConstValue Checker.save_const_aggregate(Checker* self, VmValue value) {
+    VmValue* saved = mem::new(VmValue);
+    *saved = value;
+    self.constant_aggregates.push(saved);
+    return { .kind = value.kind == VECTOR ? VECTOR : MATRIX, .aggregate = saved };
+}
+
+fn ConstValue scalar_constant_from_vm(VmValue value) {
+    if (value.kind == INT) return { .kind = INT, .ival = value.ival };
+    return { .kind = FLOAT, .fval = value.fval };
+}
+
+fn VmValue? Checker.constant_numeric_value(Checker* self, SourceSpan span, ConstValue value) {
+    if (value.kind.matrix_like()) return *value.aggregate;
+    if (value.kind == INT) {
+        self.const_int(span, value.ival)!;
+        return int_value((int)value.ival);
+    }
+    if (value.kind == FLOAT) return float_value((float)value.fval);
+    self.diagnostics.report_checker_const_eval_error(span, "constant component requires a numeric value.");
+    return SRC_ERROR~;
+}
+
+fn ConstValue? Checker.eval_aggregate_literal(Checker* self, SourceSpan span, MatrixShape shape, ExprList expr) {
+    VmValue aggregate = new_matrix_value(shape);
+    defer (catch err) aggregate.clear_value();
+    foreach (i, item : expr.items) {
+        SourceSpan item_span = self.ast.expressions[item].span;
+        ConstValue value = self.eval_constant(item)!;
+        if (value.kind != INT && value.kind != FLOAT) {
+            return self.const_error(item_span, "constant component requires a numeric value.");
+        }
+        TypeKind kind = shape.integral ? INT : FLOAT;
+        ConstValue stored = self.store_constant(item_span, value, kind)!;
+        VmValue cell = self.constant_numeric_value(item_span, stored)!;
+        set_matrix_component(&aggregate, (int)i, cell);
+    }
+    return self.save_const_aggregate(aggregate);
+}
+
+// The arithmetic routines report VM errors. Translate them to checker errors
+// so invalid constant expressions fail compilation, never game startup.
+fn ConstValue? Checker.aggregate_fold_error(Checker* self, SourceSpan span, Diagnostics* diagnostics) {
+    foreach (entry : diagnostics.entries) {
+        if (entry.severity == ERROR) return self.const_error(span, entry.message);
+    }
+    return self.const_error(span, "unsupported constant aggregate operation.");
+}
+
+fn ConstValue? Checker.eval_aggregate_arithmetic(Checker* self, SourceSpan span, VmOp operation,
+    ConstValue left, ConstValue right) {
+    VmValue lhs = self.constant_numeric_value(span, left)!;
+    VmValue rhs = self.constant_numeric_value(span, right)!;
+    Diagnostics diagnostics = { .quiet = true };
+    defer diagnostics.destroy();
+    Vm evaluator = { .diagnostics = &diagnostics };
+    bool matrix = lhs.kind == MATRIX || rhs.kind == MATRIX ||
+        (operation == MUL && lhs.kind == VECTOR && rhs.kind == VECTOR);
+    VmValue? result;
+    if (matrix) {
+    	result = evaluator.matrix_arithmetic(span, operation, lhs, rhs);
+    }
+    else {
+    	result = evaluator.vector_arithmetic(span, operation, lhs, rhs);
+    }
+    if (catch err = result) return self.aggregate_fold_error(span, &diagnostics);
+    return self.save_const_aggregate(result);
+}
+
+fn ConstValue? Checker.convert_const_aggregate(Checker* self, SourceSpan span, ConstValue value,
+    TypeId target, bool explicit_cast) {
+    if (!value.kind.matrix_like()) return self.const_error(span, "constant initializer requires a fixed aggregate value.");
+    Type type = self.table.types[target];
+    Diagnostics diagnostics = { .quiet = true };
+    defer diagnostics.destroy();
+    Vm evaluator = { .diagnostics = &diagnostics };
+    VmType destination = { .kind = type.kind, .child_id = type.child_id, .vector = type.vector, .matrix = type.matrix };
+    VmValue? result = evaluator.convert_matrix(span, *value.aggregate, destination, explicit_cast);
+    if (catch err = result) return self.aggregate_fold_error(span, &diagnostics);
+    return self.save_const_aggregate(result);
+}
+
+fn ConstValue? Checker.eval_aggregate_index(Checker* self, SourceSpan span, ConstValue base, ExprId key) {
+    VmValue value = *base.aggregate;
+    Expression* selector = &self.ast.expressions[key];
+    MatrixShape shape = value.matrix_shape();
+    if (selector.kind == COORDINATE) {
+        ConstValue column = self.eval_constant(selector.coordinate_expr.column)!;
+        ConstValue row = self.eval_constant(selector.coordinate_expr.row)!;
+        if (column.kind != INT || row.kind != INT ||
+            column.ival < 0 || column.ival >= shape.columns || row.ival < 0 || row.ival >= shape.rows) {
+            return self.const_error(selector.span, "constant matrix coordinate is out of bounds.");
+        }
+        return scalar_constant_from_vm(matrix_component(value, (int)(row.ival * shape.columns + column.ival)));
+    }
+
+    ConstValue index = self.eval_constant(key)!;
+    if (value.kind != VECTOR) return self.const_error(span, "matrix indexing requires a column and row.");
+    if (index.kind == INT) {
+        if (index.ival < 0 || index.ival >= value.vector.lanes) {
+            return self.const_error(selector.span, "constant vector index is out of bounds.");
+        }
+        return scalar_constant_from_vm(vector_lane_value(value, (int)index.ival));
+    }
+    if (index.kind == STRING && valid_vector_selector(index.sval, value.vector.lanes)) {
+        if (index.sval.len == 1) return scalar_constant_from_vm(vector_lane_value(value, vector_component(index.sval[0])));
+        VmValue[4] items;
+        foreach (i, name : index.sval) items[i] = vector_lane_value(value, vector_component(name));
+        VectorShape swizzle = value.vector;
+        swizzle.lanes = (char)index.sval.len;
+        return self.save_const_aggregate(make_vector(swizzle, items[:index.sval.len]));
+    }
+    return self.const_error(selector.span, "invalid constant vector selector.");
+}
+
+fn ConstValue? Checker.store_typed_constant(Checker* self, SourceSpan span, ConstValue value, TypeId target) {
+    TypeKind kind = self.table.types[target].kind;
+    if (kind.matrix_like()) return self.convert_const_aggregate(span, value, target, false);
+    return self.store_constant(span, value, kind);
 }

@@ -555,6 +555,21 @@ def check_headless_cli(executable, work, timeout):
         require(moving["ticks"] == moving["simulation_ticks"] == 18
                 and moving["state"] == {"steps": 18, "draws": 0}, f"fixed-tick snapshot was {moving}")
 
+        # Bare returns exit one callback, not the scheduler or the game.
+        early = snapshot(run_game("handler_early_return", 3,
+                                  "--input", "1:UP:down", "--input", "2:UP:up",
+                                  "--draw",
+                                  *(arg for name in ("starts", "updates", "update_tail",
+                                                     "loop_visits", "timers", "release_a",
+                                                     "release_b", "draws", "items")
+                                    for arg in ("--inspect", name))))
+        require(early["simulation_ticks"] == 3 and not early["stopped"]
+                and not early["quit_requested"] and not early["restart_pending"]
+                and early["state"] == {"starts": 1, "updates": 3, "update_tail": 1,
+                                       "loop_visits": 1, "timers": 3, "release_a": 1,
+                                       "release_b": 1, "draws": 1, "items": [1, 2, 3]},
+                f"handler early return produced {early}")
+
         replay = snapshot(run_game("guarded_patrol", 24, "--input", "8:START:down",
                                    "--input", "9:START:up", "--input", "19:START:down",
                                    "--inspect", "moves", "--inspect", "state"))
@@ -743,6 +758,28 @@ def check_input_drawing_cli(executable, work, timeout):
                 and not any(cmd["op"] == "pixel" for cmd in visible(devices)),
                 f"pointer coordinates or letterbox rejection were lost: {devices}")
 
+        # Multiple listeners must see the same release edge. Distinct input
+        # transitions in a single tick must also remain visible to polling.
+        event_names = (
+            "up_pressed_a", "up_pressed_b", "up_released_a", "up_released_b",
+            "down_pressed", "down_released", "left_pressed", "left_released",
+            "right_pressed", "right_released", "poll_up_pressed", "poll_up_released",
+            "poll_down_pressed", "poll_down_released", "poll_left_pressed",
+            "poll_left_released", "poll_right_pressed", "poll_right_released", "updates",
+        )
+        events = snapshot("test/lang/input-games/input_event_dispatch", 7,
+                          *(value for name in event_names for value in ("--inspect", name)),
+                          "--input", "1:UP:down", "--input", "1:DOWN:down",
+                          "--input", "2:UP:up", "--input", "2:DOWN:up",
+                          "--input", "3:LEFT:down", "--input", "3:RIGHT:down",
+                          "--input", "4:LEFT:up", "--input", "4:RIGHT:up",
+                          "--input", "5:UP:down", "--input", "6:UP:up")
+        expected_events = {name: (7 if name == "updates" else
+                                  2 if name.startswith(("up_", "poll_up_")) else 1)
+                           for name in event_names}
+        require(events["state"] == expected_events,
+                f"input event handler fanout or polling differed: {events['state']} != {expected_events}")
+
         clear = {"op": "clear", "color": 0}
         require(visible(snapshot("examples/drawing/primitive_marker", draw=True)) ==
                 [clear, rectangle(20, 30, 8, 8, 14), label("FIXED RED MARKER", 160, 145, 7, "CENTER")], "primitive marker commands differed")
@@ -811,6 +848,17 @@ def check_input_drawing_cli(executable, work, timeout):
         require([cmd["label"] for cmd in exact] == ["A", "B" * 65535],
                 "text exactly filling the draw buffer overwrote an earlier label")
 
+        vectors = visible(snapshot("test/lang/drawing-games/vector_coordinates", draw=True))
+        require(vectors[:5] == [
+            rectangle(23, 51, 8, 8, 14),
+            rectangle(40, 50, 8, 8, 7),
+            {"op": "pixel", "pos": [2, 3], "color": 14},
+            {"op": "line", "from": [7, 27], "to": [60.5, 30.25], "color": 7},
+            {"op": "circle", "pos": [60.5, 30.25], "radius": 3, "color": 14},
+        ] and len(vectors) == 6 and vectors[5]["op"] == "sprite"
+                and vectors[5]["pos"] == [15, 35] and vectors[5]["src"] == [16, 0, 8, 12],
+                f"vector coordinates or mixed list/vector drawing differed: {vectors}")
+
         no_frame = snapshot("test/lang/drawing-games/invalid_color")
         require("draw" not in no_frame, "headless execution drew without an explicit draw request")
         cases = {
@@ -818,6 +866,8 @@ def check_input_drawing_cli(executable, work, timeout):
             "invalid_color": "palette color is out of range.",
             "invalid_pair": "drawing coordinates must be a pair of finite numbers.",
             "nonfinite_pair": "drawing coordinates must be a pair of finite numbers.",
+            "invalid_vector_pair": "drawing coordinates must be a pair of finite numbers.",
+            "nonfinite_vector_pair": "drawing coordinates must be a pair of finite numbers.",
             "negative_radius": "circle radius cannot be negative.",
             "invalid_align": "text alignment must be :LEFT, :CENTER, or :RIGHT.",
             "missing_sprite": "could not open sprite atlas.",

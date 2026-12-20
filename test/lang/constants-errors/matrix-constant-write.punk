@@ -1,0 +1,4 @@
+@test "constants/matrix-constant-write" {
+    const mat<2,2,int> MAT = [1, 2, 3, 4]
+    MAT[0,0] = 9
+}

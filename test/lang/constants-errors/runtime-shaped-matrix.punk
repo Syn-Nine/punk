@@ -1,0 +1,3 @@
+@test "constants/runtime-shaped-matrix" {
+    const mat MAT = [1, 2]
+}

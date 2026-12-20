@@ -1,0 +1,4 @@
+@test "constants/vector-index-out-of-bounds" {
+    const ivec2 POS = [1, 2]
+    const int BAD = POS[2]
+}

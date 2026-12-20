@@ -229,3 +229,113 @@ int viewport_width = SCREEN_WIDTH
     const float UNBOUNDED = 1.0 / 0.0
     int points = UNBOUNDED as int
 }
+
+
+//-----------------------------------------------------------------------------
+@test "constants/per-declarator-initializers" {
+    const int COLUMNS = 38, ROWS = 18
+    const int CELL = 8, PIXELS = SCREEN_TILE * 19, HEIGHT = SCREEN_TILE * 9
+    expect_eq(COLUMNS, 38)
+    expect_eq(ROWS, 18)
+    expect_eq(PIXELS, 304)
+    expect_eq(HEIGHT, 144)
+}
+
+//-----------------------------------------------------------------------------
+@test "constants/parallel-and-per-declarator-forms" {
+    const int A, B = 3, 7
+    const int C = A + B, D = B - A
+    expect_eq([A, B, C, D], [3, 7, 10, 4])
+}
+
+// Fixed aggregate constants are folded before the first game tick.
+const ivec2 CONST_ORIGIN = [7, 27]
+const ivec2 CONST_CELL = [8, 8]
+const ivec2 CONST_OFFSET = CONST_ORIGIN + CONST_CELL
+const mat<2,2,int> CONST_TRANSFORM = [1, 2, 3, 4]
+
+fn read_constant_transform() -> mat<2,2,int> {
+    return CONST_TRANSFORM
+}
+
+@test "constants/fixed-vector-literals" {
+    const ivec2 TILE = [38, 18]
+    const ivec3 V3I = [1, 2, 3]
+    const ivec4 V4I = [1, 2, 3, 4]
+    const vec2 V2F = [1, 2.5]
+    const vec3 V3F = [1, 2, 3.5]
+    const vec4 V4F = [1, 2, 3, 4.5]
+    expect_eq(TILE.x, 38)
+    expect_eq(TILE.y, 18)
+    expect_eq(V3I.z, 3)
+    expect_eq(V4I.w, 4)
+    expect_eq(V2F.y, 2.5)
+    expect_eq(V3F.z, 3.5)
+    expect_eq(V4F.w, 4.5)
+    expect_eq(CONST_OFFSET.x, 15)
+    expect_eq(CONST_OFFSET.y, 35)
+}
+
+@test "constants/vector-arithmetic-and-conversion" {
+    const ivec2 A = [3, 4]
+    const ivec2 B = [1, 2]
+    const ivec2 SUM = A + B
+    const ivec2 DIFF = A - B
+    const ivec2 NEG = -SUM
+    const ivec2 SCALED = 2 * DIFF
+    const vec2 WIDE = SCALED * 0.5
+    const ivec2 NARROW = WIDE as ivec2
+    const ivec2 SWAP = A.yx
+    const int X = SWAP[0]
+    const bool MATCH = NARROW == DIFF
+    const vec2 PROMOTED = A
+    expect_eq(NEG.x, -4)
+    expect_eq(NEG.y, -6)
+    expect_eq(SCALED.x, 4)
+    expect_eq(WIDE.y, 2.0)
+    expect_eq(NARROW.x, 2)
+    expect_eq(X, 4)
+    expect_eq(MATCH, true)
+    expect_eq(PROMOTED.x, 3.0)
+}
+
+@test "constants/fixed-matrix-arithmetic" {
+    const mat<2,2,int> A = [1, 2, 3, 4]
+    const mat<2,2,int> B = [5, 6, 7, 8]
+    const mat<2,2,int> PRODUCT = A * B
+    const mat<2,2,int> SUM = A + B
+    const mat<2,2> SCALED = -SUM * 0.5
+    const int CELL = PRODUCT[1,0]
+    const bool SAME = A == A
+    const bool DIFFERENT = A != B
+    expect_eq(PRODUCT[0,0], 19)
+    expect_eq(CELL, 22)
+    expect_eq(PRODUCT[0,1], 43)
+    expect_eq(PRODUCT[1,1], 50)
+    expect_eq(SCALED[1,0], -4.0)
+    expect_eq(SAME, true)
+    expect_eq(DIFFERENT, true)
+}
+
+@test "constants/fixed-shapes-and-conditional" {
+    const mat<3,1,int> ROW = [1, 2, 3]
+    const ivec3 COLUMN = [4, 5, 6]
+    const mat<1,1,int> REDUCED = ROW * COLUMN
+    const ivec2 SELECTED = true ? [9, 8] : [0, 0]
+    const vec2 WIDE = true ? CONST_ORIGIN : [1.5, 2.5]
+    expect_eq(REDUCED[0,0], 32)
+    expect_eq(SELECTED.x, 9)
+    expect_eq(WIDE.y, 27.0)
+}
+
+@test "constants/fixed-aggregate-value-semantics" {
+    ivec2 point = CONST_ORIGIN
+    point.x = 99
+    expect_eq(CONST_ORIGIN.x, 7)
+    mat<2,2,int> first = read_constant_transform()
+    mat<2,2,int> second = read_constant_transform()
+    first[1,0] = 99
+    expect_eq(first[1,0], 99)
+    expect_eq(second[1,0], 2)
+    expect_eq(CONST_TRANSFORM[1,0], 2)
+}

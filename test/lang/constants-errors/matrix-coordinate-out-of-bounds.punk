@@ -1,0 +1,4 @@
+@test "constants/matrix-coordinate-out-of-bounds" {
+    const mat<2,2,int> MAT = [1, 2, 3, 4]
+    const int BAD = MAT[2,0]
+}

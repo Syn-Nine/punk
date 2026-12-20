@@ -1,0 +1,4 @@
+@test "constants/vector-overflow" {
+    const ivec2 POS = [2147483647, 0]
+    const ivec2 NEXT = POS + POS
+}

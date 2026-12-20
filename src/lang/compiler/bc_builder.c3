@@ -32,6 +32,11 @@ fn void? BcBuilder.codegen(BcBuilder* self) {
         switch (src.kind) {
             case INT: value = int_value(src.ival);
             case FLOAT: value = float_value(src.fval);
+            case VECTOR:
+            case MATRIX:
+                value = *src.aggregate;
+                value.retain();
+                break;
             case STRING:
             case TYPE_VALUE:
                 value = { .kind = src.kind == STRING ? STRING : TYPE_VALUE, .sval.text = src.sval };

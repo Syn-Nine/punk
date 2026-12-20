@@ -56,6 +56,11 @@ fn SuiteResult run_chrono_suite() {
         { "review_subnanosecond_period", CHECKER, "every period must be positive, finite, and representable in nanoseconds.", { 1, 7, 12 } },
         { "review_nonfinite_period", CHECKER, "every period must be positive, finite, and representable in nanoseconds.", { 1, 7, 11 } },
         { "review_input_guard_must_be_boolean", CHECKER, "condition must have type bool.", { 1, 23, 2 } },
+        { "return_value_from_start", CHECKER, "a game handler cannot return a value.", { 1, 10, 8 } },
+        { "return_value_from_update", CHECKER, "a game handler cannot return a value.", { 1, 11, 8 } },
+        { "return_value_from_draw", CHECKER, "a game handler cannot return a value.", { 1, 9, 8 } },
+        { "return_value_from_timer", CHECKER, "a game handler cannot return a value.", { 1, 12, 8 } },
+        { "return_value_from_input", CHECKER, "a game handler cannot return a value.", { 1, 21, 8 } },
     };
     String date_error = "chrono::date requires a valid Gregorian date in years 1 through 9999.";
     RuntimeErrorSpec[*] runtime_errors = {
@@ -86,6 +91,10 @@ fn SuiteResult run_chrono_suite() {
     run_chrono_game(&result, "repeatable_run", "repeatable_run_pending", 5, &restart);
     run_chrono_game(&result, "repeatable_run", "repeatable_run_restarted", 6, &restart);
     run_chrono_game(&result, "callback_order", "callback_order", 3, &edges);
+    TimedInput[*] handler_return_edges = {
+        { .tick = 1, .action = UP, .down = true }, { .tick = 2, .action = UP },
+    };
+    run_chrono_game(&result, "handler_early_return", "handler_early_return", 3, &handler_return_edges);
     run_chrono_game(&result, "named_functions", "only_declared_handlers_dispatch", 3);
     run_chrono_game(&result, "runtime_failure", "", 6, expected_error: date_error, expected_span: { 5, 9, 25 }, completed: 2);
     run_chrono_game(&result, "instruction_limit", "", 1, expected_error: "headless instruction limit exceeded.",

@@ -1,0 +1,3 @@
+@test "constants/object-constant" {
+    const obj CONFIG = { .width = 10 }
+}

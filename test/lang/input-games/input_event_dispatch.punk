@@ -1,0 +1,40 @@
+// Regression: every registered handler must observe its input edge.
+// Replay coverage is enforced by scripts/verify.py (input-drawing-cli).
+game "Input Event Dispatch"
+
+int up_pressed_a = 0, up_pressed_b = 0
+int up_released_a = 0, up_released_b = 0
+int down_pressed = 0, down_released = 0
+int left_pressed = 0, left_released = 0
+int right_pressed = 0, right_released = 0
+int poll_up_pressed = 0, poll_up_released = 0
+int poll_down_pressed = 0, poll_down_released = 0
+int poll_left_pressed = 0, poll_left_released = 0
+int poll_right_pressed = 0, poll_right_released = 0
+int updates = 0
+
+// Duplicate listeners must both run for the same transition.
+on pressed(:UP) { up_pressed_a += 1 }
+on pressed(:UP) { up_pressed_b += 1 }
+on released(:UP) { up_released_a += 1 }
+on released(:UP) { up_released_b += 1 }
+
+// Distinct buttons transitioning during one tick must all dispatch.
+on pressed(:DOWN) { down_pressed += 1 }
+on released(:DOWN) { down_released += 1 }
+on pressed(:LEFT) { left_pressed += 1 }
+on released(:LEFT) { left_released += 1 }
+on pressed(:RIGHT) { right_pressed += 1 }
+on released(:RIGHT) { right_released += 1 }
+
+update {
+    updates += 1
+    if pressed(:UP) { poll_up_pressed += 1 }
+    if released(:UP) { poll_up_released += 1 }
+    if pressed(:DOWN) { poll_down_pressed += 1 }
+    if released(:DOWN) { poll_down_released += 1 }
+    if pressed(:LEFT) { poll_left_pressed += 1 }
+    if released(:LEFT) { poll_left_released += 1 }
+    if pressed(:RIGHT) { poll_right_pressed += 1 }
+    if released(:RIGHT) { poll_right_released += 1 }
+}

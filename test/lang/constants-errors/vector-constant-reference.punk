@@ -1,0 +1,4 @@
+@test "constants/vector-constant-reference" {
+    const ivec2 POS = [1, 2]
+    ivec2& alias = &POS
+}

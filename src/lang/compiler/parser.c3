@@ -545,7 +545,7 @@ fn StmtId? Parser.var_declaration_stmt(Parser* p) {
         ids.push(id);
         symbols.push(SYMBOL_INVALID);
         if (p.at_statement_end() || p.check(EQUAL)) break;
-        p.consume(COMMA, "Expected ',' after identifier.")!;
+        p.consume(COMMA, "expected ',' after identifier.")!;
     }
 
     // get initializers
@@ -563,12 +563,27 @@ fn StmtId? Parser.var_declaration_stmt(Parser* p) {
     }
 
     if (p.match(EQUAL)!) {
+        // Support both parallel initializers (`int a, b = 1, 2`) and
+        // per-declarator initializers (`int a = 1, b = 2`). Keep the AST's
+        // target/source arrays aligned in declaration order.
         while (true) {
-            ExprId expr = p.expression()!;
-            exprs.push(expr);
+            exprs.push(p.expression()!);
             if (p.at_statement_end()) break;
-            p.consume(COMMA, "Expected ',' or EOL after expression.")!;
-        }    
+            p.consume(COMMA, "expected ',' or EOL after expression.")!;
+            if (p.check(IDENTIFIER) && p.check_next(EQUAL)) {
+                // A second `name = value` is valid only when each preceding
+                // declarator has exactly one initializer; mixing both forms
+                // would make the source-to-target mapping ambiguous.
+                if (ids.len() != exprs.len()) {
+                    p.diagnostics.report_parser_assignment_count_mismatch(span);
+                    return SRC_ERROR~;
+                }
+                Token id = p.advance()!;
+                ids.push(id);
+                symbols.push(SYMBOL_INVALID);
+                p.advance()!; // '=' belonging to this declarator
+            }
+        }
     }
     
     span.end = p.previous.span.end;

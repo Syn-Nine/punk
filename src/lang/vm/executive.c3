@@ -76,6 +76,7 @@ fn void? Vm.execute(Vm* vm) {
             case LOAD_ENUM:
             case LOAD_STRING:
             case LOAD_TYPE:
+            case LOAD_AGGREGATE:
                 vm.frame_register(registers, inst.dst)!.copy_value(vm.image.statics[inst.src1]);
 
             //---------------------------------------------

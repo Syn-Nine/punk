@@ -4,7 +4,7 @@ import std::math;
 //---------------------------------------------------------
 fn void Compiler.register_drawing_natives(Compiler* self) {
     BasicTypeIds types = self.checker.basic_types;
-    CallParameter pos = parameter(types.type_list_input, "pos");
+    CallParameter pos = parameter(types.type_draw_pair, "pos");
     CallParameter color = parameter(types.type_int, "color");
     CallParameter alpha = parameter(types.type_float, "alpha", optional: true);
     self.register_named_builtin("clear", { color }, TYPE_INVALID, &native_clear);
@@ -13,10 +13,10 @@ fn void Compiler.register_drawing_natives(Compiler* self) {
     }, TYPE_INVALID, &native_screenshot);
     self.register_named_builtin("pixel", { pos, color, alpha }, TYPE_INVALID, &native_pixel);
     self.register_named_builtin("rectangle", {
-        pos, parameter(types.type_list_input, "size"), color, alpha,
+        pos, parameter(types.type_draw_pair, "size"), color, alpha,
     }, TYPE_INVALID, &native_rect);
     self.register_named_builtin("line", {
-        parameter(types.type_list_input, "from"), parameter(types.type_list_input, "to"), color, alpha,
+        parameter(types.type_draw_pair, "from"), parameter(types.type_draw_pair, "to"), color, alpha,
     }, TYPE_INVALID, &native_line);
     self.register_named_builtin("circle", {
         pos, parameter(types.type_int, "radius"), color, alpha,
@@ -76,6 +76,17 @@ fn float? Vm.drawing_alpha(Vm* self, VmValue value) {
 
 //---------------------------------------------------------
 fn Vec2? Vm.drawing_point(Vm* vm, VmValue value) {
+    // Fixed-size vectors already store numeric lanes; no temporary list is needed.
+    if (value.kind == VECTOR) {
+        if (value.vector.lanes != 2) vm.native_fault("drawing coordinates must be a pair of finite numbers.")!;
+        float x = value.vector.integral ? (float)value.ivec[0] : value.fvec[0];
+        float y = value.vector.integral ? (float)value.ivec[1] : value.fvec[1];
+        if (!finite_coordinate(x) || !finite_coordinate(y)) {
+            vm.native_fault("drawing coordinates must be a pair of finite numbers.")!;
+        }
+        return { x, y };
+    }
+    if (value.kind != LIST) vm.native_fault("drawing coordinates must be a pair of finite numbers.")!;
     VmList* list = vm.require_list(*vm.cursor_span, value)!;
     if (list.items.len() != 2) vm.native_fault("drawing coordinates must be a pair of finite numbers.")!;
     float[2] coordinates;

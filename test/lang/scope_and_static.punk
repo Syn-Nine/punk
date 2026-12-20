@@ -296,3 +296,17 @@ fn traverse_static(bool write) {
 @test "scope_and_static/recursive-write-to-traversed-static" {
     traverse_static(false)
 }
+
+
+fn per_declarator_static() -> list<int> {
+    static int first = count_initializer(11), second = count_initializer(22)
+    first += 1
+    return [first, second]
+}
+
+@test "scope_and_static/per-declarator-initializers-once" {
+    int before = initializer_calls
+    expect_eq(per_declarator_static(), [12, 22])
+    expect_eq(per_declarator_static(), [13, 22])
+    expect_eq(initializer_calls, before + 2)
+}

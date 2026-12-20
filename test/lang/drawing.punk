@@ -209,3 +209,10 @@ fn face_direction(int previous, int move) -> int {
 @test "drawing/sprite_loading_requires_game" {
     sprite::load("walk.png", 8, 12)
 }
+
+@test "drawing/vector_rectangle_requires_draw_handler" {
+    const ivec2 ORIGIN = [7, 27]
+    const ivec2 CELL = [8, 8]
+    ivec2 food = [2, 3]
+    rectangle(ORIGIN + food * 8, CELL, RED)
+}

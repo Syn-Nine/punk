@@ -1,0 +1,3 @@
+@test "constants/vector-runtime-component" {
+    const ivec2 POS = [rand(10), 0]
+}

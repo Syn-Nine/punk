@@ -73,6 +73,9 @@ fn void ProgramImage.destroy(ProgramImage* self) {
     self.object_fields.free();
     self.index_receivers.free();
     self.integer_updates.free();
+    foreach (&value : self.statics) {
+        if (value.kind.matrix_like()) value.clear_value();
+    }
     self.statics.free();
     self.value_types.free();
     foreach (text : self.folded_const_strings) {

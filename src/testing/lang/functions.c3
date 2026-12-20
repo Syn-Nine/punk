@@ -46,7 +46,7 @@ fn SuiteResult run_functions_suite() {
         { "extra-argument", CHECKER, "parameter count mismatch for function `rule`.", { 2, 36, 4 } },
         { "procedure-in-expression", CHECKER, "function `rule` has no return type.", { 2, 57, 4 } },
         { "missing-return-value", CHECKER, "return requires a value of type int.", { 1, 20, 6 } },
-        { "return-outside-function", CHECKER, "return requires an enclosing function.", { 1, 45, 6 } },
+        { "return-outside-function", CHECKER, "return requires an enclosing function or game handler.", { 1, 45, 6 } },
         { "duplicate-parameter", RESOLVER, "parameter name conflicts with an existing declaration.", { 1, 20, 1 } },
         { "duplicate-function", RESOLVER, "function name is already declared.", { 2, 4, 4 } },
         { "nested-function", PARSER, "functions must be declared at module scope.", { 1, 14, 2 } },

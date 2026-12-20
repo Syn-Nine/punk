@@ -1,0 +1,4 @@
+@test "constants/vector-constant-write" {
+    const ivec2 POS = [1, 2]
+    POS.x = 9
+}

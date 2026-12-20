@@ -185,10 +185,13 @@ fn void? Compiler.handler_codegen(Compiler* self, int idx) {
 
     self.active_frame_root = idx;
     self.stmt_codegen(stmt.body)!;
-    
-    SourceSpan temp = self.ast.statements[stmt.body].span;
-    temp.start = temp.end;
-    self.ir_builder.make_ret_void(temp);
+
+    // A bare return or game-control statement may already have terminated
+    // the final block. Add an implicit return only on a fallthrough path.
+    if (self.ir_builder.get_bp().term.kind == OPEN) {
+        SourceSpan temp = self.ast.statements[stmt.body].block_stmt.closing;
+        self.ir_builder.make_ret_void(temp);
+    }
     self.ir_builder.verify_func(ftn)!;
 }
 
@@ -634,7 +637,7 @@ fn int? Compiler.codegen_store_coercion(Compiler* self, SourceSpan span, int val
     }
 
     if (dst_type.kind == VAR || dst_type.kind == NUMERIC ||
-        dst_type.kind == SIZED || dst_type.kind == LIST_INPUT) return value;
+        dst_type.kind == SIZED || dst_type.kind == LIST_INPUT || dst_type.kind == DRAW_PAIR) return value;
     if (src_type.kind == VAR || (src_type.kind == LIST && dst_type.kind == LIST) ||
         (src_type.kind.matrix_like() && dst_type.kind.matrix_like())) {
         IrValueKind kind = self.ir_value_kind(span, dst_type.kind)!;
@@ -1304,6 +1307,10 @@ fn int? Compiler.expr_codegen_var(Compiler* self, SourceSpan span, ExprVar expr)
             case BOOL: return self.ir_builder.make_bool(span, value.bval);
             case ENUM: return self.ir_builder.make_enum(span, value.sval);
             case STRING: return self.ir_builder.make_static_string(span, value.sval);
+            case VECTOR:
+            case MATRIX:
+                IrValueKind kind = self.ir_value_kind(span, value.kind)!;
+                return self.ir_builder.load_static(span, LOAD_AGGREGATE, { .kind = kind, .aggregate = value.aggregate });
             default: 
                 self.diagnostics.report_compiler_invalid_constant_value_kind(span);
                 return IR_ERROR~;

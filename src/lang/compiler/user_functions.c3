@@ -178,7 +178,12 @@ fn void? Checker.bind_arguments(Checker* self, SourceSpan span, Token callee,
 //---------------------------------------------------------
 fn void? Checker.check_return(Checker* self, SourceSpan span, ExprId value) {
     if (self.active_function == STMT_INVALID) {
-        self.diagnostics.error(CHECKER, span, "return requires an enclosing function.");
+        if (self.in_game_handler) {
+            if (value == EXPR_INVALID) return;
+            self.diagnostics.error(CHECKER, span, "a game handler cannot return a value.");
+        } else {
+            self.diagnostics.error(CHECKER, span, "return requires an enclosing function or game handler.");
+        }
         return SRC_ERROR~;
     }
     StmtFunction* function = &self.ast.statements[self.active_function].function_stmt;

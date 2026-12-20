@@ -1,0 +1,4 @@
+ivec3 point = [1, 2, 3]
+draw {
+    rectangle(point, [8, 8], RED)
+}

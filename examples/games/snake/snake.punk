@@ -1,81 +1,88 @@
 // snake game by syn9
-
+// controls: press arrow keys to turn; press SPACE to restart.
 game "Snake"
 
-const int COLUMNS = 38
-const int ROWS = 18
+const int COLUMNS = 38, ROWS = 18
+const ivec2 ORIGIN = [7, 27], CELL = [8, 8]
 
 list<ivec2> snake
-ivec2 food
-ivec2 dir
-enum state = :STOPPED
-int eaten
-int move_rate = 20
-int next_rate = 0
-int input_delay
-int snd_pickup
-int snc_dead
+ivec2 food, dir
+enum state = :PLAYING
+int eaten = 0, move_rate = 20, next_rate = 0, timer = 0
+int snd_pickup, snd_dead
+bool turned = false
 
 @start {
     snd_pickup = audio::load("pickup.ogg")
-    snc_dead = audio::load("dead.ogg")
+    snd_dead =   audio::load("dead.ogg")
     snake.push([19, 9])
     food = [10, 6]
-    dir = [0, -1]
-    state = :PLAYING
-    input_delay = 5
+    dir =  [0, -1]
 }
 
-fn move() {
-    auto head = snake[0]
-    ivec2 next = head + dir
+@update {
+    if state != :PLAYING {
+        if pressed(:FIRE) { restart }
+        return
+    }
+
+    if !turned {
+        ivec2 input = dir
+        if pressed(:UP)    { input = [0, -1] }
+        if pressed(:DOWN)  { input = [0,  1] }
+        if pressed(:LEFT)  { input = [-1, 0] }
+        if pressed(:RIGHT) { input = [1,  0] }
+        if input != dir && input != -dir {
+            dir = input
+            turned = true
+        }
+    }
+
+    timer -= 1
+    if timer > 0 { return }
+    timer = move_rate
+    turned = false
+
+    ivec2 next = snake[0] + dir
+    bool eating = next == food
+
     if (next.x < 0 || next.x >= COLUMNS || next.y < 0 || next.y >= ROWS ||
-       snake.contains(next)) {
+       (snake.contains(next) && (eating || next != snake[len(snake)-1]))) {
         state = :DIED
-        audio::play(snc_dead)
-    } else {
-        snake.push_front(next)
-        snake.pop()
-    }
-}
-
-@on pressed(:UP)    { if dir != [0,  1] as ivec2 && input_delay < 0 { dir = [0, -1]; input_delay = 5 } }
-@on pressed(:DOWN)  { if dir != [0, -1] as ivec2 && input_delay < 0 { dir = [0,  1]; input_delay = 5 } }
-@on pressed(:LEFT)  { if dir != [1,  0] as ivec2 && input_delay < 0 { dir = [-1, 0]; input_delay = 5 } }
-@on pressed(:RIGHT) { if dir != [-1, 0] as ivec2 && input_delay < 0 { dir = [1,  0]; input_delay = 5 } }
-
-@update if state != :DIED {
-    static int move_timer = 0
-    move_timer -= 1
-    if move_timer < 0 {
-        move()
-        move_timer = move_rate
+        audio::play(snd_dead)
+        return
     }
 
-    if snake[0] == food {
-        audio::play(snd_pickup)
-        eaten += 1
-        next_rate -= 1
-        snake.push(food)
-        if next_rate < 0 {
-            next_rate = math::sqrt(len(snake)) as int
-            move_rate = math::max(move_rate - 1, 1) as int
-        }
-        while snake.contains(food) {
-            food = [rand(COLUMNS), rand(ROWS)]
+    snake.push_front(next)
+    if !eating { snake.pop(); return }
+
+    audio::play(snd_pickup)
+    eaten += 1
+    next_rate -= 1
+    if next_rate < 0 {
+        next_rate = math::sqrt(len(snake)) as int
+        if move_rate > 1 { move_rate -= 1 }
+    }
+
+    if len(snake) == COLUMNS * ROWS {
+        state = :WON
+        return
+    }
+
+    while snake.contains(food) {
+        ivec2 opt = snake[0] + [rand(30)-15, rand(20)-10] as ivec2
+        if opt.x >= 0 && opt.x < COLUMNS && opt.y >= 0 && opt.y < ROWS {
+            food = opt
         }
     }
-
-    input_delay -= 1
 }
 
 @draw {
     clear(INK)
-    text("Snake Game", 160, 0, LIME, align = :CENTER)
+    text("Snake Game", 160, 0, LIME, align=:CENTER)
     text("Eaten: " + eaten as string, 8, 0, HONEY)
 
     float timer = chrono::monotonic()
-
     for x in 0..320 {
         pixel([x, 19 + 3 * math::sin(x / 320 * 2 * pi * 16 + timer * 5)], JADE)
     }
@@ -83,7 +90,7 @@ fn move() {
     rectangle([6, 26], [307, 147], HONEY)
     rectangle([7, 27], [305, 145], DEEP_BLUE)
     rectangle([8, 28], [303, 143], NAVY)
-    
+
     for y in 1..ROWS {
         line([7, 27 + y * 8], [311, 27 + y * 8], DEEP_BLUE)
     }
@@ -91,29 +98,18 @@ fn move() {
         line([7 + x * 8, 27], [7 + x * 8, 171], DEEP_BLUE)
     }
 
-    int fx = 7 + food.x * 8
-    int fy = 27 + food.y * 8
-    rectangle([fx, fy], [8, 8], GOLD)
-
-    int color = state == :DIED ? RED : LIME
+    if state != :WON {
+        rectangle(ORIGIN + food * 8, CELL, GOLD)
+    }
     for v in snake {
-        int x = 7 + v.x * 8
-        int y = 27 + v.y * 8
-        rectangle([x, y], [8, 8], color)
+        rectangle(ORIGIN + v * 8, CELL, state == :DIED ? RED : LIME)
     }
 
-    if state == :DIED { draw_dead() }
-    
-}
-
-
-fn draw_dead() {
-    rectangle([100, 60], [120, 60], RED)
-    rectangle([101, 61], [118, 58], NAVY)
-    text("You Died", 160, 64, RED, :CENTER)
-
-    text("Press SPACE", 160, 84, LIME, :CENTER)
-    text("to restart", 160, 100, LIME, :CENTER)
-
-    if released(:FIRE) { restart }
+    if state != :PLAYING {
+        rectangle([100, 60], [120, 60], RED)
+        rectangle([101, 61], [118, 58], NAVY)
+        text(state == :WON ? "You Win" : "You Died", 160, 64, state == :WON ? GOLD : RED, align=:CENTER)
+        text("Press SPACE", 160, 84, LIME, align=:CENTER)
+        text("to restart", 160, 100, LIME, align=:CENTER)
+    }
 }

@@ -24,6 +24,7 @@ struct BasicTypeIds {
     TypeId type_obj;
     TypeId type_matrix;
     TypeId type_inspection;
+    TypeId type_draw_pair;
 }
 
 
@@ -41,6 +42,7 @@ struct Checker {
     BasicTypeIds basic_types;
     SignatureTable signatures;
     List{ConstValue} constants;
+    List{VmValue*} constant_aggregates; // owns all folded aggregate temporaries
     List{ObjectShape} object_shapes;
     List{SymbolId} direct_object_loops;
     int return_shape;
@@ -49,6 +51,7 @@ struct Checker {
     int loop_depth;
     bool inspecting_type;
     StmtId active_function;
+    bool in_game_handler;
     List{SymbolId} direct_for_sources;
 }
 
@@ -62,6 +65,11 @@ struct Checker {
 //---------------------------------------------------------
 fn void Checker.destroy(Checker* self) {
     self.constants.free();
+    foreach (value : self.constant_aggregates) {
+        value.clear_value();
+        mem::free(value);
+    }
+    self.constant_aggregates.free();
     foreach (&shape : self.object_shapes) shape.fields.free();
     self.object_shapes.free();
     self.direct_object_loops.free();
@@ -92,6 +100,7 @@ fn void Checker.init(Checker* self, Diagnostics* diagnostics, SymbolTable* symbo
     self.basic_types.type_matrix = self.table.insert_leaf(MATRIX, "mat");
     self.basic_types.type_sized = self.table.insert_leaf(SIZED, "string or list");
     self.basic_types.type_inspection = self.table.insert_leaf(TYPE_VALUE, "TypeKind");
+    self.basic_types.type_draw_pair = self.table.insert_leaf(DRAW_PAIR, "list or two-component vector");
 }
 
 
@@ -171,6 +180,11 @@ fn void? Checker.check_function_body(Checker* self, StmtId id, StmtFunction* fun
 fn void? Checker.check_handler(Checker* self, int idx) {
     self.reachable = true;
     StmtHandler* stmt = &self.ast.statements[idx].handler_stmt;
+    // Game callbacks are void execution frames. Test bodies retain their
+    // existing restriction so an early return cannot skip assertions.
+    self.in_game_handler = stmt.kind == START || stmt.kind == UPDATE ||
+        stmt.kind == DRAW || stmt.kind == EVERY || stmt.kind == ON;
+    defer self.in_game_handler = false;
     if (stmt.kind == EVERY) {
         TypeId type = self.check_expr(stmt.period)!;
         SourceSpan span = self.ast.expressions[stmt.period].span;
@@ -626,7 +640,8 @@ fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
         return SRC_ERROR~;
     }
     if (stmt.kind == CONST) {
-        if (kind != INT && kind != FLOAT && kind != BOOL && kind != STRING && kind != ENUM) {
+        if (kind != INT && kind != FLOAT && kind != BOOL && kind != STRING && kind != ENUM &&
+            !(kind.matrix_like() && self.table.types[tgt].matrix_shape().valid())) {
             self.diagnostics.report_checker_invalid_constant_type(stmt.span);
             return SRC_ERROR~;
         }
@@ -652,7 +667,7 @@ fn void? Checker.check_var_decl_group(Checker* self, StmtId idx) {
         }
         if (stmt.kind == CONST) {
             ConstValue value = self.eval_constant(vdg.exprs[i])!;
-            value = self.store_constant(self.ast.expressions[vdg.exprs[i]].span, value, kind)!;
+            value = self.store_typed_constant(self.ast.expressions[vdg.exprs[i]].span, value, tgt)!;
             sym.location.const_id = (ConstId)self.constants.len();
             self.constants.push(value);
         }
@@ -1188,6 +1203,9 @@ fn bool Checker.can_coerce(Checker* self, TypeId src_id, TypeId dst_id) {
     if (dst.kind == VAR) return true;
     if (dst.kind == SIZED) return src.kind == STRING || src.kind == LIST || src.kind == VAR;
     if (dst.kind == LIST_INPUT) return src.kind == LIST || src.kind == VAR;
+    if (dst.kind == DRAW_PAIR) {
+        return src.kind == LIST || src.kind == VAR || (src.kind == VECTOR && src.vector.lanes == 2);
+    }
     if (src.kind == VAR) {
         return dst.kind == BOOL || dst.kind == ENUM || dst.kind == FLOAT ||
             dst.kind == INT || dst.kind == STRING || dst.kind == LIST || dst.kind == OBJ || dst.kind.matrix_like();

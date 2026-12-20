@@ -33,6 +33,7 @@ struct IrValue {
         int ival;
         float fval;
         String sval;
+        VmValue* aggregate;
     }
     bool constant;
 }
