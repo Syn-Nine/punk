@@ -55,7 +55,7 @@ fn bool Vm.run_packed_copy_loop(Vm* vm, VmValue[] frame, VmInst[] code, VmInst* 
     VmValue* cursor = &frame[edge.dst];
     int first = cursor.ival + 1;
     int end = frame[edge.src1].ival;
-    if (first < 0 || first >= end || (uint)end > output.list.items.values.len()) return false;
+    if (first < 0 || first >= end || (usz)end > (usz)output.list.items.values.len()) return false;
     int[] values = source.list.items.integers.array_view();
     int divisor = ops[3].src3;
     if ((uint)divisor > values.len || values.len > INLINE_PACKED_LIST_LIMIT) return false;

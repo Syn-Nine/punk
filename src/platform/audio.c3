@@ -3,15 +3,18 @@ import sdl3;
 
 const int MAX_AUDIO_VOICES = 32;
 
-fn void? play_desktop_audio(Platform* self, AudioClip* clip, SourceSpan span) {
+fn void? Platform.init_sdl_audio(Platform* self, SourceSpan span) {
+    if (self.audio_device) return;
+    if (!sdl3::initSubSystem({ .audio = true })) return self.audio_error(span, "initialize audio");
+    self.audio_device = sdl3::openAudioDevice(sdl3::AUDIO_DEVICE_DEFAULT_PLAYBACK, null);
     if (!self.audio_device) {
-        if (!sdl3::initSubSystem({ .audio = true })) return self.audio_error(span, "initialize audio");
-        self.audio_device = sdl3::openAudioDevice(sdl3::AUDIO_DEVICE_DEFAULT_PLAYBACK, null);
-        if (!self.audio_device) {
-            defer sdl3::quitSubSystem({ .audio = true });
-            return self.audio_error(span, "open the audio device");
-        }
+        defer sdl3::quitSubSystem({ .audio = true });
+        return self.audio_error(span, "open the audio device");
     }
+}
+
+fn void? play_sdl_audio(Platform* self, AudioClip* clip, SourceSpan span) {
+    self.init_sdl_audio(span)!;
 
     SdlAudioStream** available = null;
     foreach (&voice : &self.audio_voices) {
@@ -41,7 +44,7 @@ fn void? Platform.audio_error(Platform* self, SourceSpan span, String operation)
     return VM_ERROR~;
 }
 
-fn void stop_desktop_audio(Platform* self) {
+fn void stop_sdl_audio(Platform* self) {
     foreach (&voice : &self.audio_voices) {
         if (*voice == null) continue;
         sdl3::destroyAudioStream(*voice);
@@ -49,8 +52,8 @@ fn void stop_desktop_audio(Platform* self) {
     }
 }
 
-fn void Platform.shutdown_desktop_audio(Platform* self) {
-    stop_desktop_audio(self);
+fn void Platform.shutdown_sdl_audio(Platform* self) {
+    stop_sdl_audio(self);
     if (self.audio_device) {
         sdl3::closeAudioDevice(self.audio_device);
         sdl3::quitSubSystem({ .audio = true });

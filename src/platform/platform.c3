@@ -108,6 +108,12 @@ fn long Platform.delta_ticks_ns(Platform* self) {
 
 
 
+fn void Platform.submit_frame(Platform* self, Graphics* graphics, Scratch* scratch, bool quitting) {
+    if (quitting && self.screenshots.is_empty()) return;
+    self.draw(graphics, scratch);
+}
+
+
 // convert graphics queue into native drawing commands
 //---------------------------------------------------------
 fn void Platform.draw(Platform* self, Graphics* graphics, Scratch* scratch) {
@@ -215,15 +221,15 @@ fn void Platform.first_frame(Platform* self) {
 }
 
 
-// init the desktop platform layer
+// initialize the SDL platform
 //---------------------------------------------------------
 fn void? Platform.init(Platform* self, Diagnostics* diagnostics) {
     self.diagnostics = diagnostics;
-    self.diagnostics.info("Initializing Desktop Platform");
+    self.diagnostics.info("Initializing SDL Platform");
     self.load_sprite_texture = &load_desktop_sprite;
     self.release_sprite_texture = &release_desktop_sprite;
-    self.play_audio_clip = &play_desktop_audio;
-    self.stop_audio = &stop_desktop_audio;
+    self.play_audio_clip = &play_sdl_audio;
+    self.stop_audio = &stop_sdl_audio;
     
     if (!sdl3::init({ .video = true, .gamepad = true })) {
         self.diagnostics.report_platform_failed_to_init_sdl(sdl3::getError());
@@ -242,7 +248,9 @@ fn void? Platform.init(Platform* self, Diagnostics* diagnostics) {
         return SDL_ERROR~;
     }
 
-    sdl3::setWindowPosition(self.window, (int)sdl3::windowpos_centered(), (int)sdl3::windowpos_centered());
+    $if !$feat(EMSCRIPTEN):
+        sdl3::setWindowPosition(self.window, (int)sdl3::windowpos_centered(), (int)sdl3::windowpos_centered());
+    $endif
     sdl3::setRenderLogicalPresentation(self.renderer, SCREEN_WIDTH, SCREEN_HEIGHT, LETTERBOX);
     sdl3::setRenderVSync(self.renderer, (SdlRendererVSync)1);
 
@@ -263,6 +271,11 @@ fn void? Platform.init(Platform* self, Diagnostics* diagnostics) {
     }
 
     self.fonts.init(self.renderer, tamzen16_fnt[..], self.diagnostics)!;
+
+    $if $feat(EMSCRIPTEN):
+        // Open the browser audio device while the Play click is still active.
+        self.init_sdl_audio({})!;
+    $endif
 }
 
 
@@ -415,9 +428,9 @@ fn void Platform.set_draw_color(Platform* self, Color color, float alpha) {
 // shutdown the desktop platform layer
 //---------------------------------------------------------
 fn void Platform.shutdown(Platform* self) {
-    self.diagnostics.info("Shutting Down Desktop Platform");
+    self.diagnostics.info("Shutting Down SDL Platform");
 
-    self.shutdown_desktop_audio();
+    self.shutdown_sdl_audio();
     self.clear_audio_clips();
     self.fonts.shutdown();
     self.clear_screenshot_requests();

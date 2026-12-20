@@ -34,7 +34,7 @@ fn void Diagnostics.report_platform_failed_to_read_file(Diagnostics* self, Strin
 
        
 //---------------------------------------------------------
-fn void Diagnostics.report_platform_script_size_limit_exceeded(Diagnostics* self, sz size, sz max_size) {
+fn void Diagnostics.report_platform_script_size_limit_exceeded(Diagnostics* self, long size, long max_size) {
     Diagnostic d = {
         .severity = ERROR,
         .component = PLATFORM,

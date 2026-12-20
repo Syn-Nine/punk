@@ -13,6 +13,25 @@
   "targets": {
     "punk": {
       "type": "executable"
+    },
+    "punk-web": {
+      "type": "executable",
+      "target": "emscripten",
+      "cc": "emcc",
+      "name": "index",
+      "extension": ".html",
+      "output": "build/web",
+      "build-dir": "build/web-objects",
+      "dependency-search-paths-override": ["build/web-deps"],
+      "link-args": [
+        "--use-port=sdl3",
+        "-sALLOW_MEMORY_GROWTH=1",
+        "-sEXPORTED_RUNTIME_METHODS=callMain",
+        "--shell-file",
+        "web/shell.html",
+        "--embed-file",
+        "examples/games/snake@/games/snake"
+      ]
     }
   },
   "cpu": "generic",

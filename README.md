@@ -3,6 +3,22 @@ c3c vendor-fetch sdl3
 c3c run
 ```
 
+## Start of web builds: play Snake in a browser
+
+Use C3 0.8.7 and activate the Emscripten SDK before building. The web build
+was tested with Emscripten 7.0.5, which supplies SDL 3.4.2 through its SDL3 port.
+
+```sh
+c3c vendor-fetch sdl3
+python3 scripts/build_web.py
+python3 -m http.server 8000 --directory build/web
+```
+
+Open http://localhost:8000 and click **Play**. Use the arrow keys to steer and
+release Space after a collision to restart. The build embeds Snake and both OGG
+files in the WebAssembly package. Serve the files in `build/web` together over
+HTTP. The browser and desktop builds share Punk's compiler, VM, and SDL platform.
+
 ## Headless verification helper on Linux:
 
 Requires python 3, C3, and the unpacked SDL3 C3 bindings:

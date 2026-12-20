@@ -113,7 +113,7 @@ fn bool Vm.accumulate_list_quotient(Vm* vm, VmValue[] frame, VmInst* inst) {
     }
     if (base.kind != LIST) return false;
     VmListItems* items = &base.list.items;
-    if (items.packed || (uint)index.ival >= items.values.len()) return false;
+    if (items.packed || (usz)index.ival >= (usz)items.values.len()) return false;
     VmValue* item = &items.values[index.ival];
     if (!item.kind.scalar_number()) return false;
     double quotient = item.number_as_double() / divisor.number_as_double();

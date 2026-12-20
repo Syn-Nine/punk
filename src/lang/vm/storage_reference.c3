@@ -164,7 +164,7 @@ fn VmValue* Vm.reference_list_element(Vm* vm, VmReference* reference, int addres
     VmList* list = root.list;
     if (list.items.packed || (unique && list.refs != 1)) return null;
     VmValue* key = &reference.path.keys[0];
-    if (key.kind != INT || key.wide || (uint)key.ival >= list.items.values.len()) return null;
+    if (key.kind != INT || key.wide || (usz)key.ival >= (usz)list.items.values.len()) return null;
     VmValue* item = &list.items.values[key.ival];
     return item.kind == INVALID ? null : item;
 }
@@ -215,7 +215,7 @@ fn VmValue? Vm.capture_reference(Vm* self, SourceSpan span, int address, VmValue
     }
     if (!prefix.len && length == 1 && slot.kind == LIST && !slot.list.items.packed) {
         VmValue* key = &reference.path.keys[0];
-        if (key.kind == INT && !key.wide && (uint)key.ival < slot.list.items.values.len() &&
+        if (key.kind == INT && !key.wide && (usz)key.ival < (usz)slot.list.items.values.len() &&
             slot.list.items.values[key.ival].kind != INVALID &&
             (type == TYPE_INVALID || type == self.image.value_types[slot.list.type_id].child_id)) {
             reference.revisions[0] = slot.revision;
@@ -344,7 +344,7 @@ fn void? Vm.write_storage_root(Vm* self, SourceSpan span, int address, VmValue* 
 fn bool Vm.bind_local_list_reference(Vm* vm, VmValue* dst, VmValue* root, VmValue* key, int slot, TypeId type) {
     if (root.kind != LIST || key.kind != INT || key.wide) return false;
     VmList* list = root.list;
-    if (list.items.packed || (uint)key.ival >= list.items.values.len() ||
+    if (list.items.packed || (usz)key.ival >= (usz)list.items.values.len() ||
         list.items.values[key.ival].kind == INVALID ||
         vm.image.value_types[list.type_id].child_id != type) return false;
     VmReference* reference;

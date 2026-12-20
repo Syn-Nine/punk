@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Snake · Punk</title>
+  <style>
+    body { margin: 2rem auto; width: min(90vw, 1280px); background: #10151c; color: #eee; font: 1rem system-ui, sans-serif; }
+    canvas { display: block; width: 100%; aspect-ratio: 16 / 9; background: #05070a; image-rendering: pixelated; }
+    button { padding: .5rem 1rem; font: inherit; }
+  </style>
+</head>
+<body>
+  <h1>Snake</h1>
+  <canvas id="canvas" width="320" height="180" tabindex="0" aria-label="Snake game"></canvas>
+  <p>Arrow keys steer. Release Space after a collision to restart.</p>
+  <button id="play" disabled>Play</button>
+  <p id="status" role="status">Loading Punk…</p>
+  <script>
+    const canvas = document.getElementById("canvas");
+    const play = document.getElementById("play");
+    const status = document.getElementById("status");
+    const gameKeys = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"]);
+
+    canvas.addEventListener("keydown", event => {
+      if (gameKeys.has(event.code)) event.preventDefault();
+    });
+
+    var Module = {
+      canvas,
+      noInitialRun: true,
+      onRuntimeInitialized() {
+        status.textContent = "";
+        play.disabled = false;
+      },
+      onAbort() {
+        play.disabled = true;
+        status.textContent = "Punk stopped. Reload the page to try again.";
+      }
+    };
+
+    play.addEventListener("click", () => {
+      play.hidden = true;
+      canvas.focus();
+      Module.callMain(["run", "/games/snake/snake.punk"]);
+    }, { once: true });
+  </script>
+  {{{ SCRIPT }}}
+</body>
+</html>

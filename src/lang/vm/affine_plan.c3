@@ -164,7 +164,7 @@ fn bool append_affine_tail(AffinePlan* plan, NumericRegister[] locals, int[] buf
         int* left, long cursor, long end) {
     if (!fits_int(cursor) || !fits_int(end)) return false;
     long count = end - cursor - 1;
-    if (count <= 0 || count > buffer.len - *used) return false;
+    if (count <= 0 || count > (long)buffer.len - (long)*used) return false;
     long cost = count * plan.iteration_cost + 4;
     if (*left < cost) return false;
     long base = plan.expression.constant;

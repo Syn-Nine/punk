@@ -6,7 +6,7 @@ fn bool ProgramImage.code_is_affine_call_loop(ProgramImage* image, VmInst[] code
     VmInst[] body = code[edge.src2:7];
     VmInst* call = &body[3];
     if (call.op != CALL_USER_TEMP || call.src3 != 2 ||
-        (uint)call.src1 >= image.functions.len()) return false;
+        (usz)call.src1 >= (usz)image.functions.len()) return false;
     VmFunction* function = &image.functions[call.src1];
     if (!function.integer_leaf || !function.affine_plan || function.param_count != 2) return false;
     int binding = body[0].dst;

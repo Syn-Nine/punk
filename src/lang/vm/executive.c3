@@ -289,7 +289,7 @@ fn void? Vm.execute(Vm* vm) {
                         .key = { .kind = STRING, .sval.text = field.key }, .value = value, .type_id = field.type,
                     });
                 }
-                object.revision = fields.len;
+                object.revision = (ulong)fields.len;
                 if (fields.len) object.object.literal_layout = inst.src2 + 1;
                 vm.frame_register(registers, inst.dst)!.replace_value(object);
 
@@ -514,7 +514,7 @@ fn void? Vm.execute(Vm* vm) {
                     VmValue* value = &base.object.members[vm.object_member(inst.span, base.object, *index)!].value;
                     dst.copy_from(value);
                 } else if (base.kind == LIST && index.kind == INT && !index.wide &&
-                    (uint)index.ival < base.list.items.len()) {
+                    (usz)index.ival < (usz)base.list.items.len()) {
                     VmListItems* items = &base.list.items;
                     if (items.packed) {
                         dst.set_stored_int(items.integers[index.ival]);

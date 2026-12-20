@@ -1,3 +1,5 @@
+// snake game by syn9
+
 game "Snake"
 
 const int COLUMNS = 38

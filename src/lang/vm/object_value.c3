@@ -119,7 +119,7 @@ fn int Vm.find_string_member(Vm* vm, VmObject* object, String key) @inline {
     uptr address = (uptr)key.ptr;
     int bucket = (int)((address ^ (address >> 6)) & 63);
     int hint = vm.object_member_hints[bucket];
-    if ((uint)hint < object.members.len()) {
+    if ((usz)hint < (usz)object.members.len()) {
         VmValue* known = &object.members[hint].key;
         if (known.kind == STRING && (known.sval.text.ptr == key.ptr
                 ? known.sval.text.len == key.len : known.sval.text == key)) return hint;

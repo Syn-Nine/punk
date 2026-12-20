@@ -78,7 +78,7 @@ fn bool Vm.try_list_loop(Vm* vm, VmValue[] frame, VmInst[] code, VmInst* edge) {
             if (!guard.indices.is_empty()) return false;
             int slot = guard.slot;
             if (slot < 0) {
-                if ((uint)~slot >= vm.globals.len()) return false;
+                if ((usz)~slot >= (usz)vm.globals.len()) return false;
                 collection = &vm.globals[(sz)~slot];
             } else {
                 if (slot >= vm.stack.count) return false;
@@ -94,7 +94,7 @@ fn bool Vm.try_list_loop(Vm* vm, VmValue[] frame, VmInst[] code, VmInst* edge) {
 
     VmValue* cursor = &frame[edge.dst];
     int bound = frame[edge.src1].ival;
-    if (cursor.ival < 0 || (uint)bound > items.len()) return false;
+    if (cursor.ival < 0 || (usz)bound > (usz)items.len()) return false;
 
     VmValue* value = &frame[read.dst];
     VmValue* binding = &frame[instructions[1].dst];
@@ -245,7 +245,7 @@ fn bool Vm.list_loop_instruction(Vm* vm, VmValue[] frame, VmInst* inst, int* con
             VmValue* list = &frame[inst.src1];
             VmValue* index = &frame[inst.src2];
             if (list.kind != LIST || index.kind != INT || index.wide ||
-                (uint)index.ival >= list.list.items.len()) return false;
+                (usz)index.ival >= (usz)list.list.items.len()) return false;
             VmValue element = list.list.items[index.ival];
             if (!list_loop_value(element.kind)) return false;
             *dst = element;

@@ -112,7 +112,7 @@ fn bool Vm.try_store_list_element(Vm* vm, VmValue[] registers, int dst, VmValue*
     if (root.kind != LIST || key.kind != INT || key.wide) return false;
     int index = key.ival;
     VmList* list = root.list;
-    if ((uint)index >= list.items.len()) return false;
+    if ((usz)index >= (usz)list.items.len()) return false;
 
     if (list.items.packed) {
         if (source.kind != INT || source.wide) return false;
@@ -154,7 +154,7 @@ fn void? Vm.update_integer_element(Vm* vm, VmValue[] frame, VmInst* inst) {
     VmValue* key = vm.frame_register(frame, inst.src2)!;
     IndexedIntegerUpdate update = vm.image.integer_updates[inst.src3];
     if (root.kind == LIST && root.list.items.packed && key.kind == INT && !key.wide &&
-        (uint)key.ival < root.list.items.integers.len() && increment.kind == INT && !increment.wide &&
+        (usz)key.ival < (usz)root.list.items.integers.len() && increment.kind == INT && !increment.wide &&
         !vm.assignment_active && vm.for_storage_guards.is_empty()) {
         VmList* list = root.list;
         int index = key.ival;

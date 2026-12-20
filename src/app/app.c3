@@ -26,7 +26,7 @@ struct Session {
 // FUNCTIONS
 //---------------------------------------------------------
 
-// desktop SDL entry
+// SDL application entry
 //---------------------------------------------------------
 fn int main(String[] argv) {
     if (argv.len > 1 && argv[1] == "run") {
@@ -72,9 +72,9 @@ fn SdlAppResult sdl_app_init(void** appstate, int argc, ZString* argv) {
     *appstate = session;
     *session = {};
 
-    session.diagnostics.info("Launching Punk Desktop");
+    session.diagnostics.info("Launching Punk");
     
-    // initialize the desktop session and launch the game
+    // initialize the SDL session and launch the game
     if (catch err = session.init(argc, argv)) return FAILURE;
     session.initialized = true;
     
@@ -218,7 +218,7 @@ fn void sdl_app_quit(void* appstate, SdlAppResult result) {
 }
 
 
-// initialize the desktop game session and launch the game
+// initialize the SDL game session and launch the game
 //---------------------------------------------------------
 fn void? Session.init(Session* self, int argc, ZString* argv) {
     self.diagnostics.info("Initializing Session");
@@ -231,7 +231,8 @@ fn void? Session.init(Session* self, int argc, ZString* argv) {
         int index = first == "run" ? 2 : 1;
         if (argc > index) path = argv[index].str_view();
     }
-    self.diagnostics.file_path = path;
+    // SDL can return from main before the first frame on the web.
+    self.diagnostics.file_path = path.copy(mem);
     self.platform.load_cart(&self.cart, path)!;
     if (self.cart.image.game_title.len) sdl3::setWindowTitle(self.platform.window, self.cart.image.game_title.zstr_tcopy());
 
@@ -239,16 +240,17 @@ fn void? Session.init(Session* self, int argc, ZString* argv) {
 }
 
 
-// shutdown the desktop game session
+// shut down the SDL game session
 //---------------------------------------------------------
 fn void Session.shutdown(Session* self) {
-    self.diagnostics.info("Shutting Down Punk Desktop");
+    self.diagnostics.info("Shutting Down Punk");
 
     if (self.gamepad != null) sdl3::closeGamepad(self.gamepad);
     if (self.platform.diagnostics != null) self.platform.shutdown();
     if (self.initialized) self.game.shutdown();
 
     self.diagnostics.report();
+    free(self.diagnostics.file_path.ptr);
     self.diagnostics.destroy();
     self.cart.destroy();
 }

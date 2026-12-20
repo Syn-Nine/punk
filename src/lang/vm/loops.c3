@@ -98,7 +98,7 @@ fn void? Vm.check_for_storage_write(Vm* self, SourceSpan span, int slot, VmValue
                 VmValue child = guard.indices[path.len];
                 VmValue* parent = self.read_storage_path(span, slot, path)!;
                 VmList* list = self.require_list(span, *parent)!;
-                if (child.kind != INT || child.integer() < list.items.len() - 1) continue;
+                if (child.kind != INT || child.integer() < (long)list.items.len() - 1) continue;
             default: break;
         }
         return self.report_structural_iteration_write(span, guard.object);
