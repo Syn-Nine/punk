@@ -83,7 +83,7 @@ def sample(args):
     profiling = args.allocation_series or args.peak_live_series
     mode = "perf-alloc" if profiling else "run"
     command = [str(args.executable), mode, str(args.fixture), "--headless", "--ticks", str(ticks),
-               "--inspect", "perf_seconds", "--inspect", "perf_calls", "--inspect", "perf_bad"]
+               "--seed", "0", "--inspect", "perf_seconds", "--inspect", "perf_calls", "--inspect", "perf_bad"]
     timings = ["control_seconds"] if args.control else args.timing
     for name in timings + args.allocation_series + args.peak_live_series + args.observation:
         command.extend(["--inspect", f"perf_{name}"])

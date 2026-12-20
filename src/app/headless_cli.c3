@@ -50,6 +50,7 @@ fn TimedInput? parse_timed_input(String text) {
 
 fn void? parse_headless_options(HeadlessOptions* options, String[] args) {
     bool headless = false;
+    bool seed_given = false;
     options.ticks = -1;
     options.instructions = DEFAULT_HEADLESS_INSTRUCTIONS;
     for (usz i = 0; i < args.len; i++) {
@@ -66,7 +67,9 @@ fn void? parse_headless_options(HeadlessOptions* options, String[] args) {
         String value = args[i];
         switch (option) {
             case "--ticks": options.ticks = value.to_int()!;
-            case "--seed": options.seed = value.to_int()!;
+            case "--seed":
+                options.seed = value.to_int()!;
+                seed_given = true;
             case "--max-instructions": options.instructions = value.to_long()!;
             case "--input": options.inputs.push(parse_timed_input(value)!);
             case "--inspect":
@@ -75,6 +78,7 @@ fn void? parse_headless_options(HeadlessOptions* options, String[] args) {
         }
     }
     if (!headless || options.ticks < 0 || options.instructions < 1) return HEADLESS_OPTIONS~;
+    if (!seed_given) options.seed = new_game_seed();
 }
 
 fn int run_headless_cli(String[] args) {

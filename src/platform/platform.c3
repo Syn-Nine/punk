@@ -266,7 +266,7 @@ fn void Platform.init_headless(Platform* self, Diagnostics* diagnostics) {
 
 // load game cart
 //---------------------------------------------------------
-fn void? Platform.load_cart(Platform* self, Cart* cart, String path) {
+fn void? Platform.load_cart(Platform* self, Cart* cart, String path, int seed = new_game_seed()) {
     self.diagnostics.info("Loading Game Cart");
     *cart = { .diagnostics = self.diagnostics };
 
@@ -281,7 +281,7 @@ fn void? Platform.load_cart(Platform* self, Cart* cart, String path) {
 
     // compile and load image into the vm
     cart.compile()!;
-    self.vm.init(self.diagnostics, cart.image)!;
+    self.vm.init(self.diagnostics, cart.image, seed)!;
 }
 
 

@@ -49,7 +49,7 @@ fn void? perf_run_draw(String[] args) => @pool() {
     defer platform.fonts.shutdown();
     platform.fonts.init(renderer, tamzen16_fnt[..], &session.diagnostics)!;
     session.diagnostics.file_path = args[0];
-    platform.load_cart(&session.cart, args[0])!;
+    platform.load_cart(&session.cart, args[0], seed: 0)!;
     session.initialized = true;
 
     Vm* vm = &platform.vm;

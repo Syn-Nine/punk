@@ -85,33 +85,3 @@ fn VmValue? native_weighted_index(Vm* vm, VmValue[] args) {
     // Rounding across very different floating-point weights may exhaust the walk.
     return int_value(last_positive);
 }
-
-
-//---------------------------------------------------------
-fn VmValue? native_grid(Vm* vm, VmValue[] args) {
-    int width = args[0].ival;
-    int height = args[1].ival;
-    if (width < 0 || height < 0) return vm.native_error("grid dimensions cannot be negative.");
-    long count = (long)width * height;
-    if (count > (long)int::max / (VmList::size + 3 * VmValue::size)) {
-        return vm.native_error("grid exceeds the maximum supported allocation size.");
-    }
-
-    TypeId cell_type = vm.image.integer_list_type;
-    TypeId grid_type = vm.image.grid_type;
-    if (!count) return new_list_value(grid_type, {});
-    VmValue[]? cells = alloc::alloc_array_try(mem, VmValue, (sz)count);
-    if (catch err = cells) {
-        return vm.native_error("could not allocate grid coordinates.");
-    }
-    VmValue result = wrap_list_items(grid_type, cells);
-    sz index = 0;
-    for (int y = 0; y < height; y++) {
-        for (int x = 0; x < width; x++) {
-            cells[index++] = new_list_value(cell_type, {
-                int_value(x), int_value(y),
-            });
-        }
-    }
-    return result;
-}

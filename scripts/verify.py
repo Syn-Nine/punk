@@ -573,6 +573,21 @@ def check_headless_cli(executable, work, timeout):
         require(seeded["state"]["seeded"] != changed["state"]["seeded"], "CLI seed did not change global draws")
         require("start log" in result.stderr and seeded["state"]["updates"] == 3,
                 "game logging did not stay separate from the snapshot")
+        draws = ("--inspect", "seeded", "--inspect", "scripted")
+        unseeded = [snapshot(run_game("inspect_state", 0, *draws)) for _ in range(3)]
+        require(len({run["seed"] for run in unseeded}) > 1
+                and len({tuple(run["state"]["seeded"]) for run in unseeded}) > 1,
+                "unseeded launches used a fixed seed or stream")
+        for run in unseeded:
+            require(run == snapshot(run_game("inspect_state", 0, "--seed", str(run["seed"]), *draws)),
+                    f"generated seed {run['seed']} could not replay the launch")
+        zero_seed = snapshot(run_game("inspect_state", 0, "--seed", "0", *draws))
+        require(zero_seed["seed"] == 0
+                and zero_seed == snapshot(run_game("inspect_state", 0, "--seed", "0", *draws)),
+                "explicit seed zero was not reproducible")
+        require(all(run["state"]["scripted"] == zero_seed["state"]["scripted"] for run in unseeded),
+                "random::srand did not replace the initial sequence")
+
         entries = seeded["state"]["state"]["$entries"]
         require(entries == [{"key": 1, "value": "integer"}, {"key": "1", "value": [True, 'é\n"quoted"']}],
                 f"mixed-key snapshot was {entries}")

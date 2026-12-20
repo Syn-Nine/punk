@@ -22,6 +22,10 @@ To check the desktop renderer on Linux, build the desktop binary and run this co
 python3 scripts/verify_desktop.py build/punk --sdl-include /path/to/SDL/include
 ```
 
+## Random seeds
+
+Punk chooses a fresh initial seed when a game launches. Call `random::srand(seed)` before the draws you want to reproduce. An in-game `restart` continues the random sequence unless the script seeds it again.
+
 ## Headless replay and inspection
 
 ```sh
@@ -29,6 +33,8 @@ punk run game.punk --headless --ticks 600 --seed 42 --input 8:START:down --input
 ```
 
 Input ticks are 1-based and must be in ascending order. The runner validates the replay before initialization. If startup requests another restart during a replay tick, that tick still updates held input state and its press and release edges expire before the next tick.
+
+Pass `--seed N` to replay a headless run with a chosen initial seed, including draws in global initializers. When omitted, the snapshot’s `seed` field records the generated initial seed so it can be reused. A script’s `random::srand(seed)` sets the sequence from that call onward.
 
 The final JSON snapshot includes each requested global once. Objects with integer keys or a literal `$entries` key use a `$entries` array of key-value records. This keeps integer keys distinct from strings and makes the reserved representation unambiguous.
 

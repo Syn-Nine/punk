@@ -240,11 +240,11 @@ struct Vm {
 //---------------------------------------------------------
 
 //---------------------------------------------------------
-fn void? Vm.init(Vm* self, Diagnostics* diagnostics, ProgramImage* image) {
+fn void? Vm.init(Vm* self, Diagnostics* diagnostics, ProgramImage* image, int seed) {
     self.diagnostics = diagnostics;
     self.image = image;
     self.frame_ptr = -1;
-    self.random_state = 0;
+    self.random_state = (ulong)(long)seed;
     self.monotonic_start = clock::now();
     char[]? scratch = alloc::alloc_array_try(mem, char, MAX_STRING_SCRATCH_BYTES);
     if (catch err = scratch) {

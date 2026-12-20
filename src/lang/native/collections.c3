@@ -25,6 +25,10 @@ fn void Compiler.register_collection_natives(Compiler* self) {
     self.register_named_builtin("obj::contains", {
         object, parameter(types.type_var, "key", check: OBJECT_KEY),
     }, types.type_bool, &native_obj_contains);
+    self.register_named_builtin("grid", {
+        parameter(types.type_int, "width"),
+        parameter(types.type_int, "height"),
+    }, self.checker.table.list_of(indices), &native_grid);
     self.register_named_builtin("list::fill", {
         parameter(types.type_var, "value"),
         parameter(types.type_int, "count"),
@@ -97,6 +101,36 @@ fn VmValue? native_list_fill(Vm* vm, VmValue[] args) {
         item.copy_value(value);
     }
     return wrap_list_items(type, items);
+}
+
+
+//---------------------------------------------------------
+fn VmValue? native_grid(Vm* vm, VmValue[] args) {
+    int width = args[0].ival;
+    int height = args[1].ival;
+    if (width < 0 || height < 0) return vm.native_error("grid dimensions cannot be negative.");
+    long count = (long)width * height;
+    if (count > (long)int::max / (VmList::size + 3 * VmValue::size)) {
+        return vm.native_error("grid exceeds the maximum supported allocation size.");
+    }
+
+    TypeId cell_type = vm.image.integer_list_type;
+    TypeId grid_type = vm.image.grid_type;
+    if (!count) return new_list_value(grid_type, {});
+    VmValue[]? cells = alloc::alloc_array_try(mem, VmValue, (sz)count);
+    if (catch err = cells) {
+        return vm.native_error("could not allocate grid coordinates.");
+    }
+    VmValue result = wrap_list_items(grid_type, cells);
+    sz index = 0;
+    for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) {
+            cells[index++] = new_list_value(cell_type, {
+                int_value(x), int_value(y),
+            });
+        }
+    }
+    return result;
 }
 
 

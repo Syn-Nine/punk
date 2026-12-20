@@ -1,11 +1,14 @@
 game "Inspect State"
 obj state = {}
 list<int> seeded = [rand(1000000), rand(1000000), rand(1000000)]
+list<int> scripted = []
 int updates = 0
 start {
     state.insert(1, "integer")
     state.insert("1", [true, "é\n\"quoted\""])
     print("start log")
+    random::srand(-17)
+    scripted = [rand(1000000), random::rand(1000000), rand(1000000)]
 }
 update {
     updates += 1

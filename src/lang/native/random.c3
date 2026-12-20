@@ -1,5 +1,9 @@
 module punk;
 import std::math;
+import std::math::random;
+
+// Use a signed Punk int so a generated seed can be passed back through --seed.
+fn int new_game_seed() => (int)(uint)(random::rnd() * 0x1.0p32);
 
 //---------------------------------------------------------
 fn void Compiler.register_random_natives(Compiler* self) {
@@ -27,11 +31,6 @@ fn void Compiler.register_random_natives(Compiler* self) {
     self.register_named_builtin("random::weighted_index", {
         parameter(types.type_list_input, "weights", check: NUMERIC_WEIGHTS),
     }, types.type_int, &native_weighted_index);
-    TypeId row = self.checker.table.list_of(types.type_int);
-    self.register_named_builtin("grid", {
-        parameter(types.type_int, "width"),
-        parameter(types.type_int, "height"),
-    }, self.checker.table.list_of(row), &native_grid);
 }
 
 
