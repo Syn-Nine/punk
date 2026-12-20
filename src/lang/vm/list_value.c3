@@ -91,15 +91,8 @@ fn VmList*? Vm.writable_list(Vm* vm, SourceSpan span, VmValue* slot) {
     // Detach only the list being written. Children retain their own value semantics.
     TypeId element = vm.image.value_types[list.type_id].child_id;
     bool retain_items = vm.image.value_types[element].kind != INT;
-    VmValue copy;
-    if (list.items.packed) {
-        VmList* flat = allocate_list(list.type_id);
-        flat.items.packed = true;
-        flat.items.integers.init_with_array(mem, list.items.integers.array_view());
-        copy = { .kind = LIST, .list = flat };
-    } else {
-        copy = new_list_value(list.type_id, list.items.array_view(), retain_items: retain_items);
-    }
+    if (list.items.packed) return detach_packed_list(slot, list);
+    VmValue copy = new_list_value(list.type_id, list.items.array_view(), retain_items: retain_items);
     copy.revision = slot.revision;
     slot.replace_value(copy);
     return copy.list;
@@ -110,29 +103,76 @@ fn VmList*? Vm.writable_list(Vm* vm, SourceSpan span, VmValue* slot) {
 fn bool Vm.try_store_list_element(Vm* vm, VmValue[] registers, int dst, VmValue* key, VmValue* source) {
     if (vm.assignment_active || !vm.for_storage_guards.is_empty() || (uint)dst >= registers.len) return false;
     VmValue* root = &registers[dst];
-    if (root.kind != LIST || key.kind != INT || key.wide || source.wide) return false;
+    if (root.kind == REFERENCE) {
+        VmReference* reference = root.reference;
+        if (reference.path.len() || (uint)reference.address >= (uint)vm.stack.count) return false;
+        root = &vm.stack.data[reference.address];
+    }
+    if (root.kind != LIST || key.kind != INT || key.wide) return false;
     int index = key.ival;
     VmList* list = root.list;
     if ((uint)index >= list.items.len()) return false;
 
+    if (list.items.packed) {
+        if (source.kind != INT || source.wide) return false;
+        if (list.refs != 1) list = detach_packed_list(root, list);
+        list.items.integers[index] = source.ival;
+        return true;
+    }
+
     TypeId element_type = vm.image.value_types[list.type_id].child_id;
     switch (vm.image.value_types[element_type].kind) {
-        case INT: if (source.kind != INT) return false;
+        case INT: if (source.kind != INT || source.wide) return false;
+        case FLOAT: if (source.kind != FLOAT) return false;
         case LIST: if (source.kind != LIST || source.list.type_id != element_type) return false;
         default: return false;
     }
     // Use the same copy-on-write path as the general list store.
-    list = vm.writable_list({}, root)!!;
-    if (list.items.packed) {
-        list.items.integers[index] = source.ival;
+    if (list.refs != 1) list = vm.writable_list({}, root)!!;
+    VmValue* item = &list.items.values[index];
+    if (item.kind == FLOAT && source.kind == FLOAT) {
+        item.fval = source.wide ? (float)source.wide_float : source.fval;
+        item.wide = false;
+        item.revision++;
     } else {
         VmValue value = *source;
         value.retain();
-        list.items[index].store_value(value);
+        item.store_value(value);
     }
     return true;
 }
 
+
+fn void? Vm.update_integer_element(Vm* vm, VmValue[] frame, VmInst* inst) {
+    VmValue* root = vm.frame_register(frame, inst.dst)!;
+    VmValue* increment = vm.frame_register(frame, inst.src1)!;
+    VmValue* key = vm.frame_register(frame, inst.src2)!;
+    IndexedIntegerUpdate update = vm.image.integer_updates[inst.src3];
+    if (root.kind == LIST && root.list.items.packed && key.kind == INT && !key.wide &&
+        (uint)key.ival < root.list.items.integers.len() && increment.kind == INT && !increment.wide &&
+        !vm.assignment_active && vm.for_storage_guards.is_empty()) {
+        VmList* list = root.list;
+        int index = key.ival;
+        long old = list.items.integers[index];
+        int operand = increment.ival;
+        long result;
+        switch (update.operation) {
+            case ADD: result = old + operand;
+            case SUB: result = old - operand;
+            default: result = old * operand;
+        }
+        if (fits_int(result)) {
+            if (list.refs != 1) list = detach_packed_list(root, list);
+            list.items.integers[index] = (int)result;
+            return;
+        }
+    }
+
+    VmValue previous = vm.read_index(update.index_span, *root, *key)!;
+    defer previous.clear_value();
+    VmValue value = vm.scalar_arithmetic(inst.span, update.operation, previous, *increment)!;
+    vm.write_storage(inst.span, inst.dst, key[:1], { .value = value })!;
+}
 
 //---------------------------------------------------------
 fn int? Vm.index_int(Vm* vm, SourceSpan span, VmValue index) {

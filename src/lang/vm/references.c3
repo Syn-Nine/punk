@@ -133,26 +133,26 @@ fn VmValue? Vm.replace_string_scalar(Vm* vm, SourceSpan span, String text, int i
 
 //---------------------------------------------------------
 fn void VmValue.clear_value(VmValue* self) {
-    if (self.kind == REFERENCE) self.reference.release();
-    if (self.kind == OBJ) self.object.release();
-    if (self.kind == MATRIX) self.matrix.release();
-    if (self.kind == LIST && self.list != null) {
-        VmList* list = self.list;
-        if (--list.refs == 0) {
-            list.items.free();
-            free(list);
-        }
-    }
-    if (self.kind == STRING && self.sval.owner != null) {
-        RuntimeString* owner = self.sval.owner;
-        owner.refs--;
-        if (owner.refs == 0) free(owner);
+    switch (self.kind) {
+        case REFERENCE: self.reference.release();
+        case OBJ: self.object.release();
+        case MATRIX: self.matrix.release();
+        case LIST:
+            VmList* list = self.list;
+            if (list != null && --list.refs == 0) {
+                list.items.free();
+                free(list);
+            }
+        case STRING:
+            RuntimeString* owner = self.sval.owner;
+            if (owner != null && --owner.refs == 0) free(owner);
+        default: break;
     }
     *self = { .kind = INVALID };
 }
 
 
-fn bool VmValueKind.owns_storage(VmValueKind kind) {
+fn bool VmValueKind.owns_storage(VmValueKind kind) @inline {
     switch (kind) {
         case REFERENCE:
         case OBJ:
@@ -182,6 +182,14 @@ fn void VmValue.retain(VmValue* value) @inline {
         case OBJ: value.object.refs++;
         case MATRIX: value.matrix.refs++;
         default: break;
+    }
+}
+
+fn void VmValue.copy_from(VmValue* self, VmValue* other) @inline {
+    if (!self.kind.owns_storage() && !other.kind.owns_storage()) {
+        *self = *other;
+    } else {
+        self.copy_value(*other);
     }
 }
 

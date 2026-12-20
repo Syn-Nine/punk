@@ -336,12 +336,12 @@ fn void Checker.forget_loop_writes(Checker* self, StmtId id) {
 //---------------------------------------------------------
 fn int? Compiler.codegen_object_literal(Compiler* self, SourceSpan span, ExprObject literal) {
     IrBuilder* b = &self.ir_builder;
-    List{int} operands;
-    defer operands.free();
+    List{ObjectFieldInitializer} fields;
+    defer fields.free();
     foreach (field : literal.fields) {
-        operands.push(b.make_static_string(field.name.span, field.name.text));
-        operands.push(self.expr_codegen(field.value)!);
-        operands.push(b.make_int(field.name.span, field.type_id));
+        fields.push({ .key = field.name.text, .source = self.expr_codegen(field.value)!, .type = field.type_id });
     }
-    return b.emit_value(OBJ, OBJECT_NEW, span, 0, b.pack_operands(operands.array_view()), (int)operands.len());
+    int start = (int)self.image.object_fields.len();
+    self.image.object_fields.push_all(fields.array_view());
+    return b.emit_value(OBJ, OBJECT_NEW, span, 0, start, (int)fields.len());
 }

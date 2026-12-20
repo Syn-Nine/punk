@@ -12,10 +12,10 @@ struct VmObject {
     usz refs;
 }
 
-fn VmValue new_object() {
+fn VmValue new_object(sz capacity = 0) {
     VmObject* object = mem::new(VmObject);
     *object = { .refs = 1 };
-    object.members.init(mem, 0);
+    object.members.init(mem, capacity);
     return { .kind = OBJ, .object = object };
 }
 
@@ -97,27 +97,85 @@ fn bool? Vm.object_contains(Vm* vm, SourceSpan span, VmObject* object, VmValue k
 
 fn int? Vm.object_member(Vm* vm, SourceSpan span, VmObject* object, VmValue key) {
     if (key.kind != STRING || key.wide) key = vm.object_key(span, key)!;
-    if (key.kind == STRING) {
-        // A hint can be shared across instances with the same member order.
-        // Validate the current key, including after an object is detached.
-        uptr address = (uptr)key.sval.text.ptr;
-        int bucket = (int)((address ^ (address >> 6)) & 63);
-        int hint = vm.object_member_hints[bucket];
-        if ((uint)hint < object.members.len()) {
-            VmValue* known = &object.members[hint].key;
-            if (known.kind == STRING && known.sval.text == key.sval.text) return hint;
-        }
-        int index = object.find(key);
-        if (index >= 0) {
-            vm.object_member_hints[bucket] = index;
-            return index;
-        }
-    } else {
-        int index = object.find(key);
-        if (index >= 0) return index;
-    }
+    if (key.kind == STRING) return vm.object_string_member(span, object, key.sval.text);
+    int index = object.find(key);
+    if (index >= 0) return index;
     vm.diagnostics.error(VM, span, "object key does not exist.");
     return VM_ERROR~;
+}
+
+fn int? Vm.object_string_member(Vm* vm, SourceSpan span, VmObject* object, String key) @inline {
+    int index = vm.find_string_member(object, key);
+    if (index >= 0) return index;
+    vm.diagnostics.error(VM, span, "object key does not exist.");
+    return VM_ERROR~;
+}
+
+fn int Vm.find_string_member(Vm* vm, VmObject* object, String key) @inline {
+    // A hint can be shared across instances with the same member order.
+    // Validate the current key, including after an object is detached.
+    uptr address = (uptr)key.ptr;
+    int bucket = (int)((address ^ (address >> 6)) & 63);
+    int hint = vm.object_member_hints[bucket];
+    if ((uint)hint < object.members.len()) {
+        VmValue* known = &object.members[hint].key;
+        if (known.kind == STRING && (known.sval.text.ptr == key.ptr
+                ? known.sval.text.len == key.len : known.sval.text == key)) return hint;
+    }
+    int index = object.find({ .kind = STRING, .sval.text = key });
+    if (index >= 0) {
+        vm.object_member_hints[bucket] = index;
+        return index;
+    }
+    return -1;
+}
+
+fn VmObject* Vm.unique_object_receiver(Vm* vm, VmValue* root) @inline {
+    if (vm.assignment_active || !vm.for_storage_guards.is_empty()) return null;
+    if (root.kind == REFERENCE) root = vm.local_list_reference(root.reference, unique: true);
+    if (root == null || root.kind != OBJ || root.object.refs != 1) return null;
+    return root.object;
+}
+
+fn VmMember* Vm.try_int_member(Vm* vm, VmObject* object, String key) @inline {
+    int index = vm.find_string_member(object, key);
+    if (index < 0) return null;
+    VmMember* member = &object.members[index];
+    TypeKind kind = vm.image.value_types[member.type_id].kind;
+    return member.value.kind == INT && !member.value.wide && (kind == INT || kind == VAR) ? member : null;
+}
+
+fn bool Vm.try_store_int_member(Vm* vm, VmValue* root, VmValue* key, VmValue* source) @inline {
+    if (key.kind != STRING || source.kind != INT || source.wide) return false;
+    VmObject* object = vm.unique_object_receiver(root);
+    if (object == null) return false;
+    VmMember* member = vm.try_int_member(object, key.sval.text);
+    if (member == null) return false;
+    member.value.ival = source.ival;
+    member.value.revision++;
+    return true;
+}
+
+fn bool Vm.try_execute_member_update(Vm* vm, VmValue[] frame, VmInst* inst) {
+    if (vm.limit_instructions && vm.instructions_remaining < inst.src3) return false;
+    VmValue* rhs = &frame[inst.src1];
+    if (rhs.kind != INT || rhs.wide) return false;
+    VmObject* object = vm.unique_object_receiver(&frame[inst.dst]);
+    if (object == null) return false;
+    VmMember* member = vm.try_int_member(object, vm.image.statics[inst.src2].sval.text);
+    if (member == null) return false;
+    long lhs = member.value.ival;
+    long result;
+    switch (inst.op) {
+        case TRY_MEMBER_ADD: result = lhs + rhs.ival;
+        case TRY_MEMBER_SUB: result = lhs - rhs.ival;
+        default: result = lhs * rhs.ival;
+    }
+    if (!fits_int(result)) return false;
+    member.value.ival = (int)result;
+    member.value.revision++;
+    vm.inst_ptr += inst.src3;
+    return true;
 }
 
 fn void? Vm.insert_member(Vm* vm, SourceSpan span, VmValue* slot, VmValue key, VmValue value, TypeId type) {

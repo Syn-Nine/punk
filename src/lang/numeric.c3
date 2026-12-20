@@ -9,7 +9,7 @@ const String INTEGER_INTERMEDIATE_OVERFLOW = "integer intermediate is outside th
 
 
 //---------------------------------------------------------
-fn bool fits_int(long value) {
+fn bool fits_int(long value) @inline {
     return value >= int::min && value <= int::max;
 }
 

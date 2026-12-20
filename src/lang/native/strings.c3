@@ -69,6 +69,32 @@ fn VmValue? native_str_split(Vm* vm, VmValue[] args) {
     String separator = args[1].sval.text;
     if (!separator.len) return vm.native_error("string split separator cannot be empty.");
 
+    // Small splits can keep the item array with the list header.
+    if (separator.len == 1 && text.len <= 128) {
+        char delimiter = separator[0];
+        usz[16] offsets @noinit;
+        sz count = 0;
+        foreach (i, byte : text) {
+            if (byte != delimiter) continue;
+            if (count == offsets.len) break;
+            offsets[count++] = (usz)i;
+        }
+        if (count < offsets.len) {
+            VmValue result = new_inline_value_list(vm.image.string_list_type, count + 1);
+            VmValue[] items = result.list.items.values.array_view();
+            usz start = 0;
+            foreach (i, end : offsets[:count]) {
+                items[i] = source;
+                items[i].sval.text = (String)text[start:end - start];
+                start = end + 1;
+            }
+            items[count] = source;
+            items[count].sval.text = (String)text[start..];
+            if (source.sval.owner != null) source.sval.owner.refs += (int)count + 1;
+            return result;
+        }
+    }
+
     VmValue result = new_list_value(vm.image.string_list_type, {});
     usz start = 0;
     if (separator.len == 1) {
@@ -142,16 +168,26 @@ fn VmValue? native_str_replace(Vm* vm, VmValue[] args) {
     String replacement = args[2].sval.text;
     if (!needle.len) return vm.native_error("string replacement needle cannot be empty.");
 
+    sz? first = text.index_of(needle);
+    if (catch err = first) return string_slice_value(source, 0, text.len);
+    usz start = (usz)first + needle.len;
+    sz? next = ((String)text[start..]).index_of(needle);
+    if (catch err = next) {
+        return vm.build_string(*vm.cursor_span, { (String)text[:first], replacement, (String)text[start..] });
+    }
     List{String} parts;
     parts.init(mem);
     defer parts.free();
-    usz start = 0;
+    parts.push((String)text[:first]);
+    parts.push(replacement);
+    parts.push((String)text[start:(usz)next]);
+    parts.push(replacement);
+    start += (usz)next + needle.len;
     while (try offset = ((String)text[start..]).index_of(needle)) {
         parts.push((String)text[start:(usz)offset]);
         parts.push(replacement);
         start += (usz)offset + needle.len;
     }
-    if (!start) return string_slice_value(source, 0, text.len);
     parts.push((String)text[start..]);
     return vm.build_string(*vm.cursor_span, parts.array_view());
 }

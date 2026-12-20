@@ -91,7 +91,7 @@ fn VmValue? Vm.slice_collection(Vm* self, SourceSpan span, VmValue base, VmValue
         self.diagnostics.report_vm_list_error(span, "explicit slice bounds cannot be negative.");
         return VM_ERROR~;
     }
-    if (base.kind == STRING) return self.slice_string(span, base.sval.text, lo, hi, step, inclusive);
+    if (base.kind == STRING) return self.slice_string(span, base, lo, hi, step, inclusive);
     if (base.kind != LIST) {
         self.diagnostics.report_vm_list_error(span, "slice source must be a list or string.");
         return VM_ERROR~;
@@ -114,8 +114,9 @@ fn VmValue? Vm.slice_collection(Vm* self, SourceSpan span, VmValue base, VmValue
 
 
 //---------------------------------------------------------
-fn VmValue? Vm.slice_string(Vm* self, SourceSpan span, String input, VmValue lo, VmValue hi, int step, bool inclusive) {
-    if (step == 1) return self.slice_contiguous_string(span, input, lo, hi, inclusive);
+fn VmValue? Vm.slice_string(Vm* self, SourceSpan span, VmValue source, VmValue lo, VmValue hi, int step, bool inclusive) {
+    if (step == 1) return self.slice_contiguous_string(span, source, lo, hi, inclusive);
+    String input = source.sval.text;
 
     List{usz} offsets;
     defer offsets.free();
@@ -144,8 +145,9 @@ fn VmValue? Vm.slice_string(Vm* self, SourceSpan span, String input, VmValue lo,
 
 //---------------------------------------------------------
 // Unit-stride slices only need two byte offsets, even for large strings.
-fn VmValue? Vm.slice_contiguous_string(Vm* self, SourceSpan span, String input,
+fn VmValue? Vm.slice_contiguous_string(Vm* self, SourceSpan span, VmValue source,
     VmValue lo, VmValue hi, bool inclusive) {
+    String input = source.sval.text;
     long first = lo.kind == INVALID ? 0 : lo.ival;
     long boundary = hi.kind == INVALID ? long::max : (long)hi.ival + (int)inclusive;
     if (first >= boundary) return { .kind = STRING, .sval.text = "" };
@@ -153,12 +155,12 @@ fn VmValue? Vm.slice_contiguous_string(Vm* self, SourceSpan span, String input,
     long position = 0;
     usz start = 0;
     for (; start < input.len && position < first; position++) {
-        start += self.string_scalar_width(span, input, start)!;
+        start += input[start] < 128 ? 1 : self.string_scalar_width(span, input, start)!;
     }
     usz end = start;
     for (; end < input.len && position < boundary; position++) {
-        end += self.string_scalar_width(span, input, end)!;
+        end += input[end] < 128 ? 1 : self.string_scalar_width(span, input, end)!;
     }
     if (start == end) return { .kind = STRING, .sval.text = "" };
-    return self.build_string(span, { (String)input[start:end - start] });
+    return string_slice_value(source, start, end - start);
 }

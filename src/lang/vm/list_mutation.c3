@@ -15,6 +15,28 @@ struct StorageWrite {
 
 
 //---------------------------------------------------------
+fn bool Vm.try_append_list_value(Vm* vm, VmValue* target, VmValue* source) @inline {
+    if (target.kind != LIST || target.list.refs != 1 || source.wide || target.list.items.len() >= int::max) return false;
+    TypeId child = vm.image.value_types[target.list.type_id].child_id;
+    TypeKind element = vm.image.value_types[child].kind;
+    bool matches;
+    switch (source.kind) {
+        case INT: matches = element == INT || element == VAR;
+        case FLOAT: matches = element == FLOAT || element == VAR;
+        case OBJ: matches = element == OBJ || element == VAR;
+        case STRING: matches = element == STRING || element == VAR;
+        case LIST:
+            matches = source.list != target.list && (element == VAR || (element == LIST && source.list.type_id == child));
+        default: return false;
+    }
+    if (!matches) return false;
+    VmValue value = *source;
+    value.retain();
+    target.list.items.push(value);
+    target.revision++;
+    return true;
+}
+
 fn void? Vm.mutate_list(Vm* self, SourceSpan span, VmValue* slot, StorageWrite write) {
     VmList* list = self.require_list(span, *slot)!;
     sz count = list.items.len();

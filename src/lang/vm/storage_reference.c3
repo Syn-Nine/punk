@@ -140,17 +140,26 @@ fn VmValue*? Vm.reference_path(Vm* self, SourceSpan span, VmReference* reference
 //---------------------------------------------------------
 fn VmValue*? Vm.resolve_reference(Vm* self, SourceSpan span, VmReference* reference) {
     int address = reference.address;
-    if ((uint)address < (uint)self.stack.count && reference.path.keys.len == 1) {
+    if ((uint)address < (uint)self.stack.count && !reference.path.keys.len) {
         VmValue* root = &self.stack.data[address];
-        if (root.kind == LIST && !root.list.items.packed && root.revision == reference.revisions[0]) {
-            VmValue* key = &reference.path.keys[0];
-            if (key.kind == INT && !key.wide && (uint)key.ival < root.list.items.values.len()) {
-                VmValue* item = &root.list.items.values[key.ival];
-                if (item.kind != INVALID) return item;
-            }
-        }
+        if (root.kind != INVALID) return root;
     }
+    VmValue* element = self.local_list_reference(reference);
+    if (element != null) return element;
     return self.reference_path(span, reference);
+}
+
+fn VmValue* Vm.local_list_reference(Vm* vm, VmReference* reference, bool unique = false) @inline {
+    int address = reference.address;
+    if ((uint)address >= (uint)vm.stack.count || reference.path.keys.len != 1) return null;
+    VmValue* root = &vm.stack.data[address];
+    if (root.kind != LIST || root.revision != reference.revisions[0]) return null;
+    VmList* list = root.list;
+    if (list.items.packed || (unique && list.refs != 1)) return null;
+    VmValue* key = &reference.path.keys[0];
+    if (key.kind != INT || key.wide || (uint)key.ival >= list.items.values.len()) return null;
+    VmValue* item = &list.items.values[key.ival];
+    return item.kind == INVALID ? null : item;
 }
 
 
@@ -184,6 +193,15 @@ fn VmValue? Vm.capture_reference(Vm* self, SourceSpan span, int address, VmValue
     defer (catch err) reference.release();
     foreach (i, &key : reference.path.keys) {
         key.copy_value(i < prefix.len ? prefix[i] : path[i - prefix.len]);
+    }
+    if (!prefix.len && length == 1 && slot.kind == LIST && !slot.list.items.packed) {
+        VmValue* key = &reference.path.keys[0];
+        if (key.kind == INT && !key.wide && (uint)key.ival < slot.list.items.values.len() &&
+            slot.list.items.values[key.ival].kind != INVALID &&
+            (type == TYPE_INVALID || type == self.image.value_types[slot.list.type_id].child_id)) {
+            reference.revisions[0] = slot.revision;
+            return { .kind = REFERENCE, .reference = reference };
+        }
     }
     self.reference_path(span, reference, type, true)!;
     return { .kind = REFERENCE, .reference = reference };

@@ -126,6 +126,7 @@ fn void? BcBuilder.codegen_func(BcBuilder* self, int ftn) {
             code[ip].op = RANGE_NEXT_NATIVE;
         } else if (code_is_list_loop(code, ip)) {
             code[ip].op = RANGE_NEXT_LIST;
+            fuse_list_loop_body(code[(sz)code[ip].src2:ip - code[ip].src2 - 1]);
         }
     }
 
@@ -160,6 +161,10 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
                 vm_inst.op = ir_inst.op == INDEX_VALUE ? INDEX_VALUE_STORE : FOR_INDEX_VALUE_STORE;
             }
         }
+        if (ir_inst.op == INDEX_STATIC_KEY && i + 1 < instructions.len) {
+            IrInst cast = instructions[i + 1];
+            if (cast.op == CAST_TO_INT && cast.src1 == ir_inst.dst) vm_inst.op = INDEX_STATIC_INT;
+        }
         switch (ir_inst.op) {
             case CALL:
             case JUMP:
@@ -176,6 +181,11 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
                     self.image.vector_operands.push_all(self.ir.operands.array_view()[ir_inst.src2:ir_inst.src3]);
                 }
                 break;
+            case CALL_READONLY_STRINGS:
+            case SLICE_VALUE:
+                vm_inst.src2 = (int)self.image.borrowed_operands.len();
+                self.image.borrowed_operands.push_all(self.ir.operands.array_view()[ir_inst.src2:ir_inst.src3]);
+                break;
             case CALL_NATIVE_TEMP:
             case CALL_USER_TEMP:
                 vm_inst.src2 = self.ir.operands[ir_inst.src2];
@@ -190,13 +200,11 @@ fn void? BcBuilder.codegen_block(BcBuilder* self, int bidx, int operand_base, in
             case CALL_NATIVE:
             case CALL_USER:
             case ENTER_FOR_STORAGE:
-            case OBJECT_NEW:
             case OBJECT_INSERT:
             case MAKE_REFERENCE:
             case LIST_NEW:
             case MATRIX_NEW:
             case RANGE_LIST:
-            case SLICE_VALUE:
                 vm_inst.src2 = self.stage_operands(ir_inst, operand_base, operand_count);
             default: break;
         }

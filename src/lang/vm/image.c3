@@ -10,10 +10,24 @@ import std::collections;
 //---------------------------------------------------------
 
 
+struct IndexedIntegerUpdate {
+    SourceSpan index_span;
+    VmOp operation;
+}
+
+struct ObjectFieldInitializer {
+    String key;
+    int source;
+    TypeId type;
+}
+
 struct ProgramImage {
     List{VmInst} code;
     List{int} vector_operands;
+    List{int} borrowed_operands;
+    List{ObjectFieldInitializer} object_fields;
     List{SourceSpan} index_receivers;
+    List{IndexedIntegerUpdate} integer_updates;
     List{VmValue} statics;
     List{VmType} value_types;
     List{String} folded_const_strings;
@@ -45,7 +59,10 @@ struct ProgramImage {
 fn void ProgramImage.destroy(ProgramImage* self) {
     self.code.free();
     self.vector_operands.free();
+    self.borrowed_operands.free();
+    self.object_fields.free();
     self.index_receivers.free();
+    self.integer_updates.free();
     self.statics.free();
     self.value_types.free();
     foreach (text : self.folded_const_strings) {

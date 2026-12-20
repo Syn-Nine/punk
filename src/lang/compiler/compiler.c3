@@ -315,7 +315,8 @@ fn void? Compiler.stmt_var_decl_group(Compiler* self, StmtVarDeclGroup stmt) {
                 values.push(self.codegen_reference(marker.unary_expr.rhs, marker.span, expected)!);
                 continue;
             }
-            int value = self.expr_codegen(src)!;
+            int value = stmt.symbols.len() == 1 ? self.plain_local(src)! : -1;
+            if (value < 0) value = self.expr_codegen(src)!;
             TypeId actual = expr.type_id;
             SourceSpan span = expr.span;
             values.push(self.codegen_store_coercion(span, value, actual, expected)!);
@@ -343,11 +344,28 @@ fn void? Compiler.stmt_codegen_assign(Compiler* self, StmtAssign* stmt) {
     foreach (i, source : stmt.sources) {
         Expression* expr = &self.ast.expressions[source];
         TypeId expected = self.ast.expressions[stmt.targets[i]].type_id;
-        int value = self.expr_codegen(source)!;
+        Expression* target = &self.ast.expressions[self.ast.ungroup(stmt.targets[i])];
+        bool fixed_target = target.kind == VAR || (target.kind == INDEX &&
+            self.ast.expressions[self.ast.ungroup(target.index_expr.base)].kind == VAR &&
+            self.read_only_selector(target.index_expr.index));
+        int stored_local = stmt.targets.len() == 1 && fixed_target ? self.plain_number_local(source)! : -1;
+        if (stored_local < 0 && stmt.targets.len() == 1 && fixed_target) {
+            int source_slot = self.plain_local(source)!;
+            if (target.kind == VAR) {
+                stored_local = source_slot;
+            } else {
+                int base_slot = self.plain_local(target.index_expr.base)!;
+                // Distinct ordinary slots keep their own ownership throughout the store.
+                if (base_slot >= 0 && base_slot != source_slot) stored_local = source_slot;
+            }
+        }
+        int value = stored_local >= 0 ? stored_local : self.expr_codegen(source)!;
         int captured = self.codegen_store_coercion(expr.span, value, expr.type_id, expected)!;
         TypeKind kind = self.checker.table.types[expr.type_id].kind;
         // Conversion faults belong to source evaluation, before any later source or selector runs.
-        if (captured == value && (kind == INT || kind == FLOAT || kind == VAR) &&
+        bool store_can_round = kind == FLOAT && stmt.targets.len() == 1 &&
+            self.ast.expressions[self.ast.ungroup(stmt.targets[i])].kind == VAR;
+        if (stored_local < 0 && captured == value && (kind == INT || kind == FLOAT || kind == VAR) && !store_can_round &&
             !(kind == INT && self.ir_builder.known_stored_int(value))) {
             IrBuilder* b = &self.ir_builder;
             IrValueKind result = self.ir_value_kind(expr.span, kind)!;
@@ -355,6 +373,8 @@ fn void? Compiler.stmt_codegen_assign(Compiler* self, StmtAssign* stmt) {
         }
         registers.push({ .source = captured });
     }
+
+    if (stmt.targets.len() == 1 && self.emit_static_member_store(stmt.targets[0], registers[0].source)!) return;
 
     List{int} indices;
     defer indices.free();
@@ -401,6 +421,31 @@ fn void? Compiler.stmt_codegen_assign(Compiler* self, StmtAssign* stmt) {
 
 
 //---------------------------------------------------------
+fn bool? Compiler.emit_static_member_store(Compiler* self, ExprId id, int source) {
+    Expression* target = &self.ast.expressions[self.ast.ungroup(id)];
+    if (target.kind != INDEX) return false;
+    Expression* receiver = &self.ast.expressions[self.ast.ungroup(target.index_expr.base)];
+    Expression* key = &self.ast.expressions[self.ast.ungroup(target.index_expr.index)];
+    if (receiver.kind != VAR || self.checker.table.types[receiver.type_id].kind != OBJ ||
+        key.kind != LITERAL || key.literal.kind != STRING) return false;
+    int base = self.plain_local(target.index_expr.base, allow_reference: true)!;
+    if (base < 0) return false;
+
+    IrBuilder* builder = &self.ir_builder;
+    int literal = (int)builder.statics.len();
+    builder.statics.push({ .kind = STRING, .sval = key.literal.text });
+    int receiver_span = -1;
+    if (self.resolver.table.symbols[receiver.var_expr.symbol_id].reference) {
+        receiver_span = (int)self.image.index_receivers.len();
+        self.image.index_receivers.push(receiver.span);
+    }
+    builder.get_bp().inst.push({
+        .op = INDEX_STORE_STATIC, .span = target.span, .dst = base, .src1 = source,
+        .src2 = literal, .src3 = receiver_span,
+    });
+    return true;
+}
+
 fn void? Compiler.codegen_index_path(Compiler* self, ExprId id, List{int}* indices, bool validate_leaf) {
     List{ExprId} path;
     defer path.free();
@@ -443,14 +488,17 @@ fn void? Compiler.emit_path_write(Compiler* self, IrOp op, SourceSpan span, Expr
 fn void? Compiler.stmt_codegen_compound_assign(Compiler* self, StmtCompoundAssign* stmt) {
     Expression* target = &self.ast.expressions[self.ast.ungroup(stmt.target)];
     TypeKind kind = self.checker.table.types[target.type_id].kind;
-    int old_value = (kind == VECTOR || kind == INT) ? self.plain_local(stmt.target)! : -1;
+    int old_value = (kind == VECTOR || kind == INT || kind == FLOAT) ? self.plain_local(stmt.target)! : -1;
     int rhs = old_value >= 0 ? self.plain_local(stmt.source)! : -1;
     if (rhs < 0) rhs = self.expr_codegen(stmt.source)!;
+    if (self.emit_indexed_integer_update(target, stmt, rhs)!) return;
+    int fast_update = self.begin_member_update(target, stmt, rhs)!;
     List{int} path;
     defer path.free();
-    if (old_value >= 0 && kind == INT && stmt.op.kind == PLUS && stmt.result_type == target.type_id) {
+    if (old_value >= 0 && (kind == INT || kind == FLOAT) && stmt.op.kind == PLUS && stmt.result_type == target.type_id) {
         // The following store is the only consumer of this result.
-        int result = self.ir_builder.emit_value(INT, ADD_STORE_LOCAL, stmt.op.span, old_value, rhs);
+        IrValueKind result_kind = kind == INT ? INT : FLOAT;
+        int result = self.ir_builder.emit_value(result_kind, ADD_STORE_LOCAL, stmt.op.span, old_value, rhs);
         return self.store_variable(target.var_expr.id, target.var_expr.symbol_id, result);
     }
     if (old_value < 0) old_value = self.codegen_for_path(stmt.target, &path)!;
@@ -460,13 +508,63 @@ fn void? Compiler.stmt_codegen_compound_assign(Compiler* self, StmtCompoundAssig
         return self.store_variable(target.var_expr.id, target.var_expr.symbol_id, value);
     }
     int start = self.ir_builder.pack_operands(path.array_view());
-    return self.emit_path_write(INDEX_STORE, stmt.op.span, stmt.target, {
+    self.emit_path_write(INDEX_STORE, stmt.op.span, stmt.target, {
         .source = value, .path_start = start, .path_count = (int)path.len(),
-    });
+    })!;
+    if (fast_update >= 0) {
+        List{IrInst}* instructions = &self.ir_builder.get_bp().inst;
+        (*instructions)[fast_update].src3 = (int)instructions.len() - fast_update - 1;
+    }
+}
+
+fn int? Compiler.begin_member_update(Compiler* self, Expression* target, StmtCompoundAssign* stmt, int operand) {
+    if (target.kind != INDEX) return -1;
+    Expression* receiver = &self.ast.expressions[self.ast.ungroup(target.index_expr.base)];
+    Expression* key = &self.ast.expressions[self.ast.ungroup(target.index_expr.index)];
+    if (receiver.kind != VAR || self.checker.table.types[receiver.type_id].kind != OBJ ||
+        key.kind != LITERAL || key.literal.kind != STRING) return -1;
+    int base = self.plain_local(target.index_expr.base, allow_reference: true)!;
+    if (base < 0) return -1;
+    IrOp op;
+    switch (stmt.op.kind) {
+        case PLUS: op = TRY_MEMBER_ADD;
+        case MINUS: op = TRY_MEMBER_SUB;
+        case STAR: op = TRY_MEMBER_MUL;
+        default: return -1;
+    }
+    // The following fallback uses only fixed-width bytecodes for a local,
+    // a literal selector, scalar arithmetic, and a one-key store.
+    IrBuilder* builder = &self.ir_builder;
+    int literal = (int)builder.statics.len();
+    builder.statics.push({ .kind = STRING, .sval = key.literal.text });
+    List{IrInst}* instructions = &builder.get_bp().inst;
+    int marker = (int)instructions.len();
+    instructions.push({ .op = op, .span = stmt.op.span, .dst = base, .src1 = operand, .src2 = literal });
+    return marker;
 }
 
 
 //---------------------------------------------------------
+fn bool? Compiler.emit_indexed_integer_update(Compiler* self, Expression* target, StmtCompoundAssign* stmt, int source) {
+    if (target.kind != INDEX || target.type_id != self.checker.basic_types.type_int ||
+        stmt.result_type != target.type_id || !self.read_only_selector(target.index_expr.index)) return false;
+    VmOp? operation = numeric_opcode(stmt.op.kind);
+    if (catch err = operation) return false;
+    if (operation != ADD && operation != SUB && operation != MUL) return false;
+    int list = self.plain_local(target.index_expr.base)!;
+    if (list < 0) return false;
+    TypeId list_type = self.ast.expressions[target.index_expr.base].type_id;
+    if (self.checker.table.types[list_type].kind != LIST) return false;
+    int key = self.plain_int_local(target.index_expr.index)!;
+    if (key < 0) key = self.expr_codegen(target.index_expr.index)!;
+    int update = (int)self.image.integer_updates.len();
+    self.image.integer_updates.push({ .index_span = target.span, .operation = operation });
+    self.ir_builder.get_bp().inst.push({
+        .op = INDEX_UPDATE_INT, .span = stmt.op.span, .dst = list, .src1 = source, .src2 = key, .src3 = update,
+    });
+    return true;
+}
+
 fn StorageLocation? Compiler.variable_storage(Compiler* self, Token target, SymbolId id) {
     Symbol* symbol = self.resolver.table.require_symbol(id, target, self.diagnostics)!;
     return self.checked_storage_location(target, symbol);
@@ -564,6 +662,28 @@ fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, Symbo
             return self.ir_builder.emit_value(result, DOT_VECTOR, span, slots[0], slots[1]);
         }
     }
+    if (native == &native_str_split || native == &native_str_lines || native == &native_str_replace) {
+        bool borrow = true;
+        foreach (arg : args) borrow = borrow && self.read_only_selector(arg.value);
+        if (borrow) return self.codegen_readonly_string_call(span, callee.func_id, args, result_type);
+    }
+    if (native == &native_str_try_as_int && args.len() == 2) {
+        CallArgument output = args[args[0].parameter == 1 ? 0 : 1];
+        if (output.reference_type == self.checker.basic_types.type_int) {
+            Expression* marker = &self.ast.expressions[self.ast.ungroup(output.value)];
+            int slot = self.plain_int_local(marker.unary_expr.rhs)!;
+            if (slot >= 0) {
+                ExprId input = args[args[0].parameter == 0 ? 0 : 1].value;
+                Expression* text = &self.ast.expressions[input];
+                int value = self.expr_codegen(input)!;
+                int string_value = self.codegen_store_coercion(text.span, value, text.type_id,
+                    self.checker.basic_types.type_string)!;
+                int result = self.ir_builder.emit_value(BOOL, PARSE_INT_LOCAL, span, string_value, slot);
+                self.ir_builder.release_temps(span, first_temp, result);
+                return result;
+            }
+        }
+    }
     if (signature.binds_arguments) {
         // An unwritten frame register carries an omitted argument to the callee.
         int unset = args.len() < signature.param_count ? self.ir_builder.reserve_value(INVALID) : -1;
@@ -633,6 +753,37 @@ fn int? Compiler.codegen_call(Compiler* self, SourceSpan span, Token name, Symbo
 
 
 //---------------------------------------------------------
+fn int? Compiler.codegen_readonly_string_call(Compiler* self, SourceSpan span, int function,
+    List{CallArgument} args, TypeId result_type) {
+    IrBuilder* builder = &self.ir_builder;
+    TypeId string_type = self.checker.basic_types.type_string;
+    int first = builder.get_fp().next_addr();
+    int[3] operands;
+    foreach (arg : args) {
+        Expression* expr = &self.ast.expressions[self.ast.ungroup(arg.value)];
+        if (expr.kind == LITERAL && expr.literal.kind == STRING) {
+            operands[arg.parameter] = ~(int)builder.statics.len();
+            builder.statics.push({ .kind = STRING, .sval = expr.literal.text });
+            continue;
+        }
+        int value = expr.type_id == string_type ? self.plain_local(arg.value)! : -1;
+        if (value < 0) {
+            value = self.expr_codegen(arg.value)!;
+            value = self.codegen_store_coercion(expr.span, value, expr.type_id, string_type)!;
+        }
+        operands[arg.parameter] = value;
+    }
+    int end = builder.get_fp().next_addr();
+    IrValueKind kind = result_type == TYPE_INVALID ? INVALID : self.ir_value_kind(span, self.checker.table.types[result_type].kind)!;
+    int register = kind == INVALID ? -1 : builder.reserve_value(kind);
+    builder.get_bp().inst.push({
+        .op = CALL_READONLY_STRINGS, .span = span, .dst = register, .src1 = function,
+        .src2 = builder.pack_operands(operands[:args.len()]), .src3 = (int)args.len(),
+    });
+    builder.release_temps(span, first, end);
+    return register;
+}
+
 fn int? Compiler.expr_codegen(Compiler* self, int idx) {
     Expression* expr = &self.ast.expressions[idx];
     SourceSpan span = expr.span;
@@ -699,6 +850,17 @@ fn int? Compiler.expr_codegen_cast(Compiler* self, SourceSpan span, ExprCast exp
 
 
 //---------------------------------------------------------
+fn bool Compiler.read_only_selector(Compiler* self, ExprId id) {
+    Expression* expr = &self.ast.expressions[self.ast.ungroup(id)];
+    switch (expr.kind) {
+        case LITERAL:
+        case VAR: return true;
+        case INDEX: return self.read_only_selector(expr.index_expr.base) && self.read_only_selector(expr.index_expr.index);
+        case BINARY: return self.read_only_selector(expr.binary_expr.lhs) && self.read_only_selector(expr.binary_expr.rhs);
+        default: return false;
+    }
+}
+
 fn int? Compiler.expr_codegen_index(Compiler* self, SourceSpan span, TypeId type, ExprIndex* expr) {
     IrBuilder* b = &self.ir_builder;
     int first_temp = b.get_fp().next_addr();
@@ -707,19 +869,35 @@ fn int? Compiler.expr_codegen_index(Compiler* self, SourceSpan span, TypeId type
     int base = -1;
     IrOp op = INDEX_VALUE;
     int receiver = 0;
-    // A literal or ordinary local selector cannot change the receiver.
-    if (index_local >= 0 || self.ast.expressions[selector].kind == LITERAL) {
+    // A read-only selector cannot change the receiver.
+    if (index_local >= 0 || self.read_only_selector(selector)) {
         base = self.plain_local(expr.base, allow_reference: true)!;
         ExprId id = self.ast.ungroup(expr.base);
         if (base >= 0 && self.resolver.table.symbols[self.ast.expressions[id].var_expr.symbol_id].reference) {
             op = INDEX_REFERENCE;
             receiver = (int)self.image.index_receivers.len();
-            self.image.index_receivers.push(self.ast.expressions[id].span);
+            SourceSpan receiver_span = self.ast.expressions[id].span;
+            self.image.index_receivers.push(receiver_span);
+            // Reads can fault, so validate the receiver before evaluating a
+            // selector that is more than a literal or ordinary local.
+            if (index_local < 0 && self.ast.expressions[selector].kind != LITERAL) {
+                b.get_bp().inst.push({ .op = VALIDATE_REFERENCE, .span = receiver_span, .src1 = base });
+            }
         }
     }
-    if (base < 0) base = self.expr_codegen(expr.base)!;
+    bool borrowed_base = base >= 0;
+    if (!borrowed_base) base = self.expr_codegen(expr.base)!;
     int index = index_local >= 0 ? index_local : self.expr_codegen(expr.index)!;
     IrValueKind kind = self.ir_value_kind(span, self.checker.table.types[type].kind)!;
+    if (borrowed_base && index >= first_temp && self.ast.expressions[selector].kind == LITERAL) {
+        List{IrInst}* instructions = &b.get_bp().inst;
+        IrInst last = (*instructions)[instructions.len() - 1];
+        if (last.op == LOAD_STRING && last.dst == index) {
+            instructions.pop()!!;
+            int reference_span = op == INDEX_REFERENCE ? receiver : -1;
+            return b.emit_value(kind, INDEX_STATIC_KEY, span, base, last.src1, reference_span);
+        }
+    }
     int result = b.emit_value(kind, op, span, base, index, receiver);
     // The result owns its value, so the base and index temporaries can be released.
     b.release_temps(span, first_temp, result);
@@ -897,10 +1075,10 @@ fn int? Compiler.expr_codegen_binary(Compiler* self, SourceSpan span, ExprBinary
     TypeId lhs_type = self.ast.expressions[expr.lhs].type_id;
     ExprId rhs_id = self.ast.ungroup(expr.rhs);
     Expression* right = &self.ast.expressions[rhs_id];
-    int rhs_slot = self.plain_int_local(expr.rhs)!;
+    int rhs_slot = self.plain_number_local(expr.rhs)!;
     int lhs = -1;
     // Direct ordinary-local reads are safe when the right side cannot write.
-    if (rhs_slot >= 0 || right.kind == LITERAL) lhs = self.plain_int_local(expr.lhs)!;
+    if (rhs_slot >= 0 || right.kind == LITERAL) lhs = self.plain_number_local(expr.lhs)!;
     if (lhs < 0) lhs = self.expr_codegen(expr.lhs)!;
     int rhs = rhs_slot >= 0 ? rhs_slot : self.expr_codegen(expr.rhs)!;
 
@@ -931,6 +1109,12 @@ fn int? Compiler.expr_codegen_binary(Compiler* self, SourceSpan span, ExprBinary
 
 
 //---------------------------------------------------------
+fn int? Compiler.plain_number_local(Compiler* self, ExprId id) {
+    TypeId type = self.ast.expressions[self.ast.ungroup(id)].type_id;
+    if (type != self.checker.basic_types.type_int && type != self.checker.basic_types.type_float) return -1;
+    return self.plain_local(id);
+}
+
 fn int? Compiler.plain_int_local(Compiler* self, ExprId id) {
     Expression* expr = &self.ast.expressions[self.ast.ungroup(id)];
     if (expr.type_id != self.checker.basic_types.type_int) return -1;

@@ -218,12 +218,17 @@ fn int? Compiler.codegen_for_path(Compiler* self, ExprId id, List{int}* indices,
     Expression* expr = &self.ast.expressions[id];
     if (expr.kind != INDEX) return self.expr_codegen(id);
 
-    int base = self.codegen_for_path(expr.index_expr.base, indices, capture_parents)!;
+    int base = -1;
+    if (!capture_parents && self.read_only_selector(expr.index_expr.index)) {
+        base = self.plain_local(expr.index_expr.base)!;
+    }
+    bool borrowed = base >= 0;
+    if (!borrowed) base = self.codegen_for_path(expr.index_expr.base, indices, capture_parents)!;
     int index = self.expr_codegen(expr.index_expr.index)!;
     if (capture_parents) indices.push(base);
     indices.push(index);
     IrValueKind kind = self.ir_value_kind(expr.span, self.checker.table.types[expr.type_id].kind)!;
     int result = self.ir_builder.emit_value(kind, INDEX_VALUE, expr.span, base, index);
-    if (!capture_parents) self.ir_builder.release_temps(expr.span, base, base + 1);
+    if (!capture_parents && !borrowed) self.ir_builder.release_temps(expr.span, base, base + 1);
     return result;
 }

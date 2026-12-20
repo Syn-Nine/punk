@@ -29,6 +29,35 @@ fn double VmValue.numeric_float(VmValue self) {
 
 
 //---------------------------------------------------------
+fn double VmValue.number_as_double(VmValue* value) @inline {
+    if (value.kind == INT) return value.wide ? (double)value.wide_int : (double)value.ival;
+    return value.wide ? value.wide_float : (double)value.fval;
+}
+
+fn void VmValue.set_stored_int(VmValue* slot, int value) @inline {
+    if (slot.kind.owns_storage()) slot.clear_value();
+    slot.kind = INT;
+    slot.wide = false;
+    slot.ival = value;
+    slot.revision = 0;
+}
+
+fn void VmValue.set_stored_float(VmValue* slot, float value) @inline {
+    if (slot.kind.owns_storage()) slot.clear_value();
+    slot.kind = FLOAT;
+    slot.wide = false;
+    slot.fval = value;
+    slot.revision = 0;
+}
+
+fn void VmValue.set_wide_float(VmValue* slot, double value) @inline {
+    if (slot.kind.owns_storage()) slot.clear_value();
+    slot.kind = FLOAT;
+    slot.wide = true;
+    slot.wide_float = value;
+    slot.revision = 0;
+}
+
 fn VmValue integer_result(long value) {
     if (fits_int(value)) return int_value((int)value);
     return { .kind = INT, .wide = true, .wide_int = value };

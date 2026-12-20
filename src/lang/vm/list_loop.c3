@@ -43,6 +43,22 @@ fn bool code_is_list_loop(VmInst[] code, int edge_ip) {
     return true;
 }
 
+// These bytecodes retain the original instructions following them. The normal
+// dispatcher can still execute the same operations when the fast loop exits.
+fn void fuse_list_loop_body(VmInst[] body) {
+    foreach (i, &op : body) {
+        if (i + 1 >= body.len) break;
+        VmInst* next = &body[i + 1];
+        if (op.op == MUL && next.op == ADD && (next.src1 == op.dst) != (next.src2 == op.dst)) {
+            op.op = LOOP_MUL_ADD;
+        } else if (op.op == INT_RIGHT_CONST && op.src2 == (int)VmOp.MOD && op.src3 > 0 &&
+            (op.src3 & (op.src3 - 1)) == 0 && next.op == ADD_STORE_LOCAL &&
+            next.src2 == op.dst && next.src1 != op.dst) {
+            op.op = LOOP_MOD_ACCUMULATE;
+        }
+    }
+}
+
 fn bool Vm.try_list_loop(Vm* vm, VmValue[] frame, VmInst[] code, VmInst* edge) {
     if (vm.assignment_active) return false;
     int body = edge.src2;
@@ -87,9 +103,17 @@ fn bool Vm.try_list_loop(Vm* vm, VmValue[] frame, VmInst[] code, VmInst* edge) {
     }
     if (budgeted) body_cost += list_loop_operand_cost(instructions);
     if (budgeted && vm.instructions_remaining < 4) return false;
-    int edge_cost = 4; // The dispatcher charged the first instruction.
+    int initial = cursor.ival;
+    long iterations = (long)bound - initial - 1;
+    if (iterations < 0) return false;
+    long iteration_cost = (long)body_cost + 5;
+    // The dispatcher already charged one unit for the first edge.
+    long entire_cost = iterations * iteration_cost + 4;
+    bool bulk = budgeted && vm.instructions_remaining >= entire_cost;
+    bool incremental = budgeted && !bulk;
+    int edge_cost = 4;
     while (true) {
-        if (budgeted) {
+        if (incremental) {
             if (vm.instructions_remaining < edge_cost) {
                 vm.inst_ptr = next;
                 return true;
@@ -99,10 +123,13 @@ fn bool Vm.try_list_loop(Vm* vm, VmValue[] frame, VmInst[] code, VmInst* edge) {
         int index = ++cursor.ival;
         if (index >= bound) {
             vm.inst_ptr = edge.src3;
+            if (bulk) vm.instructions_remaining -= entire_cost;
             return true;
         }
-        vm.inst_ptr = body;
-        if (budgeted && vm.instructions_remaining < body_cost) return true;
+        if (incremental && vm.instructions_remaining < body_cost) {
+            vm.inst_ptr = body;
+            return true;
+        }
 
         if (integers.ptr != null) {
             int element = integers[index];
@@ -116,25 +143,32 @@ fn bool Vm.try_list_loop(Vm* vm, VmValue[] frame, VmInst[] code, VmInst* edge) {
             binding.ival = element;
         } else {
             VmValue element = items.values[index];
-            if (!list_loop_value(element.kind)) return true;
+            if (!list_loop_value(element.kind)) {
+                vm.inst_ptr = body;
+                if (bulk) vm.instructions_remaining -= ((long)index - initial - 1) * iteration_cost + 4;
+                return true;
+            }
             *value = element;
             if (!list_loop_store(binding, value)) {
                 vm.inst_ptr = body + 1;
+                if (bulk) vm.instructions_remaining -= ((long)index - initial - 1) * iteration_cost + 4;
                 if (budgeted) vm.instructions_remaining--;
                 return true;
             }
         }
 
-        for (int i = 2; i < instructions.len; i++) {
+        for (int i = 2; i < instructions.len;) {
             VmInst* inst = &instructions[i];
-            if (!vm.list_loop_instruction(frame, inst)) {
+            int consumed = 1;
+            if (!vm.list_loop_instruction(frame, inst, &consumed)) {
                 vm.inst_ptr = body + i;
+                if (bulk) vm.instructions_remaining -= ((long)index - initial - 1) * iteration_cost + 4;
                 if (budgeted) vm.instructions_remaining -= (long)i + list_loop_operand_cost(instructions[:i]);
                 return true;
             }
-            if (inst.op == ADD_STORE_LOCAL) i++; // The following store is part of the operation.
+            i += consumed;
         }
-        if (budgeted) vm.instructions_remaining -= body_cost;
+        if (incremental) vm.instructions_remaining -= body_cost;
         edge_cost = 5;
     }
 }
@@ -175,7 +209,7 @@ fn bool list_loop_store(VmValue* dst, VmValue* src) @inline {
     return true;
 }
 
-fn bool Vm.list_loop_instruction(Vm* vm, VmValue[] frame, VmInst* inst) @inline {
+fn bool Vm.list_loop_instruction(Vm* vm, VmValue[] frame, VmInst* inst, int* consumed) @inline {
     VmValue* dst = &frame[inst.dst];
     switch (inst.op) {
         case LOAD_INT:
@@ -232,6 +266,35 @@ fn bool Vm.list_loop_instruction(Vm* vm, VmValue[] frame, VmInst* inst) @inline 
             if (!fits_int(sum)) return false;
             target.ival = (int)sum;
             target.revision++;
+            *consumed = 2;
+        case LOOP_MUL_ADD:
+            VmInst* add = inst + 1;
+            VmValue* lhs = &frame[inst.src1];
+            VmValue* rhs = &frame[inst.src2];
+            VmValue* plus = &frame[add.src1 == inst.dst ? add.src2 : add.src1];
+            if (lhs.kind != INT || rhs.kind != INT || plus.kind != INT ||
+                lhs.wide || rhs.wide || plus.wide) return false;
+            long product = (long)lhs.ival * rhs.ival;
+            long total = product + plus.ival;
+            list_loop_set_integer(dst, product);
+            list_loop_set_integer(&frame[add.dst], total);
+            *consumed = 2;
+        case LOOP_MOD_ACCUMULATE:
+            VmValue* lhs = &frame[inst.src1];
+            VmValue* target = &frame[(inst + 1).src1];
+            if (lhs.kind != INT || target.kind != INT || target.wide) return false;
+            long value = list_loop_integer(lhs);
+            long remainder = (long)((ulong)value & (uint)(inst.src3 - 1));
+            if (value < 0 && remainder != 0) remainder -= inst.src3;
+            long sum = (long)target.ival + remainder;
+            if (!fits_int(sum)) return false;
+            dst.ival = (int)remainder;
+            dst.kind = INT;
+            dst.wide = false;
+            dst.revision = 0;
+            target.ival = (int)sum;
+            target.revision++;
+            *consumed = 3;
         case ADD:
         case SUB:
         case MUL:

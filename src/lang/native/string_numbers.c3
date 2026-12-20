@@ -125,11 +125,23 @@ fn VmValue write_number_parse_result(Vm* vm, VmReference* reference, VmValue val
 
 
 //---------------------------------------------------------
-fn VmValue? native_str_try_as_int(Vm* vm, VmValue[] args) {
-    String text = args[0].sval.text;
+fn int? parse_decimal_int(String text) {
     usz start = skip_number_sign(text, 0);
-    if (start == text.len || skip_decimal_digits(text, start) != text.len) return { .kind = BOOL };
-    int? value = text.to_int();
+    if (start == text.len) return VM_ERROR~;
+    bool negative = text[0] == '-';
+    ulong limit = (ulong)int::max + (uint)negative;
+    ulong magnitude = 0;
+    foreach (byte : text[start..]) {
+        uint digit = (uint)byte - '0';
+        if (digit > 9) return VM_ERROR~;
+        magnitude = magnitude * 10 + digit;
+        if (magnitude > limit) return VM_ERROR~;
+    }
+    return negative ? (int)-(long)magnitude : (int)magnitude;
+}
+
+fn VmValue? native_str_try_as_int(Vm* vm, VmValue[] args) {
+    int? value = parse_decimal_int(args[0].sval.text);
     if (catch err = value) return { .kind = BOOL };
     return write_number_parse_result(vm, args[1].reference, int_value(value));
 }
