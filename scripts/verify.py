@@ -636,6 +636,46 @@ def check_headless_cli(executable, work, timeout):
 
 
 
+def check_audio_cli(executable, work, timeout):
+    print("== audio-cli ==", flush=True)
+    fixture = work / "test/audio_probe.punk"
+
+    def run_probe(source, *options):
+        fixture.write_text(source, encoding="utf-8")
+        return subprocess.run(
+            [executable, "run", str(fixture), "--headless", "--ticks", "0", *options],
+            cwd=work, capture_output=True, text=True, timeout=timeout,
+        )
+
+    try:
+        result = run_probe(
+            'int pickup = audio::load("../examples/games/snake/pickup.ogg")\n'
+            'int dead = audio::load("../examples/games/snake/dead.ogg")\n'
+            'int cached = audio::load("../examples/games/snake/pickup.ogg")\n'
+            '@start { audio::play(pickup); audio::play(dead) }\n',
+            "--inspect", "pickup", "--inspect", "dead", "--inspect", "cached",
+        )
+        if result.returncode or json.loads(result.stdout)["state"] != {
+            "pickup": 0, "dead": 1, "cached": 0,
+        }:
+            raise ValueError(f"loading and playing cached Ogg clips failed: {result.stderr}")
+
+        for source, diagnostic, options in (
+            ('@start { audio::load("missing.ogg") }', "could not open audio clip.", ()),
+            ('@start { audio::load("audio_probe.punk") }', "could not decode Ogg Vorbis clip", ()),
+            ("@start { audio::play(-1) }", "audio clip handle is not loaded.", ()),
+            ("@draw { audio::play(0) }", "audio commands require a game", ("--draw",)),
+        ):
+            result = run_probe(source + "\n", *options)
+            if result.returncode != 1 or diagnostic not in result.stderr:
+                raise ValueError(f"{source}: expected {diagnostic!r}, got {result.stderr}")
+    except (ValueError, OSError, KeyError, subprocess.TimeoutExpired) as error:
+        print(f"Audio CLI verification failed: {error}", file=sys.stderr)
+        return 1
+    print("Audio CLI tests passed.")
+    return 0
+
+
 def check_input_drawing_cli(executable, work, timeout):
     print("== input-drawing-cli ==", flush=True)
 
@@ -1434,6 +1474,7 @@ def main():
             language = run("test-lang", [executable, "test-lang"], work, options)
             symbols = run("test-symbols", [executable, "test-symbols"], work, options)
             headless = check_headless_cli(executable, work, options.timeout)
+            audio = check_audio_cli(executable, work, options.timeout)
             input_drawing = check_input_drawing_cli(executable, work, options.timeout)
             math_cli = check_math_cli(executable, work, options.timeout)
             vectors_cli = check_vectors_cli(executable, work, options.timeout)
@@ -1441,7 +1482,7 @@ def main():
             lifetimes_cli = check_lifetimes_cli(executable, work, options.timeout)
             diagnostic_spans = check_diagnostic_spans(executable, work, options.timeout)
             paths = check_game_paths_and_examples(executable, work, options.timeout)
-            return (language or symbols or headless or input_drawing or math_cli or vectors_cli
+            return (language or symbols or headless or audio or input_drawing or math_cli or vectors_cli
                     or matrices_cli or lifetimes_cli or diagnostic_spans or paths)
         except (OSError, ValueError) as error:
             print(f"Headless verification failed: {error}", file=sys.stderr)

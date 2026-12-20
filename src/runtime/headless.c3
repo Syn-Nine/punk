@@ -32,6 +32,7 @@ fn void Session.close_headless(Session* self) {
     if (self.initialized) {
         self.game.shutdown();
         self.platform.clear_sprite_resources();
+        self.platform.clear_audio_clips();
         free(self.platform.resources.db.ptr);
         self.platform.vm.destroy();
     }

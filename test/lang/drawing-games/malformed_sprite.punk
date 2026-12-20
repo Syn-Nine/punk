@@ -1,1 +1,1 @@
-int atlas = sprite_load("invalid.png", 8, 12)
+int atlas = sprite::load("invalid.png", 8, 12)

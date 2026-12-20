@@ -11,8 +11,12 @@ int eaten
 int move_rate = 20
 int next_rate = 0
 int input_delay
+int snd_pickup
+int snc_dead
 
 @start {
+    snd_pickup = audio::load("pickup.ogg")
+    snc_dead = audio::load("dead.ogg")
     snake.push([19, 9])
     food = [10, 6]
     dir = [0, -1]
@@ -26,6 +30,7 @@ fn move() {
     if (next.x < 0 || next.x >= COLUMNS || next.y < 0 || next.y >= ROWS ||
        snake.contains(next)) {
         state = :DIED
+        audio::play(snc_dead)
     } else {
         snake.push_front(next)
         snake.pop()
@@ -46,14 +51,17 @@ fn move() {
     }
 
     if snake[0] == food {
+        audio::play(snd_pickup)
         eaten += 1
         next_rate -= 1
         snake.push(food)
         if next_rate < 0 {
-            next_rate = (len(snake) / 2) as int
+            next_rate = math::sqrt(len(snake)) as int
             move_rate = math::max(move_rate - 1, 1) as int
         }
-        food = [rand(COLUMNS), rand(ROWS)]
+        while snake.contains(food) {
+            food = [rand(COLUMNS), rand(ROWS)]
+        }
     }
 
     input_delay -= 1

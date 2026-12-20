@@ -62,3 +62,9 @@ Call `screenshot("filename.png")` from a game to save the scaled game image afte
 
 Press **F12** to capture the current frame. Each launch starts with `screenshot.png`, followed by `screenshot-1.png`, `screenshot-2.png`, and so on. Punk attempts to overwrite existing files and advances to the next name if an existing file cannot be overwritten. The console reports each save or failure. Captures require the desktop renderer.
 
+
+
+### Sound assets
+
+
+Building Punk requires a C compiler for the bundled stb_vorbis decoder.

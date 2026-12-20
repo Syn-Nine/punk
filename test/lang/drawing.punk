@@ -207,5 +207,5 @@ fn face_direction(int previous, int move) -> int {
 }
 
 @test "drawing/sprite_loading_requires_game" {
-    sprite_load("walk.png", 8, 12)
+    sprite::load("walk.png", 8, 12)
 }

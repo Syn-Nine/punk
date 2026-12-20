@@ -55,6 +55,9 @@ struct Resources {
 alias SpriteTextureLoader = fn void?(Platform*, String, RscTexture*, SourceSpan);
 alias SpriteTextureReleaser = fn void(RscTexture*);
 
+alias AudioClipPlayer = fn void?(Platform*, AudioClip*, SourceSpan);
+alias AudioStopper = fn void(Platform*);
+
 struct Platform {
     SdlWindow* window;
     SdlRenderer* renderer;
@@ -62,6 +65,12 @@ struct Platform {
     Diagnostics* diagnostics;
     Vm vm;
     Resources resources;
+    List{AudioClip} audio_clips;
+    int audio_samples;
+    SdlAudioDeviceID audio_device;
+    SdlAudioStream*[MAX_AUDIO_VOICES] audio_voices;
+    AudioClipPlayer play_audio_clip;
+    AudioStopper stop_audio;
     Fonts fonts;
     long prev_ticks;
     bool headless;
@@ -213,6 +222,8 @@ fn void? Platform.init(Platform* self, Diagnostics* diagnostics) {
     self.diagnostics.info("Initializing Desktop Platform");
     self.load_sprite_texture = &load_desktop_sprite;
     self.release_sprite_texture = &release_desktop_sprite;
+    self.play_audio_clip = &play_desktop_audio;
+    self.stop_audio = &stop_desktop_audio;
     
     if (!sdl3::init({ .video = true, .gamepad = true })) {
         self.diagnostics.report_platform_failed_to_init_sdl(sdl3::getError());
@@ -406,6 +417,8 @@ fn void Platform.set_draw_color(Platform* self, Color color, float alpha) {
 fn void Platform.shutdown(Platform* self) {
     self.diagnostics.info("Shutting Down Desktop Platform");
 
+    self.shutdown_desktop_audio();
+    self.clear_audio_clips();
     self.fonts.shutdown();
     self.clear_screenshot_requests();
     self.screenshots.free();

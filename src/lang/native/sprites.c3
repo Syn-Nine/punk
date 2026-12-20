@@ -1,7 +1,7 @@
 module punk;
 import std::io;
 
-fn String sprite_path(String script, String asset) {
+fn String asset_path(String script, String asset) {
     if (!asset.len || asset[0] == '/' || asset[0] == '\\' || (asset.len > 1 && asset[1] == ':')) return asset;
     sz slash = script.rindex_of_char('/') ?? -1;
     sz backslash = script.rindex_of_char('\\') ?? -1;
@@ -55,7 +55,7 @@ fn VmValue? native_sprite_load(Vm* vm, VmValue[] args) {
     }
     Platform* platform = vm.game.platform;
     String asset = args[0].sval.text;
-    String path = sprite_path(vm.diagnostics.file_path, asset);
+    String path = asset_path(vm.diagnostics.file_path, asset);
     RscTexture texture = { .frame_width = args[1].ival, .frame_height = args[2].ival };
     if (texture.frame_width <= 0 || texture.frame_height <= 0) {
         vm.native_fault("sprite frame dimensions must be positive.")!;

@@ -26,11 +26,11 @@ fn void Compiler.register_drawing_natives(Compiler* self) {
         parameter(types.type_float, "y"), color,
         parameter(types.type_enum, "align", optional: true), alpha,
     }, TYPE_INVALID, &native_text);
-    self.register_named_builtin("sprite_load", {
+    self.register_named_builtin("sprite::load", {
         parameter(types.type_string, "path"), parameter(types.type_int, "frame_width"),
         parameter(types.type_int, "frame_height"),
     }, types.type_int, &native_sprite_load);
-    self.register_named_builtin("sprite", {
+    self.register_named_builtin("sprite::draw", {
         parameter(types.type_int, "atlas"), parameter(types.type_int, "frame"), pos,
         parameter(types.type_bool, "flip_x", optional: true), alpha,
     }, TYPE_INVALID, &native_sprite);

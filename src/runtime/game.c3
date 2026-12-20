@@ -89,6 +89,7 @@ fn void Game.shutdown(Game* self) {
 fn void? Game.begin_simulation(Game* self) {
     Vm* vm = &self.platform.vm;
     self.platform.clear_sprite_resources();
+    if (self.platform.stop_audio != null) self.platform.stop_audio(self.platform);
     vm.simulation_ticks = 0;
     foreach (&phase : self.timer_phases) *phase = 0;
     self.clock.accumulator_ns = 0;

@@ -5,6 +5,7 @@
   "dependencies":  [ "sdl3" ],
   "authors":  [ "John Doe <john.doe@example.com>" ],
   "version": "0.1.0",
+  "c-sources": [ "src/third_party/ogg_decode.c" ],
   "sources":  [ "src/**" ],
   "test-sources":  [ "test/**" ],
   "build-dir": "build",
