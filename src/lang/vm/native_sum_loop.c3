@@ -30,7 +30,7 @@ fn bool code_is_native_sum_loop(VmInst[] code, int ip) {
 // Run the following iterations in the interpreter, with a native call on
 // every iteration. A failed guard resumes at the corresponding instruction.
 fn bool? Vm.run_native_sum_loop(Vm* vm, VmInst[] code, VmValue[] frame, VmInst* edge) {
-    if (vm.assignment_active || !vm.for_storage_guards.is_empty()) return false;
+    if (!vm.can_fuse_range()) return false;
 
     int body = edge.src2;
     VmInst* load = &code[body + 1];
@@ -46,8 +46,8 @@ fn bool? Vm.run_native_sum_loop(Vm* vm, VmInst[] code, VmValue[] frame, VmInst* 
     VmValue* accumulator = vm.frame_register(frame, code[body + 3].src1)!;
     VmValue* argument = vm.frame_register(frame, load.dst)!;
     VmValue* result_slot = vm.frame_register(frame, call.dst)!;
-    if (binding.kind != INT || binding.wide || offset.kind != INT || offset.wide ||
-        accumulator.kind != INT || accumulator.wide ||
+    if (!binding.is_stored_int() || !offset.is_stored_int() ||
+        !accumulator.is_stored_int() ||
         argument.kind.owns_storage() || result_slot.kind.owns_storage()) return false;
 
     int end = vm.frame_register(frame, edge.src1)!.ival;
@@ -81,7 +81,7 @@ fn bool? Vm.run_native_sum_loop(Vm* vm, VmInst[] code, VmValue[] frame, VmInst* 
 
         VmValue result = native.func(vm, argument[:1]) ?? { .kind = INVALID };
         if (argument.kind.owns_storage()) argument.clear_value();
-        if (vm.diagnostics.has_errors || vm.control != RUNNING || result.kind != INT || result.wide) {
+        if (vm.execution_interrupted() || !result.is_stored_int()) {
             result_slot.replace_value(result);
             return true;
         }

@@ -27,8 +27,7 @@ fn long sequence_count(long first, long end, long step, bool inclusive) {
 //---------------------------------------------------------
 fn void? Vm.check_sequence_step(&self, SourceSpan span, int step, bool slice) {
     if (step != 0) return;
-    self.diagnostics.report_vm_list_error(span, slice ? "slice step cannot be zero." : "range step cannot be zero.");
-    return VM_ERROR~;
+    return self.runtime_error(span, slice ? "slice step cannot be zero." : "range step cannot be zero.")~;
 }
 
 
@@ -37,8 +36,7 @@ fn VmValue? Vm.make_range_list(&self, SourceSpan span, TypeId type_id, int lo, i
     self.check_sequence_step(span, step, false)!;
     long count = sequence_count(lo, hi, step, inclusive);
     if (count > int::max || count > sz::max / VmValue::size) {
-        self.diagnostics.report_vm_list_error(span, "range has too many elements for a list.");
-        return VM_ERROR~;
+        return self.runtime_error(span, "range has too many elements for a list.")~;
     }
     VmList*? list = alloc::alloc_try(mem, VmList);
     if (catch err = list) {
@@ -86,26 +84,22 @@ fn SliceWindow slice_window(long len, VmValue lo, VmValue hi, long step, bool in
 fn VmValue? Vm.slice_collection(&self, SourceSpan span, VmValue base, VmValue lo, VmValue hi, int step, bool inclusive) {
     self.check_sequence_step(span, step, true)!;
     if ((lo.kind != INVALID && lo.ival < 0) || (hi.kind != INVALID && hi.ival < 0)) {
-        self.diagnostics.report_vm_list_error(span, "explicit slice bounds cannot be negative.");
-        return VM_ERROR~;
+        return self.runtime_error(span, "explicit slice bounds cannot be negative.")~;
     }
     if (base.kind == STRING) return self.slice_string(span, base, lo, hi, step, inclusive);
     if (base.kind != LIST) {
-        self.diagnostics.report_vm_list_error(span, "slice source must be a list or string.");
-        return VM_ERROR~;
+        return self.runtime_error(span, "slice source must be a list or string.")~;
     }
     VmList* list = base.list;
-    SliceWindow window = slice_window(list.items.len(), lo, hi, step, inclusive);
+    SliceWindow window = slice_window(list.len(), lo, hi, step, inclusive);
     if (step == 1 && window.count) {
         return new_list_value(list.type_id, list.items.array_view()[(sz)window.first:(sz)window.count]);
     }
     VmValue result = new_list_value(list.type_id, {});
-    result.list.items.reserve((sz)window.count);
+    result.list.reserve((sz)window.count);
     long index = window.first;
     for (long i = 0; i < window.count; i++, index += step) {
-        VmValue retained;
-        retained.copy_value(list.items[(sz)index]);
-        result.list.items.push(retained);
+        result.list.push(list.items[(sz)index].retained_value());
     }
     return result;
 }

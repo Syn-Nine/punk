@@ -38,7 +38,7 @@ fn VmValue* VmListItems.address(&self, sz index) @operator(&[]) {
 }
 
 fn void VmListItems.set(&self, sz index, VmValue value) @operator([]=) {
-    if (self.packed && value.kind == INT && !value.wide) {
+    if (self.packed && value.is_stored_int()) {
         self.integers[index] = value.ival;
     } else {
         (*self.unpack())[index] = value;
@@ -64,7 +64,7 @@ fn void VmListItems.reserve(&self, sz count) {
 }
 
 fn void VmListItems.push(&self, VmValue value) @inline {
-    if (self.packed && value.kind == INT && !value.wide) {
+    if (self.packed && value.is_stored_int()) {
         self.integers.push(value.ival);
     } else {
         self.unpack().push(value);
@@ -76,7 +76,7 @@ fn void VmListItems.push_all(&self, VmValue[] elements) {
 }
 
 fn void VmListItems.insert_at(&self, sz index, VmValue value) {
-    if (self.packed && value.kind == INT && !value.wide) {
+    if (self.packed && value.is_stored_int()) {
         self.integers.insert_at(index, value.ival);
     } else {
         self.unpack().insert_at(index, value);

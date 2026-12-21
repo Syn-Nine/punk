@@ -3,12 +3,11 @@ module punk;
 // A stored integer reached through a reference can stay unboxed across a
 // range when the body contains only the validated arithmetic and write.
 fn bool code_is_reference_recurrence(VmInst[] code, int edge_index) {
-    VmInst* edge = &code[edge_index];
-    if (edge.op != RANGE_NEXT_LOCAL || edge_index - edge.src2 != 8) return false;
-    VmInst[] body = code[edge.src2:8];
+    VmInst[] body = fixed_range_body(code, edge_index, 8);
+    if (!body.len) return false;
     if (!matches_opcodes(body, { STORE_LOCAL, LOAD_LOCAL, INT_RIGHT_CONST, INT_RIGHT_CONST,
         ADD, INT_RIGHT_CONST, STORE_LOCAL, JUMP })) return false;
-    return body[0].src1 == edge.dst &&
+    return body[0].src1 == code[edge_index].dst &&
         body[2].src1 == body[1].dst && body[2].src2 == (int)VmOp.MUL &&
         body[3].src1 == body[0].dst &&
         body[3].src2 == (int)VmOp.MOD && body[3].src3 > 0 &&
@@ -20,12 +19,12 @@ fn bool code_is_reference_recurrence(VmInst[] code, int edge_index) {
 }
 
 fn bool Vm.run_reference_recurrence(Vm* vm, VmValue[] frame, VmInst[] code, VmInst* edge) {
-    if (vm.assignment_active || !vm.for_storage_guards.is_empty()) return false;
+    if (!vm.can_fuse_range()) return false;
     VmInst[] body = code[edge.src2:8];
     VmValue* receiver = &frame[body[1].src1];
     if (receiver.kind != REFERENCE) return false;
     VmMember* field = vm.local_list_member_reference(receiver.reference, unique: true);
-    if (field == null || field.value.kind != INT || field.value.wide) return false;
+    if (field == null || !field.value.is_stored_int()) return false;
     TypeKind type = vm.image.value_types[field.type_id].kind;
     if (type != INT && type != VAR) return false;
     VmValue* cursor = &frame[edge.dst];
@@ -50,14 +49,11 @@ fn bool Vm.run_reference_recurrence(Vm* vm, VmValue[] frame, VmInst[] code, VmIn
     for (int i = cursor.ival + 1; i < last; i++) {
         previous = value;
         product = (long)previous * coefficient;
-        input = input_power ? (int)positive_remainder(i, input_divisor) : i % input_divisor;
+        input = input_power ? (int)power_of_two_remainder(i, input_divisor) : i % input_divisor;
         sum = product + input;
-        value = (int)(result_power ? positive_remainder(sum, result_divisor) : sum % result_divisor);
+        value = (int)(result_power ? power_of_two_remainder(sum, result_divisor) : sum % result_divisor);
     }
-    VmValue* binding = &frame[body[0].dst];
-    ulong revision = binding.revision + (ulong)count;
-    binding.set_stored_int(last - 1);
-    binding.revision = revision;
+    frame[body[0].dst].store_repeated_int(last - 1, count);
     frame[body[1].dst].set_stored_int(previous);
     frame[body[1].dst].revision = field.value.revision + (ulong)count - 1;
     frame[body[2].dst].set_integer_result(product);
@@ -66,13 +62,6 @@ fn bool Vm.run_reference_recurrence(Vm* vm, VmValue[] frame, VmInst[] code, VmIn
     frame[body[5].dst].set_stored_int(value);
     field.value.ival = value;
     field.value.revision += (ulong)count;
-    cursor.ival = last;
-    vm.inst_ptr = edge.src3;
-    vm.charge(cost);
+    vm.finish_range(edge, cursor, last, cost);
     return true;
-}
-
-fn long positive_remainder(long value, int divisor) @inline {
-    long residue = (long)((ulong)value & (uint)(divisor - 1));
-    return value < 0 && residue ? residue - divisor : residue;
 }

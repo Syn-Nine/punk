@@ -43,13 +43,9 @@ enum TypeKind {
 
 
 struct Type {
-    String name;
-    String full_name;
-    TypeKind kind;
+    inline VmType runtime;
+    String name, full_name;
     TypeKind child_kind;
-    TypeId child_id;
-    VectorShape vector;
-    MatrixShape matrix;
 }
 
 struct TypeTable {

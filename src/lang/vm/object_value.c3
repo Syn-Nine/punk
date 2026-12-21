@@ -140,11 +140,11 @@ fn VmMember* Vm.try_int_member(Vm* vm, VmObject* object, String key) @inline {
     if (index < 0) return null;
     VmMember* member = &object.members[index];
     TypeKind kind = vm.image.value_types[member.type_id].kind;
-    return member.value.kind == INT && !member.value.wide && (kind == INT || kind == VAR) ? member : null;
+    return member.value.is_stored_int() && (kind == INT || kind == VAR) ? member : null;
 }
 
 fn bool Vm.try_store_int_member(Vm* vm, VmValue* root, VmValue* key, VmValue* source) @inline {
-    if (key.kind != STRING || source.kind != INT || source.wide) return false;
+    if (key.kind != STRING || !source.is_stored_int()) return false;
     VmObject* object = vm.unique_object_receiver(root);
     if (object == null) return false;
     VmMember* member = vm.try_int_member(object, key.sval.text);
@@ -157,7 +157,7 @@ fn bool Vm.try_store_int_member(Vm* vm, VmValue* root, VmValue* key, VmValue* so
 fn bool Vm.try_execute_member_update(Vm* vm, VmValue[] frame, VmInst* inst) {
     if (!vm.can_charge(inst.src3)) return false;
     VmValue* rhs = &frame[inst.src1];
-    if (rhs.kind != INT || rhs.wide) return false;
+    if (!rhs.is_stored_int()) return false;
     VmObject* object = vm.unique_object_receiver(&frame[inst.dst]);
     if (object == null) return false;
     VmMember* member = vm.try_int_member(object, vm.image.statics[inst.src2].sval.text);
@@ -183,7 +183,7 @@ fn void? Vm.insert_member(Vm* vm, SourceSpan span, VmValue* slot, VmValue key, V
         return vm.runtime_error(span, "object key already exists.")~;
     }
     VmMember member = { .value = vm.coerce_value(span, value, type)!, .type_id = type };
-    member.key.copy_value(key);
+    member.key = key.retained_value();
     object = object.detach(slot);
     object.members.push(member);
     object.literal_layout = 0;
@@ -221,7 +221,7 @@ fn bool Vm.add_object_int_pair(Vm* vm, VmValue[] frame, VmInst* inst) {
     if (lhs < 0 || rhs < 0) return false;
     VmValue* left = &object.members[lhs].value;
     VmValue* right = &object.members[rhs].value;
-    if (left.kind != INT || right.kind != INT || left.wide || right.wide) return false;
+    if (!left.is_stored_int() || !right.is_stored_int()) return false;
     for (int i = 0; i < 5; i++) if (frame[inst[i].dst].kind.owns_storage()) return false;
     frame[inst[0].dst] = *left;
     frame[inst[1].dst] = *left;
@@ -234,7 +234,7 @@ fn bool Vm.add_object_int_pair(Vm* vm, VmValue[] frame, VmInst* inst) {
 fn bool Vm.try_store_two_int_members(Vm* vm, VmValue[] frame, VmInst* inst) {
     VmValue* left = &frame[inst[0].src1];
     VmValue* right = &frame[inst[1].src1];
-    if (left.kind != INT || right.kind != INT || left.wide || right.wide) return false;
+    if (!left.is_stored_int() || !right.is_stored_int()) return false;
     VmObject* object = vm.unique_object_receiver(&frame[inst.dst]);
     if (object == null) return false;
     VmMember* a = vm.try_int_member(object, vm.image.statics[inst[0].src2].sval.text);

@@ -122,29 +122,31 @@ struct ExprTypeInspection {
     TypeId inspected;
 }
 
+union ExpressionData {
+    ExprObject object_expr;
+    ExprTypeInspection type_inspection;
+    ExprBinary binary_expr;
+    ExprCall call_expr;
+    ExprCast cast_expr;
+    ExprIndex index_expr;
+    ExprCoordinate coordinate_expr;
+    ExprId grouped;
+    Token literal;
+    ExprList list_expr;
+    ExprListMethod list_method_expr;
+    ExprUnary unary_expr;
+    ExprRange range_expr;
+    ExprSlice slice_expr;
+    ExprTernary ternary_expr;
+    ExprType type_expr;
+    ExprVar var_expr;
+}
+
 struct Expression {
+    inline ExpressionData data;
     int shape;
     ExprKind kind;
-    union {
-        ExprObject object_expr;
-        ExprTypeInspection type_inspection;
-        ExprBinary binary_expr;
-        ExprCall call_expr;
-        ExprCast cast_expr;
-        ExprIndex index_expr;
-        ExprCoordinate coordinate_expr;
-        ExprId grouped;
-        Token literal;
-        ExprList list_expr;
-        ExprListMethod list_method_expr;
-        ExprBinary logical_expr;
-        ExprUnary unary_expr;
-        ExprRange range_expr;
-        ExprSlice slice_expr;
-        ExprTernary ternary_expr;
-        ExprType type_expr;
-        ExprVar var_expr;
-    }
+
     SourceSpan span;
     TypeId type_id;
 }

@@ -107,13 +107,13 @@ fn bool Vm.record_member_indices(Vm* vm, VmObject* object, RecordUpdatePlan* pla
 }
 
 fn bool Vm.run_record_update_loop(Vm* vm, VmValue[] frame, VmInst* edge) {
-    if (vm.assignment_active || !vm.for_storage_guards.is_empty()) return false;
+    if (!vm.can_fuse_range()) return false;
     RecordUpdatePlan* plan = &vm.image.record_updates[(sz)edge.run_length - 1];
     VmValue* source = &frame[plan.source];
     VmValue* binding = &frame[plan.binding];
     VmValue* x_slot = &frame[plan.sums[0]];
     VmValue* y_slot = &frame[plan.sums[1]];
-    if (source.kind != LIST || source.list.items.packed || source.list.refs != 1 ||
+    if (source.kind != LIST || source.list.packed || source.list.refs != 1 ||
         binding.kind != INT || x_slot.kind != INT || y_slot.kind != INT) return false;
     VmValue[] entries = source.list.items.values.array_view();
     VmValue* cursor = &frame[edge.dst];
@@ -143,7 +143,7 @@ fn bool Vm.run_record_update_loop(Vm* vm, VmValue[] frame, VmInst* edge) {
         bool stored_ints = true;
         foreach (field : index) {
             VmValue* value = &members[field].value;
-            stored_ints = stored_ints && value.kind == INT && !value.wide;
+            stored_ints = stored_ints && value.is_stored_int();
         }
         if (!stored_ints) break;
         long x = (long)members[index[0]].value.ival + members[index[1]].value.ival;
@@ -153,7 +153,7 @@ fn bool Vm.run_record_update_loop(Vm* vm, VmValue[] frame, VmInst* edge) {
         if (catch err = condition) break;
         int previous = index[6] == index[5] ? (int)y :
             index[6] == index[4] ? (int)x : members[index[6]].value.ival;
-        long result = apply_packed_update(plan.update, previous, condition ? plan.when_true : plan.when_false);
+        long result = narrow_integer_arithmetic(plan.update, previous, condition ? plan.when_true : plan.when_false);
         if (!fits_int(result)) break;
         members[index[4]].value.ival = (int)x;
         members[index[4]].value.revision++;

@@ -48,6 +48,10 @@ struct SignatureTable {
 //---------------------------------------------------------
 
 //---------------------------------------------------------
+fn CallParameter[] SignatureTable.parameters(&self, Signature signature) {
+    return self.params.array_view()[signature.param_start:signature.param_count];
+}
+
 fn SignatureId SignatureTable.insert(
     SignatureTable* self,
     CallParameter[] params,

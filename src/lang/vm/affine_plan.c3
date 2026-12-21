@@ -157,7 +157,7 @@ fn void ProgramImage.prepare_affine_plan(ProgramImage* image, VmFunction* functi
 
 fn long affine_remainder(long value, int divisor) @inline {
     if (!divisor) return value;
-    return (divisor & (divisor - 1)) == 0 ? positive_remainder(value, divisor) : value % divisor;
+    return (divisor & (divisor - 1)) == 0 ? power_of_two_remainder(value, divisor) : value % divisor;
 }
 
 fn bool append_affine_tail(AffinePlan* plan, NumericRegister[] locals, int[] buffer, int* used,

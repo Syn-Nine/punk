@@ -9,9 +9,7 @@ enum ListSetOperation {
 //---------------------------------------------------------
 fn void VmList.append_distinct(&self, VmValue item) {
     if (self.find_value(item) >= 0) return;
-    VmValue retained = { .kind = INVALID };
-    retained.copy_value(item);
-    self.items.push(retained);
+    self.items.push(item.retained_value());
 }
 
 
@@ -25,12 +23,10 @@ fn VmValue? native_list_unique(Vm* vm, VmValue[] args) {
 
 
 //---------------------------------------------------------
-fn VmValue list_set_result(Vm* vm, VmValue[] args, ListSetOperation operation) {
+fn VmValue? list_set_result(Vm* vm, VmValue[] args, ListSetOperation operation) {
     SourceSpan span = *vm.cursor_span;
-    VmList*? left = vm.require_list(span, args[0]);
-    if (catch err = left) return { .kind = INVALID };
-    VmList*? right = vm.require_list(span, args[1]);
-    if (catch err = right) return { .kind = INVALID };
+    VmList* left = vm.require_list(span, args[0])!;
+    VmList* right = vm.require_list(span, args[1])!;
     VmValue result = new_list_value(vm.image.dynamic_list_type, {});
     VmList* output = result.list;
     foreach (item : left.items) {
@@ -51,15 +47,13 @@ fn VmValue? native_list_difference(Vm* vm, VmValue[] args) => list_set_result(vm
 
 
 //---------------------------------------------------------
-fn VmValue object_member_list(Vm* vm, VmValue value, bool keys) {
-    VmObject*? object = vm.require_object(*vm.cursor_span, value);
-    if (catch err = object) return { .kind = INVALID };
+fn VmValue? object_member_list(Vm* vm, VmValue value, bool keys) {
+    VmObject* object = vm.require_object(*vm.cursor_span, value)!;
     VmValue result = new_list_value(vm.image.dynamic_list_type, {});
-    result.list.items.reserve(object.members.len());
+    result.list.reserve(object.members.len());
     foreach (member : object.members) {
-        VmValue retained = { .kind = INVALID };
-        retained.copy_value(keys ? member.key : member.value);
-        result.list.items.push(retained);
+        VmValue entry = keys ? member.key : member.value;
+        result.list.push(entry.retained_value());
     }
     return result;
 }

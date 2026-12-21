@@ -39,26 +39,27 @@ fn VmValue new_inline_value_list(TypeId type, sz count) {
     return { .kind = LIST, .list = &storage.list };
 }
 
-fn VmList* new_inline_integer_list(TypeId type, VmValue[] items) {
-    sz capacity = items.len > 8 ? (sz)items.len : 8;
+fn VmList* allocate_inline_integer_list(TypeId type, sz count, sz capacity) @inline {
     InlineListStorage* storage = allocate_inline_list(type, capacity * int::size);
-    storage.items.packed = true;
+    storage.packed = true;
     int* buffer = (int*)&storage.elements[0];
     storage.items.integers.init_wrapping_array(storage, buffer[:capacity]);
-    storage.items.integers.clear();
-    foreach (&item : items) storage.items.integers.push(item.ival);
+    storage.items.integers.size = count;
     return &storage.list;
 }
 
+fn VmList* new_inline_integer_list(TypeId type, VmValue[] items) {
+    sz count = (sz)items.len;
+    VmList* list = allocate_inline_integer_list(type, count, count > 8 ? count : 8);
+    foreach (i, &item : items) list.items.integers[i] = item.ival;
+    return list;
+}
+
 fn VmList* new_packed_integer_result(TypeId type, int[] items) {
-    sz capacity = items.len > 8 ? (sz)items.len : 8;
-    InlineListStorage* storage = allocate_inline_list(type, capacity * int::size);
-    storage.items.packed = true;
-    int* buffer = (int*)&storage.elements[0];
-    storage.items.integers.init_wrapping_array(storage, buffer[:capacity]);
-    storage.items.integers.clear();
-    storage.items.integers.push_all(items);
-    return &storage.list;
+    sz count = (sz)items.len;
+    VmList* list = allocate_inline_integer_list(type, count, count > 8 ? count : 8);
+    if (count) mem::copy(list.items.integers.array_view().ptr, items.ptr, count * int::size);
+    return list;
 }
 
 fn VmList* detach_packed_list(VmValue* slot, VmList* original) {
@@ -66,16 +67,13 @@ fn VmList* detach_packed_list(VmValue* slot, VmList* original) {
     sz count = (sz)values.len;
     VmList* copy;
     if (count > 0 && count <= INLINE_PACKED_LIST_LIMIT) {
-        InlineListStorage* storage = allocate_inline_list(original.type_id, count * int::size);
-        copy = &storage.list;
-        int* buffer = (int*)&storage.elements[0];
-        mem::copy(buffer, values.ptr, count * int::size);
-        copy.items.integers.init_wrapping_array(storage, buffer[:count]);
+        copy = allocate_inline_integer_list(original.type_id, count, count);
+        mem::copy(copy.items.integers.array_view().ptr, values.ptr, count * int::size);
     } else {
         copy = allocate_list(original.type_id);
         copy.items.integers.init_with_array(mem, values);
     }
-    copy.items.packed = true;
+    copy.packed = true;
     original.refs--;
     slot.list = copy;
     return copy;

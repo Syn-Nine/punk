@@ -58,8 +58,7 @@ enum VmOp : char {
     ADD, ADD_STORE_LOCAL, INT_RIGHT_CONST, INT_RIGHT_COMPARE, INT_RIGHT_COMPARE_BRANCH,
     SUB, FLOAT_CONST,
     MUL,
-    LOOP_MUL_ADD,
-    LOOP_MOD_ACCUMULATE, LOOP_DOT_PACK, INT_DIV_CONST,
+    LOOP_DOT_PACK, INT_DIV_CONST,
     DIV,
     POW,
     MOD,
@@ -76,8 +75,8 @@ enum VmOp : char {
     NEG,
     NOT,
 
-    STOP, RESTART, QUIT, RUN_SCALARS, INT_CONST_PAIR, INT_CONST_STORE, VECTOR_COMPONENT_PRODUCT, VECTOR_PRODUCT_PAIR,
-    LIST_DIVIDE_ACCUMULATE, ARITHMETIC_STORE, FLOAT_PAIR_STORE,
+    STOP, RESTART, QUIT, VECTOR_PRODUCT_PAIR,
+    ARITHMETIC_STORE,
 
     CALL, CALL_NATIVE, CALL_NATIVE_TEMP, CALL_NATIVE_LOCAL_NUMBER, CALL_READONLY_STRINGS, CALL_USER, CALL_USER_TEMP, VALIDATE_PARAMETERS,
     MOV,
@@ -128,7 +127,7 @@ struct VmEnum {
 
 
 struct VmList {
-    VmListItems items;
+    inline VmListItems items;
     usz refs;
     TypeId type_id;
 }
@@ -208,11 +207,11 @@ fn String VmControl.keyword(VmControl control) {
 }
 
 struct Vm {
+    inline RegisterStack stack;
     VmValue reference_lane; // Scalar materialized by a component reference read.
     ProgramImage* image;
     Game* game;
     Diagnostics* diagnostics;
-    RegisterStack stack;
     VmFrame[MAX_FRAME_DEPTH] frames;
     HashMap{int,Handler} handler_lookup;
     SourceSpan* cursor_span;
@@ -338,12 +337,12 @@ fn void? Vm.push_frame(&self, int func_idx, int dst, SourceSpan span, int initia
         return self.runtime_error(span, "call frame limit exceeded.")~;
     }
     VmFunction* func = &self.image.functions[func_idx];
-    if (catch err = self.stack.ensure_capacity(func.register_count)) {
+    if (catch err = self.ensure_capacity(func.register_count)) {
         String message = err == VM_ERROR ? "register stack limit exceeded." : "could not grow the register stack.";
         return self.runtime_error(span, message)~;
     }
 
-    int base = self.stack.count;
+    int base = self.count;
     self.frames[++self.frame_ptr] = {
         .function = func_idx,
         .register_base = base,
@@ -353,8 +352,8 @@ fn void? Vm.push_frame(&self, int func_idx, int dst, SourceSpan span, int initia
         .for_storage_base = self.for_storage_guards.len(),
         .static_init_base = self.static_initializers.len(),
     };
-    self.stack.count += func.register_count;
-    foreach (&value : self.stack.data[base + initialized_parameters:func.register_count - initialized_parameters]) {
+    self.count += func.register_count;
+    foreach (&value : self.data[base + initialized_parameters:func.register_count - initialized_parameters]) {
         value.kind = INVALID;
         value.revision = 0;
         value.wide = false;
@@ -368,11 +367,11 @@ fn void Vm.pop_frame(&self) {
     VmFrame frame = self.frames[self.frame_ptr--];
     while (self.static_initializers.len() > frame.static_init_base) self.static_initializers.pop()!!;
     while (self.for_storage_guards.len() > frame.for_storage_base) self.leave_for_storage();
-    foreach (&value : self.stack.data[frame.register_base:frame.register_count]) {
+    foreach (&value : self.data[frame.register_base:frame.register_count]) {
         // A subsequent frame initializes any slots it does not receive as arguments.
         if (value.kind.owns_storage()) value.clear_value();
     }
-    self.stack.count = frame.register_base;
+    self.count = frame.register_base;
     self.inst_ptr = frame.return_ip;
 }
 
@@ -398,18 +397,17 @@ fn void? Vm.call_user(&self, VmInst inst) {
         return self.runtime_error(inst.span, "invalid function call target or argument count.")~;
     }
     VmValue[] operands = self.instruction_operands(inst.span, inst.src2, inst.src3)!;
-    self.narrow_operands(inst.span, operands)!;
+    self.narrow_operands(inst.span, operands, call: true)!;
     VmFunction* function = &self.image.functions[inst.src1];
     if (function.integer_leaf && self.try_integer_leaf(function, operands, inst.dst)!) return;
     if (function.numeric_leaf && self.try_numeric_leaf(function, operands, inst.dst)!) return;
-    self.validate_call_references(inst.span, operands)!;
     int args_base = self.current_frame().register_base + inst.src2;
     self.push_frame(inst.src1, inst.dst, inst.span, initialized_parameters: inst.src3)!;
     // Stack growth can move the allocation. Resolve offsets after the push.
     int params_base = self.current_frame().register_base;
     for (int i = 0; i < inst.src3; i++) {
-        VmValue* arg = &self.stack.data[args_base + i];
-        self.stack.data[params_base + i] = *arg;
+        VmValue* arg = &self.data[args_base + i];
+        self.data[params_base + i] = *arg;
         *arg = { .kind = INVALID };
     }
 }
@@ -446,10 +444,14 @@ fn VmFrame* Vm.current_frame(&self) {
 
 
 //---------------------------------------------------------
+fn int Vm.absolute_address(&self, int address) @inline {
+    return address < 0 ? address : self.current_frame().register_base + address;
+}
+
 fn VmValue[] Vm.frame_registers(&self) @inline {
     if (self.frame_ptr < 0) return {};
     VmFrame* frame = self.current_frame();
-    return self.stack.data[frame.register_base:frame.register_count];
+    return self.data[frame.register_base:frame.register_count];
 }
 
 
@@ -528,6 +530,9 @@ fn sz? VmValue.to_format(&self, Formatter* formatter) @dynamic {
     }
     return formatter.print(out.str_view());
 }
+
+fn bool Vm.execution_interrupted(&self) @inline =>
+    self.diagnostics.has_errors || self.control != RUNNING;
 
 fn fault Vm.runtime_error(Vm* vm, SourceSpan span, String message) {
     vm.diagnostics.error(VM, span, message);

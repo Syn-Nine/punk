@@ -1,5 +1,4 @@
 module punk;
-import std::math;
 
 //---------------------------------------------------------
 fn void Compiler.register_vector_natives(&self) {
@@ -25,9 +24,8 @@ fn TypeId? Checker.check_vector_product(&self, CallArgument[] args, bool cross) 
         if (operand.kind == VAR) {
             dynamic = true;
         } else if (operand.kind != VECTOR || (cross && operand.vector.lanes != 3)) {
-            self.diagnostics.error(CHECKER, expr.span,
-                cross ? "cross requires two three-component vectors." : "dot requires two vectors.");
-            return SRC_ERROR~;
+            return self.type_error(expr.span,
+                cross ? "cross requires two three-component vectors." : "dot requires two vectors.")~;
         }
         operands[arg.parameter] = operand;
     }
@@ -64,16 +62,9 @@ fn float dot_float_lanes(VectorFloats a, VectorFloats b, int lanes) @inline {
 
 fn float compensated_dot(WideVectorFloats products, int lanes) @inline {
     // Preserve low-order terms when large products cancel.
-    double sum = products[0];
-    double correction = 0.0;
-    for (int i = 1; i < lanes; i++) {
-        double term = products[i];
-        double next = sum + term;
-        correction += math::abs(sum) >= math::abs(term) ? (sum - next) + term : (term - next) + sum;
-        sum = next;
-    }
-    // A nonfinite result follows the ordinary IEEE sum of the products.
-    return (float)(math::is_inf(sum) || math::is_nan(sum) ? sum : sum + correction);
+    CompensatedSum total = { .sum = products[0] };
+    for (int i = 1; i < lanes; i++) total.add(products[i]);
+    return (float)total.result(preserve_zero: false);
 }
 
 

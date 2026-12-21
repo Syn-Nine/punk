@@ -12,10 +12,10 @@ import std::io;
 
 
 struct Resolver {
+    inline SymbolTable table;
     Ast* ast;
     Diagnostics* diagnostics;
     ProgramImage* image;
-    SymbolTable table;
     StmtId storage_root;
     StmtId global_root;
     bool in_global;
@@ -59,7 +59,7 @@ fn void? Resolver.resolve(&self, Ast* ast, ProgramImage* image, StmtId global_bl
     // global block
     self.global_root = global_block;
     self.storage_root = global_block;
-    self.table.init_storage(self.storage_root);
+    self.init_storage(self.storage_root);
     self.resolve_stmt(global_block)!;
 
     self.in_global = false;
@@ -68,7 +68,7 @@ fn void? Resolver.resolve(&self, Ast* ast, ProgramImage* image, StmtId global_bl
     for (int s = 0; s < ast.statements.len(); s++) {
         if (ast.statements[s].kind == HANDLER) {
             self.storage_root = s;
-            self.table.init_storage(self.storage_root);
+            self.init_storage(self.storage_root);
             self.resolve_handler(s)!;
         } else if (ast.statements[s].kind == FUNCTION) {
             self.resolve_function(s)!;
@@ -89,7 +89,7 @@ fn void Resolver.leave_scope(&self, SourceSpan span) {
 fn void? Resolver.resolve_handler(&self, int idx) {
     StmtHandler* stmt = &self.ast.statements[idx].handler_stmt;
     if (stmt.kind == EVERY) self.resolve_expr(stmt.period)!;
-    self.table.enter_scope();
+    self.enter_scope();
     defer self.leave_scope(self.ast.statements[idx].span);
     self.resolve_block(&self.ast.statements[stmt.body].block_stmt)!;
 }
@@ -118,9 +118,7 @@ fn void? Resolver.resolve_stmt(&self, StmtId idx) {
         case FOR: self.resolve_for(&stmt.for_stmt)!;
         case BREAK:
         case CONTINUE:
-        case RESTART:
-        case STOP:
-        case QUIT: return;
+        case RESTART..QUIT: return;
         case EXPRESSION: self.resolve_expr(stmt.expression, uses_result: false)!;
         case ASSIGN: self.resolve_stmt_assign(&stmt.assign_stmt)!;
         case COMPOUND_ASSIGN: self.resolve_smt_compound_assign(&stmt.compound_assign_stmt)!;
@@ -147,7 +145,7 @@ fn void? Resolver.resolve_block(&self, StmtBlock* stmt) {
 fn void? Resolver.resolve_nested_block(&self, StmtBlock* stmt) {
     bool prev_nested = self.in_nested_block;
     self.in_nested_block = true;
-    self.table.enter_scope();
+    self.enter_scope();
     defer {
         self.leave_scope({});
         self.in_nested_block = prev_nested;
@@ -162,14 +160,14 @@ fn void? Resolver.resolve_call(&self, Token name, List{CallArgument} args, Symbo
     // resolve symbol of function
     
     if (qualifier.len) name.text = string::tformat("%s::%s", qualifier, name.text);
-    SymbolId id = self.table.lookup(name.text);
+    SymbolId id = self.lookup(name.text);
     if (id == SYMBOL_INVALID) {
         self.diagnostics.report_resolver_failed_to_resolve_identifier(name);
         return SRC_ERROR~;
     }
 
     // is it a function?
-    Symbol* sym = self.table.require_symbol(id, name, self.diagnostics)!;
+    Symbol* sym = self.require_symbol(id, name, self.diagnostics)!;
     if (sym.kind != FUNCTION && sym.kind != FUNCTION_NATIVE) {
         self.diagnostics.report_symbol_symbol_is_not_callable(name);
         return SRC_ERROR~;
@@ -199,16 +197,13 @@ fn void? Resolver.resolve_stmt_if(&self, StmtIf* stmt) {
 
 
 //---------------------------------------------------------
-fn void? Resolver.resolve_stmt_assign(&self, StmtAssign* stmt) {
-    // resolve sources
-    foreach (source : stmt.sources) {
-        self.resolve_expr(source)!;
-    }
+fn void? Resolver.resolve_expressions(&self, ExprId[] expressions) {
+    foreach (id : expressions) self.resolve_expr(id)!;
+}
 
-    // resolve targets
-    foreach (target : stmt.targets) {
-        self.resolve_expr(target)!;
-    }
+fn void? Resolver.resolve_stmt_assign(&self, StmtAssign* stmt) {
+    self.resolve_expressions(stmt.sources.array_view())!;
+    self.resolve_expressions(stmt.targets.array_view())!;
 }
 
 
@@ -228,10 +223,7 @@ fn void? Resolver.resolve_stmt_var_decl_group(&self, SourceSpan span, StmtVarDec
         self.diagnostics.error(RESOLVER, span, "reference bindings are only allowed as locals and parameters.");
         return SRC_ERROR~;
     }
-    // resolve initializers
-    foreach (e : stmt.exprs) {
-        self.resolve_expr(e)!;
-    }
+    self.resolve_expressions(stmt.exprs.array_view())!;
 
     // resolve targets
     for (int i = 0; i < stmt.ids.len(); i++) {
@@ -240,52 +232,42 @@ fn void? Resolver.resolve_stmt_var_decl_group(&self, SourceSpan span, StmtVarDec
         // make storage slots if variables are not constants
         StorageId storage_id = STORAGE_INVALID;
         if (!is_const) {
-            storage_id = self.table.make_storage(
+            storage_id = self.make_storage(
                 persistent ? GLOBAL_SLOT : FRAME_SLOT, persistent ? self.global_root : self.storage_root
             );
         }
     
-        SymbolDeclareResult result = self.table.declare(
+        SymbolDeclareResult result = self.declare(
             t.text,
             is_const ? CONSTANT : (is_static ? STATIC_VAR : (self.in_global ? GLOBAL_VAR : LOCAL_VAR)),
             span,
             storage_id,
         );
 
-        if (result.success) {
-            stmt.symbols[i] = result.id;
-            self.table.symbols[result.id].reference = stmt.reference;
-        }
-        else {
-            switch (result.status) {
-                case SHADOWS_CONSTANT: 
-                    self.diagnostics.report_resolver_attempted_to_shadow_constant(*t);
-                case SHADOWS_FUNCTION: 
-                    self.diagnostics.report_resolver_attempted_to_shadow_function(*t);
-                default:
-                    self.diagnostics.report_resolver_failed_to_declare_var(*t);
-            }
-            return SRC_ERROR~;
-        }
+        if (!result.success) return self.variable_declaration_error(*t, result.status)~;
+        stmt.symbols[i] = result.id;
+        self.symbols[result.id].reference = stmt.reference;
     }
 }
 
 
 //---------------------------------------------------------
+fn fault Resolver.variable_declaration_error(&self, Token name, SymbolDeclareStatus status) {
+    switch (status) {
+        case SHADOWS_CONSTANT: self.diagnostics.report_resolver_attempted_to_shadow_constant(name);
+        case SHADOWS_FUNCTION: self.diagnostics.report_resolver_attempted_to_shadow_function(name);
+        default: self.diagnostics.report_resolver_failed_to_declare_var(name);
+    }
+    return SRC_ERROR;
+}
+
 fn void? Resolver.resolve_for(&self, StmtFor* stmt) {
     self.resolve_expr(stmt.source)!;
-    self.table.enter_scope();
+    self.enter_scope();
     defer self.leave_scope(stmt.binding.span);
-    StorageId slot = self.table.make_storage(FRAME_SLOT, self.storage_root);
-    SymbolDeclareResult result = self.table.declare(stmt.binding.text, LOCAL_VAR, stmt.binding.span, slot);
-    if (!result.success) {
-        switch (result.status) {
-            case SHADOWS_CONSTANT: self.diagnostics.report_resolver_attempted_to_shadow_constant(stmt.binding);
-            case SHADOWS_FUNCTION: self.diagnostics.report_resolver_attempted_to_shadow_function(stmt.binding);
-            default: self.diagnostics.report_resolver_failed_to_declare_var(stmt.binding);
-        }
-        return SRC_ERROR~;
-    }
+    StorageId slot = self.make_storage(FRAME_SLOT, self.storage_root);
+    SymbolDeclareResult result = self.declare(stmt.binding.text, LOCAL_VAR, stmt.binding.span, slot);
+    if (!result.success) return self.variable_declaration_error(stmt.binding, result.status)~;
     stmt.symbol_id = result.id;
     if (stmt.pair) {
         Token name = stmt.value_binding;
@@ -293,8 +275,8 @@ fn void? Resolver.resolve_for(&self, StmtFor* stmt) {
             self.diagnostics.error(RESOLVER, name.span, "object loop bindings must have distinct names.");
             return SRC_ERROR~;
         }
-        StorageId value_slot = self.table.make_storage(FRAME_SLOT, self.storage_root);
-        SymbolDeclareResult declared = self.table.declare(name.text, LOCAL_VAR, name.span, value_slot);
+        StorageId value_slot = self.make_storage(FRAME_SLOT, self.storage_root);
+        SymbolDeclareResult declared = self.declare(name.text, LOCAL_VAR, name.span, value_slot);
         if (!declared.success) {
             self.diagnostics.report_resolver_failed_to_declare_var(name);
             return SRC_ERROR~;
@@ -313,13 +295,13 @@ fn void? Resolver.resolve_expr(&self, ExprId idx, bool uses_result = true) {
     Expression* expr = self.ast.expression_at(idx);
     
     switch (expr.kind) {
-        case BINARY: return self.resolve_expr_binary(&expr.binary_expr)!;
+        case BINARY:
+        case LOGICAL: return self.resolve_expr_binary(&expr.binary_expr);
         case RANGE: return self.resolve_range(expr.range_expr);
         case SLICE:
             self.resolve_expr(expr.slice_expr.base)!;
             return self.resolve_range(expr.slice_expr.range);
         case TERNARY: return self.resolve_expr_ternary(&expr.ternary_expr)!;
-        case LOGICAL: return self.resolve_expr_binary(&expr.logical_expr)!;
         case CALL:
             return self.resolve_call(expr.call_expr.id, expr.call_expr.args,
                 &expr.call_expr.symbol_id, uses_result, expr.call_expr.qualifier);
@@ -333,9 +315,7 @@ fn void? Resolver.resolve_expr(&self, ExprId idx, bool uses_result = true) {
         case OBJECT_LITERAL:
             foreach (field : expr.object_expr.fields) self.resolve_expr(field.value)!;
             return;
-        case LIST_LITERAL:
-            foreach (item : expr.list_expr.items) self.resolve_expr(item)!;
-            return;
+        case LIST_LITERAL: return self.resolve_expressions(expr.list_expr.items.array_view());
         case LIST_METHOD:
             ExprListMethod* method = &expr.list_method_expr;
             if (!method.qualified()) self.resolve_expr(method.receiver)!;
@@ -399,7 +379,7 @@ fn void? Resolver.resolve_expr_ternary(&self, ExprTernary* expr) {
 
 //---------------------------------------------------------
 fn void? Resolver.resolve_expr_var(&self, Token name, SymbolId* sym_id) {
-    SymbolId id = self.table.lookup(name.text);
+    SymbolId id = self.lookup(name.text);
     // io::printfn("resolver looking up: %s = %d", expr.id.text, id);
     if (id == SYMBOL_INVALID) {
         self.diagnostics.report_resolver_failed_to_resolve_identifier(name);

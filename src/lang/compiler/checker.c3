@@ -34,11 +34,11 @@ struct FunctionCheckFrame {
 }
 
 struct Checker {
+    inline TypeTable table;
     Ast* ast;
     Diagnostics* diagnostics;
     SymbolTable* symbols;
     ProgramImage* image;
-    TypeTable table;
     BasicTypeIds basic_types;
     SignatureTable signatures;
     List{ConstValue} constants;
@@ -171,8 +171,7 @@ fn void? Checker.check_function_body(&self, StmtId id, StmtFunction* function) {
     foreach (param : function.params) {
         if (param.default_value == EXPR_INVALID) continue;
         TypeId expected = self.ast.expression_at(param.type).type_id;
-        TypeId actual = self.check_expr(param.default_value, expected)!;
-        self.check_assignment_store(param.default_value, actual, expected)!;
+        self.check_initializer(param.default_value, expected)!;
     }
     self.check_stmt(function.body)!;
     self.symbols.symbols[function.symbol].return_shape = self.return_shape;
@@ -229,14 +228,11 @@ fn void? Checker.check_stmt(&self, StmtId idx) {
         case BREAK:
         case CONTINUE:
             if (!self.loop_depth) {
-                self.diagnostics.report_checker_loop_error(stmt.span, stmt.kind == BREAK
-                    ? "break requires an enclosing loop." : "continue requires an enclosing loop.");
-                return SRC_ERROR~;
+                return self.type_error(stmt.span, stmt.kind == BREAK
+                    ? "break requires an enclosing loop." : "continue requires an enclosing loop.")~;
             }
             self.reachable = false;
-        case RESTART:
-        case STOP:
-        case QUIT: self.reachable = false;
+        case RESTART..QUIT: self.reachable = false;
         case EXPRESSION:
             ExprId id = stmt.expression;
             Expression* expr = self.ast.expression_at(id);
@@ -277,7 +273,7 @@ fn bool? Checker.known_condition(&self, ExprId id) {
             ExprUnary unary = expr.unary_expr;
             if (unary.op.kind == BANG) return !self.known_condition(unary.rhs)!;
         case LOGICAL:
-            ExprBinary logical = expr.logical_expr;
+            ExprBinary logical = expr.binary_expr;
             bool left = self.known_condition(logical.lhs)!;
             if (logical.op.kind == AND ? !left : left) return left;
             return self.known_condition(logical.rhs);
@@ -345,16 +341,14 @@ fn void? Checker.check_loop_body(&self, StmtId body, LoopBorrows borrows, ExprId
 //---------------------------------------------------------
 fn void? Checker.check_for(&self, StmtFor stmt) {
     TypeId source_id = self.check_expr(stmt.source)!;
-    Type source = self.table.types[source_id];
+    Type source = self.types[source_id];
     if (stmt.pair && source.kind != OBJ && source.kind != VAR) {
-        self.diagnostics.error(CHECKER, self.ast.expression_span(stmt.source),
-            "a two-variable for loop requires an object.");
-        return SRC_ERROR~;
+        return self.type_error(self.ast.expression_span(stmt.source),
+            "a two-variable for loop requires an object.")~;
     }
     if (!stmt.pair && source.kind != LIST && source.kind != VAR) {
-        self.diagnostics.report_checker_loop_error(self.ast.expression_span(stmt.source),
-            "for source must be a list or an integer range.");
-        return SRC_ERROR~;
+        return self.type_error(self.ast.expression_span(stmt.source),
+            "for source must be a list or an integer range.")~;
     }
     Symbol* binding = self.symbols.require_symbol(stmt.symbol_id, stmt.binding, self.diagnostics)!;
     binding.type_id = source.kind == LIST ? source.child_id : TYPE_VAR;
@@ -389,8 +383,7 @@ fn void? Checker.check_structural_write(&self, ExprId target) {
     }
     foreach (source : self.direct_for_sources) {
         if (source != expr.var_expr.symbol_id) continue;
-        self.diagnostics.report_checker_loop_error(expr.span, "cannot structurally modify a list during its for loop.");
-        return SRC_ERROR~;
+        return self.type_error(expr.span, "cannot structurally modify a list during its for loop.")~;
     }
 }
 
@@ -423,7 +416,7 @@ fn TypeId? Checker.check_call(&self, SourceSpan span, Token callee, SymbolId cal
     Signature sig = self.signatures.sigs[sym.sig_id];
     int count = (int)args.len();
 
-    CallParameter[] params = self.signatures.params.array_view()[sig.param_start:sig.param_count];
+    CallParameter[] params = self.signatures.parameters(sig);
     callee.text = sym.name;
     if (sig.binds_arguments) {
         self.bind_arguments(span, callee, params, args.array_view())!;
@@ -462,8 +455,8 @@ fn TypeId? Checker.check_call(&self, SourceSpan span, Token callee, SymbolId cal
         if (parameter < sig.param_count) {
             switch (params[parameter].check) {
                 case OBJECT_KEY: self.check_object_key(arg.value, found)!;
-                case ORDERABLE_LIST: self.check_list_order(self.ast.expression_span(arg.value), self.table.types[found])!;
-                case NUMERIC_WEIGHTS: self.check_weight_types(self.ast.expression_span(arg.value), self.table.types[found])!;
+                case ORDERABLE_LIST: self.check_list_order(self.ast.expression_span(arg.value), self.types[found])!;
+                case NUMERIC_WEIGHTS: self.check_weight_types(self.ast.expression_span(arg.value), self.types[found])!;
                 default: break;
             }
         }
@@ -471,7 +464,7 @@ fn TypeId? Checker.check_call(&self, SourceSpan span, Token callee, SymbolId cal
         if (!self.can_coerce(found, expected)) {
             self.diagnostics.report_checker_expected_argument_type(
                 self.ast.expression_span(arg.value),
-                self.table.types[expected].name);
+                self.types[expected].name);
             return SRC_ERROR~;
         }
         if (numeric_result && expected == TYPE_NUMERIC) {
@@ -507,10 +500,14 @@ fn TypeId? Checker.writable_target_type(&self, Token target, SymbolId id) {
 
 
 //---------------------------------------------------------
+fn void? Checker.check_initializer(&self, ExprId id, TypeId expected) {
+    self.check_assignment_store(id, self.check_expr(id, expected)!, expected)!;
+}
+
 fn void? Checker.check_assignment_store(&self, ExprId source, TypeId actual, TypeId expected) {
     if (!self.can_coerce(actual, expected)) {
         self.diagnostics.report_checker_assignment_has_incompatible_types(
-            self.ast.expression_span(source), self.table.types[expected].full_name
+            self.ast.expression_span(source), self.types[expected].full_name
         );
         return SRC_ERROR~;
     }
@@ -533,17 +530,13 @@ fn TypeId Checker.assignment_context(&self, ExprId id, int* shape) {
     int parent;
     TypeId base = self.assignment_context(index.base, &parent);
     if (base == TYPE_INVALID) return TYPE_INVALID;
-    Type container = self.table.types[base];
+    Type container = self.types[base];
     if (container.kind == LIST) return container.child_id;
-    if (container.kind == OBJ && parent) {
-        ObjectKeyFact? key = self.ast.literal_object_key(index.index);
-        if (try key) {
-            ObjectShape* facts = &self.object_shapes[(sz)parent - 1];
-            int field = facts.find(key);
-            if (field >= 0) {
-                *shape = facts.fields[field].shape;
-                return facts.fields[field].type_id;
-            }
+    if (container.kind == OBJ) {
+        ObjectFieldFact* field = self.known_field(parent, index.index);
+        if (field != null) {
+            *shape = field.shape;
+            return field.type_id;
         }
     }
     return TYPE_INVALID;
@@ -611,9 +604,8 @@ fn void? Checker.check_var_decl_group(&self, StmtId idx) {
         foreach (i, id : vdg.exprs) {
             TypeId type = self.check_expr(id)!;
             if (type == TYPE_INSPECTION) {
-                self.diagnostics.error(CHECKER, self.ast.expression_span(id),
-                    "auto cannot store a type inspection result.");
-                return SRC_ERROR~;
+                return self.type_error(self.ast.expression_span(id),
+                    "auto cannot store a type inspection result.")~;
             }
             Symbol* symbol = self.symbols.get_symbol_by_ref(vdg.symbols[i])!!;
             symbol.type_id = type;
@@ -637,7 +629,7 @@ fn void? Checker.check_var_decl_group(&self, StmtId idx) {
     }
     if (stmt.kind == CONST) {
         if (kind != INT && kind != FLOAT && kind != BOOL && kind != STRING && kind != ENUM &&
-            !(kind.matrix_like() && self.table.types[tgt].matrix_shape().valid())) {
+            !(kind.matrix_like() && self.types[tgt].matrix_shape().valid())) {
             self.diagnostics.report_checker_invalid_constant_type(stmt.span);
             return SRC_ERROR~;
         }
@@ -648,8 +640,7 @@ fn void? Checker.check_var_decl_group(&self, StmtId idx) {
         if (vdg.reference) {
             self.check_reference(e, tgt)!;
         } else {
-            TypeId src = self.check_expr(e, tgt)!;
-            self.check_assignment_store(e, src, tgt)!;
+            self.check_initializer(e, tgt)!;
         }
     }
 
@@ -682,18 +673,16 @@ fn TypeId? Checker.check_expr(&self, ExprId idx, TypeId expected = TYPE_INVALID)
         case RANGE:
             ExprRange range = expr.range_expr;
             if (range.lo == EXPR_INVALID || range.hi == EXPR_INVALID) {
-                self.diagnostics.report_checker_loop_error(span, "a standalone range requires both bounds.");
-                return SRC_ERROR~;
+                return self.type_error(span, "a standalone range requires both bounds.")~;
             }
             self.check_range_parts(range, false)!;
-            type_id = self.table.list_of(TYPE_INT);
+            type_id = self.list_of(TYPE_INT);
         case SLICE:
             ExprSlice slice = expr.slice_expr;
             type_id = self.check_expr(slice.base)!;
             TypeKind kind = self.kind_of(type_id);
             if (kind != STRING && kind != LIST && kind != VAR) {
-                self.diagnostics.report_checker_list_error(span, "slice source must be a list or string.");
-                return SRC_ERROR~;
+                return self.type_error(span, "slice source must be a list or string.")~;
             }
             self.check_range_parts(slice.range, true)!;
         case TERNARY:
@@ -709,7 +698,7 @@ fn TypeId? Checker.check_expr(&self, ExprId idx, TypeId expected = TYPE_INVALID)
                     expr.shape = self.merge_object_shapes(then_shape, else_shape);
                 }
             }
-        case LOGICAL: type_id = self.check_expr_logical(span, expr.logical_expr)!;
+        case LOGICAL: type_id = self.check_expr_logical(span, expr.binary_expr)!;
         case CALL:
             type_id = self.check_call(
             span,
@@ -767,8 +756,7 @@ fn void? Checker.check_range_parts(&self, ExprRange range, bool slice) {
             String message = slice
                 ? (i == 2 ? "slice step must have type int." : "slice bound must have type int.")
                 : (i == 2 ? "range step must have type int." : "range bound must have type int.");
-            self.diagnostics.report_checker_loop_error(self.ast.expression_span(part), message);
-            return SRC_ERROR~;
+            return self.type_error(self.ast.expression_span(part), message)~;
         }
     }
 }
@@ -812,7 +800,7 @@ fn TypeId? Checker.check_expr_ternary(&self, SourceSpan span, ExprTernary branch
         (then_type == float_type && else_type == int_type)) return float_type;
 
     self.diagnostics.report_checker_ternary_branch_types(
-        span, self.table.types[then_type].full_name, self.table.types[else_type].full_name
+        span, self.types[then_type].full_name, self.types[else_type].full_name
     );
     return SRC_ERROR~;
 }
@@ -838,11 +826,8 @@ fn TypeId? Checker.check_list_literal(&self, SourceSpan span, ExprList expr, Typ
     }
     TypeId type = TYPE_LIST_DYNAMIC;
     if (expected != TYPE_INVALID && self.kind_of(expected) == LIST) type = expected;
-    TypeId element = self.table.types[type].child_id;
-    foreach (id : expr.items) {
-        TypeId actual = self.check_expr(id, element)!;
-        self.check_assignment_store(id, actual, element)!;
-    }
+    TypeId element = self.types[type].child_id;
+    foreach (id : expr.items) self.check_initializer(id, element)!;
     return type;
 }
 
@@ -852,7 +837,7 @@ fn TypeId? Checker.check_list_literal(&self, SourceSpan span, ExprList expr, Typ
 fn TypeId? Checker.check_list_method(&self, ExprListMethod* expr, bool value_required) {
     if (expr.qualified()) self.bind_collection_arguments(expr, expr.namespace_kind == VAR_OBJ)!;
     TypeId type = self.check_expr(expr.receiver)!;
-    Type owner = self.table.types[type];
+    Type owner = self.types[type];
     if ((expr.namespace_kind == VAR_LIST && owner.kind != LIST && owner.kind != VAR) ||
         (expr.namespace_kind == VAR_OBJ && owner.kind != OBJ && owner.kind != VAR)) {
         return self.type_error(expr.name.span, "collection namespace does not match the reference target type.")~;
@@ -866,13 +851,11 @@ fn TypeId? Checker.check_list_method(&self, ExprListMethod* expr, bool value_req
     if (owner.kind == STRING) {
         return self.type_error(expr.name.span, "unknown string method.")~;
     }
-    if (expr.namespace_kind == VAR_OBJ && owner.kind == VAR) return self.check_object_method(expr, value_required);
-    if (owner.kind == OBJ || (owner.kind == VAR && expr.name.text == "insert")) {
+    if (owner.kind == OBJ || (owner.kind == VAR && (expr.namespace_kind == VAR_OBJ || expr.name.text == "insert"))) {
         return self.check_object_method(expr, value_required);
     }
     if (owner.kind != LIST && owner.kind != VAR) {
-        self.diagnostics.report_checker_list_error(expr.name.span, "list method requires a list receiver.");
-        return SRC_ERROR~;
+        return self.type_error(expr.name.span, "list method requires a list receiver.")~;
     }
     StorageWriteKind operation = collection_write_kind(expr.name.text);
     int arity = collection_write_arity(operation);
@@ -881,8 +864,7 @@ fn TypeId? Checker.check_list_method(&self, ExprListMethod* expr, bool value_req
             case "contains": arity = 1;
             case "is_empty": arity = 0;
             default:
-                self.diagnostics.report_checker_list_error(expr.name.span, "unknown list method.");
-                return SRC_ERROR~;
+                return self.type_error(expr.name.span, "unknown list method.")~;
         }
     }
     if (!expr.qualified()) self.bind_collection_arguments(expr, false, arity)!;
@@ -895,17 +877,12 @@ fn TypeId? Checker.check_list_method(&self, ExprListMethod* expr, bool value_req
         self.check_structural_write(expr.receiver)!;
         if (operation == INSERT_AT || operation == ERASE_AT) {
             ExprId index = expr.operands[0];
-            TypeId found = self.check_expr(index)!;
-            if (found != TYPE_INT && found != TYPE_VAR) {
-                self.diagnostics.report_checker_list_error(self.ast.expression_span(index), "index must have type int.");
-                return SRC_ERROR~;
-            }
+            self.require_integer_index(index, self.check_expr(index)!)!;
         }
         if (operation == PUSH || operation == PUSH_FRONT || operation == INSERT_AT) {
             ExprId value = expr.operands[operation == INSERT_AT ? 1 : 0];
             TypeId element = owner.kind == LIST ? owner.child_id : TYPE_VAR;
-            TypeId actual = self.check_expr(value, element)!;
-            self.check_assignment_store(value, actual, element)!;
+            self.check_initializer(value, element)!;
         }
         if (operation == SORT) self.check_list_order(expr.name.span, owner)!;
         return TYPE_INVALID;
@@ -919,7 +896,7 @@ fn TypeId? Checker.check_list_method(&self, ExprListMethod* expr, bool value_req
 fn TypeId? Checker.check_index(&self, Expression* expression) {
     ExprIndex expr = expression.index_expr;
     TypeId base = self.check_expr(expr.base)!;
-    Type container = self.table.types[base];
+    Type container = self.types[base];
     Expression* selector = self.ast.expression_at(expr.index);
     if (selector.kind == COORDINATE) {
         self.check_coordinate(selector.coordinate_expr)!;
@@ -938,15 +915,17 @@ fn TypeId? Checker.check_index(&self, Expression* expression) {
         self.diagnostics.report_checker_cannot_index_type(self.ast.expression_span(expr.base));
         return SRC_ERROR~;
     }
-    if (index != TYPE_INT && index != TYPE_VAR) {
-        self.diagnostics.report_checker_list_error(self.ast.expression_span(expr.index), "index must have type int.");
-        return SRC_ERROR~;
-    }
+    self.require_integer_index(expr.index, index)!;
     return container.kind == LIST ? container.child_id : base;
 }
 
 
 //---------------------------------------------------------
+fn void? Checker.require_integer_index(&self, ExprId index, TypeId type) {
+    if (type == TYPE_INT || type == TYPE_VAR) return;
+    return self.type_error(self.ast.expression_span(index), "index must have type int.")~;
+}
+
 fn TypeId? Checker.check_writable_target(&self, ExprId id) {
     Expression* base = &self.ast.expressions[self.ast.index_root(id)];
     if (base.kind != VAR) {
@@ -959,8 +938,8 @@ fn TypeId? Checker.check_writable_target(&self, ExprId id) {
     ExprId place = self.ast.ungroup(id);
     while (self.ast.expression_at(place).kind == INDEX) {
         ExprIndex access = self.ast.expression_at(place).index_expr;
-        if (self.table.types[self.ast.expression_at(access.base).type_id].kind == VECTOR &&
-            self.table.types[self.ast.expression_at(place).type_id].kind == VECTOR) {
+        if (self.types[self.ast.expression_at(access.base).type_id].kind == VECTOR &&
+            self.types[self.ast.expression_at(place).type_id].kind == VECTOR) {
             return self.type_error(self.ast.expression_span(place), "a vector swizzle is a value and cannot be written through.")~;
         }
         place = self.ast.ungroup(access.base);
@@ -993,11 +972,11 @@ fn TypeId? Checker.check_cast(&self, SourceSpan span, ExprCast expr) {
             if (from == VAR) return target;
         case VECTOR:
         case MATRIX:
-            if (from == VAR || matrix_can_convert(self.table.types[input], self.table.types[target], true)) return target;
+            if (from == VAR || matrix_can_convert(self.types[input], self.types[target], true)) return target;
         default: break;
     }
     self.diagnostics.report_checker_invalid_cast(span,
-        self.table.types[input].full_name, self.table.types[target].full_name);
+        self.types[input].full_name, self.types[target].full_name);
     return SRC_ERROR~;
 }
 
@@ -1024,8 +1003,8 @@ fn TypeId? Checker.check_expr_logical(&self, SourceSpan span, ExprBinary expr) {
 
 //---------------------------------------------------------
 fn TypeId? Checker.check_binary_types(&self, SourceSpan span, TokenKind op, TypeId lhs_id, TypeId rhs_id) {
-    Type* lhs = &self.table.types[lhs_id];
-    Type* rhs = &self.table.types[rhs_id];
+    Type* lhs = &self.types[lhs_id];
+    Type* rhs = &self.types[rhs_id];
     if (lhs.kind == MATRIX || rhs.kind == MATRIX ||
         (op == STAR && lhs.kind == VECTOR && rhs.kind == VECTOR)) {
         return self.check_matrix_binary(span, op, *lhs, *rhs);
@@ -1163,14 +1142,14 @@ fn TypeId? Checker.check_expr_type(&self, SourceSpan span, ExprType expr) {
         return SRC_ERROR~;
     }
     TypeId element = self.check_expr_type(child.span, child.type_expr)!;
-    return self.table.list_of(element);
+    return self.list_of(element);
 }
 
 
 //---------------------------------------------------------
 fn TypeId? Checker.check_expr_var(&self, ExprVar expr) {
     Symbol* sym = self.symbols.require_symbol(expr.symbol_id, expr.id, self.diagnostics)!;
-    // io::printfn("%s, %s", sym.name, self.table.types[sym.type_id].full_name);
+    // io::printfn("%s, %s", sym.name, self.types[sym.type_id].full_name);
     if (sym.kind == FUNCTION || sym.kind == FUNCTION_NATIVE) {
         return self.type_error(expr.id.span, "a function name requires a call.")~;
     }
@@ -1182,8 +1161,8 @@ fn TypeId? Checker.check_expr_var(&self, ExprVar expr) {
 fn bool Checker.can_coerce(&self, TypeId src_id, TypeId dst_id) {
     // type table interns each full name under one ID
     if (src_id == dst_id) return true;
-    Type* src = &self.table.types[src_id];
-    Type* dst = &self.table.types[dst_id];
+    Type* src = &self.types[src_id];
+    Type* dst = &self.types[dst_id];
 
     if (src.kind == TYPE_VALUE) return false;
     if (src.kind == INT && dst.kind == FLOAT) return true;
@@ -1203,7 +1182,7 @@ fn bool Checker.can_coerce(&self, TypeId src_id, TypeId dst_id) {
 }
 
 
-fn TypeKind Checker.kind_of(&self, TypeId id) @inline => self.table.types[id].kind;
+fn TypeKind Checker.kind_of(&self, TypeId id) @inline => self.types[id].kind;
 
 fn fault Checker.type_error(&self, SourceSpan span, String message) {
     self.diagnostics.error(CHECKER, span, message);

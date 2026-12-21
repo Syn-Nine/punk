@@ -1,5 +1,4 @@
 module punk;
-import std::math;
 
 //---------------------------------------------------------
 fn void Compiler.register_drawing_natives(&self) {
@@ -58,7 +57,7 @@ fn Color? Vm.drawing_color(Vm* vm, VmValue value) {
 
 
 //---------------------------------------------------------
-fn bool finite_coordinate(float value) => !math::is_nan(value) && !math::is_inf(value);
+fn bool finite_coordinate(float value) => value >= -float::max && value <= float::max;
 
 
 //---------------------------------------------------------
@@ -73,25 +72,28 @@ fn float? Vm.drawing_alpha(&self, VmValue value) {
 
 
 //---------------------------------------------------------
+const String DRAWING_POINT_ERROR = "drawing coordinates must be a pair of finite numbers.";
+
 fn Vec2? Vm.drawing_point(Vm* vm, VmValue value) {
     // Fixed-size vectors already store numeric lanes; no temporary list is needed.
     if (value.kind == VECTOR) {
-        if (value.vector.lanes != 2) vm.native_fault("drawing coordinates must be a pair of finite numbers.")!;
-        float x = value.vector.integral ? (float)value.ivec[0] : value.fvec[0];
-        float y = value.vector.integral ? (float)value.ivec[1] : value.fvec[1];
+        if (value.vector.lanes != 2) vm.native_fault(DRAWING_POINT_ERROR)!;
+        VectorFloats lanes = value.vector.integral ? (VectorFloats)value.ivec : value.fvec;
+        float x = lanes[0];
+        float y = lanes[1];
         if (!finite_coordinate(x) || !finite_coordinate(y)) {
-            vm.native_fault("drawing coordinates must be a pair of finite numbers.")!;
+            vm.native_fault(DRAWING_POINT_ERROR)!;
         }
         return { x, y };
     }
-    if (value.kind != LIST) vm.native_fault("drawing coordinates must be a pair of finite numbers.")!;
+    if (value.kind != LIST) vm.native_fault(DRAWING_POINT_ERROR)!;
     VmList* list = vm.require_list(*vm.cursor_span, value)!;
-    if (list.items.len() != 2) vm.native_fault("drawing coordinates must be a pair of finite numbers.")!;
+    if (list.items.len() != 2) vm.native_fault(DRAWING_POINT_ERROR)!;
     float[2] coordinates;
     foreach (i, item : list.items) {
-        if (!item.kind.scalar_number()) vm.native_fault("drawing coordinates must be a pair of finite numbers.")!;
+        if (!item.kind.scalar_number()) vm.native_fault(DRAWING_POINT_ERROR)!;
         coordinates[i] = item.stored_float();
-        if (!finite_coordinate(coordinates[i])) vm.native_fault("drawing coordinates must be a pair of finite numbers.")!;
+        if (!finite_coordinate(coordinates[i])) vm.native_fault(DRAWING_POINT_ERROR)!;
     }
     return { coordinates[0], coordinates[1] };
 }
@@ -117,12 +119,22 @@ fn VmValue? native_clear(Vm* vm, VmValue[] args) {
 
 
 //---------------------------------------------------------
+struct DrawPaint {
+    Color color;
+    float alpha;
+}
+
+fn DrawPaint? Vm.drawing_paint(&self, VmValue[] args, int index) {
+    return { self.drawing_color(args[index])!, self.drawing_alpha(args[index + 1])! };
+}
+
+fn bool DrawPaint.visible(DrawPaint paint) => paint.alpha > 0 && paint.color != (Color)Palette.BLANK;
+
 fn VmValue? native_pixel(Vm* vm, VmValue[] args) {
     vm.require_draw()!;
     Vec2 point = vm.drawing_point(args[0])!;
-    Color color = vm.drawing_color(args[1])!;
-    float alpha = vm.drawing_alpha(args[2])!;
-    if (alpha > 0 && color != (Color)Palette.BLANK) vm.game.graphics.draw_pixel(point.x, point.y, color, alpha);
+    DrawPaint paint = vm.drawing_paint(args, 1)!;
+    if (paint.visible()) vm.game.graphics.draw_pixel(point.x, point.y, paint.color, paint.alpha);
     return {};
 }
 
@@ -132,13 +144,12 @@ fn VmValue? native_rect(Vm* vm, VmValue[] args) {
     vm.require_draw()!;
     Vec2 pos = vm.drawing_point(args[0])!;
     Vec2 size = vm.drawing_point(args[1])!;
-    Color color = vm.drawing_color(args[2])!;
-    float alpha = vm.drawing_alpha(args[3])!;
+    DrawPaint paint = vm.drawing_paint(args, 2)!;
     if (size.x < 0 || size.y < 0) {
         vm.native_fault("rectangle extents cannot be negative.")!;
     }
-    if (size.x > 0 && size.y > 0 && alpha > 0 && color != (Color)Palette.BLANK) {
-        vm.game.graphics.draw_rect(pos.x, pos.y, size.x, size.y, color, alpha);
+    if (size.x > 0 && size.y > 0 && paint.visible()) {
+        vm.game.graphics.draw_rect(pos.x, pos.y, size.x, size.y, paint.color, paint.alpha);
     }
     return {};
 }
@@ -149,9 +160,8 @@ fn VmValue? native_line(Vm* vm, VmValue[] args) {
     vm.require_draw()!;
     Vec2 from = vm.drawing_point(args[0])!;
     Vec2 to = vm.drawing_point(args[1])!;
-    Color color = vm.drawing_color(args[2])!;
-    float alpha = vm.drawing_alpha(args[3])!;
-    if (alpha > 0 && color != (Color)Palette.BLANK) vm.game.graphics.draw_line(from.x, from.y, to.x, to.y, color, alpha);
+    DrawPaint paint = vm.drawing_paint(args, 2)!;
+    if (paint.visible()) vm.game.graphics.draw_line(from.x, from.y, to.x, to.y, paint.color, paint.alpha);
     return {};
 }
 
@@ -161,13 +171,12 @@ fn VmValue? native_circle(Vm* vm, VmValue[] args) {
     vm.require_draw()!;
     Vec2 center = vm.drawing_point(args[0])!;
     int radius = args[1].ival;
-    Color color = vm.drawing_color(args[2])!;
-    float alpha = vm.drawing_alpha(args[3])!;
+    DrawPaint paint = vm.drawing_paint(args, 2)!;
     if (radius < 0) {
         vm.native_fault("circle radius cannot be negative.")!;
     }
-    if (alpha > 0 && color != (Color)Palette.BLANK) {
-        vm.game.graphics.queue.draw({ .kind = CIRCLE, .data.circle = { center, radius, color, alpha } });
+    if (paint.visible()) {
+        vm.game.graphics.queue.draw({ .kind = CIRCLE, .data.circle = { center, radius, paint.color, paint.alpha } });
     }
     return {};
 }

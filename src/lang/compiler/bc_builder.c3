@@ -23,36 +23,6 @@ fn void BcBuilder.init(&self, Diagnostics* diagnostics, IrBuilder* ir, ProgramIm
 fn void? BcBuilder.codegen(&self) {
     self.diagnostics.info("Generating Bytecode Image");
 
-    // Each enum spelling gets one identity for the entire program image.
-    HashMap{String, int} enum_ids;
-    defer enum_ids.free();
-
-    foreach (src : self.ir.statics) {
-        VmValue value;
-        switch (src.kind) {
-            case INT: value = int_value(src.ival);
-            case FLOAT: value = float_value(src.fval);
-            case VECTOR:
-            case MATRIX:
-                value = *src.aggregate;
-                value.retain();
-                break;
-            case STRING:
-            case TYPE_VALUE:
-                value = { .kind = src.kind == STRING ? STRING : TYPE_VALUE, .sval.text = src.sval };
-            case ENUM:
-                String spelling = src.sval;
-                int id = enum_ids.get(spelling) ?? -1;
-                if (id < 0) {
-                    id = (int)enum_ids.len();
-                    enum_ids.set(spelling, id);
-                }
-                value = { .kind = ENUM, .eval = { .id = id, .spelling = spelling } };
-            default: continue;
-        }
-        self.image.statics.push(value);
-    }
-
     // gen functions
     foreach (i, f : self.ir.funcs) {
         if (!f.user_defined) self.image.func_lookup.set(f.name, (int)i);
@@ -80,29 +50,20 @@ fn void? BcBuilder.codegen_func(&self, int ftn) {
     int operand_base = ir_func.next_addr();
     int operand_count = 0;
     foreach (bidx : ir_func.block_ptrs) {
-        block_starts.set(bidx, (int)self.image.code.len());
+        int start = (int)self.image.code.len();
+        block_starts.set(bidx, start);
         self.codegen_block(bidx, operand_base, &operand_count)!;
-        IrTerm term = self.ir.blocks[bidx].term;
-        switch (term.kind) {
-            case JUMP:
-                fixups.push((int)self.image.code.len());
-                self.image.code.push(make_instruction(JUMP, term.span, src1: term.jmp_tgt));
-            case RANGE_NEXT:
-                fixups.push((int)self.image.code.len());
-                self.image.code.push(make_instruction(RANGE_NEXT, term.span, term.condition,
-                    term.range_end, term.jmp_tgt, term.false_tgt));
-            case BRANCH:
-                if ((sz)block_starts.get(bidx)!! < self.image.code.len()) {
-                    VmInst* producer = &self.image.code[self.image.code.len() - 1];
-                    if (producer.op == INT_RIGHT_COMPARE && producer.dst == term.condition) {
-                        producer.op = INT_RIGHT_COMPARE_BRANCH;
-                    }
-                }
-                fixups.push((int)self.image.code.len());
-                self.image.code.push(make_instruction(BRANCH_BOOL, term.span, src1: term.condition,
-                    src2: term.jmp_tgt, src3: term.false_tgt));
-            default: break;
+        VmInst term = self.ir.blocks[bidx].terminator;
+        if (term.op == BRANCH_BOOL && start < self.image.code.len()) {
+            VmInst* producer = &self.image.code[self.image.code.len() - 1];
+            if (producer.op == INT_RIGHT_COMPARE && producer.dst == term.src1) {
+                producer.op = INT_RIGHT_COMPARE_BRANCH;
+            }
         }
+        if (term.op == JUMP || term.op == BRANCH_BOOL || term.op == RANGE_NEXT) {
+            fixups.push((int)self.image.code.len());
+        }
+        self.image.code.push(term);
     }
 
     foreach (ip : fixups) {
@@ -123,6 +84,7 @@ fn void? BcBuilder.codegen_func(&self, int ftn) {
 
     foreach (ip : fixups) {
         VmInst[] code = self.image.code.array_view();
+        if (code[ip].op != RANGE_NEXT && code[ip].op != RANGE_NEXT_LOCAL) continue;
         if (code_is_native_sum_loop(code, ip)) {
             code[ip].op = RANGE_NEXT_NATIVE;
         } else if (self.image.prepare_branch_reduction(code, ip)) {
@@ -175,7 +137,6 @@ fn void? BcBuilder.codegen_func(&self, int ftn) {
             VmInst[] body = code[start:end - start];
             mark_object_int_pairs(body);
             mark_arithmetic_pairs(self.image, body);
-            mark_scalar_runs(body);
         }
         foreach (ip : fixups) {
             if (self.image.prepare_record_update(code, ip)) code[ip].op = RANGE_NEXT_RECORD_UPDATE;

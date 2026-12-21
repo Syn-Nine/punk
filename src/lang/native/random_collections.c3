@@ -17,27 +17,25 @@ fn VmValue? native_sample(Vm* vm, VmValue[] args) {
     if (catch err = selected) {
         return vm.native_error("could not allocate a random sample.");
     }
-    VmValue result = wrap_list_items(source.type_id, selected);
-    foreach (&item : selected) *item = { .kind = INVALID };
     if (replacement || count == 1) {
-        foreach (&item : selected) item.copy_value(source.items[(sz)vm.random_below((ulong)population)]);
-        return result;
+        foreach (&item : selected) *item = source.items[(sz)vm.random_below((ulong)population)].retained_value();
+        return wrap_list_items(source.type_id, selected);
     }
 
     // A partial Fisher-Yates shuffle picks positions without modifying the source.
     int[]? indices = alloc::alloc_array_try(mem, int, population);
     if (catch err = indices) {
-        result.clear_value();
+        free(selected.ptr);
         return vm.native_error("could not allocate sample positions.");
     }
     defer free(indices.ptr);
     foreach (i, &position : indices) *position = (int)i;
     foreach (i, &item : selected) {
         sz next = i + (sz)vm.random_below((ulong)(population - i));
-        item.copy_value(source.items[indices[next]]);
+        *item = source.items[indices[next]].retained_value();
         indices[next] = indices[i];
     }
-    return result;
+    return wrap_list_items(source.type_id, selected);
 }
 
 

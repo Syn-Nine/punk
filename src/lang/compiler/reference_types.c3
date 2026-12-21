@@ -25,10 +25,7 @@ fn void? Checker.check_reference(&self, ExprId marker, TypeId expected) {
         }
         dynamic_member = actual == TYPE_VAR && (kind == OBJ || kind == VAR || kind == MATRIX);
         int shape = self.ast.expression_at(place.index_expr.base).shape;
-        if (dynamic_member && shape) {
-            ObjectKeyFact? key = self.ast.literal_object_key(place.index_expr.index);
-            if (try key) dynamic_member = self.object_shapes[(sz)shape - 1].find(key) < 0;
-        }
+        dynamic_member = dynamic_member && self.known_field(shape, place.index_expr.index) == null;
     }
     bool compatible = expected == TYPE_LIST_INPUT ?
         self.can_coerce(actual, expected) : actual == expected;
@@ -46,11 +43,11 @@ fn void? Checker.check_reference(&self, ExprId marker, TypeId expected) {
 
 //---------------------------------------------------------
 fn int? Compiler.codegen_reference(&self, ExprId target, SourceSpan span, TypeId type) {
-    ExprId root_id = self.ast.index_root(target);
-    ExprVar root = self.ast.expression_at(root_id).var_expr;
+    ExprId root_id = self.index_root(target);
+    ExprVar root = self.expression_at(root_id).var_expr;
     StorageLocation loc = self.variable_storage(root.id, root.symbol_id)!;
-    int address = loc.kind == GLOBAL_SLOT ? ~loc.slot : loc.slot;
-    if (self.ast.ungroup(target) != root_id && self.resolver.table.symbols[root.symbol_id].reference) {
+    int address = loc.encoded_address();
+    if (self.ungroup(target) != root_id && self.resolver.table.symbols[root.symbol_id].reference) {
         // Validate the base alias before index expressions can have effects.
         // MAKE_REFERENCE checks it again after those expressions finish.
         address = self.codegen_reference(root_id, span, TYPE_INVALID)!;
@@ -69,10 +66,10 @@ fn int? Compiler.codegen_reference(&self, ExprId target, SourceSpan span, TypeId
 }
 
 fn bool? Compiler.emit_list_reference_binding(&self, StmtVarDeclGroup stmt) {
-    Expression* marker = self.ast.ungrouped_expression(stmt.exprs[0]);
-    Expression* target = self.ast.ungrouped_expression(marker.unary_expr.rhs);
+    Expression* marker = self.ungrouped_expression(stmt.exprs[0]);
+    Expression* target = self.ungrouped_expression(marker.unary_expr.rhs);
     if (target.kind != INDEX) return false;
-    Expression* root = self.ast.ungrouped_expression(target.index_expr.base);
+    Expression* root = self.ungrouped_expression(target.index_expr.base);
     if (self.checker.kind_of(root.type_id) != LIST) return false;
     int base = self.plain_local(target.index_expr.base)!;
     StorageLocation destination = self.variable_storage(stmt.ids[0], stmt.symbols[0])!;

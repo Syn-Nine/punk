@@ -41,12 +41,6 @@ fn bool TypeKind.matrix_like(TypeKind self) => self == MATRIX || self == VECTOR;
 
 
 //---------------------------------------------------------
-fn MatrixShape Type.matrix_shape(Type self) {
-    return self.kind == VECTOR ? self.vector.matrix_shape() : self.matrix;
-}
-
-
-//---------------------------------------------------------
 fn MatrixShape VmType.matrix_shape(VmType self) {
     return self.kind == VECTOR ? self.vector.matrix_shape() : self.matrix;
 }
@@ -83,10 +77,10 @@ fn TypeId Checker.matrix_type(&self, MatrixShape shape) {
 
     String suffix = shape.integral ? ",int" : "";
     String label = string::tformat("mat<%d,%d%s>", shape.columns, shape.rows, suffix);
-    TypeId? existing = self.table.full_name_to_id.get(label);
+    TypeId? existing = self.full_name_to_id.get(label);
     if (try existing) return existing;
     String name = string::format(mem, "mat<%d,%d%s>", shape.columns, shape.rows, suffix);
-    self.table.owned_type_names.push(name);
+    self.owned_type_names.push(name);
     return self.table.insert({
         .kind = MATRIX, .name = name, .full_name = name, .matrix = shape,
         .child_id = shape.integral ? TYPE_INT : TYPE_FLOAT,
@@ -107,17 +101,14 @@ fn bool matrix_can_convert(Type source, Type target, bool explicit_cast = false)
 
 //---------------------------------------------------------
 fn TypeId? Checker.check_matrix_literal(&self, SourceSpan span, ExprList expr, TypeId type) {
-    Type matrix = self.table.types[type];
+    Type matrix = self.types[type];
     if (!matrix.matrix.columns) {
         return self.type_error(span, "a matrix literal requires a fixed matrix type.")~;
     }
     if (expr.items.len() != (sz)(matrix.matrix.columns * matrix.matrix.rows)) {
         return self.type_error(span, "matrix literal component count does not match its type.")~;
     }
-    foreach (item : expr.items) {
-        TypeId actual = self.check_expr(item, matrix.child_id)!;
-        self.check_assignment_store(item, actual, matrix.child_id)!;
-    }
+    foreach (item : expr.items) self.check_initializer(item, matrix.child_id)!;
     return type;
 }
 

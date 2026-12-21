@@ -125,21 +125,24 @@ struct StmtFunction {
     SymbolId symbol;
 }
 
+union StatementData {
+    StmtFunction function_stmt;
+    ExprId return_expr;
+    StmtFor for_stmt;
+    StmtAssign assign_stmt;
+    StmtCompoundAssign compound_assign_stmt;
+    StmtBlock block_stmt;
+    ExprId expression;
+    StmtHandler handler_stmt;
+    StmtVarDeclGroup   var_decl_group_stmt;
+    StmtIf if_stmt;
+    StmtWhile while_stmt;
+}
+
 struct Statement {
+    inline StatementData data;
     StmtKind kind;
-    union {
-        StmtFunction function_stmt;
-        ExprId return_expr;
-        StmtFor for_stmt;
-        StmtAssign assign_stmt;
-        StmtCompoundAssign compound_assign_stmt;
-        StmtBlock block_stmt;
-        ExprId expression;
-        StmtHandler handler_stmt;
-        StmtVarDeclGroup   var_decl_group_stmt;
-        StmtIf if_stmt;
-        StmtWhile while_stmt;
-    }
+
     SourceSpan span;
 }
 

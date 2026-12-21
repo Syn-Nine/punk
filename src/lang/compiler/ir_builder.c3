@@ -11,10 +11,6 @@ import std::collections;
 // Ordinary IR instructions use the bytecode opcode directly.
 alias IrOp = VmOp;
 
-enum IrTermKind {
-    OPEN, JUMP, BRANCH, RANGE_NEXT, RET_VALUE, RET_VOID, CONTROL,
-}
-
 
 //---------------------------------------------------------
 // STRUCTURES
@@ -27,24 +23,14 @@ struct IrValue {
     union {
         int ival;
         float fval;
-        String sval;
-        VmValue* aggregate;
     }
     bool constant;
 }
 
-struct IrTerm {
-    IrTermKind kind;
-    SourceSpan span;
-    int condition; // Cursor register for RANGE_NEXT.
-    int range_end;
-    int jmp_tgt;
-    int false_tgt;
-}
-
 struct IrBlock {
     List{IrInst} inst;
-    IrTerm term;
+    VmInst terminator;
+    bool closed;
     int ftn;
 }
 
@@ -60,7 +46,8 @@ struct IrBuilder {
     List{int} operands;
     List{IrBlock} blocks;
     List{IrFunction} funcs;
-    List{IrValue} statics;
+    ProgramImage* image;
+    HashMap{String, int} enum_ids;
     Diagnostics* diagnostics;
     int block_ptr;
     int func_ptr;
@@ -72,8 +59,9 @@ struct IrBuilder {
 //---------------------------------------------------------
 
 //---------------------------------------------------------
-fn void IrBuilder.init(&self, Diagnostics* diagnostics) {
+fn void IrBuilder.init(&self, Diagnostics* diagnostics, ProgramImage* image) {
     self.diagnostics = diagnostics;
+    self.image = image;
 }
     
 
@@ -90,6 +78,8 @@ fn IrFunction* IrBuilder.get_fp(IrBuilder* b) {
 
 
 //---------------------------------------------------------
+fn int IrBuilder.next_addr(&self) => self.get_fp().next_addr();
+
 fn int IrFunction.next_addr(IrFunction* fp) {
     return (int)fp.values.len();
 }
@@ -99,7 +89,7 @@ fn int IrFunction.next_addr(IrFunction* fp) {
 //---------------------------------------------------------
 fn int IrBuilder.make_basic_block(IrBuilder* b) {
     int idx = (int)b.blocks.len();
-    b.blocks.push({ .ftn = b.func_ptr, .term.kind = OPEN });
+    b.blocks.push({ .ftn = b.func_ptr });
     b.get_fp().block_ptrs.push(idx);
     return idx;
 }
@@ -119,12 +109,7 @@ fn int IrBuilder.make_binary(IrBuilder* b, SourceSpan span, IrOp op, int lhs, in
     if (k0 == VAR || k1 == VAR) kind = VAR;
     if (op == CONCAT_STRING) kind = STRING;
     switch (op) {
-        case CMP_EQ:
-        case CMP_NE:
-        case CMP_LT:
-        case CMP_LE:
-        case CMP_GT:
-        case CMP_GE: kind = BOOL;
+        case CMP_EQ..CMP_GE: kind = BOOL;
         default: break;
     }
     return b.emit_value(kind, op, span, lhs, rhs);
@@ -208,7 +193,9 @@ fn int IrBuilder.make_call(IrBuilder* b, SourceSpan span, IrOp op, int id, List{
 
 //---------------------------------------------------------
 fn int IrBuilder.make_float(IrBuilder* b, SourceSpan span, float value) {
-    return b.load_static(span, LOAD_FLOAT, { .kind = FLOAT, .fval = value }, true);
+    int dst = b.load_static(span, LOAD_FLOAT, FLOAT, float_value(value));
+    b.get_fp().values[dst] = { .kind = FLOAT, .fval = value, .constant = true };
+    return dst;
 }
 
 
@@ -233,25 +220,28 @@ fn bool IrBuilder.known_stored_int(IrBuilder* b, int value) {
 
 
 //---------------------------------------------------------
-fn int IrBuilder.make_load_var(IrBuilder* b, IrOp op, TypeKind kind, SourceSpan span, int slot) {
-    return b.emit_value(kind, op, span, slot);
-}
-
 
 //---------------------------------------------------------
 fn int IrBuilder.make_int(IrBuilder* b, SourceSpan span, int value) {
-    return b.load_static(span, LOAD_INT, { .kind = INT, .ival = value }, true);
+    int dst = b.load_static(span, LOAD_INT, INT, int_value(value));
+    b.get_fp().values[dst] = { .kind = INT, .ival = value, .constant = true };
+    return dst;
 }
 
 
 //---------------------------------------------------------
-fn int IrBuilder.load_static(IrBuilder* b, SourceSpan span, IrOp op, IrValue value, bool track_value = false) {
-    int slot = (int)b.statics.len();
-    value.constant = true;
-    b.statics.push(value);
-    int reg = b.emit_value(value.kind, op, span, slot);
-    if (track_value) b.get_fp().values[reg] = value;
-    return reg;
+fn int IrBuilder.add_static(&self, VmValue value) {
+    int slot = (int)self.image.statics.len();
+    self.image.statics.push(value);
+    return slot;
+}
+
+fn int IrBuilder.load_static(&self, SourceSpan span, IrOp op, TypeKind kind, VmValue value) {
+    return self.emit_value(kind, op, span, self.add_static(value));
+}
+
+fn int IrBuilder.add_static_string(&self, String text) {
+    return self.add_static({ .kind = STRING, .sval.text = text });
 }
 
 
@@ -306,63 +296,53 @@ fn void IrBuilder.emit_mov(IrBuilder* b, SourceSpan span, int dst, int src) {
 
 
 //---------------------------------------------------------
-fn void IrBuilder.end_jump(IrBuilder* b, SourceSpan span, int target) {
-    b.get_bp().term = { .kind = JUMP, .span = span, .jmp_tgt = target };
+fn void IrBuilder.close_block(&self, VmInst terminator) {
+    IrBlock* block = self.get_bp();
+    block.terminator = terminator;
+    block.closed = true;
 }
 
-
-//---------------------------------------------------------
-fn void IrBuilder.end_branch(IrBuilder* b, SourceSpan span, int condition, int true_target, int false_target) {
-    b.get_bp().term = {
-        .kind = BRANCH, .span = span, .condition = condition,
-        .jmp_tgt = true_target, .false_tgt = false_target,
-    };
+fn void IrBuilder.end_jump(&self, SourceSpan span, int target) {
+    self.close_block(make_instruction(JUMP, span, src1: target));
 }
 
-
-//---------------------------------------------------------
-fn void IrBuilder.end_range_next(IrBuilder* b, SourceSpan span, int cursor, int end, int body, int exit) {
-    b.get_bp().term = {
-        .kind = RANGE_NEXT, .span = span, .condition = cursor, .range_end = end,
-        .jmp_tgt = body, .false_tgt = exit,
-    };
+fn void IrBuilder.end_branch(&self, SourceSpan span, int condition, int true_target, int false_target) {
+    self.close_block(make_instruction(BRANCH_BOOL, span, src1: condition, src2: true_target, src3: false_target));
 }
 
+fn void IrBuilder.end_range_next(&self, SourceSpan span, int cursor, int end, int body, int exit) {
+    self.close_block(make_instruction(RANGE_NEXT, span, cursor, end, body, exit));
+}
 
-//---------------------------------------------------------
-fn void IrBuilder.make_ret_void(IrBuilder* b, SourceSpan span) {
-    // io::printfn("make_ret_void");
-    IrBlock* bp = b.get_bp();
-    IrInst inst = { .op = RET_VOID, .span = span };
-    bp.inst.push(inst);
-    bp.term = { .kind = RET_VOID };
+fn void IrBuilder.make_ret_void(&self, SourceSpan span) {
+    self.close_block(make_instruction(RET_VOID, span));
 }
 
 
 //---------------------------------------------------------
 fn int IrBuilder.make_enum(IrBuilder* b, SourceSpan span, String spelling) {
-    return b.load_static(span, LOAD_ENUM, { .kind = ENUM, .sval = spelling });
+    int id = b.enum_ids.get(spelling) ?? -1;
+    if (id < 0) {
+        id = (int)b.enum_ids.len();
+        b.enum_ids.set(spelling, id);
+    }
+    return b.load_static(span, LOAD_ENUM, ENUM, { .kind = ENUM, .eval = { id, spelling } });
 }
 
 
 //---------------------------------------------------------
 fn int IrBuilder.make_static_string(IrBuilder* b, SourceSpan span, String value) {
-    return b.load_static(span, LOAD_STRING, { .kind = STRING, .sval = value });
+    return b.emit_value(STRING, LOAD_STRING, span, b.add_static_string(value));
 }
 
 
 //---------------------------------------------------------
 fn void IrBuilder.end_control(IrBuilder* b, SourceSpan span, IrOp op) {
-    b.emit(op, span);
-    b.get_bp().term = { .kind = CONTROL, .span = span };
+    b.close_block(make_instruction(op, span));
 }
 
 
 //---------------------------------------------------------
-fn void IrBuilder.make_store_var(IrBuilder* b, IrOp op, SourceSpan span, int slot, int src) {
-    b.emit(op, span, slot, src);
-}
-
 
 //---------------------------------------------------------
 fn void IrBuilder.reserve_slots(IrBuilder* b, int count) {
@@ -389,35 +369,36 @@ fn void IrBuilder.set_function(IrBuilder* b, int idx) {
 fn void? IrBuilder.verify_func(IrBuilder* b, int ftn) {
     IrFunction* function = &b.funcs[ftn];
     foreach (bidx : function.block_ptrs) {
-        IrTerm term = b.blocks[bidx].term;
-        if (term.kind == OPEN) {
+        IrBlock* block = &b.blocks[bidx];
+        if (!block.closed) {
             b.diagnostics.report_irbuilder_func_failed_bb_closed_check(function.name, bidx);
             return IR_ERROR~;
         }
 
-        if (term.kind == JUMP || term.kind == BRANCH || term.kind == RANGE_NEXT) {
-            if (!b.valid_target(ftn, term.jmp_tgt)) {
-                b.diagnostics.report_irbuilder_func_failed_invalid_branch_jump_target(term.span);
-                return IR_ERROR~;
-            }
+        VmInst term = block.terminator;
+        bool range = term.op == RANGE_NEXT;
+        bool conditional = range || term.op == BRANCH_BOOL;
+        if (!conditional && term.op != JUMP) continue;
+        if (!b.valid_target(ftn, conditional ? term.src2 : term.src1)) {
+            b.diagnostics.report_irbuilder_func_failed_invalid_branch_jump_target(term.span);
+            return IR_ERROR~;
         }
-        if (term.kind == BRANCH || term.kind == RANGE_NEXT) {
-            if (!b.valid_target(ftn, term.false_tgt)) {
-                b.diagnostics.report_irbuilder_func_failed_invalid_false_target(term.span);
-                return IR_ERROR~;
-            }
-            bool valid = term.condition >= 0 && term.condition < function.values.len();
-            if (valid) {
-                TypeKind kind = function.values[term.condition].kind;
-                valid = term.kind == RANGE_NEXT
-                    ? kind == INT && term.range_end >= 0 && term.range_end < function.values.len() &&
-                        function.values[term.range_end].kind == INT
-                    : kind == BOOL || kind == VAR;
-            }
-            if (!valid) {
-                b.diagnostics.report_irbuilder_func_failed_invalid_branch_condition(term.span);
-                return IR_ERROR~;
-            }
+        if (!conditional) continue;
+        if (!b.valid_target(ftn, term.src3)) {
+            b.diagnostics.report_irbuilder_func_failed_invalid_false_target(term.span);
+            return IR_ERROR~;
+        }
+        int condition = range ? term.dst : term.src1;
+        bool valid = (uint)condition < function.values.len();
+        if (valid) {
+            TypeKind kind = function.values[condition].kind;
+            valid = range
+                ? kind == INT && (uint)term.src1 < function.values.len() && function.values[term.src1].kind == INT
+                : kind == BOOL || kind == VAR;
+        }
+        if (!valid) {
+            b.diagnostics.report_irbuilder_func_failed_invalid_branch_condition(term.span);
+            return IR_ERROR~;
         }
     }
 }

@@ -3,9 +3,8 @@ module punk;
 // Retained snapshots can be built directly from the immutable packed source,
 // with the same per-slot revisions as ordinary copy-on-write stores.
 fn bool code_is_packed_copy_loop(VmInst[] code, int edge_index) {
-    VmInst* edge = &code[edge_index];
-    if (edge.op != RANGE_NEXT_LOCAL || edge_index - edge.src2 != 8) return false;
-    VmInst[] ops = code[edge.src2:8];
+    VmInst[] ops = fixed_range_body(code, edge_index, 8);
+    if (!ops.len) return false;
     if (!matches_opcodes(ops, { STORE_LOCAL, STORE_LOCAL, INT_RIGHT_CONST, INT_RIGHT_CONST,
         INDEX_UPDATE_INT, LOAD_LOCAL, INDEX_STORE_ONE, JUMP })) return false;
     int binding = ops[0].dst;
@@ -14,21 +13,13 @@ fn bool code_is_packed_copy_loop(VmInst[] code, int edge_index) {
     int output = ops[6].dst;
     if (source == snapshot || source == output || snapshot == output ||
         binding == source || binding == snapshot || binding == output) return false;
-    return ops[0].src1 == edge.dst && ops[2].src1 == binding && ops[2].src2 == (int)VmOp.ADD &&
+    return ops[0].src1 == code[edge_index].dst && ops[2].src1 == binding && ops[2].src2 == (int)VmOp.ADD &&
         ops[3].src1 == binding && ops[3].src2 == (int)VmOp.MOD &&
         ops[3].src3 > 0 && ops[4].dst == snapshot &&
         ops[4].src1 == ops[2].dst && ops[4].src2 == ops[3].dst &&
         ops[5].src1 == binding &&
         ops[6].src1 == snapshot && ops[6].src2 == ops[5].dst &&
         ops[7].src1 == edge_index;
-}
-
-fn long apply_packed_update(VmOp op, int item, int operand) @inline {
-    switch (op) {
-        case ADD: return (long)item + operand;
-        case SUB: return (long)item - operand;
-        default: return (long)item * operand;
-    }
 }
 
 fn bool packed_update_fits(VmOp op, int[] source, int low_operand, int high_operand) {
@@ -38,20 +29,20 @@ fn bool packed_update_fits(VmOp op, int[] source, int low_operand, int high_oper
         if (item < low) low = item;
         if (item > high) high = item;
     }
-    return fits_int(apply_packed_update(op, low, low_operand)) &&
-        fits_int(apply_packed_update(op, low, high_operand)) &&
-        fits_int(apply_packed_update(op, high, low_operand)) &&
-        fits_int(apply_packed_update(op, high, high_operand));
+    return fits_int(narrow_integer_arithmetic(op, low, low_operand)) &&
+        fits_int(narrow_integer_arithmetic(op, low, high_operand)) &&
+        fits_int(narrow_integer_arithmetic(op, high, low_operand)) &&
+        fits_int(narrow_integer_arithmetic(op, high, high_operand));
 }
 
 fn bool Vm.run_packed_copy_loop(Vm* vm, VmValue[] frame, VmInst[] code, VmInst* edge) {
-    if (vm.assignment_active || !vm.for_storage_guards.is_empty()) return false;
+    if (!vm.can_fuse_range()) return false;
     VmInst[] ops = code[edge.src2:8];
     VmValue* source = &frame[ops[1].src1];
     VmValue* snapshot = &frame[ops[1].dst];
     VmValue* output = &frame[ops[6].dst];
-    if (source.kind != LIST || !source.list.items.packed || output.kind != LIST ||
-        output.list.refs != 1 || output.list.items.packed || snapshot.kind == REFERENCE ||
+    if (source.kind != LIST || !source.list.packed || output.kind != LIST ||
+        output.list.refs != 1 || output.list.packed || snapshot.kind == REFERENCE ||
         vm.image.value_types[output.list.type_id].child_id != source.list.type_id) return false;
     VmValue* cursor = &frame[edge.dst];
     int first = cursor.ival + 1;
@@ -76,21 +67,17 @@ fn bool Vm.run_packed_copy_loop(Vm* vm, VmValue[] frame, VmInst[] code, VmInst* 
         index = masked ? i & (divisor - 1) : i % divisor;
         operand = i + offset;
         VmList* result = new_packed_integer_result(source.list.type_id, values);
-        result.items.integers[index] = (int)apply_packed_update(operation, values[index], operand);
+        result.items.integers[index] = (int)narrow_integer_arithmetic(operation, values[index], operand);
         output.list.items.values[i].store_value({ .kind = LIST, .list = result });
     }
     ulong snapshot_revision = snapshot.revision + (ulong)count;
     snapshot.copy_from(&output.list.items.values[(sz)end - 1]);
     snapshot.revision = snapshot_revision;
     VmValue* binding = &frame[ops[0].dst];
-    ulong revision = binding.revision + (ulong)count;
-    binding.set_stored_int(end - 1);
-    binding.revision = revision;
+    binding.store_repeated_int(end - 1, count);
     frame[ops[2].dst].set_stored_int(operand);
     frame[ops[3].dst].set_stored_int(index);
     frame[ops[5].dst].copy_from(binding);
-    cursor.ival = end;
-    vm.inst_ptr = edge.src3;
-    vm.charge(cost);
+    vm.finish_range(edge, cursor, end, cost);
     return true;
 }

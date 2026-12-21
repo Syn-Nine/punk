@@ -42,10 +42,9 @@ fn void Compiler.register_collection_natives(&self) {
 //---------------------------------------------------------
 fn VmValue? native_len(Vm* vm, VmValue[] args) {
     VmValue value = args[0];
-    if (value.kind == LIST) return int_value((int)value.list.items.len());
+    if (value.kind == LIST) return int_value((int)value.list.len());
     if (value.kind != STRING) {
-        vm.diagnostics.report_vm_list_error(*vm.cursor_span, "len requires a string or list.");
-        return { .kind = INVALID };
+        return vm.runtime_error(*vm.cursor_span, "len requires a string or list.")~;
     }
     int length = vm.string_length(*vm.cursor_span, value.sval.text)!;
     return int_value(length);
@@ -80,25 +79,19 @@ fn VmValue? native_list_count(Vm* vm, VmValue[] args) {
 fn VmValue? native_list_fill(Vm* vm, VmValue[] args) {
     int count = args[1].ival;
     if (count < 0) {
-        vm.diagnostics.report_vm_list_error(*vm.cursor_span, "list fill count cannot be negative.");
-        return { .kind = INVALID };
+        return vm.runtime_error(*vm.cursor_span, "list fill count cannot be negative.")~;
     }
     if ((usz)count > (usz)int::max / VmValue::size) {
-        vm.diagnostics.report_vm_list_error(*vm.cursor_span, "filled list exceeds the maximum supported allocation size.");
-        return { .kind = INVALID };
+        return vm.runtime_error(*vm.cursor_span, "filled list exceeds the maximum supported allocation size.")~;
     }
     TypeId type = vm.image.dynamic_list_type;
     if (!count) return new_list_value(type, {});
     VmValue[]? items = alloc::alloc_array_try(mem, VmValue, (sz)count);
     if (catch err = items) {
-        vm.diagnostics.report_vm_list_error(*vm.cursor_span, "could not allocate a filled list.");
-        return { .kind = INVALID };
+        return vm.runtime_error(*vm.cursor_span, "could not allocate a filled list.")~;
     }
     VmValue value = args[0];
-    foreach (&item : items) {
-        *item = { .kind = INVALID };
-        item.copy_value(value);
-    }
+    foreach (&item : items) *item = value.retained_value();
     return wrap_list_items(type, items);
 }
 
@@ -156,8 +149,8 @@ fn VmValue? native_list_permsort(Vm* vm, VmValue[] args) {
 
     VmValue result = new_list_value(vm.image.integer_list_type, {});
     sz count = source.items.len();
-    result.list.items.reserve(count);
-    for (sz i = 0; i < count; i++) result.list.items.push(int_value((int)i));
+    result.list.reserve(count);
+    for (sz i = 0; i < count; i++) result.list.push(int_value((int)i));
     VmValue option = args[1];
     PermutationOrder order = { .source = source, .descending = option.kind == BOOL && option.bval };
     sort::mergesort(result.list.items.array_view(), cmp: &compare_permutation_indices,

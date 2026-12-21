@@ -1,5 +1,4 @@
 module punk;
-import std::math;
 
 union MatrixComponent {
     int integer;
@@ -51,32 +50,22 @@ fn VmValue new_matrix_value(MatrixShape shape) {
 
 
 //---------------------------------------------------------
-fn VmValue matrix_component(VmValue value, int offset) {
-    if (value.kind == VECTOR) return vector_lane_value(value, offset);
-    VmMatrix* matrix = value.matrix;
-    MatrixComponent cell = matrix.cells[offset];
-    if (matrix.shape.integral) return int_value(cell.integer);
-    return float_value(cell.real);
+// Both SIMD lanes and general matrices store their components as one int32
+// or float32 per cell. Form a view once before traversing an aggregate.
+fn MatrixComponent[] matrix_cells(VmValue* value) @inline {
+    if (value.kind == MATRIX) return value.matrix.cells;
+    return ((MatrixComponent*)&value.ivec)[:value.vector.lanes];
 }
 
+fn VmValue matrix_component(VmValue value, int offset) {
+    MatrixComponent cell = matrix_cells(&value)[offset];
+    return value.matrix_shape().integral ? int_value(cell.integer) : float_value(cell.real);
+}
 
-//---------------------------------------------------------
 // Receives a component already converted to the destination storage type.
 fn void set_matrix_component(VmValue* value, int offset, VmValue cell) {
-    if (value.kind == VECTOR) {
-        if (value.vector.integral) {
-            value.ivec[offset] = cell.ival;
-        } else {
-            value.fvec[offset] = cell.fval;
-        }
-    } else {
-        VmMatrix* matrix = value.matrix;
-        if (matrix.shape.integral) {
-            matrix.cells[offset].integer = cell.ival;
-        } else {
-            matrix.cells[offset].real = cell.fval;
-        }
-    }
+    matrix_cells(value)[offset] = cell.kind == INT
+        ? (MatrixComponent){ .integer = cell.ival } : (MatrixComponent){ .real = cell.fval };
 }
 
 
@@ -146,9 +135,7 @@ fn VmValue? Vm.convert_matrix(Vm* vm, SourceSpan span, VmValue source, VmType ta
         return vm.runtime_error(span, "value is incompatible with the destination type.")~;
     }
     if (!to.columns || from.integral == to.integral) {
-        VmValue retained;
-        retained.copy_value(source);
-        return retained;
+        return source.retained_value();
     }
 
     VmValue result = new_matrix_value(to);
@@ -180,46 +167,27 @@ fn VmValue? Vm.checked_matrix_component(Vm* vm, SourceSpan span, int128 value) {
 
 
 //---------------------------------------------------------
-fn int matrix_integer_at(VmValue* value, int offset) {
-    return value.kind == VECTOR ? value.ivec[offset] : value.matrix.cells[offset].integer;
+fn double MatrixComponent.number(MatrixComponent cell, bool integral) @inline {
+    return integral ? (double)cell.integer : (double)cell.real;
 }
 
-
-//---------------------------------------------------------
-fn double matrix_number_at(VmValue* value, int offset, bool integral) {
-    if (integral) return (double)matrix_integer_at(value, offset);
-    return value.kind == VECTOR ? value.fvec[offset] : value.matrix.cells[offset].real;
-}
-
-
-//---------------------------------------------------------
-fn VmValue? Vm.matrix_product_cell(Vm* vm, SourceSpan span, VmValue* lhs, VmValue* rhs,
+fn VmValue? Vm.matrix_product_cell(Vm* vm, SourceSpan span, MatrixComponent[] lhs, MatrixComponent[] rhs,
     MatrixShape left, MatrixShape right, int column, int row) {
     int first = row * left.columns;
     if (left.integral && right.integral) {
         int128 sum = 0;
         for (int k = 0; k < left.columns; k++) {
-            int a = matrix_integer_at(lhs, first + k);
-            int b = matrix_integer_at(rhs, k * right.columns + column);
-            sum += (int128)((long)a * b);
+            sum += (int128)((long)lhs[first + k].integer * rhs[k * right.columns + column].integer);
         }
         return vm.checked_matrix_component(span, sum);
     }
     // Starting with the first term preserves negative zero when all terms are negative zero.
-    double sum = matrix_number_at(lhs, first, left.integral) * matrix_number_at(rhs, column, right.integral);
-    double correction = 0.0;
+    CompensatedSum total = { .sum = lhs[first].number(left.integral) * rhs[column].number(right.integral) };
     for (int k = 1; k < left.columns; k++) {
-        double a = matrix_number_at(lhs, first + k, left.integral);
-        double b = matrix_number_at(rhs, k * right.columns + column, right.integral);
-        double term = a * b;
-        double next = sum + term;
-        correction += math::abs(sum) >= math::abs(term) ? (sum - next) + term : (term - next) + sum;
-        sum = next;
+        total.add(lhs[first + k].number(left.integral) * rhs[k * right.columns + column].number(right.integral));
     }
-    if (correction != 0.0 && !math::is_inf(sum) && !math::is_nan(sum)) sum += correction;
-    return float_value((float)sum);
+    return float_value((float)total.result());
 }
-
 
 //---------------------------------------------------------
 fn VmValue? Vm.matrix_arithmetic(Vm* vm, SourceSpan span, VmOp op, VmValue lhs, VmValue rhs) {
@@ -237,9 +205,11 @@ fn VmValue? Vm.matrix_arithmetic(Vm* vm, SourceSpan span, VmOp op, VmValue lhs, 
         }
         VmValue product = new_matrix_value(shape);
         defer (catch err) product.clear_value();
+        MatrixComponent[] a = matrix_cells(&lhs);
+        MatrixComponent[] b = matrix_cells(&rhs);
         for (int row = 0; row < shape.rows; row++) {
             for (int column = 0; column < shape.columns; column++) {
-                VmValue component = vm.matrix_product_cell(span, &lhs, &rhs, left, right, column, row)!;
+                VmValue component = vm.matrix_product_cell(span, a, b, left, right, column, row)!;
                 set_matrix_component(&product, row * shape.columns + column, component);
             }
         }
@@ -264,10 +234,21 @@ fn VmValue? Vm.matrix_arithmetic(Vm* vm, SourceSpan span, VmOp op, VmValue lhs, 
     for (int i = 0; i < shape.columns * shape.rows; i++) {
         VmValue a = left.columns ? matrix_component(lhs, i) : lhs;
         VmValue b = right.columns ? matrix_component(rhs, i) : rhs;
+        // Components are already narrowed. Int32 operands fit into int64
+        // intermediates for these three operations.
         VmValue cell = shape.integral
-            ? vm.checked_matrix_component(span, integer_arithmetic(op, a.integer(), b.integer())!)!
-            : float_value((float)float_arithmetic(op, a.numeric_float(), b.numeric_float())!);
+            ? vm.checked_matrix_component(span, narrow_integer_arithmetic(op, a.ival, b.ival))!
+            : float_value((float)basic_float_arithmetic(op, a.numeric_float(), b.numeric_float()));
         set_matrix_component(&result, i, cell);
     }
     return result;
+}
+
+// Matrix products include vector-by-vector multiplication. Other vector
+// arithmetic retains the SIMD shape and follows the vector rules.
+fn VmValue? Vm.aggregate_arithmetic(&self, SourceSpan span, VmOp op, VmValue lhs, VmValue rhs) {
+    if (lhs.kind == MATRIX || rhs.kind == MATRIX || (op == MUL && lhs.kind == VECTOR && rhs.kind == VECTOR)) {
+        return self.matrix_arithmetic(span, op, lhs, rhs);
+    }
+    return self.vector_arithmetic(span, op, lhs, rhs);
 }

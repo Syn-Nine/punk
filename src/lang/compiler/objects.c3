@@ -39,7 +39,7 @@ fn ExprId? Parser.object_literal(Parser* p) {
         while (p.match(EOL)!) {}
     }
     span.end = p.close_expression_delimiter(R_BRACE, "expected '}' after the object literal.")!.span.end;
-    return p.push_expr({ .kind = OBJECT_LITERAL, .span = span, .object_expr.fields = fields });
+    return p.push_expr(OBJECT_LITERAL, span, { .object_expr.fields = fields });
 }
 
 
@@ -59,6 +59,12 @@ fn int ObjectShape.find(&self, ObjectKeyFact key) {
 
 
 //---------------------------------------------------------
+fn ObjectShape ObjectShape.copy_shape(ObjectShape source) {
+    ObjectShape copy = { .complete = source.complete };
+    copy.fields.push_all(source.fields.array_view());
+    return copy;
+}
+
 fn int Checker.save_object_shape(&self, ObjectShape shape) {
     self.object_shapes.push(shape);
     return (int)self.object_shapes.len();
@@ -96,7 +102,8 @@ fn int Symbol.known_object_shape(&self) {
 //---------------------------------------------------------
 fn List{int} Checker.snapshot_object_shapes(&self) {
     List{int} snapshot;
-    foreach (symbol : self.symbols.symbols) snapshot.push(symbol.object_shape);
+    snapshot.init(mem, self.symbols.symbols.len());
+    foreach (&symbol : self.symbols.symbols) snapshot.push(symbol.object_shape);
     return snapshot;
 }
 
@@ -170,6 +177,15 @@ fn TypeId? Checker.check_object_literal(&self, Expression* expr) {
 
 
 //---------------------------------------------------------
+fn ObjectFieldFact* Checker.known_field(&self, int shape, ExprId index) {
+    if (!shape) return null;
+    ObjectKeyFact? key = self.ast.literal_object_key(index);
+    if (catch err = key) return null;
+    ObjectShape* parent = &self.object_shapes[(sz)shape - 1];
+    int field = parent.find(key);
+    return field < 0 ? null : &parent.fields[field];
+}
+
 fn TypeId? Checker.check_object_index(&self, Expression* expression, TypeId index) {
     ExprIndex expr = expression.index_expr;
     self.check_object_key(expr.index, index)!;
@@ -199,12 +215,8 @@ fn int Checker.current_object_shape(&self, ExprId id) {
 
     ExprIndex index = expr.index_expr;
     int parent = self.current_object_shape(index.base);
-    if (!parent) return 0;
-    ObjectKeyFact? key = self.ast.literal_object_key(index.index);
-    if (catch err = key) return 0;
-    ObjectShape* shape = &self.object_shapes[(sz)parent - 1];
-    int field = shape.find(key);
-    return field < 0 ? 0 : shape.fields[field].shape;
+    ObjectFieldFact* field = self.known_field(parent, index.index);
+    return field == null ? 0 : field.shape;
 }
 
 
@@ -220,23 +232,18 @@ fn void Checker.set_object_shape(&self, ExprId id, int shape) {
     if (!parent) return;
     ObjectKeyFact? key = self.ast.literal_object_key(expr.index_expr.index);
     ObjectShape before = self.object_shapes[(sz)parent - 1];
-    if (catch err = key) {
-        // Computed replacement preserves membership and declared field types.
-        // Only nested shapes may have changed.
-        ObjectShape updated = { .complete = before.complete };
-        foreach (field : before.fields) {
-            field.shape = 0;
-            updated.fields.push(field);
-        }
-        self.set_object_shape(expr.index_expr.base, self.save_object_shape(updated));
-        return;
+    int index = -1;
+    if (try key) {
+        index = before.find(key);
+        if (index < 0 || before.fields[index].shape == shape) return;
     }
-    int index = before.find(key);
-    if (index < 0 || before.fields[index].shape == shape) return;
-    ObjectShape updated = { .complete = before.complete };
-    foreach (i, field : before.fields) {
-        if (i == index) field.shape = shape;
-        updated.fields.push(field);
+    // Computed replacement preserves membership and declared field types.
+    // Only nested shapes may have changed.
+    ObjectShape updated = before.copy_shape();
+    if (index < 0) {
+        foreach (&field : updated.fields) field.shape = 0;
+    } else {
+        updated.fields[index].shape = shape;
     }
     self.set_object_shape(expr.index_expr.base, self.save_object_shape(updated));
 }
@@ -270,25 +277,18 @@ fn TypeId? Checker.check_object_method(&self, ExprListMethod* expr, bool value_r
     }
     int old = self.ast.expression_at(expr.receiver).shape;
     ObjectKeyFact? key = self.ast.literal_object_key(key_expr);
-    if (catch err = key) {
-        if (old) {
-            ObjectShape prior = self.object_shapes[(sz)old - 1];
-            ObjectShape partial;
-            foreach (field : prior.fields) partial.fields.push(field);
-            self.set_object_shape(expr.receiver, self.save_object_shape(partial));
-        }
-        return TYPE_INVALID;
-    }
     ObjectShape updated;
-    if (old) {
-        ObjectShape before = self.object_shapes[(sz)old - 1];
-        if (before.find(key) >= 0) {
+    if (old) updated = self.object_shapes[(sz)old - 1].copy_shape();
+    defer (catch err) updated.fields.free();
+    if (try key) {
+        if (updated.find(key) >= 0) {
             return self.type_error(self.ast.expression_span(key_expr), "duplicate object key.")~;
         }
-        updated.complete = before.complete;
-        foreach (field : before.fields) updated.fields.push(field);
+        updated.fields.push({ key, type, self.ast.expression_at(expr.operands[1]).shape });
+    } else {
+        if (!old) return TYPE_INVALID;
+        updated.complete = false;
     }
-    updated.fields.push({ key, type, self.ast.expression_at(expr.operands[1]).shape });
     self.set_object_shape(expr.receiver, self.save_object_shape(updated));
     return TYPE_INVALID;
 }
@@ -331,6 +331,7 @@ fn int? Compiler.codegen_object_literal(&self, SourceSpan span, ExprObject liter
     IrBuilder* b = &self.ir_builder;
     List{ObjectFieldInitializer} fields;
     defer fields.free();
+    fields.init(mem, literal.fields.len());
     foreach (field : literal.fields) {
         fields.push({ .key = field.name.text, .source = self.expr_codegen(field.value)!, .type = field.type_id });
     }

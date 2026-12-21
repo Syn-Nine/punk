@@ -116,7 +116,7 @@ fn bool is_decimal_float(String text, bool* zero) {
 
 //---------------------------------------------------------
 fn VmValue write_number_parse_result(Vm* vm, VmReference* reference, VmValue value) {
-    if (catch err = vm.write_resolved_storage(*vm.cursor_span, reference.address, reference.path.array_view(), { .value = value })) {
+    if (catch err = vm.write_resolved_storage(*vm.cursor_span, reference.address, reference.path.keys, { .value = value })) {
         return { .kind = INVALID };
     }
     return bool_value(true);

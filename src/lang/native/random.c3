@@ -174,6 +174,6 @@ fn VmValue? native_chance(Vm* vm, VmValue[] args) {
 fn VmValue? native_shuffle(Vm* vm, VmValue[] args) {
     VmReference* target = args[0].reference;
     if (catch err = vm.write_resolved_storage(*vm.cursor_span, target.address,
-        target.path.array_view(), { .kind = SHUFFLE })) return { .kind = INVALID };
+        target.path.keys, { .kind = SHUFFLE })) return { .kind = INVALID };
     return {};
 }

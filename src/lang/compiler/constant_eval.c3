@@ -70,7 +70,7 @@ fn ConstValue? Checker.eval_constant(&self, ExprId id) {
             }
 
         case LIST_LITERAL:
-            Type type = self.table.types[expr.type_id];
+            Type type = self.types[expr.type_id];
             if (!type.kind.matrix_like() || !type.matrix_shape().valid()) {
                 return self.const_error(expr.span, "expression is not supported in a constant initializer.");
             }
@@ -165,16 +165,15 @@ fn ConstValue? Checker.eval_constant(&self, ExprId id) {
             ConstValue condition = self.eval_constant(branch.condition)!;
             ExprId selected = condition.bval ? branch.then_expr : branch.else_expr;
             ConstValue value = self.eval_constant(selected)!;
-            if (self.kind_of(expr.type_id).matrix_like()) {
-                return self.convert_const_aggregate(expr.span, value, expr.type_id, false);
-            }
-            if (self.kind_of(expr.type_id) == FLOAT && value.kind == INT) {
+            TypeKind result = self.kind_of(expr.type_id);
+            if (result.matrix_like()) return self.convert_const_aggregate(expr.span, value, expr.type_id, false);
+            if (result == FLOAT && value.kind == INT) {
                 return { .kind = FLOAT, .fval = (double)value.ival };
             }
             return value;
 
         case LOGICAL:
-            ExprBinary logical = expr.logical_expr;
+            ExprBinary logical = expr.binary_expr;
             ConstValue left = self.eval_constant(logical.lhs)!;
             // both operands were type-checked before folding.
             if (logical.op.kind == AND ? !left.bval : left.bval) return left;
@@ -354,15 +353,7 @@ fn ConstValue? Checker.eval_aggregate_arithmetic(&self, SourceSpan span, VmOp op
     Diagnostics diagnostics = { .quiet = true };
     defer diagnostics.destroy();
     Vm evaluator = { .diagnostics = &diagnostics };
-    bool matrix = lhs.kind == MATRIX || rhs.kind == MATRIX ||
-        (operation == MUL && lhs.kind == VECTOR && rhs.kind == VECTOR);
-    VmValue? result;
-    if (matrix) {
-        result = evaluator.matrix_arithmetic(span, operation, lhs, rhs);
-    }
-    else {
-        result = evaluator.vector_arithmetic(span, operation, lhs, rhs);
-    }
+    VmValue? result = evaluator.aggregate_arithmetic(span, operation, lhs, rhs);
     if (catch err = result) return self.aggregate_fold_error(span, &diagnostics);
     return self.save_const_aggregate(result);
 }
@@ -370,12 +361,11 @@ fn ConstValue? Checker.eval_aggregate_arithmetic(&self, SourceSpan span, VmOp op
 fn ConstValue? Checker.convert_const_aggregate(&self, SourceSpan span, ConstValue value,
     TypeId target, bool explicit_cast) {
     if (!value.kind.matrix_like()) return self.const_error(span, "constant initializer requires a fixed aggregate value.");
-    Type type = self.table.types[target];
+    Type type = self.types[target];
     Diagnostics diagnostics = { .quiet = true };
     defer diagnostics.destroy();
     Vm evaluator = { .diagnostics = &diagnostics };
-    VmType destination = { .kind = type.kind, .child_id = type.child_id, .vector = type.vector, .matrix = type.matrix };
-    VmValue? result = evaluator.convert_matrix(span, *value.aggregate, destination, explicit_cast);
+    VmValue? result = evaluator.convert_matrix(span, *value.aggregate, type.runtime, explicit_cast);
     if (catch err = result) return self.aggregate_fold_error(span, &diagnostics);
     return self.save_const_aggregate(result);
 }
@@ -404,11 +394,7 @@ fn ConstValue? Checker.eval_aggregate_index(&self, SourceSpan span, ConstValue b
     }
     if (index.kind == STRING && valid_vector_selector(index.sval, value.vector.lanes)) {
         if (index.sval.len == 1) return scalar_constant_from_vm(vector_lane_value(value, vector_component(index.sval[0])));
-        VmValue[4] items;
-        foreach (i, name : index.sval) items[i] = vector_lane_value(value, vector_component(name));
-        VectorShape swizzle = value.vector;
-        swizzle.lanes = (char)index.sval.len;
-        return self.save_const_aggregate(make_vector(swizzle, items[:index.sval.len]));
+        return self.save_const_aggregate(swizzle_vector(value, index.sval));
     }
     return self.const_error(selector.span, "invalid constant vector selector.");
 }

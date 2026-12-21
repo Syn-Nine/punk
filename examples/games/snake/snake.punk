@@ -1,5 +1,5 @@
 // snake game by syn9
-// controls: press arrow keys to turn; press SPACE to restart.
+// Controls: press arrow keys to turn; press SPACE to restart.
 game "Snake"
 
 const int COLUMNS = 38, ROWS = 18

@@ -18,141 +18,13 @@ fn void mark_arithmetic_pairs(ProgramImage* image, VmInst[] code) {
         } else if (first.first_op == VECTOR_PRODUCT_PAIR && i + 14 < (int)code.len &&
             mark_vector_product_pair(image, first[:15])) {
             i += 14;
-        } else if (i + 2 < (int)code.len && first.op == FLOAT_CONST && next.op == FLOAT_CONST &&
-            next.src1 == first.dst && first[2].op == STORE_LOCAL && first[2].src1 == next.dst) {
-            first.op = FLOAT_PAIR_STORE;
-            i += 2;
         } else if ((first.op == ADD || first.op == SUB || first.op == MUL || first.op == DIV) &&
             next.op == STORE_LOCAL && next.src1 == first.dst) {
             first.first_op = first.op;
             first.op = ARITHMETIC_STORE;
             i++;
-        } else if (first.op == INT_RIGHT_CONST && next.op == STORE_LOCAL && next.src1 == first.dst) {
-            first.op = INT_CONST_STORE;
-            i++;
-        } else if (first.op == INT_RIGHT_CONST && (next.op == ADD || next.op == SUB || next.op == MUL) &&
-            (next.src1 == first.dst) != (next.src2 == first.dst)) {
-            first.op = INT_CONST_PAIR;
-            i++;
-        } else if (i + 2 < (int)code.len && first.op == INDEX_STATIC_KEY && next.op == INDEX_STATIC_KEY &&
-            first.src3 < 0 && next.src3 < 0 && first.vector_lane && next.vector_lane &&
-            first[2].op == MUL && first[2].src1 == first.dst && first[2].src2 == next.dst) {
-            first.op = VECTOR_COMPONENT_PRODUCT;
-            i += 2;
-        } else if (i + 3 < (int)code.len && first.op == INDEX_REFERENCE && next.op == DIV &&
-            next.src1 == first.dst && first[2].op == ADD_STORE_LOCAL && first[2].src2 == next.dst &&
-            first[3].op == STORE_LOCAL && first[3].dst == first[2].src1 && first[3].src1 == first[2].dst) {
-            first.op = LIST_DIVIDE_ACCUMULATE;
-            i += 3;
         }
     }
-}
-
-fn bool run_integer_constant_pair(VmValue[] frame, VmInst* inst) {
-    VmInst* next = inst + 1;
-    VmValue* input = &frame[inst.src1];
-    bool first_is_left = next.src1 == inst.dst;
-    VmValue* other = &frame[first_is_left ? next.src2 : next.src1];
-    if (input.kind != INT || other.kind != INT || input.wide || other.wide) return false;
-    int value = input.ival;
-    int immediate = inst.src3;
-    long intermediate;
-    switch ((VmOp)inst.src2) {
-        case ADD: intermediate = (long)value + immediate;
-        case SUB: intermediate = (long)value - immediate;
-        case MUL: intermediate = (long)value * immediate;
-        case MOD:
-            if (immediate <= 0) return false;
-            intermediate = value % immediate;
-        default: return false;
-    }
-    VmOp operation = next.op == RUN_SCALARS ? next.first_op : next.op;
-    long result;
-    switch (operation) {
-        case ADD: result = intermediate + other.ival;
-        case SUB: result = first_is_left ? intermediate - other.ival : (long)other.ival - intermediate;
-        case MUL:
-            long? checked = intermediate.overflow_mul(other.ival);
-            if (catch err = checked) return false;
-            result = checked;
-        default: return false;
-    }
-    frame[inst.dst].set_integer_result(intermediate);
-    frame[next.dst].set_integer_result(result);
-    return true;
-}
-
-fn bool product_of_vector_components(VmValue[] frame, VmInst* inst) {
-    VmInst* second = inst + 1;
-    VmValue* a = &frame[inst.src1];
-    VmValue* b = &frame[second.src1];
-    int a_lane = (int)inst.vector_lane - 1;
-    int b_lane = (int)second.vector_lane - 1;
-    if (a.kind != VECTOR || b.kind != VECTOR || a.vector.integral || b.vector.integral ||
-        (uint)a_lane >= a.vector.lanes || (uint)b_lane >= b.vector.lanes) return false;
-    float left = a.fvec[a_lane];
-    float right = b.fvec[b_lane];
-    frame[inst.dst].set_stored_float(left);
-    frame[second.dst].set_stored_float(right);
-    frame[inst[2].dst].set_wide_float((double)left * right);
-    return true;
-}
-
-fn bool Vm.accumulate_list_quotient(Vm* vm, VmValue[] frame, VmInst* inst) {
-    if (vm.assignment_active) return false;
-    VmValue* base = &frame[inst.src1];
-    VmValue* index = &frame[inst.src2];
-    VmValue* divisor = &frame[inst[1].src2];
-    VmValue* total = &frame[inst[2].src1];
-    if (index.kind != INT || index.wide || !divisor.kind.scalar_number() ||
-        total.kind != FLOAT || total.wide) return false;
-    if (base.kind == REFERENCE) {
-        VmReference* ref = base.reference;
-        if (ref.path.keys.len || (uint)ref.address >= (uint)vm.stack.count) return false;
-        base = &vm.stack.data[ref.address];
-    }
-    if (base.kind != LIST) return false;
-    VmListItems* items = &base.list.items;
-    if (items.packed || (usz)index.ival >= (usz)items.values.len()) return false;
-    VmValue* item = &items.values[index.ival];
-    if (!item.kind.scalar_number()) return false;
-    double quotient = item.number_as_double() / divisor.number_as_double();
-    float result = (float)((double)total.fval + quotient);
-    frame[inst.dst].copy_from(item);
-    frame[inst[1].dst].set_wide_float(quotient);
-    total.fval = result;
-    total.revision++;
-    return true;
-}
-
-fn bool Vm.store_integer_constant_result(Vm* vm, VmValue[] frame, VmInst* inst) {
-    if (vm.assignment_active) return false;
-    VmValue* src = &frame[inst.src1];
-    VmValue* target = &frame[inst[1].dst];
-    if (src.kind != INT || src.wide || target.kind != INT) return false;
-    int a = src.ival;
-    int b = inst.src3;
-    long result;
-    switch ((VmOp)inst.src2) {
-        case ADD: result = (long)a + b;
-        case SUB: result = (long)a - b;
-        case MUL: result = (long)a * b;
-        case MOD:
-            if (b <= 0) return false;
-            if ((b & (b - 1)) == 0) {
-                long residue = (long)((uint)a & (uint)(b - 1));
-                result = a < 0 && residue ? residue - b : residue;
-            } else {
-                result = a % b;
-            }
-        default: return false;
-    }
-    if (!fits_int(result)) return false;
-    frame[inst.dst].set_stored_int((int)result);
-    target.ival = (int)result;
-    target.wide = false;
-    target.revision++;
-    return true;
 }
 
 // Recognize two sums or differences of paired vector components. All
@@ -200,25 +72,6 @@ fn bool Vm.execute_vector_product_pair(Vm* vm, VmValue[] frame, VmInst* code) {
     return true;
 }
 
-fn double evaluate_float_pair(VmOp op, double lhs, double rhs) @inline {
-    return op == ADD ? lhs + rhs : op == SUB ? lhs - rhs : op == MUL ? lhs * rhs : lhs / rhs;
-}
-
-fn bool Vm.store_float_pair(Vm* vm, VmValue[] frame, VmInst* inst) {
-    if (vm.assignment_active) return false;
-    VmValue* source = &frame[inst.src1];
-    VmValue* target = &frame[inst[2].dst];
-    if (!source.kind.scalar_number() || target.kind != FLOAT) return false;
-    double first = evaluate_float_pair((VmOp)inst.src2, source.number_as_double(), (double)bitcast(inst.src3, float));
-    double second = evaluate_float_pair((VmOp)inst[1].src2, first, (double)bitcast(inst[1].src3, float));
-    frame[inst.dst].set_wide_float(first);
-    frame[inst[1].dst].set_wide_float(second);
-    target.fval = (float)second;
-    target.wide = false;
-    target.revision++;
-    return true;
-}
-
 fn bool Vm.store_arithmetic_result(Vm* vm, VmValue[] frame, VmInst* inst) {
     if (vm.assignment_active) return false;
     VmValue* lhs = &frame[inst.src1];
@@ -230,13 +83,13 @@ fn bool Vm.store_arithmetic_result(Vm* vm, VmValue[] frame, VmInst* inst) {
         if (target.kind != INT || lhs.wide || rhs.wide) return false;
         long a = lhs.ival;
         long b = rhs.ival;
-        long result = op == ADD ? a + b : op == SUB ? a - b : a * b;
+        long result = narrow_integer_arithmetic(op, a, b);
         if (!fits_int(result)) return false;
         intermediate.set_stored_int((int)result);
         target.ival = (int)result;
     } else {
         if (target.kind != FLOAT || !lhs.kind.scalar_number() || !rhs.kind.scalar_number()) return false;
-        double result = evaluate_float_pair(op, lhs.number_as_double(), rhs.number_as_double());
+        double result = basic_float_arithmetic(op, lhs.number_as_double(), rhs.number_as_double());
         intermediate.set_wide_float(result);
         target.fval = (float)result;
     }
@@ -268,7 +121,7 @@ fn bool Vm.try_branch_accumulation(Vm* vm, VmValue[] frame, VmInst[] code, VmIns
     VmValue* addend = &frame[arm.src2];
     if (target.kind == FLOAT && !target.wide && addend.kind.scalar_number()) {
         target.fval = (float)((double)target.fval + addend.number_as_double());
-    } else if (target.kind == INT && !target.wide && addend.kind == INT && !addend.wide) {
+    } else if (target.is_stored_int() && addend.is_stored_int()) {
         long sum = (long)target.ival + addend.ival;
         if (!fits_int(sum)) return false;
         target.ival = (int)sum;

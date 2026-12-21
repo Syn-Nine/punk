@@ -96,20 +96,11 @@ fn VmValue? native_str_split(Vm* vm, VmValue[] args) {
 
     VmValue result = new_list_value(vm.image.string_list_type, {});
     usz start = 0;
-    if (separator.len == 1) {
-        char delimiter = separator[0];
-        foreach (i, byte : text) {
-            if (byte != delimiter) continue;
-            result.list.items.push(string_slice_value(source, start, (usz)i - start));
-            start = (usz)i + 1;
-        }
-    } else {
-        while (try offset = ((String)text[start..]).index_of(separator)) {
-            result.list.items.push(string_slice_value(source, start, (usz)offset));
-            start += (usz)offset + separator.len;
-        }
+    while (try offset = ((String)text[start..]).index_of(separator)) {
+        result.list.push(string_slice_value(source, start, (usz)offset));
+        start += (usz)offset + separator.len;
     }
-    result.list.items.push(string_slice_value(source, start, text.len - start));
+    result.list.push(string_slice_value(source, start, text.len - start));
     return result;
 }
 
@@ -123,11 +114,11 @@ fn VmValue? native_str_lines(Vm* vm, VmValue[] args) {
     for (usz i = 0; i < text.len; i++) {
         char byte = text[i];
         if (byte != '\n' && byte != '\r') continue;
-        result.list.items.push(string_slice_value(source, start, (usz)i - start));
+        result.list.push(string_slice_value(source, start, (usz)i - start));
         if (byte == '\r' && i + 1 < text.len && text[i + 1] == '\n') i++;
         start = i + 1;
     }
-    if (start < text.len) result.list.items.push(string_slice_value(source, start, text.len - start));
+    if (start < text.len) result.list.push(string_slice_value(source, start, text.len - start));
     return result;
 }
 
@@ -149,11 +140,10 @@ fn VmValue? native_str_join(Vm* vm, VmValue[] args) {
     }
     VmValue result = vm.allocate_string(*vm.cursor_span, length)!;
     char* output = result.sval.text.ptr;
+    usz offset = 0;
     foreach (i, value : list.items) {
-        if (i) {
-            foreach (byte : separator) *output++ = byte;
-        }
-        foreach (byte : value.sval.text) *output++ = byte;
+        if (i) copy_string_part(output, &offset, separator);
+        copy_string_part(output, &offset, value.sval.text);
     }
     return result;
 }
@@ -214,7 +204,7 @@ fn VmValue? native_str_rtrim(Vm* vm, VmValue[] args) => string_trim(args[0], fal
 
 
 //---------------------------------------------------------
-fn VmValue string_change_case(Vm* vm, VmValue source, bool upper) {
+fn VmValue? string_change_case(Vm* vm, VmValue source, bool upper) {
     String text = source.sval.text;
     char first = upper ? 'a' : 'A';
     char last = upper ? 'z' : 'Z';
@@ -226,8 +216,7 @@ fn VmValue string_change_case(Vm* vm, VmValue source, bool upper) {
         }
     }
     if (!changes) return string_slice_value(source, 0, text.len);
-    VmValue? result = vm.allocate_string(*vm.cursor_span, text.len);
-    if (catch err = result) return { .kind = INVALID };
+    VmValue result = vm.allocate_string(*vm.cursor_span, text.len)!;
     char* output = result.sval.text.ptr;
     foreach (i, byte : text) output[i] = byte >= first && byte <= last ? byte ^ 32 : byte;
     return result;
@@ -263,8 +252,7 @@ fn VmValue? native_str_repeat(Vm* vm, VmValue[] args) {
     }
     VmValue result = vm.allocate_string(*vm.cursor_span, text.len * (usz)count)!;
     char* output = result.sval.text.ptr;
-    for (int i = 0; i < count; i++) {
-        foreach (byte : text) *output++ = byte;
-    }
+    usz offset = 0;
+    for (int i = 0; i < count; i++) copy_string_part(output, &offset, text);
     return result;
 }

@@ -283,3 +283,7 @@ fn StorageId SymbolTable.make_storage(&self, StorageKind kind, StmtId root) {
     return id;    
 }
 
+
+// Keep frame registers nonnegative and distinguish globals in one operand.
+fn int StorageLocation.encoded_address(StorageLocation location) =>
+    location.kind == GLOBAL_SLOT ? ~location.slot : location.slot;

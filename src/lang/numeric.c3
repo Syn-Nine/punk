@@ -66,12 +66,26 @@ fn long? integer_arithmetic(VmOp op, long lhs, long rhs) {
 
 
 //---------------------------------------------------------
+// Callers have already classified these operations and checked the operand widths.
+fn long narrow_integer_arithmetic(VmOp op, long lhs, long rhs) @inline {
+    return op == ADD ? lhs + rhs : op == SUB ? lhs - rhs : lhs * rhs;
+}
+
+fn double basic_float_arithmetic(VmOp op, double lhs, double rhs) @inline {
+    return op == ADD ? lhs + rhs : op == SUB ? lhs - rhs : op == MUL ? lhs * rhs : lhs / rhs;
+}
+
+fn long power_of_two_remainder(long value, long divisor) @inline {
+    long residue = (long)((ulong)value & (ulong)(divisor - 1));
+    return value < 0 && residue != 0 ? residue - divisor : residue;
+}
+
 fn double? float_arithmetic(VmOp op, double lhs, double rhs) {
     switch (op) {
-        case ADD: return lhs + rhs;
-        case SUB: return lhs - rhs;
-        case MUL: return lhs * rhs;
-        case DIV: return lhs / rhs;
+        case ADD:
+        case SUB:
+        case MUL:
+        case DIV: return basic_float_arithmetic(op, lhs, rhs);
         case POW: return math::pow(lhs, rhs);
         case MOD: return fmod(lhs, rhs);
         default: return VM_ERROR~;
@@ -102,4 +116,24 @@ fn bool? compare_integers(VmOp op, long lhs, long rhs) @inline {
         case CMP_GE: return lhs >= rhs;
         default: return VM_ERROR~;
     }
+}
+
+// Keep low-order terms when products cancel. Preserve the ordinary IEEE
+// result for nonfinite sums and the sign of a zero with no correction.
+struct CompensatedSum {
+    double sum;
+    double correction;
+}
+
+fn void CompensatedSum.add(&self, double term) @inline {
+    double next = self.sum + term;
+    self.correction += math::abs(self.sum) >= math::abs(term)
+        ? (self.sum - next) + term : (term - next) + self.sum;
+    self.sum = next;
+}
+
+fn double CompensatedSum.result(&self, bool preserve_zero = true) @inline {
+    double sum = self.sum;
+    if (math::is_inf(sum) || math::is_nan(sum) || (preserve_zero && self.correction == 0.0)) return sum;
+    return sum + self.correction;
 }

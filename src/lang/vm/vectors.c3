@@ -46,14 +46,18 @@ fn VmValue? Vm.read_vector_index(&self, SourceSpan span, VmValue value, VmValue 
     if (!valid_vector_selector(mask, value.vector.lanes)) {
         return self.runtime_error(span, "invalid vector component or swizzle for this shape.")~;
     }
-    VmValue[4] items;
-    foreach (i, name : mask) items[i] = vector_lane_value(value, vector_component(name));
-    value.vector.lanes = (char)mask.len;
-    return make_vector(value.vector, items[:mask.len]);
+    return swizzle_vector(value, mask);
 }
 
 
 //---------------------------------------------------------
+fn VmValue swizzle_vector(VmValue source, String mask) {
+    VmValue[4] items;
+    foreach (i, name : mask) items[i] = vector_lane_value(source, vector_component(name));
+    source.vector.lanes = (char)mask.len;
+    return make_vector(source.vector, items[:mask.len]);
+}
+
 fn void? Vm.write_vector_lane(&self, SourceSpan span, VmValue* slot, VmValue[] path, StorageWrite write) {
     if (path.len != 1 || write.kind != REPLACE) {
         return self.runtime_error(span, "only a single vector component can be written.")~;

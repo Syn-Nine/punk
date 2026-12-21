@@ -34,6 +34,8 @@ fn double VmValue.number_as_double(VmValue* value) @inline {
     return value.wide ? value.wide_float : (double)value.fval;
 }
 
+fn bool VmValue.is_stored_int(VmValue* value) @inline => value.kind == INT && !value.wide;
+
 fn void VmValue.prepare_scalar(VmValue* slot, VmValueKind kind, bool wide = false) @inline {
     if (slot.kind.owns_storage()) slot.clear_value();
     slot.kind = kind;
@@ -95,10 +97,14 @@ fn VmValue? Vm.narrow_value(Vm* vm, SourceSpan span, VmValue value) {
 
 
 //---------------------------------------------------------
-fn void? Vm.narrow_operands(Vm* vm, SourceSpan span, VmValue[] values) {
+fn void? Vm.narrow_operands(Vm* vm, SourceSpan span, VmValue[] values, bool call = false) @inline {
+    bool has_reference = false;
     foreach (&value : values) {
         if (value.wide) *value = vm.narrow_value(span, *value)!;
+        has_reference |= call && value.kind == REFERENCE;
     }
+    // Conversion failures take precedence over stale references in arguments.
+    if (has_reference) vm.validate_call_references(span, values)!;
 }
 
 

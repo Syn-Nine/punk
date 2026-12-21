@@ -16,7 +16,7 @@ struct StorageWrite {
 
 //---------------------------------------------------------
 fn bool Vm.try_append_list_value(Vm* vm, VmValue* target, VmValue* source) @inline {
-    if (target.kind != LIST || target.list.refs != 1 || source.wide || target.list.items.len() >= int::max) return false;
+    if (target.kind != LIST || target.list.refs != 1 || source.wide || target.list.len() >= int::max) return false;
     TypeId child = vm.image.value_types[target.list.type_id].child_id;
     TypeKind element = vm.image.value_types[child].kind;
     bool matches;
@@ -34,44 +34,39 @@ fn bool Vm.try_append_list_value(Vm* vm, VmValue* target, VmValue* source) @inli
         default: return false;
     }
     if (!matches) return false;
-    VmValue value = *source;
-    value.retain();
-    target.list.items.push(value);
+    target.list.push(source.retained_value());
     target.revision++;
     return true;
 }
 
 fn void? Vm.mutate_list(&self, SourceSpan span, VmValue* slot, StorageWrite write) {
     VmList* list = self.require_list(span, *slot)!;
-    sz count = list.items.len();
+    sz count = list.len();
     switch (write.kind) {
         case PUSH:
         case PUSH_FRONT:
         case INSERT_AT:
             int index = write.kind == INSERT_AT ? self.index_int(span, write.index)! : 0;
             if (index < 0 || index > count) {
-                self.diagnostics.report_vm_list_error(span,
-                    index < 0 ? "negative list index." : "list insertion index is out of bounds.");
-                return VM_ERROR~;
+                return self.runtime_error(span,
+                    index < 0 ? "negative list index." : "list insertion index is out of bounds.")~;
             }
             if (count >= int::max) {
-                self.diagnostics.report_vm_list_error(span, "list is too large.");
-                return VM_ERROR~;
+                return self.runtime_error(span, "list is too large.")~;
             }
             TypeId child = self.image.value_types[list.type_id].child_id;
             VmValue converted = self.coerce_value(span, write.value, child)!;
             defer (catch err) converted.clear_value();
             list = self.writable_list(span, slot)!;
             if (write.kind == PUSH || index == count) {
-                list.items.push(converted);
+                list.push(converted);
             } else {
                 list.items.insert_at(index, converted);
             }
         case POP:
         case ERASE_AT:
             if (write.kind == POP && !count) {
-                self.diagnostics.report_vm_list_error(span, "cannot pop from an empty list.");
-                return VM_ERROR~;
+                return self.runtime_error(span, "cannot pop from an empty list.")~;
             }
             int index = write.kind == POP ? (int)count - 1 : self.index_int(span, write.index)!;
             self.check_list_index(span, list, index)!;
@@ -96,8 +91,7 @@ fn void? Vm.mutate_list(&self, SourceSpan span, VmValue* slot, StorageWrite writ
                 }
             }
         default:
-            self.diagnostics.report_vm_list_error(span, "invalid list mutation.");
-            return VM_ERROR~;
+            return self.runtime_error(span, "invalid list mutation.")~;
     }
     slot.revision++;
 }
@@ -105,14 +99,13 @@ fn void? Vm.mutate_list(&self, SourceSpan span, VmValue* slot, StorageWrite writ
 
 //---------------------------------------------------------
 fn void? Vm.validate_list_order(&self, SourceSpan span, VmList* list) {
-    if (!list.items.len()) return;
+    if (!list.len()) return;
     bool strings = list.items[0].kind == STRING;
     foreach (item : list.items) {
         bool compatible = strings ? item.kind == STRING :
             item.kind == INT || (item.kind == FLOAT && !math::is_nan(item.fval));
         if (compatible) continue;
-        self.diagnostics.report_vm_list_error(span, "list sort requires either all numbers without NaN or all strings.");
-        return VM_ERROR~;
+        return self.runtime_error(span, "list sort requires either all numbers without NaN or all strings.")~;
     }
 }
 

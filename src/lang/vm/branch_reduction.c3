@@ -108,7 +108,7 @@ fn bool bind_reduction_expression(AffinePlan* plan, BranchReduction* loop, VmVal
         } else {
             if (slot == loop.accumulator || slot == loop.selector_slot) return false;
             VmValue* value = &frame[slot];
-            if (value.kind != INT || value.wide) return false;
+            if (!value.is_stored_int()) return false;
             bound.constant += factor * value.ival;
         }
     }
@@ -116,12 +116,12 @@ fn bool bind_reduction_expression(AffinePlan* plan, BranchReduction* loop, VmVal
 }
 
 fn bool Vm.run_branch_reduction(Vm* vm, VmValue[] frame, VmInst* edge) {
-    if (vm.assignment_active || !vm.for_storage_guards.is_empty()) return false;
+    if (!vm.can_fuse_range()) return false;
     BranchReduction* plan = &vm.image.branch_reductions[(sz)edge.run_length - 1];
     VmValue* total = &frame[plan.accumulator];
     VmValue* selector = &frame[plan.selector_slot];
     VmValue* binding = &frame[plan.binding];
-    if (total.kind != INT || total.wide || selector.kind != INT || binding.kind != INT) return false;
+    if (!total.is_stored_int() || selector.kind != INT || binding.kind != INT) return false;
     VmValue* cursor = &frame[edge.dst];
     int end = frame[edge.src1].ival;
     long count = (long)end - cursor.ival - 1;
@@ -158,16 +158,10 @@ fn bool Vm.run_branch_reduction(Vm* vm, VmValue[] frame, VmInst* edge) {
         if (!fits_int(sum)) return false;
     }
     if (!vm.can_charge(budget)) return false;
-    cursor.ival = end;
-    binding.ival = end - 1;
-    binding.wide = false;
-    binding.revision += (ulong)count;
-    selector.ival = last;
-    selector.wide = false;
-    selector.revision += (ulong)count;
+    binding.store_repeated_int(end - 1, count);
+    selector.store_repeated_int(last, count);
     total.ival = (int)sum;
     total.revision += (ulong)count;
-    vm.inst_ptr = edge.src3;
-    vm.charge(budget);
+    vm.finish_range(edge, cursor, end, budget);
     return true;
 }

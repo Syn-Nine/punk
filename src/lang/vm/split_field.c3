@@ -16,8 +16,7 @@ fn int? Vm.split_field_length(Vm* vm, SourceSpan index_span, String text, SplitF
         for (int i = 0; i < plan.index; i++) {
             sz? offset = ((String)text[start..]).index_of(plan.separator);
             if (catch err = offset) {
-                vm.diagnostics.report_vm_list_error(index_span, "list index is out of bounds.");
-                return VM_ERROR~;
+                return vm.runtime_error(index_span, "list index is out of bounds.")~;
             }
             start += (usz)offset + plan.separator.len;
         }
@@ -25,6 +24,5 @@ fn int? Vm.split_field_length(Vm* vm, SourceSpan index_span, String text, SplitF
         sz end = remainder.index_of(plan.separator) ?? (sz)remainder.len;
         return vm.string_length(plan.length_span, (String)remainder[:end]);
     }
-    vm.diagnostics.report_vm_list_error(index_span, "list index is out of bounds.");
-    return VM_ERROR~;
+    return vm.runtime_error(index_span, "list index is out of bounds.")~;
 }

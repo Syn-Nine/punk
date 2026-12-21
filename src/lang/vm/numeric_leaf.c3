@@ -36,7 +36,7 @@ fn bool numeric_leaf_body(ProgramImage* image, VmFunction function, VmInst[] cod
             case MOV: case RELEASE_TEMPS: case COERCE_VALUE:
             case ADD: case SUB: case MUL: case DIV: case FLOAT_CONST: case INT_RIGHT_CONST:
             case INT_DIV_CONST: case INT_RIGHT_COMPARE: case INT_RIGHT_COMPARE_BRANCH:
-            case CMP_EQ: case CMP_NE: case CMP_LT: case CMP_LE: case CMP_GT: case CMP_GE:
+            case CMP_EQ..CMP_GE:
             case RET:
                 break;
             case INDEX_STATIC_KEY:
@@ -153,7 +153,7 @@ fn bool? Vm.try_numeric_leaf(Vm* vm, VmFunction* function, VmValue[] args, int d
                 double a = src.number();
                 double b = (double)bitcast(inst.src3, float);
                 VmOp arithmetic = (VmOp)inst.src2;
-                dst.real = arithmetic == ADD ? a + b : arithmetic == SUB ? a - b : arithmetic == MUL ? a * b : a / b;
+                dst.real = basic_float_arithmetic(arithmetic, a, b);
                 dst.kind = FLOAT;
             case INT_DIV_CONST:
                 NumericRegister* src = &locals[inst.src1];
@@ -179,8 +179,7 @@ fn bool? Vm.try_numeric_leaf(Vm* vm, VmFunction* function, VmValue[] args, int d
                 VmOp arithmetic = (VmOp)inst.src2;
                 int operand = inst.src3;
                 if (arithmetic == MOD && operand > 0 && (operand & (operand - 1)) == 0) {
-                    long residue = (long)((ulong)src.integer & (uint)(operand - 1));
-                    dst.integer = src.integer < 0 && residue ? residue - operand : residue;
+                    dst.integer = power_of_two_remainder(src.integer, operand);
                 } else if (fits_int(src.integer)) {
                     long a = src.integer;
                     switch (arithmetic) {
@@ -198,15 +197,15 @@ fn bool? Vm.try_numeric_leaf(Vm* vm, VmFunction* function, VmValue[] args, int d
                     dst.integer = value;
                 }
                 dst.kind = INT;
-            case ADD: case SUB: case MUL: case DIV:
+            case ADD: case SUB: case MUL: case DIV: case MOD:
                 NumericRegister* lhs = &locals[inst.src1];
                 NumericRegister* rhs = &locals[inst.src2];
                 if (!lhs.kind.scalar_number() || !rhs.kind.scalar_number()) return false;
                 if (lhs.kind == INT && rhs.kind == INT && op != DIV) {
                     long a = lhs.integer;
                     long b = rhs.integer;
-                    if (fits_int(a) && fits_int(b)) {
-                        dst.integer = op == ADD ? a + b : op == SUB ? a - b : a * b;
+                    if (op != MOD && fits_int(a) && fits_int(b)) {
+                        dst.integer = narrow_integer_arithmetic(op, a, b);
                     } else {
                         long? value = integer_arithmetic(op, a, b);
                         if (catch err = value) return false;
@@ -216,10 +215,10 @@ fn bool? Vm.try_numeric_leaf(Vm* vm, VmFunction* function, VmValue[] args, int d
                 } else {
                     double a = lhs.number();
                     double b = rhs.number();
-                    dst.real = op == ADD ? a + b : op == SUB ? a - b : op == MUL ? a * b : a / b;
+                    dst.real = basic_float_arithmetic(op, a, b);
                     dst.kind = FLOAT;
                 }
-            case CMP_EQ: case CMP_NE: case CMP_LT: case CMP_LE: case CMP_GT: case CMP_GE:
+            case CMP_EQ..CMP_GE:
                 NumericRegister* lhs = &locals[inst.src1];
                 NumericRegister* rhs = &locals[inst.src2];
                 if (!lhs.kind.scalar_number() || !rhs.kind.scalar_number()) return false;

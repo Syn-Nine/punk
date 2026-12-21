@@ -10,7 +10,7 @@ struct LoopTargets {
 
 //---------------------------------------------------------
 fn void Compiler.jump_if_open(&self, SourceSpan span, int target) {
-    if (self.ir_builder.get_bp().term.kind == OPEN) self.ir_builder.end_jump(span, target);
+    if (!self.ir_builder.get_bp().closed) self.ir_builder.end_jump(span, target);
 }
 
 
@@ -25,6 +25,16 @@ fn void? Compiler.codegen_loop_body(&self, SourceSpan span, StmtId body, LoopTar
 
 
 //---------------------------------------------------------
+fn int? Compiler.codegen_branch_condition(&self, SourceSpan span, ExprId id) {
+    IrBuilder* builder = &self.ir_builder;
+    int first = builder.next_addr();
+    int condition = self.expr_codegen(id)!;
+    // The bool stays live through the branch.
+    builder.release_temps(span, first, condition);
+    builder.release_temps(span, condition + 1, builder.next_addr());
+    return condition;
+}
+
 fn void? Compiler.codegen_while(&self, SourceSpan span, StmtWhile stmt) {
     IrBuilder* b = &self.ir_builder;
     int check = b.make_basic_block();
@@ -36,12 +46,8 @@ fn void? Compiler.codegen_while(&self, SourceSpan span, StmtWhile stmt) {
     if (stmt.condition == EXPR_INVALID) {
         b.end_jump(span, body);
     } else {
-        int first = b.get_fp().next_addr();
-        int condition = self.expr_codegen(stmt.condition)!;
-        // The bool stays live through the branch.
-        b.release_temps(span, first, condition);
-        b.release_temps(span, condition + 1, b.get_fp().next_addr());
-        b.end_branch(self.ast.expression_span(stmt.condition), condition, body, exit);
+        int condition = self.codegen_branch_condition(span, stmt.condition)!;
+        b.end_branch(self.expression_span(stmt.condition), condition, body, exit);
     }
 
     b.set_block(body);
@@ -52,10 +58,8 @@ fn void? Compiler.codegen_while(&self, SourceSpan span, StmtWhile stmt) {
 
 //---------------------------------------------------------
 fn int? Compiler.codegen_range_bound(&self, ExprId id) {
-    Expression* expr = self.ast.expression_at(id);
-    int value = self.expr_codegen(id)!;
-    TypeId type = TYPE_INT;
-    return self.ir_builder.emit_value(INT, COERCE_VALUE, expr.span, value, type);
+    Expression* expr = self.expression_at(id);
+    return self.ir_builder.emit_value(INT, COERCE_VALUE, expr.span, self.expr_codegen(id)!, TYPE_INT);
 }
 
 
@@ -79,7 +83,7 @@ fn int? Compiler.codegen_range_step(&self, SourceSpan span, ExprId step) {
 //---------------------------------------------------------
 fn int? Compiler.codegen_slice(&self, SourceSpan span, TypeId type, ExprSlice slice) {
     IrBuilder* b = &self.ir_builder;
-    int first = b.get_fp().next_addr();
+    int first = b.next_addr();
     int base = self.expr_codegen(slice.base)!;
     ExprRange range = slice.range;
     // A register that is never written carries an omitted endpoint.
@@ -98,9 +102,9 @@ fn int? Compiler.codegen_slice(&self, SourceSpan span, TypeId type, ExprSlice sl
 //---------------------------------------------------------
 fn void? Compiler.codegen_for(&self, SourceSpan span, StmtFor stmt) {
     IrBuilder* b = &self.ir_builder;
-    int first = b.get_fp().next_addr();
-    int source_id = self.ast.ungroup(stmt.source);
-    Expression* source = self.ast.expression_at(source_id);
+    int first = b.next_addr();
+    int source_id = self.ungroup(stmt.source);
+    Expression* source = self.expression_at(source_id);
     bool is_range = source.kind == RANGE;
     bool inclusive = is_range && source.range_expr.inclusive;
     int cursor, end, list_register;
@@ -117,11 +121,8 @@ fn void? Compiler.codegen_for(&self, SourceSpan span, StmtFor stmt) {
             step = self.codegen_range_bound(source.range_expr.step)!;
         }
     } else {
-        int root = source_id;
-        while (self.ast.expression_at(root).kind == INDEX) {
-            root = self.ast.ungroup(self.ast.expression_at(root).index_expr.base);
-        }
-        Expression* base = self.ast.expression_at(root);
+        ExprId root = self.index_root(source_id);
+        Expression* base = self.expression_at(root);
         guard_storage = base.kind == VAR;
         if (guard_storage && source_id != root) {
             list_register = self.codegen_for_path(source_id, &captured_path, capture_parents: true)!;
@@ -134,12 +135,12 @@ fn void? Compiler.codegen_for(&self, SourceSpan span, StmtFor stmt) {
         if (guard_storage) {
             ExprVar variable = base.var_expr;
             StorageLocation loc = self.variable_storage(variable.id, variable.symbol_id)!;
-            b.emit(ENTER_FOR_STORAGE, span, loc.kind == GLOBAL_SLOT ? ~loc.slot : loc.slot,
+            b.emit(ENTER_FOR_STORAGE, span, loc.encoded_address(),
                 list_register, b.pack_operands(captured_path.array_view()), (int)captured_path.len());
         }
     }
 
-    SourceSpan step_span = step < 0 ? span : self.ast.expression_span(source.range_expr.step);
+    SourceSpan step_span = step < 0 ? span : self.expression_span(source.range_expr.step);
     int one = step < 0 && inclusive ? b.make_int(span, 1) : -1;
     int check = b.make_basic_block();
     int body = b.make_basic_block();
@@ -161,7 +162,7 @@ fn void? Compiler.codegen_for(&self, SourceSpan span, StmtFor stmt) {
         }
         // Keep the original indices or keys. Addressable sources may have new
         // values at those positions, without re-evaluating any index expression.
-        int first_read = b.get_fp().next_addr();
+        int first_read = b.next_addr();
         SymbolId symbol = stmt.pair ? stmt.value_symbol : stmt.symbol_id;
         Token name = stmt.pair ? stmt.value_binding : stmt.binding;
         TypeId type = self.resolver.table.symbols[symbol].type_id;
@@ -212,8 +213,8 @@ fn void? Compiler.codegen_for(&self, SourceSpan span, StmtFor stmt) {
 
 //---------------------------------------------------------
 fn int? Compiler.codegen_for_path(&self, ExprId id, List{int}* indices, bool capture_parents = false) {
-    id = self.ast.ungroup(id);
-    Expression* expr = self.ast.expression_at(id);
+    id = self.ungroup(id);
+    Expression* expr = self.expression_at(id);
     if (expr.kind != INDEX) return self.expr_codegen(id);
 
     int base = -1;

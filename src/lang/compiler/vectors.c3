@@ -30,14 +30,11 @@ fn TypeId Checker.vector_type(&self, VectorShape shape) {
 
 //---------------------------------------------------------
 fn TypeId? Checker.check_vector_literal(&self, SourceSpan span, ExprList expr, TypeId type) {
-    Type vector = self.table.types[type];
+    Type vector = self.types[type];
     if (expr.items.len() != vector.vector.lanes) {
         return self.type_error(span, "vector literal component count does not match its type.")~;
     }
-    foreach (item : expr.items) {
-        TypeId actual = self.check_expr(item, vector.child_id)!;
-        self.check_assignment_store(item, actual, vector.child_id)!;
-    }
+    foreach (item : expr.items) self.check_initializer(item, vector.child_id)!;
     return type;
 }
 

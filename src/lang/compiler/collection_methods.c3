@@ -107,6 +107,5 @@ fn void? Checker.check_list_order(&self, SourceSpan span, Type list) {
     if (list.kind != LIST) return;
     TypeKind element = self.kind_of(list.child_id);
     if (element == VAR || element == INT || element == FLOAT || element == STRING) return;
-    self.diagnostics.report_checker_list_error(span, "list sort requires numeric or string elements.");
-    return SRC_ERROR~;
+    return self.type_error(span, "list sort requires numeric or string elements.")~;
 }

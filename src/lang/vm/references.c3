@@ -32,14 +32,19 @@ fn VmValue? Vm.build_string(Vm* vm, SourceSpan span, String[] parts) {
     char* data = result.sval.text.ptr;
     usz offset = 0;
     foreach (part : parts) {
-        foreach (i, byte : part) data[offset + (usz)i] = byte;
-        offset += part.len;
+        copy_string_part(data, &offset, part);
     }
     return result;
 }
 
 
 //---------------------------------------------------------
+fn void copy_string_part(char* output, usz* offset, String part) @inline {
+    if (!part.len) return;
+    mem::copy(output + *offset, part.ptr, (sz)part.len);
+    *offset += part.len;
+}
+
 fn usz runtime_string_max_bytes() {
     return (usz)int::max - RuntimeString::size;
 }
@@ -193,8 +198,12 @@ fn void VmValue.copy_from(&self, VmValue* other) @inline {
     }
 }
 
+fn VmValue VmValue.retained_value(VmValue value) @inline {
+    value.retain();
+    return value;
+}
+
 fn void VmValue.copy_value(&self, VmValue value) {
     // Retain before releasing the previous value, which may share ownership.
-    value.retain();
-    self.replace_value(value);
+    self.replace_value(value.retained_value());
 }

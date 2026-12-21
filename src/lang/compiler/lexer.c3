@@ -96,15 +96,6 @@ fn Token Lexer.new_token(Lexer* lex, TokenKind kind) {
 
 
 //---------------------------------------------------------
-fn Token? Lexer.decimal(Lexer* lex) {
-    // consume . and continue
-    lex.advance();
-    lex.digits()!;
-    return lex.new_token(FLOAT);
-}
-
-
-//---------------------------------------------------------
 fn void? Lexer.digits(Lexer* lex) {
     while (true) {
         char c = lex.peek();
@@ -169,10 +160,14 @@ fn Token Lexer.identifier(Lexer* lex) {
 
 
 //---------------------------------------------------------
-fn Token? Lexer.number(Lexer* lex) {
+fn Token? Lexer.number(Lexer* lex, bool fractional = false) {
+    if (!fractional) {
+        lex.digits()!;
+        if (lex.peek() != '.' || !is_digit(lex.peek_next())) return lex.new_token(INTEGER);
+    }
+    lex.advance();
     lex.digits()!;
-    if (lex.peek() == '.' && is_digit(lex.peek_next())) return lex.decimal()!;
-    return lex.new_token(INTEGER);
+    return lex.new_token(FLOAT);
 }
 
 
@@ -255,6 +250,33 @@ fn Token? Lexer.scan_string(Lexer* lex) {
 
 
 //---------------------------------------------------------
+struct OperatorToken {
+    TokenKind bare;
+    TokenKind assigned; // Zero for missing entries, INVALID for operators without an '=' form.
+}
+
+const OperatorToken[128] OPERATORS = {
+    ['@'] = { AT, INVALID },
+    [','] = { COMMA, INVALID },
+    ['('] = { L_PAREN, INVALID },
+    [')'] = { R_PAREN, INVALID },
+    ['{'] = { L_BRACE, INVALID },
+    ['}'] = { R_BRACE, INVALID },
+    ['['] = { L_BRACKET, INVALID },
+    [']'] = { R_BRACKET, INVALID },
+    [';'] = { EOL, INVALID },
+    ['+'] = { PLUS, PLUS_EQUAL },
+    ['*'] = { STAR, STAR_EQUAL },
+    ['^'] = { HAT, HAT_EQUAL },
+    ['%'] = { PERCENT, PERCENT_EQUAL },
+    ['='] = { EQUAL, EQUAL_EQUAL },
+    ['!'] = { BANG, BANG_EQUAL },
+    ['<'] = { LESS, LESS_EQUAL },
+    ['>'] = { GREATER, GREATER_EQUAL },
+    ['?'] = { QUESTION, INVALID },
+    [':'] = { COLON, INVALID },
+};
+
 fn Token? Lexer.scan_token(Lexer* lex, bool skip_newlines = false) {
     while (true) {
         if (lex.is_at_end()) return { EOF, "", { lex.file, lex.line, lex.current, lex.current } };
@@ -266,31 +288,12 @@ fn Token? Lexer.scan_token(Lexer* lex, bool skip_newlines = false) {
         lex.start = lex.current-1;
 
         switch (c) {
-            case '@': return lex.new_token(AT);
-            case ',': return lex.new_token(COMMA);
-            case '(': return lex.new_token(L_PAREN);
-            case ')': return lex.new_token(R_PAREN);
-            case '{': return lex.new_token(L_BRACE);
-            case '}': return lex.new_token(R_BRACE);
-            case '[': return lex.new_token(L_BRACKET);
-            case ']': return lex.new_token(R_BRACKET);
-            case ';': return lex.new_token(EOL);
-            case '+': return lex.new_token(lex.match('=') ? PLUS_EQUAL : PLUS);
-            case '*': return lex.new_token(lex.match('=') ? STAR_EQUAL : STAR);
-            case '^': return lex.new_token(lex.match('=') ? HAT_EQUAL : HAT);
-            case '%': return lex.new_token(lex.match('=') ? PERCENT_EQUAL : PERCENT);
-            case '=': return lex.new_token(lex.match('=') ? EQUAL_EQUAL : EQUAL);
-            case '!': return lex.new_token(lex.match('=') ? BANG_EQUAL : BANG);
-            case '<': return lex.new_token(lex.match('=') ? LESS_EQUAL : LESS);
-            case '>': return lex.new_token(lex.match('=') ? GREATER_EQUAL : GREATER);
-            case '?': return lex.new_token(QUESTION);
-            case ':': return lex.new_token(COLON);
             case '-':
                 if (lex.match('>')) return lex.new_token(ARROW);
                 return lex.new_token(lex.match('=') ? MINUS_EQUAL : MINUS);
             case '.':
                 if (lex.match('.')) return lex.new_token(lex.match('=') ? RANGE_INCLUSIVE : RANGE);
-                return is_digit(lex.peek()) ? lex.decimal() : lex.new_token(DOT);
+                return is_digit(lex.peek()) ? lex.number(fractional: true) : lex.new_token(DOT);
             case '&':
                 return lex.new_token(lex.match('&') ? AND : AMPERSAND);
             case '|':
@@ -319,11 +322,14 @@ fn Token? Lexer.scan_token(Lexer* lex, bool skip_newlines = false) {
             case '"': return lex.scan_string();
 
             default:
-                if (is_digit(c)) {
-                    return lex.number()!;
-                }
-                else if (is_alpha(c)) {
-                    return lex.identifier();
+                if (is_digit(c)) return lex.number();
+                if (is_alpha(c)) return lex.identifier();
+                if (c < OPERATORS.len) {
+                    OperatorToken op = OPERATORS[c];
+                    // The zero-initialized entries have no assigned token.
+                    if (op.assigned != TokenKind.AT) {
+                        return lex.new_token(op.assigned != INVALID && lex.match('=') ? op.assigned : op.bare);
+                    }
                 }
 
                 // unexpected character
