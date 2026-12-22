@@ -9,6 +9,12 @@ import std::io;
 // STRUCTURES
 //---------------------------------------------------------
 
+enum SessionAction {
+    NONE,
+    RELOAD_CART,
+    RESET_GAME,
+}
+
 // session owns the game, game cart, and platform
 struct Session {
     Game game;
@@ -16,6 +22,7 @@ struct Session {
     Platform platform;
     Diagnostics diagnostics;
     bool initialized;
+    SessionAction action;
     SdlGamepad* gamepad;
     SdlJoystickID gamepad_id;
     Vec2 gamepad_axis;
@@ -87,6 +94,7 @@ fn SdlAppResult sdl_app_init(void** appstate, int argc, ZString* argv) {
 fn SdlAppResult sdl_app_iter(void* appstate) {
     Session* session = appstate;
 
+    if (catch err = session.apply_action()) return FAILURE;
     if (catch err = session.game.frame()) return FAILURE;
     session.platform.flush_screenshots();
     if (session.platform.vm.control == QUIT) return SUCCESS;
@@ -165,6 +173,12 @@ fn SdlAppResult sdl_app_evt(void* appstate, SdlEvent* event) {
         case KEY_DOWN:
             $if !$feat(EMSCRIPTEN):
                 if (event.key.scancode == ESCAPE) return SUCCESS;
+                if (event.key.scancode == F8 || event.key.scancode == F9) {
+                    if (!event.key.repeat) {
+                        session.action = event.key.scancode == F8 ? RELOAD_CART : RESET_GAME;
+                    }
+                    break;
+                }
             $endif
             if (event.key.scancode == F12) {
                 if (!event.key.repeat) session.platform.save_numbered_screenshot();
@@ -236,7 +250,7 @@ fn void? Session.init(Session* self, int argc, ZString* argv) {
     // SDL can return from main before the first frame on the web.
     self.diagnostics.file_path = path.copy(mem);
     self.platform.load_cart(&self.cart, path)!;
-    if (self.cart.image.game_title.len) sdl3::setWindowTitle(self.platform.window, self.cart.image.game_title.zstr_tcopy());
+    self.update_title();
 
     self.game.launch(&self.cart, &self.platform)!;
 }

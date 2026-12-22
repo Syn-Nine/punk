@@ -10,7 +10,7 @@ fn void Diagnostics.report_bcbuilder_unknown_instruction(Diagnostics* self, Sour
         .severity = ERROR,
         .component = BC_BUILDER,
         .span = span,
-        .message = string::format(mem, "unknown instruction in bc_codegen_instructions `%s`.", inst)
+        .message = self.format_message("unknown instruction in bc_codegen_instructions `%s`.", inst)
     };
     self.push(d);
 }

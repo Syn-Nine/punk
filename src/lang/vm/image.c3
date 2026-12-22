@@ -98,6 +98,27 @@ fn void ProgramImage.destroy(&self) {
 //---------------------------------------------------------
 fn void ProgramImage.init(&self, Diagnostics* diagnostics) {
     self.diagnostics = diagnostics;
+
+    // Compiled carts outlive the temporary allocator used during a reload.
+    self.code.init(mem, 0);
+    self.vector_operands.init(mem, 0);
+    self.borrowed_operands.init(mem, 0);
+    self.object_fields.init(mem, 0);
+    self.index_receivers.init(mem, 0);
+    self.integer_updates.init(mem, 0);
+    self.statics.init(mem, 0);
+    self.value_types.init(mem, 0);
+    self.folded_const_strings.init(mem, 0);
+    self.functions.init(mem, 0);
+    self.affine_plans.init(mem, 0);
+    self.branch_reductions.init(mem, 0);
+    self.record_updates.init(mem, 0);
+    self.split_fields.init(mem, 0);
+    self.native_funcs.init(mem, 0);
+    self.func_lookup.init(mem);
+    self.global_names.init(mem);
+    self.timers.init(mem, 0);
+    self.bindings.init(mem, 0);
 }
 
 

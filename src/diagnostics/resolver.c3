@@ -10,7 +10,7 @@ fn void Diagnostics.report_resolver_attempted_to_shadow_constant(Diagnostics* se
         .severity = ERROR,
         .component = RESOLVER,
         .span = token.span,
-        .message = string::format(mem, "attempted to shadow constant in declaration `%s`.", token.text),
+        .message = self.format_message("attempted to shadow constant in declaration `%s`.", token.text),
     };
     self.push(d);
 }
@@ -21,7 +21,7 @@ fn void Diagnostics.report_resolver_attempted_to_shadow_function(Diagnostics* se
         .severity = ERROR,
         .component = RESOLVER,
         .span = token.span,
-        .message = string::format(mem, "attempted to shadow function in declaration `%s`.", token.text),
+        .message = self.format_message("attempted to shadow function in declaration `%s`.", token.text),
     };
     self.push(d);
 }
@@ -33,7 +33,7 @@ fn void Diagnostics.report_resolver_failed_to_declare_var(Diagnostics* self, Tok
         .severity = ERROR,
         .component = RESOLVER,
         .span = token.span,
-        .message = string::format(mem, "failed to declare variable `%s`.", token.text),
+        .message = self.format_message("failed to declare variable `%s`.", token.text),
     };
     self.push(d);
 }
@@ -46,7 +46,7 @@ fn void Diagnostics.report_resolver_failed_to_resolve_identifier(Diagnostics* se
         .severity = ERROR,
         .component = RESOLVER,
         .span = id.span,
-        .message = string::format(mem, "failed to resolve identifier `%s`.", id.text),
+        .message = self.format_message("failed to resolve identifier `%s`.", id.text),
     };
     self.push(d);
 }
@@ -59,7 +59,7 @@ fn void Diagnostics.report_resolver_unexpected_expression_kind(Diagnostics* self
         .severity = ERROR,
         .component = RESOLVER,
         .span = expr.span,
-        .message = string::format(mem, "unexpected expression kind `%s`.", expr.kind),
+        .message = self.format_message("unexpected expression kind `%s`.", expr.kind),
     };
     self.push(d);
 }
@@ -71,7 +71,7 @@ fn void Diagnostics.report_resolver_unexpected_statement_kind(Diagnostics* self,
         .severity = ERROR,
         .component = RESOLVER,
         .span = stmt.span,
-        .message = string::format(mem, "unexpected statement kind `%s`.", stmt.kind),
+        .message = self.format_message("unexpected statement kind `%s`.", stmt.kind),
     };
     self.push(d);
 }

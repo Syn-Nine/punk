@@ -48,7 +48,7 @@ fn void Diagnostics.report_parser_expected_handler_kind(Diagnostics* self, Token
         .severity = ERROR,
         .component = PARSER,
         .span = token.span,
-        .message = string::format(mem, "unexpected handler kind `%s`.", token.text),
+        .message = self.format_message("unexpected handler kind `%s`.", token.text),
         .help = help,
     };
     self.push(d);

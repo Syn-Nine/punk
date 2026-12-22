@@ -52,6 +52,7 @@ struct Diagnostic {
 
 struct Diagnostics (Printable) {
     List{Diagnostic} entries;
+    List{String} owned_messages;
     ByteBuffer* file_bytes;
     String file_path;
     bool has_errors;
@@ -76,7 +77,17 @@ fn void Diagnostics.info(Diagnostics* self, String message) {
 
 
 //---------------------------------------------------------
+fn String Diagnostics.format_message(Diagnostics* self, String format, args...) @format(1) {
+    String message = string::format(mem, format, ...args);
+    if (!self.owned_messages.is_initialized()) self.owned_messages.init(mem, 0);
+    self.owned_messages.push(message);
+    return message;
+}
+
+
 fn void Diagnostics.clear(Diagnostics* self) {
+    foreach (message : self.owned_messages) free(message.ptr);
+    self.owned_messages.free();
     self.entries.free();
     self.has_errors = false;
 }

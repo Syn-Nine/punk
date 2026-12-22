@@ -19,7 +19,7 @@ fn void Diagnostics.report_checker_type_not_basic(Diagnostics* self, SourceSpan 
         .severity = ERROR,
         .component = CHECKER,
         .span = span,
-        .message = string::format(mem, "type kind is not a basic type `%s`.", kind),
+        .message = self.format_message("type kind is not a basic type `%s`.", kind),
     };
     self.push(d);
 }
@@ -32,7 +32,7 @@ fn void Diagnostics.report_checker_unexpected_expression_kind(Diagnostics* self,
         .severity = ERROR,
         .component = CHECKER,
         .span = expr.span,
-        .message = string::format(mem, "unexpected expression kind `%s`.", expr.kind),
+        .message = self.format_message("unexpected expression kind `%s`.", expr.kind),
     };
     self.push(d);
 }
@@ -44,7 +44,7 @@ fn void Diagnostics.report_checker_unexpected_statement_kind(Diagnostics* self, 
         .severity = ERROR,
         .component = CHECKER,
         .span = stmt.span,
-        .message = string::format(mem, "unexpected statement kind `%s`.", stmt.kind),
+        .message = self.format_message("unexpected statement kind `%s`.", stmt.kind),
     };
     self.push(d);
 }
@@ -57,7 +57,7 @@ fn void Diagnostics.report_checker_type_not_recognized(Diagnostics* self, Token 
         .severity = ERROR,
         .component = CHECKER,
         .span = token.span,
-        .message = string::format(mem, "type not recognized `%s`.", token.text),
+        .message = self.format_message("type not recognized `%s`.", token.text),
     };
     self.push(d);
 }
@@ -81,7 +81,7 @@ fn void Diagnostics.report_checker_cannot_assign_to_constant(Diagnostics* self, 
         .severity = ERROR,
         .component = CHECKER,
         .span = target.span,
-        .message = string::format(mem, "cannot assign to constant `%s`.", target.text),
+        .message = self.format_message("cannot assign to constant `%s`.", target.text),
     };
     self.push(d);
 }
@@ -93,7 +93,7 @@ fn void Diagnostics.report_checker_invalid_assignment_target(Diagnostics* self, 
         .severity = ERROR,
         .component = CHECKER,
         .span = target.span,
-        .message = string::format(mem, "invalid assignment target `%s`.", target.text),
+        .message = self.format_message("invalid assignment target `%s`.", target.text),
     };
     self.push(d);
 }
@@ -130,7 +130,7 @@ fn void Diagnostics.report_checker_assignment_has_incompatible_types(Diagnostics
         .severity = ERROR,
         .component = CHECKER,
         .span = span,
-        .message = string::format(mem, "assignment type is incompatible with target type `%s`.", name),
+        .message = self.format_message("assignment type is incompatible with target type `%s`.", name),
     };
     self.push(d);
 }
@@ -142,7 +142,7 @@ fn void Diagnostics.report_checker_binary_has_incompatible_types(Diagnostics* se
         .severity = ERROR,
         .component = CHECKER,
         .span = span,
-        .message = string::format(mem, "binary operation has incompatible types `%s` and `%s`.", lhs_name, rhs_name),
+        .message = self.format_message("binary operation has incompatible types `%s` and `%s`.", lhs_name, rhs_name),
     };
     self.push(d);
 }
@@ -154,7 +154,7 @@ fn void Diagnostics.report_checker_failed_to_check_identifier(Diagnostics* self,
         .severity = ERROR,
         .component = CHECKER,
         .span = id.span,
-        .message = string::format(mem, "failed to check identifier `%s`.", id.text),
+        .message = self.format_message("failed to check identifier `%s`.", id.text),
     };
     self.push(d);
 }
@@ -166,7 +166,7 @@ fn void Diagnostics.report_checker_missing_signature(Diagnostics* self, Token id
         .severity = ERROR,
         .component = CHECKER,
         .span = id.span,
-        .message = string::format(mem, "missing function signature for `%s`.", id.text),
+        .message = self.format_message("missing function signature for `%s`.", id.text),
     };
     self.push(d);
 }
@@ -178,7 +178,7 @@ fn void Diagnostics.report_checker_parameter_count_mismatch(Diagnostics* self, S
         .severity = ERROR,
         .component = CHECKER,
         .span = span,
-        .message = string::format(mem, "parameter count mismatch for function `%s`.", id.text),
+        .message = self.format_message("parameter count mismatch for function `%s`.", id.text),
     };
     self.push(d);
 }
@@ -190,7 +190,7 @@ fn void Diagnostics.report_checker_function_has_no_return_type(Diagnostics* self
         .severity = ERROR,
         .component = CHECKER,
         .span = id.span,
-        .message = string::format(mem, "function `%s` has no return type.", id.text),
+        .message = self.format_message("function `%s` has no return type.", id.text),
     };
     self.push(d);
 }
@@ -202,7 +202,7 @@ fn void Diagnostics.report_checker_expected_argument_type(Diagnostics* self, Sou
         .severity = ERROR,
         .component = CHECKER,
         .span = span,
-        .message = string::format(mem, "expected argument type `%s`.", name),
+        .message = self.format_message("expected argument type `%s`.", name),
     };
     self.push(d);
 }
@@ -236,7 +236,7 @@ fn void Diagnostics.report_checker_ternary_branch_types(Diagnostics* self, Sourc
         .severity = ERROR,
         .component = CHECKER,
         .span = span,
-        .message = string::format(mem, "ternary branches have incompatible types `%s` and `%s`.", then_type, else_type),
+        .message = self.format_message("ternary branches have incompatible types `%s` and `%s`.", then_type, else_type),
     });
 }
 
@@ -247,7 +247,7 @@ fn void Diagnostics.report_checker_invalid_cast(Diagnostics* self, SourceSpan sp
         .severity = ERROR,
         .component = CHECKER,
         .span = span,
-        .message = string::format(mem, "cannot cast `%s` to `%s`.", from, to),
+        .message = self.format_message("cannot cast `%s` to `%s`.", from, to),
     });
 }
 

@@ -10,6 +10,20 @@ struct Cart {
 }
 
 
+fn void? Cart.load(Cart* self, Diagnostics* diagnostics, String path) {
+    diagnostics.info("Loading Game Cart");
+    *self = { .diagnostics = diagnostics };
+    String error = game_path_error(path);
+    if (error.len) {
+        diagnostics.error(PLATFORM, {}, error);
+        return IO_ERROR~;
+    }
+    diagnostics.read_game_source(path, &self.file_bytes)!;
+    diagnostics.file_bytes = &self.file_bytes;
+    self.compile()!;
+}
+
+
 fn void? Cart.compile(Cart* self) {
     // allocate and init the program image
     ProgramImage*? image = alloc::alloc_try(mem, ProgramImage);

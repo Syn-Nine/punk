@@ -145,11 +145,11 @@ fn void? Checker.bind_arguments(&self, SourceSpan span, Token callee,
                 }
             }
             if (index < 0) {
-                return self.type_error(arg.name.span, string::format(mem,
+                return self.type_error(arg.name.span, self.diagnostics.format_message(
                     "function `%s` has no parameter named `%s`.", callee.text, arg.name.text))~;
             }
             if (index < positional || named[index]) {
-                return self.type_error(arg.name.span, string::format(mem,
+                return self.type_error(arg.name.span, self.diagnostics.format_message(
                     "parameter `%s` of function `%s` already has an argument.", arg.name.text, callee.text))~;
             }
             named[index] = true;
@@ -159,7 +159,7 @@ fn void? Checker.bind_arguments(&self, SourceSpan span, Token callee,
     foreach (i, param : params[positional..]) {
         if (param.optional || (named.len && named[positional + i])) continue;
         if (named.len) {
-            self.diagnostics.error(CHECKER, span, string::format(mem,
+            self.diagnostics.error(CHECKER, span, self.diagnostics.format_message(
                 "missing argument for parameter `%s` of function `%s`.", param.name, callee.text));
         } else {
             self.diagnostics.report_checker_parameter_count_mismatch(span, callee);
@@ -188,12 +188,12 @@ fn void? Checker.check_return(&self, SourceSpan span, ExprId value) {
 
     TypeId expected = self.ast.expression_at(function.result).type_id;
     if (value == EXPR_INVALID) {
-        return self.type_error(span, string::format(mem,
+        return self.type_error(span, self.diagnostics.format_message(
             "return requires a value of type %s.", self.types[expected].full_name))~;
     }
     TypeId actual = self.check_expr(value, expected)!;
     if (!self.can_coerce(actual, expected)) {
-        return self.type_error(self.ast.expression_span(value), string::format(mem,
+        return self.type_error(self.ast.expression_span(value), self.diagnostics.format_message(
             "return has type %s but the function requires %s.",
             self.types[actual].full_name, self.types[expected].full_name))~;
     }
@@ -246,7 +246,7 @@ fn void? Compiler.function_codegen(&self, StmtId id) {
         SourceSpan span = self.statements[function.body].block_stmt.closing;
         if (function.result != EXPR_INVALID && builder.block_reachable(entry, builder.block_ptr)) {
             TypeId result = self.expression_at(function.result).type_id;
-            return self.checker.type_error(span, string::format(mem,
+            return self.checker.type_error(span, self.diagnostics.format_message(
                 "function `%s` can reach its end without returning %s.",
                 function.name.text, self.checker.table.types[result].full_name))~;
         }

@@ -10,7 +10,7 @@ fn void Diagnostics.report_irbuilder_dump_unknown_instruction(Diagnostics* self,
         .severity = ERROR,
         .component = IR_BUILDER,
         .span = inst.span,
-        .message = string::format(mem, "unknown instruction in IR dump `%s`.", inst.op)
+        .message = self.format_message("unknown instruction in IR dump `%s`.", inst.op)
     };
     self.push(d);
 }
@@ -22,7 +22,7 @@ fn void Diagnostics.report_irbuilder_func_failed_bb_closed_check(Diagnostics* se
         .severity = ERROR,
         .component = IR_BUILDER,
         .span = {},
-        .message = string::format(mem, "function `%s` basic block `BB_%d` not closed.", ftn, block)
+        .message = self.format_message("function `%s` basic block `BB_%d` not closed.", ftn, block)
     };
     self.push(d);
 }
@@ -34,7 +34,7 @@ fn void Diagnostics.report_irbuilder_func_failed_invalid_branch_jump_target(Diag
         .severity = ERROR,
         .component = IR_BUILDER,
         .span = span,
-        .message = string::format(mem, "function verification failed for invalid branch/jump target"),
+        .message = self.format_message("function verification failed for invalid branch/jump target"),
     };
     self.push(d);
 }
@@ -46,7 +46,7 @@ fn void Diagnostics.report_irbuilder_func_failed_invalid_false_target(Diagnostic
         .severity = ERROR,
         .component = IR_BUILDER,
         .span = span,
-        .message = string::format(mem, "function verification failed for invalid false target"),
+        .message = self.format_message("function verification failed for invalid false target"),
     };
     self.push(d);
 }
@@ -58,7 +58,7 @@ fn void Diagnostics.report_irbuilder_func_failed_invalid_branch_condition(Diagno
         .severity = ERROR,
         .component = IR_BUILDER,
         .span = span,
-        .message = string::format(mem, "function verification failed for invalid branch condition"),
+        .message = self.format_message("function verification failed for invalid branch condition"),
     };
     self.push(d);
 }

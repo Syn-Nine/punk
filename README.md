@@ -72,6 +72,13 @@ Add `--draw` to a headless run to collect the final frame’s ordered draw comma
 build/punk run examples/input/directional_movement.punk --headless --ticks 4 --input 1:RIGHT:down --inspect x --draw
 ```
 
+## Desktop cart controls
+
+- **F8** reloads the cart from disk and recompiles it. A read or compile error is
+  reported in the console while the current game continues.
+- **F9** resets the compiled game and runs `@start` again using the original
+  random seed.
+
 ## Screenshots
 
 Call `screenshot("filename.png")` from a game to save the scaled game image after drawing. The PNG matches the current window’s pixel dimensions and includes any letterboxing. Use a plain `.png` filename. Punk saves the file in the directory where you launched it.

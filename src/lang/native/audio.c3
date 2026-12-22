@@ -69,6 +69,7 @@ fn VmValue? native_audio_load(Vm* vm, VmValue[] args) {
     clip.samples = samples[:count];
     clip.path = path.copy(mem);
     int handle = (int)platform.audio_clips.len();
+    if (!platform.audio_clips.is_initialized()) platform.audio_clips.init(mem, 0);
     platform.audio_clips.push(clip);
     platform.audio_samples += count;
     return int_value(handle);

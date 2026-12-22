@@ -173,11 +173,9 @@ fn bool expect_compiler_error(String suite, CompilerErrorSpec expected) {
     diagnostics.file_path = path;
     diagnostics.info(string::tformat("Running Case: %s/%s", suite, expected.name));
 
-    Platform platform;
     ByteBuffer input;
     defer punk::byte_buffer_release(&input);
-    platform.init_headless(&diagnostics);
-    if (catch err = platform.read_file(path, &input)) {
+    if (catch err = diagnostics.read_game_source(path, &input)) {
         diagnostics.report();
         return false;
     }

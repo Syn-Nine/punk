@@ -89,7 +89,9 @@ fn char Lexer.peek_next(Lexer* lex) {
 //---------------------------------------------------------
 fn Token Lexer.new_token(Lexer* lex, TokenKind kind) {
     String text = (String)lex.buffer.bytes[lex.start..lex.current-1];
-    if (kind == FLOAT || kind == INTEGER) text = text.replace(mem, "_", ""); // don't save the underscores
+    if ((kind == FLOAT || kind == INTEGER) && text.contains_char('_')) {
+        text = text.treplace("_", "");
+    }
     SourceSpan span = { lex.file, lex.line, lex.start, lex.current };
     return { kind, text, span };
 }

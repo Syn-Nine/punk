@@ -222,6 +222,7 @@ struct Vm {
     List{int} static_initializers;
     int[64] object_member_hints;
     VmControl control;
+    int initial_seed;
     ulong random_state;
     int simulation_ticks;
     Clock monotonic_start;
@@ -243,6 +244,7 @@ fn void? Vm.init(&self, Diagnostics* diagnostics, ProgramImage* image, int seed)
     self.diagnostics = diagnostics;
     self.image = image;
     self.frame_ptr = -1;
+    self.initial_seed = seed;
     self.random_state = (ulong)(long)seed;
     self.monotonic_start = clock::now();
     char[]? scratch = alloc::alloc_array_try(mem, char, MAX_STRING_SCRATCH_BYTES);

@@ -9,7 +9,7 @@ fn void Diagnostics.report_lexer_unexpected_character(Diagnostics* self, SourceS
         .severity = ERROR,
         .component = LEXER,
         .span = span,
-        .message = string::format(mem, "unexpected character `%c`.", c)
+        .message = self.format_message("unexpected character `%c`.", c)
     };
     self.push(d);
 }
@@ -21,7 +21,7 @@ fn void Diagnostics.report_lexer_unexpected_end_of_file(Diagnostics* self, Sourc
         .severity = ERROR,
         .component = LEXER,
         .span = span,
-        .message = string::format(mem, "unexpected end of file."),
+        .message = self.format_message("unexpected end of file."),
         .help = help,
     };
     self.push(d);
@@ -34,7 +34,7 @@ fn void Diagnostics.report_lexer_invalid_utf8_sequence_in_string_literal(Diagnos
         .severity = ERROR,
         .component = LEXER,
         .span = span,
-        .message = string::format(mem, "invalid UTF-8 sequence in string literal."),
+        .message = self.format_message("invalid UTF-8 sequence in string literal."),
     };
     self.push(d);
 }
