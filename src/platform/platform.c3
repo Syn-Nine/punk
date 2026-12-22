@@ -313,7 +313,18 @@ fn void? load_desktop_sprite(Platform* self, String path, RscTexture* texture, S
         return VM_ERROR~;
     }
     defer sdl3::destroySurface(surface);
-    SdlTexture* handle = sdl3::createTextureFromSurface(self.renderer, surface);
+    // RGBA32 gives byte-order-independent R, G, B, A positions.
+    SdlSurface* rgba = sdl3::convertSurface(surface, RGBA32);
+    if (rgba == null) {
+        self.diagnostics.error(VM, span, "could not convert the sprite atlas to RGBA.");
+        return VM_ERROR~;
+    }
+    defer sdl3::destroySurface(rgba);
+    if (!clamp_sprite_palette(rgba)) {
+        self.diagnostics.error(VM, span, "could not access sprite pixels for palette matching.");
+        return VM_ERROR~;
+    }
+    SdlTexture* handle = sdl3::createTextureFromSurface(self.renderer, rgba);
     if (handle == null) {
         self.diagnostics.error(VM, span, "could not create the sprite texture.");
         return VM_ERROR~;
