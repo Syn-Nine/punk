@@ -1,11 +1,11 @@
 game "Easing Draw Error"
 float progress = 0.0
 
-update {
+@update {
     progress += 0.5
 }
 
-draw {
+@draw {
     float eased = math::easing::out_quart(progress)
     circle([40.0 + eased * 240.0, 90], 4, WHITE)
 }

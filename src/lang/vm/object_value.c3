@@ -106,7 +106,18 @@ fn int? Vm.object_member(Vm* vm, SourceSpan span, VmObject* object, VmValue key)
 fn int? Vm.object_string_member(Vm* vm, SourceSpan span, VmObject* object, String key) @inline {
     int index = vm.find_string_member(object, key);
     if (index >= 0) return index;
-    return vm.runtime_error(span, "object key does not exist.")~;
+    return vm.unknown_object_string_member(span, object, key)~;
+}
+
+fn fault Vm.unknown_object_string_member(Vm* vm, SourceSpan span, VmObject* object, String key) => @pool() {
+    List{String} names;
+    foreach (&member : object.members) {
+        VmValue normalized = normalize_object_key(member.key);
+        if (normalized.kind == STRING) names.push(normalized.sval.text);
+    }
+    String suggestion = closest_identifier(key, names.array_view());
+    vm.diagnostics.error(VM, span, "object key does not exist.", vm.diagnostics.identifier_help(suggestion));
+    return VM_ERROR;
 }
 
 fn int Vm.find_string_member(Vm* vm, VmObject* object, String key) @inline {

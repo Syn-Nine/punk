@@ -2,13 +2,13 @@ game "Matrix Reference Switch"
 mat<2,2> baseline = [1, 2, 3, 4]
 obj world = { .gain = baseline }
 
-on pressed(:START) {
+@on pressed(:START) {
     float& lane = &world.gain[1, 1]
     mat<2,2> replacement = [10, 20, 30, 40]
     world.gain = replacement
     lane = 7.5
 }
 
-update {
+@update {
     world.gain[1, 1] += 1.0
 }

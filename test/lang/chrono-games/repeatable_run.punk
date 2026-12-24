@@ -2,17 +2,17 @@ game "Repeatable Run"
 float x = 0.0
 int completed_ticks = 0
 
-start {
+@start {
     x = 0.0
     completed_ticks = 0
 }
 
-update {
+@update {
     x += 30.0 * dt
     completed_ticks += 1
 }
 
-on pressed(:START) {
+@on pressed(:START) {
     restart
 }
 

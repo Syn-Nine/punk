@@ -1,11 +1,11 @@
 game "Restart Timer"
 list<int> fired = []
 
-on pressed(:START) {
+@on pressed(:START) {
     restart
 }
 
-every 0.05 {
+@every 0.05 {
     fired.push(chrono::ticks())
 }
 

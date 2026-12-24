@@ -24,7 +24,7 @@ list<int> items = [1, 2]
 }
 
 // The first listener's return must not prevent the second from running.
-on released(:UP) {
+@on released(:UP) {
     release_b += 1
 }
 

@@ -7,7 +7,7 @@ fn SuiteResult run_quit_suite() => run_control_suite("quit", QUIT);
 fn SuiteResult run_control_suite(String name, VmControl expected) {
     String[*] cases = { "untaken-branch" };
     CompilerErrorSpec[*] compiler_errors = {
-        { "call-syntax", PARSER, "expected end of line.", { 1, 13, 1 } },
+        { "call-syntax", PARSER, "expected end of line.", { 1, 14, 1 } },
     };
     SuiteResult result = run_suite(name, &cases, compiler_errors: &compiler_errors);
     run_control_case(&result, expected, "start", 1, 10);

@@ -3,11 +3,11 @@ obj state = { list<int> .slots = [10, 20] }
 int mode = 0
 int ticks = 0
 
-on pressed(:START) {
+@on pressed(:START) {
     mode = 1
 }
 
-on pressed(:RIGHT) {
+@on pressed(:RIGHT) {
     mode = 2
 }
 
@@ -24,7 +24,7 @@ fn select_slot() -> int {
     return 0
 }
 
-update {
+@update {
     ticks += 1
     if ticks == 2 {
         list<int>& current = &state.slots

@@ -2,16 +2,16 @@ game "Guarded Patrol"
 int moves = 0
 enum state = :PLAYING
 
-start {
+@start {
     moves = 0
     state = :PLAYING
 }
 
-on pressed(:START) {
+@on pressed(:START) {
     state = state == :PLAYING ? :PAUSED : :PLAYING
 }
 
-every 0.10 if state == :PLAYING {
+@every 0.10 if state == :PLAYING {
     moves += 1
 }
 

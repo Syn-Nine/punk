@@ -7,7 +7,7 @@ fn advance_point(vec2& point) {
     lane += 1.0
 }
 
-draw {
+@draw {
     clear(BLACK)
     list<vec2> original = points
     advance_point(&points[0])

@@ -7,13 +7,13 @@ fn move(float& position, float speed, float step) {
     position += speed * step
 }
 
-start {
+@start {
     x = 0.0
     elapsed = 0.0
     steps = 0
 }
 
-update {
+@update {
     move(&x, 60.0, dt)
     elapsed += dt
     steps += 1

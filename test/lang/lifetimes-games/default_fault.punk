@@ -13,7 +13,7 @@ fn apply_reward(int& hp, int amount = refresh()) {
     hp += amount
 }
 
-update {
+@update {
     ticks += 1
     if ticks == 2 {
         apply_reward(&status.hp)

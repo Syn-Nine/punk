@@ -3,13 +3,13 @@ float remaining = 3.0
 enum state = :PLAYING
 int active_steps = 0
 
-start {
+@start {
     remaining = 3.0
     state = :PLAYING
     active_steps = 0
 }
 
-update if state == :PLAYING {
+@update if state == :PLAYING {
     remaining -= dt
     active_steps += 1
     if remaining <= 0.0 {

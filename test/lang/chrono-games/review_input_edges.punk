@@ -1,19 +1,19 @@
 game "Input Edges"
 list<string> trace = []
 
-on pressed(:FIRE) {
+@on pressed(:FIRE) {
     trace.push("press")
 }
 
-on released(:FIRE) {
+@on released(:FIRE) {
     trace.push("release")
 }
 
-on held(:FIRE) {
+@on held(:FIRE) {
     trace.push("held")
 }
 
-update {
+@update {
     trace.push("update")
 }
 

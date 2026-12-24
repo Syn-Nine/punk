@@ -201,7 +201,16 @@ fn TypeId? Checker.check_object_index(&self, Expression* expression, TypeId inde
         return shape.fields[field].type_id;
     }
     if (!shape.complete) return TYPE_VAR;
-    return self.type_error(expression.span, "object key does not exist.")~;
+    String suggestion;
+    if (!key.numeric) {
+        String[] fields = mem::new_array(String, (sz)shape.fields.len());
+        defer free(fields.ptr);
+        foreach (i, entry : shape.fields) {
+            if (!entry.key.numeric) fields[i] = entry.key.text;
+        }
+        suggestion = closest_identifier(key.text, fields);
+    }
+    return self.type_error(expression.span, "object key does not exist.", suggestion)~;
 }
 
 
@@ -257,7 +266,8 @@ fn TypeId? Checker.check_object_method(&self, ExprListMethod* expr, bool value_r
         case "contains": arity = 1;
         case "insert": arity = 2;
         default:
-            return self.type_error(expr.name.span, "unknown object method.")~;
+            return self.type_error(expr.name.span, "unknown object method.", self.closest_collection_method(expr.name.text, "obj::", TYPE_OBJ,
+                { "contains", "is_empty", "insert" }))~;
     }
     if (!expr.qualified()) self.bind_collection_arguments(expr, true, arity)!;
     if (arity == 0) return TYPE_BOOL;

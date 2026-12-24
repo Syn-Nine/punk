@@ -2,17 +2,17 @@ game "Restart Input Boundary"
 int presses = 0
 int held_updates = 0
 
-start {
+@start {
     if rand(0..2) == 0 {
         restart
     }
 }
 
-on pressed(:FIRE) {
+@on pressed(:FIRE) {
     presses += 1
 }
 
-on held(:FIRE) {
+@on held(:FIRE) {
     held_updates += 1
 }
 

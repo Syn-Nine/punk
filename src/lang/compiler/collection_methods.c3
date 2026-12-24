@@ -1,4 +1,5 @@
 module punk;
+import std::collections;
 
 //---------------------------------------------------------
 fn StorageWriteKind collection_write_kind(String name) {
@@ -108,4 +109,16 @@ fn void? Checker.check_list_order(&self, SourceSpan span, Type list) {
     TypeKind element = self.kind_of(list.child_id);
     if (element == VAR || element == INT || element == FLOAT || element == STRING) return;
     return self.type_error(span, "list sort requires numeric or string elements.")~;
+}
+
+fn String Checker.closest_collection_method(&self, String name, String prefix, TypeId receiver, String[] intrinsic) => @pool() {
+    List{String} names;
+    names.push_all(intrinsic);
+    foreach (symbol : self.symbols.symbols) {
+        if (symbol.kind != FUNCTION_NATIVE || !symbol.name.starts_with(prefix)) continue;
+        Signature signature = self.signatures.sigs[symbol.sig_id];
+        if (!signature.param_count || self.signatures.params[signature.param_start].type != receiver) continue;
+        names.push(symbol.name[prefix.len..]);
+    }
+    return closest_identifier(name, names.array_view());
 }

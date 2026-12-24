@@ -1,2 +1,2 @@
-on pressed(:MOUSE_MIDDLE) {
+@on pressed(:MOUSE_MIDDLE) {
 }

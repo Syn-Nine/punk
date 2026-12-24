@@ -67,8 +67,8 @@ struct Diagnostics (Printable) {
 
 // print info message to console, todo - evaluate if this should go straight to console or report db
 //---------------------------------------------------------
-fn void Diagnostics.error(Diagnostics* self, DiagnosticComponent component, SourceSpan span, String message) {
-    self.push({ .severity = ERROR, .component = component, .span = span, .message = message });
+fn void Diagnostics.error(Diagnostics* self, DiagnosticComponent component, SourceSpan span, String message, String help = "") {
+    self.push({ .severity = ERROR, .component = component, .span = span, .message = message, .help = help });
 }
 
 fn void Diagnostics.info(Diagnostics* self, String message) {
@@ -82,6 +82,11 @@ fn String Diagnostics.format_message(Diagnostics* self, String format, args...) 
     if (!self.owned_messages.is_initialized()) self.owned_messages.init(mem, 0);
     self.owned_messages.push(message);
     return message;
+}
+
+
+fn String Diagnostics.identifier_help(Diagnostics* self, String suggestion) {
+    return suggestion.len ? self.format_message("Did you mean `%s`?", suggestion) : "";
 }
 
 

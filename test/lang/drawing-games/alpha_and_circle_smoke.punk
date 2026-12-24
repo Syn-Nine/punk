@@ -2,7 +2,7 @@ game "Alpha and Circle Smoke"
 int atlas = sprite::load("../../../examples/drawing/walk.png", frame_width = 8, frame_height = 12)
 float half_alpha = 0.5
 
-draw {
+@draw {
     clear(BLACK)
     pixel([5, 5], WHITE, alpha = half_alpha)
     line([5, 8], [12, 8], WHITE, alpha = 0.25)

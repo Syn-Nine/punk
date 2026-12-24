@@ -2,6 +2,6 @@ game "Known Matrix Product Error"
 mat<2,2> left = [1, 0, 0, 1]
 mat<3,3> right = [1, 0, 0, 0, 1, 0, 0, 0, 1]
 
-update {
+@update {
     auto product = left * right
 }

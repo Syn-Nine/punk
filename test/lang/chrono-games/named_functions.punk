@@ -9,7 +9,7 @@ fn draw() {
     calls += 10
 }
 
-start {
+@start {
     update()
 }
 

@@ -1,2 +1,2 @@
-on pressed(:MADE_UP) {
+@on pressed(:MADE_UP) {
 }

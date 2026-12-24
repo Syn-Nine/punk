@@ -1,7 +1,7 @@
 game "Draw Reference Fault"
 list<vec2> points = [[30, 40]]
 
-draw {
+@draw {
     float& old = &points[0].x
     points.push([50, 60] as vec2)
     circle([old, 40], 3, WHITE)

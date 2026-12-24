@@ -1,14 +1,14 @@
 module punk;
 
-const int MAX_CALL_EDIT_DISTANCE = 3;
+const int MAX_IDENTIFIER_EDIT_DISTANCE = 3;
 
 // Banded Levenshtein distance. Values above the limit need only report a miss.
-fn int call_edit_distance(String source, String candidate, int limit) {
+fn int identifier_edit_distance(String source, String candidate, int limit) {
     if (source == candidate) return 0;
     int miss = limit + 1;
     if (source.len > candidate.len + limit || candidate.len > source.len + limit) return miss;
 
-    const int CENTER = MAX_CALL_EDIT_DISTANCE + 1;
+    const int CENTER = MAX_IDENTIFIER_EDIT_DISTANCE + 1;
     int[2 * CENTER + 1] previous;
     foreach (&value : &previous) *value = miss;
     for (int j = 0; j <= limit && j <= candidate.len; j++) previous[CENTER + j] = j;
@@ -33,17 +33,34 @@ fn int call_edit_distance(String source, String candidate, int limit) {
     return min(miss, previous[CENTER + candidate.len - source.len]);
 }
 
-fn SymbolId SymbolTable.closest_callable(&self, String name, bool qualified) {
-    int best_distance = name.len <= 3 ? 1 : name.len <= 8 ? 2 : MAX_CALL_EDIT_DISTANCE;
+fn int identifier_edit_limit(String name) => name.len <= 3 ? 1 : name.len <= 8 ? 2 : MAX_IDENTIFIER_EDIT_DISTANCE;
+
+fn String closest_identifier(String name, String[] candidates) {
+    String best;
+    int limit = identifier_edit_limit(name);
+    foreach (candidate : candidates) {
+        if (!candidate.len) continue;
+        int distance = identifier_edit_distance(name, candidate, limit);
+        if (distance > limit) continue;
+        best = candidate;
+        if (distance == 0) break;
+        limit = distance - 1; // Keep the first candidate at each distance.
+    }
+    return best;
+}
+
+fn SymbolId SymbolTable.closest_symbol(&self, String name, bool callable, bool qualified = false) {
+    int best_distance = identifier_edit_limit(name);
     bool best_needs_namespace = true;
     SymbolId closest = SYMBOL_INVALID;
     foreach (index, &symbol : self.symbols) {
-        if (symbol.kind != FUNCTION && symbol.kind != FUNCTION_NATIVE) continue;
+        bool is_function = symbol.kind == FUNCTION || symbol.kind == FUNCTION_NATIVE;
+        if (is_function != callable) continue;
         String candidate = symbol.name;
         sz separator = qualified ? -1 : candidate.rindex_of_char(':') ?? -1;
         bool needs_namespace = separator >= 0;
         if (needs_namespace) candidate = candidate[separator + 1..];
-        int distance = call_edit_distance(name, candidate, best_distance);
+        int distance = identifier_edit_distance(name, candidate, best_distance);
         if (distance > best_distance) continue;
         // For equal distances prefer a bare spelling, then declaration order.
         if (distance == best_distance && closest != SYMBOL_INVALID &&

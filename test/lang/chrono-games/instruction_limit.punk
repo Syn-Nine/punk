@@ -1,4 +1,4 @@
 game "Instruction Limit"
-update {
+@update {
     loop {}
 }

@@ -4,19 +4,19 @@ list<int> update_ticks = []
 list<int> timer_ticks = []
 int faster_than_dt = 0
 
-on pressed(:START) {
+@on pressed(:START) {
     trace.push("press")
 }
 
-on held(:START) {
+@on held(:START) {
     trace.push("hold")
 }
 
-on released(:START) {
+@on released(:START) {
     trace.push("release")
 }
 
-update {
+@update {
     updates()
 }
 
@@ -26,12 +26,12 @@ fn updates() {
 }
 
 const float PERIOD = dt + 0.0
-every PERIOD {
+@every PERIOD {
     timer_ticks.push(chrono::ticks())
     trace.push("timer")
 }
 
-every 0.001 {
+@every 0.001 {
     faster_than_dt += 1
     trace.push("fast")
 }

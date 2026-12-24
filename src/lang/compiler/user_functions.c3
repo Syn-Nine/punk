@@ -152,8 +152,12 @@ fn void? Checker.bind_arguments(&self, SourceSpan span, Token callee,
                 }
             }
             if (index < 0) {
+                String[] names = mem::new_array(String, (sz)params.len);
+                defer free(names.ptr);
+                foreach (i, param : params) names[i] = param.name;
                 return self.type_error(arg.name.span, self.diagnostics.format_message(
-                    "function `%s` has no parameter named `%s`.", callee.text, arg.name.text))~;
+                    "function `%s` has no parameter named `%s`.", callee.text, arg.name.text),
+                    closest_identifier(arg.name.text, names))~;
             }
             if (index < positional || named[index]) {
                 return self.type_error(arg.name.span, self.diagnostics.format_message(

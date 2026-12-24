@@ -1,5 +1,5 @@
 game "Invalid Timestep"
 
-update {
+@update {
     dt = 0.5  // Expected compile-time error: dt is read-only.
 }

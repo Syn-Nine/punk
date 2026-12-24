@@ -9,7 +9,7 @@ fn read_once(list<int>& page) -> int {
     return 0
 }
 
-draw {
+@draw {
     frames += 1
     list<int>& current = &notebook.page
     int first = read_once(&current)

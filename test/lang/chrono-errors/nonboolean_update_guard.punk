@@ -1,2 +1,2 @@
-update if 42 {
+@update if 42 {
 }

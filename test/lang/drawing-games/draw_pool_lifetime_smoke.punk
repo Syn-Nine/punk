@@ -2,7 +2,7 @@ game "Draw Pool Lifetime Smoke"
 obj state = {}
 int frames = 0
 
-draw {
+@draw {
     frames += 1
     if frames == 1 {
         state = { list<int> .scores = [2, 3] }

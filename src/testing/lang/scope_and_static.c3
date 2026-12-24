@@ -41,7 +41,7 @@ fn SuiteResult run_scope_and_static_suite() {
         { "static-shadows-constant", RESOLVER, "attempted to shadow constant in declaration `LIMIT`.", { 2, 25, 5 } },
         { "static-cannot-see-new-binding", RESOLVER, "failed to resolve identifier `seed`.", { 1, 32, 4 } },
         { "restart-has-no-result", PARSER, "expected expression.", { 1, 58, 7 } },
-        { "restart-call-syntax", PARSER, "expected end of line.", { 1, 16, 1 } },
+        { "restart-call-syntax", PARSER, "expected end of line.", { 1, 17, 1 } },
     };
     SuiteResult result = run_suite("scope_and_static", &cases, &runtime_errors, &compiler_errors);
     result.cases_run++;

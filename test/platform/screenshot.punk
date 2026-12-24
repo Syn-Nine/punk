@@ -1,13 +1,13 @@
 game "Screenshot Test"
 bool drew = false
 
-start {
+@start {
     string filename = "start-" + "capture.png"
     screenshot(filename)
     filename = "unused.png"
 }
 
-draw {
+@draw {
     clear(RED)
     pixel([WHITE, RED], WHITE)
     screenshot(filename = "draw-capture.png")

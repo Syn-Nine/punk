@@ -26,7 +26,7 @@ fn SuiteResult run_input_suite() {
     };
     CompilerErrorSpec[*] errors = {
         { "action_must_be_enum", CHECKER, "expected argument type `enum`.", { 2, 10, 6 } },
-        { "unknown_mouse_binding", PARSER, "unknown input action.", { 1, 12, 13 } },
+        { "unknown_mouse_binding", PARSER, "unknown input action.", { 1, 13, 13 } },
         { "direction_rejects_arguments", CHECKER, "parameter count mismatch for function `direction`.", { 2, 5, 9 } },
     };
     return run_suite("input", &cases, &runtime_errors, &errors);

@@ -2,11 +2,11 @@ game "Timer Phase"
 bool paused = false
 list<int> fired = []
 
-on pressed(:START) {
+@on pressed(:START) {
     paused = !paused
 }
 
-every (0.025 + 0.025) if !paused {
+@every (0.025 + 0.025) if !paused {
     fired.push(chrono::ticks())
 }
 

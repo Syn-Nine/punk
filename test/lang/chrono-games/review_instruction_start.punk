@@ -1,5 +1,5 @@
 game "Instruction Limit During Startup"
 
-start {
+@start {
     loop {}
 }

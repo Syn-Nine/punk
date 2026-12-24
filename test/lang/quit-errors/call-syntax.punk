@@ -1,1 +1,1 @@
-start { quit() }
+@start { quit() }

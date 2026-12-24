@@ -1,4 +1,4 @@
 game "Punk \"é\" Title"
-draw {
+@draw {
     clear(BLACK)
 }

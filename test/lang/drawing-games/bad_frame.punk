@@ -1,4 +1,4 @@
 int atlas = sprite::load("../../../examples/drawing/walk.png", frame_width = 8, frame_height = 12)
-draw {
+@draw {
     sprite::draw(atlas, [0, 0], frame = 8)
 }

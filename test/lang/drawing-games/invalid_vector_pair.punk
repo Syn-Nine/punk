@@ -1,5 +1,5 @@
 ivec3 point = [1, 2, 3]
 var dynamic = point
-draw {
+@draw {
     pixel(dynamic, WHITE)
 }

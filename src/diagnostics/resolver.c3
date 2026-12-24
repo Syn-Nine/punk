@@ -46,7 +46,7 @@ fn void Diagnostics.report_resolver_failed_to_resolve_identifier(Diagnostics* se
         .severity = ERROR,
         .component = RESOLVER,
         .span = id.span,
-        .help = suggestion.len ? self.format_message("Did you mean `%s`?", suggestion) : "",
+        .help = self.identifier_help(suggestion),
         .message = self.format_message("failed to resolve identifier `%s`.", id.text),
     };
     self.push(d);

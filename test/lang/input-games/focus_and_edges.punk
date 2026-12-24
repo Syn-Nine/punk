@@ -3,7 +3,7 @@ list<list<int>> directions = []
 int presses = 0
 int releases = 0
 
-update {
+@update {
     directions.push(direction())
     if pressed(:RIGHT) {
         presses += 1

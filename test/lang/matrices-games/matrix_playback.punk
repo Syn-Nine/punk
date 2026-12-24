@@ -8,13 +8,13 @@ fn increment(int& cell) {
     cell += 1
 }
 
-update {
+@update {
     updates += 1
     increment(&scale[0, 0])
     transformed = scale * original
 }
 
-draw {
+@draw {
     clear(INK)
     circle([10 + transformed.x, 20 + transformed.y], 2, MINT)
 }

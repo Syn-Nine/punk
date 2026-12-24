@@ -4,7 +4,7 @@ string oversize = ""
 float nonfinite = 0.0
 list<var> deep = []
 
-start {
+@start {
     reserved.insert("$entries", [{ .key = 1, .value = "ordinary data" }])
     oversize = str::repeat("x", 1048577)
     float zero = 0.0

@@ -2,16 +2,16 @@ game "Periodic Bonus"
 int bonuses = 0
 int updates = 0
 
-start {
+@start {
     bonuses = 0
     updates = 0
 }
 
-update {
+@update {
     updates += 1
 }
 
-every 0.25 {
+@every 0.25 {
     bonuses += 1
 }
 

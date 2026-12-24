@@ -858,7 +858,7 @@ fn TypeId? Checker.check_list_method(&self, ExprListMethod* expr, bool value_req
         }
     }
     if (owner.kind == STRING) {
-        return self.type_error(expr.name.span, "unknown string method.")~;
+        return self.type_error(expr.name.span, "unknown string method.", self.closest_collection_method(expr.name.text, "str::", TYPE_STRING, {}))~;
     }
     if (owner.kind == OBJ || (owner.kind == VAR && (expr.namespace_kind == VAR_OBJ || expr.name.text == "insert"))) {
         return self.check_object_method(expr, value_required);
@@ -873,7 +873,8 @@ fn TypeId? Checker.check_list_method(&self, ExprListMethod* expr, bool value_req
             case "contains": arity = 1;
             case "is_empty": arity = 0;
             default:
-                return self.type_error(expr.name.span, "unknown list method.")~;
+                return self.type_error(expr.name.span, "unknown list method.", self.closest_collection_method(expr.name.text, "list::", TYPE_LIST_INPUT,
+                    { "contains", "is_empty", "push", "push_front", "pop", "sort", "reverse", "insert_at", "erase_at" }))~;
         }
     }
     if (!expr.qualified()) self.bind_collection_arguments(expr, false, arity)!;
@@ -1193,7 +1194,7 @@ fn bool Checker.can_coerce(&self, TypeId src_id, TypeId dst_id) {
 
 fn TypeKind Checker.kind_of(&self, TypeId id) @inline => self.types[id].kind;
 
-fn fault Checker.type_error(&self, SourceSpan span, String message) {
-    self.diagnostics.error(CHECKER, span, message);
+fn fault Checker.type_error(&self, SourceSpan span, String message, String suggestion = "") {
+    self.diagnostics.error(CHECKER, span, message, self.diagnostics.identifier_help(suggestion));
     return SRC_ERROR;
 }

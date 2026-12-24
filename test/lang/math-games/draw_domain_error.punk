@@ -1,10 +1,10 @@
 game "Math Draw Error"
 float signal = 1.0
 
-update {
+@update {
     signal -= 1.0
 }
 
-draw {
+@draw {
     circle([160, 90], math::log(signal) as int, WHITE)
 }

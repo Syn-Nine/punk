@@ -6,7 +6,7 @@ fn interrupt() -> int {
     stop
 }
 
-start {
+@start {
     if mode == 1 {
         trace = 10
         stop
@@ -14,7 +14,7 @@ start {
     }
 }
 
-update {
+@update {
     if mode != 0 { trace = 20 }
     if mode == 2 {
         stop
@@ -22,7 +22,7 @@ update {
     }
 }
 
-every 0.001 {
+@every 0.001 {
     if mode == 3 {
         trace = 30
         stop
@@ -30,11 +30,11 @@ every 0.001 {
     }
 }
 
-every 0.001 {
+@every 0.001 {
     if mode == 3 { trace = 99 }
 }
 
-on pressed(:START) {
+@on pressed(:START) {
     if mode == 4 {
         trace = 40
         stop
@@ -42,7 +42,7 @@ on pressed(:START) {
     }
 }
 
-draw {
+@draw {
     if mode == 5 {
         trace = 50
         stop

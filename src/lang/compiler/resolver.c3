@@ -162,7 +162,7 @@ fn void? Resolver.resolve_call(&self, Token name, List{CallArgument} args, Symbo
     if (qualifier.len) name.text = string::tformat("%s::%s", qualifier, name.text);
     SymbolId id = self.lookup(name.text);
     if (id == SYMBOL_INVALID) {
-        SymbolId closest = self.table.closest_callable(name.text, qualifier.len > 0);
+        SymbolId closest = self.table.closest_symbol(name.text, true, qualifier.len > 0);
         String suggestion = closest == SYMBOL_INVALID ? "" : self.table.symbols[closest].name;
         self.diagnostics.report_resolver_failed_to_resolve_identifier(name, suggestion);
         return SRC_ERROR~;
@@ -384,7 +384,9 @@ fn void? Resolver.resolve_expr_var(&self, Token name, SymbolId* sym_id) {
     SymbolId id = self.lookup(name.text);
     // io::printfn("resolver looking up: %s = %d", expr.id.text, id);
     if (id == SYMBOL_INVALID) {
-        self.diagnostics.report_resolver_failed_to_resolve_identifier(name);
+        SymbolId closest = self.table.closest_symbol(name.text, false);
+        String suggestion = closest == SYMBOL_INVALID ? "" : self.table.symbols[closest].name;
+        self.diagnostics.report_resolver_failed_to_resolve_identifier(name, suggestion);
         return SRC_ERROR~;
     }
     *sym_id = id;

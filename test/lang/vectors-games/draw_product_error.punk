@@ -3,7 +3,7 @@ vec2 position = [100, 90]
 vec3 other = [4, 5, 6]
 var dynamic = other
 
-draw {
+@draw {
     float radius = dot(position, dynamic) as float
     circle([position.x, position.y], radius as int, WHITE)
 }

@@ -7,16 +7,16 @@ fn advance() {
     steps += 1
 }
 
-start {
+@start {
     steps = 0
     starts += 1
 }
 
-update {
+@update {
     advance()
 }
 
-draw {
+@draw {
     draws += 1  // Instrument presentation without changing the simulation counter.
 }
 

@@ -193,8 +193,11 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
         StmtId id;
         if (p.check(FN)) {
             id = p.function_stmt()!;
-        } else if (p.check(AT) || p.plain_handler()) {
+        } else if (p.check(AT)) {
             id = p.handler_stmt()!;
+        } else if (p.plain_handler()) {
+            return p.syntax_error(p.next.span, diagnostics.format_message(
+                "handler `%s` requires `@`. Use `@%s`.", p.next.text, p.next.text))~;
         } else {
             id = p.statement()!;
         }
@@ -342,10 +345,13 @@ fn StmtId? Parser.for_stmt(Parser* p) {
 
 //---------------------------------------------------------
 fn bool Parser.plain_handler(Parser* p) {
+    if (p.next.kind == STRING) return false;
     switch (p.next.text) {
-        case "start": return p.check_next(L_BRACE);
+        case "entry":
+        case "start":
         case "update":
         case "draw": return p.check_next(L_BRACE) || p.check_next(IF);
+        case "test": return p.check_next(STRING);
         case "every": return true;
         case "on": return !p.check_next(L_PAREN);
         default: return false;
@@ -355,7 +361,7 @@ fn bool Parser.plain_handler(Parser* p) {
 
 //---------------------------------------------------------
 fn StmtId? Parser.handler_stmt(Parser* p) {
-    p.match(AT)!;
+    p.consume(AT, "expected '@' before the handler name.")!;
     Token id = p.advance()!;
     StmtHandler handler = { .name = id.text, .period = EXPR_INVALID };
 
@@ -372,16 +378,20 @@ fn StmtId? Parser.handler_stmt(Parser* p) {
                 case "released": handler.input_edge = RELEASE;
                 case "held": handler.input_edge = HOLD;
                 default:
-                    return p.syntax_error(edge.span, "input condition must be pressed, released, or held.")~;
+                    return p.syntax_error(edge.span, "input condition must be pressed, released, or held.",
+                        closest_identifier(edge.text, { "pressed", "released", "held" }))~;
             }
             p.consume(L_PAREN, "expected '(' after the input condition.")!;
             if (!p.check(COLON)) {
                 return p.syntax_error(p.next.span, "expected an enum input action.")~;
             }
             Token action = p.enum_token()!;
-            handler.action = input_action((String)action.text[1..]);
+            String action_name = action.text[1..];
+            handler.action = input_action(action_name);
             if (handler.action == INVALID) {
-                return p.syntax_error(action.span, "unknown input action.")~;
+                String best = closest_identifier(action_name, InputAction::names[:(int)InputAction.INVALID]);
+                String suggestion = best.len ? string::tformat(":%s", best) : "";
+                return p.syntax_error(action.span, "unknown input action.", suggestion)~;
             }
             p.consume(R_PAREN, "expected ')' after the input action.")!;
         case "start": handler.kind = START;
@@ -392,9 +402,10 @@ fn StmtId? Parser.handler_stmt(Parser* p) {
             Token name = p.consume(STRING, "expected name for test case.")!;
             handler.test_name = name.text;
         default:
-            String help;
-            if (id.text == "init") help = "Did you mean `start`?";
-            p.diagnostics.report_parser_expected_handler_kind(id, help);
+            String suggestion = closest_identifier(id.text, { "entry", "every", "on", "start", "update", "draw", "test" });
+            if (id.text == "init") suggestion = "start";
+            String qualified = suggestion.len ? string::tformat("@%s", suggestion) : "";
+            p.diagnostics.report_parser_expected_handler_kind(id, p.diagnostics.identifier_help(qualified));
             return SRC_ERROR~;
     }
 
@@ -1130,7 +1141,7 @@ fn SourceSpan Parser.finish_statement_span(Parser* p, SourceSpan span, StmtId en
     return span;
 }
 
-fn fault Parser.syntax_error(Parser* p, SourceSpan span, String message) {
-    p.diagnostics.error(PARSER, span, message);
+fn fault Parser.syntax_error(Parser* p, SourceSpan span, String message, String suggestion = "") {
+    p.diagnostics.error(PARSER, span, message, p.diagnostics.identifier_help(suggestion));
     return SRC_ERROR;
 }

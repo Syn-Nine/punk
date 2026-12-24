@@ -1,7 +1,7 @@
 game "Sprite Mirror Smoke"
 int atlas = sprite::load("../../../examples/drawing/walk.png", frame_width = 8, frame_height = 12)
 
-draw {
+@draw {
     clear(NAVY)
     sprite::draw(atlas, [100.0, 90], frame = 2)
     sprite::draw(atlas, [130.0, 90], frame = 2, flip_x = true)

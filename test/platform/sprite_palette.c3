@@ -26,7 +26,7 @@ fn void sprite_load_clamps_rgb_and_preserves_alpha() @test => @pool() {
     assert(sdl3::savePNG(atlas, atlas_path.zstr_tcopy()));
 
     String source = `int atlas = sprite::load("atlas.png")
-draw {
+@draw {
     sprite::draw(atlas, [0, 0], color = RED)
     sprite::draw(atlas, [3, 0])
 }

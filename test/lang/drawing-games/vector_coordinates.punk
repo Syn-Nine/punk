@@ -6,7 +6,7 @@ vec2 fractional = [60.5, 30.25]
 var dynamic = food
 int atlas = sprite::load("../../../examples/drawing/walk.png", frame_width = 8, frame_height = 12)
 
-draw {
+@draw {
     rectangle(ORIGIN + food * 8, CELL, RED)
     rectangle([40, 50], CELL, WHITE)
     pixel(dynamic, RED)

@@ -3,11 +3,11 @@ list<obj> roster = [{ .id = 30, .hp = 8 }, { .id = 44, .hp = 12 }]
 int selected_id = 30
 int hits = 0
 
-on pressed(:RIGHT) {
+@on pressed(:RIGHT) {
     roster = [roster[1], roster[0]]
 }
 
-on pressed(:START) {
+@on pressed(:START) {
     for i in 0..len(roster) {
         if roster[i].id == selected_id {
             int& hp = &roster[i].hp
@@ -18,7 +18,7 @@ on pressed(:START) {
     }
 }
 
-draw {
+@draw {
     clear(BLACK)
     for i in 0..len(roster) {
         obj unit = roster[i]

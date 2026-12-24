@@ -530,12 +530,12 @@ def check_headless_cli(executable, work, timeout):
     try:
         for statement, flag in (("stop", "stopped"), ("quit", "quit_requested")):
             for handler, body, completed, expected in (
-                ("start", f"start {{ state = 1; {statement}; state = 99 }}\n"
-                          "update { state = 99 }\n", 0, 1),
-                ("update", f"update {{ state += 1; if state == 3 {{ {statement} }} }}\n", 2, 3),
+                ("start", f"@start {{ state = 1; {statement}; state = 99 }}\n"
+                          "@update { state = 99 }\n", 0, 1),
+                ("update", f"@update {{ state += 1; if state == 3 {{ {statement} }} }}\n", 2, 3),
             ):
                 fixture = work / f"{statement}-{handler}.punk"
-                fixture.write_text("int state = 0\n" + body + "draw { state = 99 }\n", encoding="utf-8")
+                fixture.write_text("int state = 0\n" + body + "@draw { state = 99 }\n", encoding="utf-8")
                 result = subprocess.run(
                     [executable, "run", str(fixture), "--headless", "--ticks", "5",
                      "--draw", "--inspect", "state"],
@@ -855,7 +855,7 @@ def check_input_drawing_cli(executable, work, timeout):
 
         sprite_probe.write_text(
             'int atlas = sprite::load("examples/drawing/walk.png")\n'
-            'draw { sprite::draw(atlas, [0, 0], frame = 1) }\n',
+            '@draw { sprite::draw(atlas, [0, 0], frame = 1) }\n',
             encoding="utf-8",
         )
         failed = run_game("sprite_probe", draw=True)
@@ -864,8 +864,8 @@ def check_input_drawing_cli(executable, work, timeout):
 
         for source, parameter in (
             ("fn points(int bonus = 1) {}\n@start { points(2) }", "bonus"),
-            ('draw { text("x", 0, 0, WHITE, :CENTER) }', "align"),
-            ("draw { sprite::draw(0, [0, 0], 0) }", "frame"),
+            ('@draw { text("x", 0, 0, WHITE, :CENTER) }', "align"),
+            ("@draw { sprite::draw(0, [0, 0], 0) }", "frame"),
         ):
             sprite_probe.write_text(source + "\n", encoding="utf-8")
             failed = run_game("sprite_probe", draw=True)
@@ -932,7 +932,7 @@ def check_input_drawing_cli(executable, work, timeout):
         ]
         invalid_alpha = work / "invalid_alpha.punk"
         for expression, diagnostic in alpha_errors:
-            invalid_alpha.write_text(f"float zero = 0.0\ndraw {{\n    {expression}\n}}\n", encoding="utf-8")
+            invalid_alpha.write_text(f"float zero = 0.0\n@draw {{\n    {expression}\n}}\n", encoding="utf-8")
             failed = run_game("invalid_alpha", draw=True)
             require(failed.returncode == 1 and not failed.stdout and diagnostic in failed.stderr,
                     f"{expression}: expected {diagnostic!r}, got {failed.returncode}: {failed.stderr}")
@@ -1445,10 +1445,10 @@ def check_lifetimes_cli(executable, work, timeout):
 def check_diagnostic_spans(executable, work, timeout):
     cases = (
         ("second-target",
-         'game "Span"\nupdate {\n    int first = 0; list<int> xs = [0]; first, xs[1] = 5, 6\n}\n',
+         'game "Span"\n@update {\n    int first = 0; list<int> xs = [0]; first, xs[1] = 5, 6\n}\n',
          "VM", 3, 47, 5, "list index is out of bounds."),
         ("utf8-and-crlf",
-         'game "Span"\r\nupdate {\r\n    string title = "é"; int value = "é"\r\n}\r\n',
+         'game "Span"\r\n@update {\r\n    string title = "é"; int value = "é"\r\n}\r\n',
          "CHECKER", 3, 37, 3, "assignment type is incompatible with target type `int`."),
         ("missing-expression-at-eof",
          'game "Span"\nconst int VALUE',
@@ -1457,7 +1457,7 @@ def check_diagnostic_spans(executable, work, timeout):
          'game "Span"\nfn score() -> int {\n    int points = 1\n}\n',
          "CHECKER", 4, 1, 1, "function `score` can reach its end without returning int."),
         ("dynamic-condition",
-         'game "Span"\nupdate {\n    var ready = 0; if ready { int points = 1 }\n}\n',
+         'game "Span"\n@update {\n    var ready = 0; if ready { int points = 1 }\n}\n',
          "VM", 3, 23, 5, "expected a bool operand."),
     )
     for name, source, component, line, column, width, message in cases:
@@ -1480,7 +1480,7 @@ def check_diagnostic_spans(executable, work, timeout):
     return 0
 
 
-def check_call_suggestions(executable, work, timeout):
+def check_identifier_diagnostics(executable, work, timeout):
     cases = (
         ("missing_namespace", "@start { srand(42) }", "random::srand"),
         ("bare_typo", "fn award_bonus() {}\n@start { award_bonuss() }", "award_bonus"),
@@ -1491,8 +1491,34 @@ def check_call_suggestions(executable, work, timeout):
         ("distant_call", "@start { zebras_on_the_moon() }", None),
         ("unresolved_variable", "int seed_value = srand", None),
     )
-    for name, source, suggestion in cases:
-        path = work / f"call-{name}.punk"
+    cases = [(name, source, suggestion, "failed to resolve identifier") for name, source, suggestion in cases]
+    cases += [
+        ("local_typo", "@start { int health = 1; int hp = heath }", "health", "failed to resolve identifier"),
+        ("constant_typo", "const int SCORE_LIMIT = 1\nint x = SCORE_LIMT", "SCORE_LIMIT", "failed to resolve identifier"),
+        ("hidden_local", "fn setup() { int stamina = 1 }\nint value = stamin",
+         None, "failed to resolve identifier"),
+        ("sprite_alpha", "@draw { sprite::draw(0, [0, 0], color = RED, alha = 0.5) }",
+         "alpha", "function `sprite::draw` has no parameter named `alha`."),
+        ("user_parameter", "fn score(int bonus = 2) {}\n@start { score(bonuz = 4) }",
+         "bonus", "has no parameter named `bonuz`."),
+        ("distant_parameter", "@draw { sprite::draw(0, [0, 0], zzzzzzzzz = 0.5) }",
+         None, "has no parameter named `zzzzzzzzz`."),
+        ("list_method_typo", "@start { list<int> xs = []; xs.psuh(1) }",
+         "push", "unknown list method."),
+        ("string_method_typo", 'string title = " x " \nstring clean = title.tim()',
+         "trim", "unknown string method."),
+        ("object_member_typo", "obj chest = { .health = 10 }\nint hp = chest.heath",
+         "health", "object key does not exist."),
+        ("handler_typo", "@udpate {}", "@update", "unexpected handler kind"),
+        ("input_edge_typo", "@on presed(:LEFT) {}", "pressed", "input condition must be"),
+        ("input_action_typo", "@on pressed(:LETF) {}", ":LEFT", "unknown input action."),
+    ]
+    for handler in ("start {}", "update {}", "draw {}", "every 0.25 {}",
+                    "on pressed(:FIRE) {}", "entry {}", 'test "bare" {}'):
+        name = handler.split()[0]
+        cases.append((f"bare_{name}", handler, None, f"handler `{name}` requires `@`."))
+    for name, source, suggestion, message in cases:
+        path = work / f"identifier-{name}.punk"
         path.write_text(source + "\n", encoding="utf-8")
         result = subprocess.run(
             [executable, "run", path.name, "--headless", "--ticks", "0"],
@@ -1500,12 +1526,12 @@ def check_call_suggestions(executable, work, timeout):
         )
         hints = re.findall(r"Did you mean `([^`]+)`\?", result.stderr)
         if (result.returncode != 1 or result.stdout
-                or "failed to resolve identifier" not in result.stderr
+                or message not in result.stderr
                 or hints != ([suggestion] if suggestion is not None else [])):
-            print(f"{path.name}: expected resolver error with suggestion {suggestion!r}\n"
+            print(f"{path.name}: expected {message!r} with suggestion {suggestion!r}\n"
                   f"Received exit {result.returncode}:\n{result.stderr}", file=sys.stderr)
             return 1
-    print("Call suggestion CLI tests passed.")
+    print("Handler and identifier diagnostic CLI tests passed.")
     return 0
 
 
@@ -1596,10 +1622,10 @@ def main():
             matrices_cli = check_matrices_cli(executable, work, options.timeout)
             lifetimes_cli = check_lifetimes_cli(executable, work, options.timeout)
             diagnostic_spans = check_diagnostic_spans(executable, work, options.timeout)
-            call_suggestions = check_call_suggestions(executable, work, options.timeout)
+            identifier_diagnostics = check_identifier_diagnostics(executable, work, options.timeout)
             paths = check_game_paths_and_examples(executable, work, options.timeout)
             return (language or symbols or headless or audio or input_drawing or math_cli or vectors_cli
-                    or matrices_cli or lifetimes_cli or diagnostic_spans or call_suggestions or paths)
+                    or matrices_cli or lifetimes_cli or diagnostic_spans or identifier_diagnostics or paths)
         except (OSError, ValueError) as error:
             print(f"Headless verification failed: {error}", file=sys.stderr)
             return 1
