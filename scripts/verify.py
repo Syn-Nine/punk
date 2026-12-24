@@ -1444,6 +1444,35 @@ def check_diagnostic_spans(executable, work, timeout):
     return 0
 
 
+def check_call_suggestions(executable, work, timeout):
+    cases = (
+        ("missing_namespace", "@start { srand(42) }", "random::srand"),
+        ("bare_typo", "fn award_bonus() {}\n@start { award_bonuss() }", "award_bonus"),
+        ("qualified_member_typo", "@start { random::srnad(42) }", "random::srand"),
+        ("qualified_namespace_typo", "@start { randm::srand(42) }", "random::srand"),
+        ("shadowed_native", "@start { int rectangle = 0; rectangl() }", None),
+        ("non_callable_candidate", "int reward = 0\n@start { rewardd() }", None),
+        ("distant_call", "@start { zebras_on_the_moon() }", None),
+        ("unresolved_variable", "int seed_value = srand", None),
+    )
+    for name, source, suggestion in cases:
+        path = work / f"call-{name}.punk"
+        path.write_text(source + "\n", encoding="utf-8")
+        result = subprocess.run(
+            [executable, "run", path.name, "--headless", "--ticks", "0"],
+            cwd=work, capture_output=True, text=True, timeout=timeout,
+        )
+        hints = re.findall(r"Did you mean `([^`]+)`\?", result.stderr)
+        if (result.returncode != 1 or result.stdout
+                or "failed to resolve identifier" not in result.stderr
+                or hints != ([suggestion] if suggestion is not None else [])):
+            print(f"{path.name}: expected resolver error with suggestion {suggestion!r}\n"
+                  f"Received exit {result.returncode}:\n{result.stderr}", file=sys.stderr)
+            return 1
+    print("Call suggestion CLI tests passed.")
+    return 0
+
+
 def check_game_paths_and_examples(executable, work, timeout):
     print("== game paths and examples ==", flush=True)
 
@@ -1531,9 +1560,10 @@ def main():
             matrices_cli = check_matrices_cli(executable, work, options.timeout)
             lifetimes_cli = check_lifetimes_cli(executable, work, options.timeout)
             diagnostic_spans = check_diagnostic_spans(executable, work, options.timeout)
+            call_suggestions = check_call_suggestions(executable, work, options.timeout)
             paths = check_game_paths_and_examples(executable, work, options.timeout)
             return (language or symbols or headless or audio or input_drawing or math_cli or vectors_cli
-                    or matrices_cli or lifetimes_cli or diagnostic_spans or paths)
+                    or matrices_cli or lifetimes_cli or diagnostic_spans or call_suggestions or paths)
         except (OSError, ValueError) as error:
             print(f"Headless verification failed: {error}", file=sys.stderr)
             return 1

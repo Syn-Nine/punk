@@ -41,11 +41,12 @@ fn void Diagnostics.report_resolver_failed_to_declare_var(Diagnostics* self, Tok
 
 
 //---------------------------------------------------------
-fn void Diagnostics.report_resolver_failed_to_resolve_identifier(Diagnostics* self, Token id) {
+fn void Diagnostics.report_resolver_failed_to_resolve_identifier(Diagnostics* self, Token id, String suggestion = "") {
     Diagnostic d = {
         .severity = ERROR,
         .component = RESOLVER,
         .span = id.span,
+        .help = suggestion.len ? self.format_message("Did you mean `%s`?", suggestion) : "",
         .message = self.format_message("failed to resolve identifier `%s`.", id.text),
     };
     self.push(d);
