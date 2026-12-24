@@ -382,9 +382,9 @@ fn abs(int x) -> int {
     ))
     cases.append('''@test "smoke/random-seeded-replay" {
     random::srand(91)
-    list first = [rand(), rand(lower = -3, upper = 4), random::chance(0.5)]
+    list first = [rand(), rand(-3..4), random::chance(0.5)]
     random::srand(91)
-    expect_eq([random::rand(), random::rand(lower = -3, upper = 4), random::chance(0.5)], first)
+    expect_eq([random::rand(), random::rand(-3..4), random::chance(0.5)], first)
 }
 
 @test "smoke/random-dynamic-sample-contract" {
@@ -864,7 +864,6 @@ def check_input_drawing_cli(executable, work, timeout):
 
         for source, parameter in (
             ("fn points(int bonus = 1) {}\n@start { points(2) }", "bonus"),
-            ("@start { rand(10) }", "lower"),
             ('draw { text("x", 0, 0, WHITE, :CENTER) }', "align"),
             ("draw { sprite::draw(0, [0, 0], 0) }", "frame"),
         ):

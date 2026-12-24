@@ -420,9 +420,18 @@ fn TypeId? Checker.check_call(&self, SourceSpan span, Token callee, SymbolId cal
     callee.text = sym.name;
     if (sig.binds_arguments) {
         self.bind_arguments(span, callee, params, args.array_view())!;
-    } else if (count < sig.param_count || (count > sig.param_count && !sig.has_varargs)) {
-        self.diagnostics.report_checker_parameter_count_mismatch(span, callee);
-        return SRC_ERROR~;
+    } else {
+        if (count > sig.param_count && !sig.has_varargs) {
+            self.diagnostics.report_checker_parameter_count_mismatch(span, callee);
+            return SRC_ERROR~;
+        }
+        if (count < sig.param_count) {
+            foreach (param : params[count..]) {
+                if (param.optional) continue;
+                self.diagnostics.report_checker_parameter_count_mismatch(span, callee);
+                return SRC_ERROR~;
+            }
+        }
     }
 
     // make sure function has a return type

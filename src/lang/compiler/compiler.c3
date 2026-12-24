@@ -655,6 +655,10 @@ fn int? Compiler.codegen_call(&self, SourceSpan span, Token name, SymbolId sym_i
     Signature signature = self.checker.signatures.sigs[callee.sig_id];
     bool user_call = callee.kind == FUNCTION;
     NativeFnPtr native = user_call ? null : self.image.native_funcs[callee.func_id].func;
+    if (native == &native_rand && args.len() == 1) {
+        Expression* argument = self.ungrouped_expression(args[0].value);
+        if (argument.kind == RANGE) return self.codegen_rand_range(span, callee.func_id, argument.range_expr);
+    }
     if (native == &native_dot && args.len() == 2 && result_type != TYPE_INVALID) {
         int[2] slots = { -1, -1 };
         foreach (arg : args) {

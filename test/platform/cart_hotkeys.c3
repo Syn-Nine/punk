@@ -20,7 +20,7 @@ fn void cart_reset_and_reload_hotkeys() @test => @pool() {
     write_hotkey_cart(filename, `game "Original"
 int count = 0
 int roll
-@start { roll = rand(upper = 1000000) }
+@start { roll = rand(0..1000000) }
 @update { count += 1 }
 `);
     Session session = { .diagnostics.quiet = true };

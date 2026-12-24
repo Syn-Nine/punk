@@ -7,12 +7,12 @@ fn int new_game_seed() => (int)(uint)(random::rnd() * 0x1.0p32);
 
 //---------------------------------------------------------
 fn void Compiler.register_random_natives(&self) {
-    CallParameter[*] bounds = {
-        parameter(TYPE_VAR, "lower", optional: true),
-        parameter(TYPE_VAR, "upper", optional: true),
-    };
-    self.register_named_builtin("rand", &bounds, TYPE_VAR, &native_rand, &check_rand_result);
-    self.register_named_builtin("random::rand", &bounds, TYPE_VAR, &native_rand, &check_rand_result);
+    // These two native names share a positional zero-or-one-argument signature.
+    SignatureTable* signatures = &self.checker.signatures;
+    SignatureId signature = signatures.insert({ parameter(TYPE_VAR, "", optional: true) }, TYPE_VAR, false);
+    signatures.sigs[signature].infer_result = &check_rand_result;
+    self.image.register_native("rand", signature, &native_rand);
+    self.image.register_native("random::rand", signature, &native_rand);
     self.register_named_builtin("random::srand", {
         parameter(TYPE_INT, "seed"),
     }, TYPE_INVALID, &native_srand);
@@ -36,23 +36,13 @@ fn void Compiler.register_random_natives(&self) {
 //---------------------------------------------------------
 fn TypeId? check_rand_result(Checker* checker, CallArgument[] args) {
     if (!args.len) return TYPE_FLOAT;
-    TypeId result = TYPE_INT;
-    foreach (arg : args) {
-        Expression* value = &checker.ast.expressions[arg.value];
-        Type type = checker.table.types[value.type_id];
-        if (args.len == 1 && type.kind == LIST) return type.child_id;
-        switch (type.kind) {
-            case VAR: result = TYPE_VAR;
-            case FLOAT:
-                if (result != TYPE_VAR) result = TYPE_FLOAT;
-            case INT:
-                break;
-            default:
-                String message = args.len == 1 ? "rand requires a numeric bound or a list." : "rand bounds must be numeric.";
-                return checker.type_error(value.span, message)~;
-        }
-    }
-    return result;
+    ExprId argument = args[0].value;
+    if (checker.ast.ungrouped_expression(argument).kind == RANGE) return TYPE_INT;
+    Expression* value = &checker.ast.expressions[argument];
+    Type type = checker.table.types[value.type_id];
+    if (type.kind == LIST) return type.child_id;
+    if (type.kind == VAR) return TYPE_VAR;
+    return checker.type_error(value.span, "rand requires a range or a list.")~;
 }
 
 
@@ -115,47 +105,31 @@ fn VmValue? native_srand(Vm* vm, VmValue[] args) {
 
 //---------------------------------------------------------
 fn VmValue? native_rand(Vm* vm, VmValue[] args) {
-    VmValue lower = args[0];
-    VmValue upper = args[1];
-    if (lower.kind == INVALID && upper.kind == INVALID) {
-        // Use exactly the number of random bits that a float can represent.
-        float unit = (float)(vm.next_random() >> 40) * (1.0f / 16777216.0f);
-        return float_value(unit);
-    }
-    if (lower.kind == INVALID || upper.kind == INVALID) {
-        VmValue bound = lower.kind == INVALID ? upper : lower;
-        if (bound.kind == LIST) {
-            VmList* list = bound.list;
+    switch (args.len) {
+        case 0:
+            // Use exactly the number of random bits that a float can represent.
+            float unit = (float)(vm.next_random() >> 40) * (1.0f / 16777216.0f);
+            return float_value(unit);
+        case 1:
+            VmValue source = args[0];
+            if (source.kind != LIST) return vm.native_error("rand requires a range or a list.");
+            VmList* list = source.list;
             if (list.items.is_empty()) return vm.native_error("cannot select a random value from an empty list.");
             VmValue chosen = { .kind = INVALID };
             chosen.copy_value(list.items[(sz)vm.random_below((ulong)list.items.len())]);
             return chosen;
-        }
-        lower = int_value(0);
-        upper = bound;
+        case 4:
+            // Direct range calls carry the bounds, stride, and inclusive flag.
+            int lo = args[0].ival;
+            int hi = args[1].ival;
+            int step = args[2].ival;
+            vm.check_sequence_step(*vm.cursor_span, step, false)!;
+            long count = sequence_count(lo, hi, step, args[3].bval);
+            if (count == 0) return vm.native_error("cannot select a random value from an empty range.");
+            return int_value((int)(lo + (long)vm.random_below((ulong)count) * step));
+        default:
+            unreachable("invalid internal rand argument count");
     }
-    if (lower.kind == INT && upper.kind == INT) {
-        long width = (long)upper.ival - lower.ival;
-        if (width <= 0) return vm.native_error("rand requires the upper bound to be greater than the lower bound.");
-        int result = (int)(lower.ival + (long)vm.random_below((ulong)width));
-        return int_value(result);
-    }
-    if ((!lower.kind.scalar_number()) || (!upper.kind.scalar_number())) {
-        return vm.native_error("rand requires numeric bounds or one list argument.");
-    }
-    float lo = lower.stored_float();
-    float hi = upper.stored_float();
-    if (math::is_nan(lo) || math::is_nan(hi) || math::is_inf(lo) || math::is_inf(hi)) {
-        return vm.native_error("rand requires finite floating-point bounds.");
-    }
-    if (lo >= hi) return vm.native_error("rand requires the upper bound to be greater than the lower bound.");
-    float result = (float)((double)lo + ((double)hi - lo) * vm.random_unit());
-    if (result >= hi) {
-        // Rounding to float can land on the excluded endpoint.
-        uint previous = hi == 0.0f ? 0x80000001u : hi > 0.0f ? hi.word() - 1 : hi.word() + 1;
-        result = bitcast(previous, float);
-    }
-    return float_value(result);
 }
 
 

@@ -74,6 +74,20 @@ fn int? Compiler.codegen_range(&self, SourceSpan span, TypeId type, ExprRange ra
 
 
 //---------------------------------------------------------
+fn int? Compiler.codegen_rand_range(&self, SourceSpan span, FuncId native_id, ExprRange range) {
+    IrBuilder* builder = &self.ir_builder;
+    int first = builder.next_addr();
+    int lo = self.codegen_range_bound(range.lo)!;
+    int hi = self.codegen_range_bound(range.hi)!;
+    int step = self.codegen_range_step(span, range.step)!;
+    int inclusive = builder.make_bool(span, range.inclusive);
+    int result = builder.emit_value(INT, CALL_NATIVE, span, native_id,
+        builder.pack_operands({ lo, hi, step, inclusive }), 4);
+    builder.release_temps(span, first, result);
+    return result;
+}
+
+
 fn int? Compiler.codegen_range_step(&self, SourceSpan span, ExprId step) {
     if (step == EXPR_INVALID) return self.ir_builder.make_int(span, 1);
     return self.codegen_range_bound(step);

@@ -1,3 +1,3 @@
 @test "random/rand_named_duplicate" {
-    random::rand(lower = 3, lower = 4)
+    random::rand(lower = 3)
 }
