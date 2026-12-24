@@ -4,15 +4,15 @@
 game "Input and Drawing"
 int x = 20
 
-start {
+@start {
     x = 20
 }
 
-on pressed(:START) {
+@on pressed(:START) {
     x = x == 20 ? 80 : 20
 }
 
-draw {
+@draw {
     clear(BLACK)
     rectangle([x, 40], [8, 8], RED)
     text("ENTER TO MOVE THE MARKER", 160, 145, WHITE, align = :CENTER)

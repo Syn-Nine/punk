@@ -79,28 +79,28 @@ fn select_curve(int step) {
     reset_marker()
 }
 
-on pressed(:LEFT) {
+@on pressed(:LEFT) {
     select_family(-1)
 }
 
-on pressed(:RIGHT) {
+@on pressed(:RIGHT) {
     select_family(1)
 }
 
-on pressed(:UP) {
+@on pressed(:UP) {
     select_curve(-1)
 }
 
-on pressed(:DOWN) {
+@on pressed(:DOWN) {
     select_curve(1)
 }
 
-on pressed(:START) {
+@on pressed(:START) {
     elapsed_ticks = -1
     playing = true
 }
 
-update {
+@update {
     if playing {
         elapsed_ticks += 1
         playing = elapsed_ticks < duration_ticks
@@ -123,7 +123,7 @@ fn draw_curve(int index, int color) {
     }
 }
 
-draw {
+@draw {
     clear(INK)
     string label = ""
     if family == len(families) - 1 {

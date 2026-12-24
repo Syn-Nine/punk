@@ -6,11 +6,11 @@ int heading = 0
 float tip_x = 214.0
 float tip_y = 98.0
 
-on pressed(:START) {
+@on pressed(:START) {
     heading = 0
 }
 
-update {
+@update {
     auto axes = direction()
     heading = (heading + axes[0] * 5 + 360) % 360
     float radians = heading * pi / 180.0
@@ -18,7 +18,7 @@ update {
     tip_y = 98.0 + 48.0 * math::sin(radians)
 }
 
-draw {
+@draw {
     clear(INK)
     text("ORBIT DIAL", 160, 8, WHITE, align = :CENTER)
     text("LEFT / RIGHT ROTATE, ENTER RESETS", 160, 26, MINT, align = :CENTER)

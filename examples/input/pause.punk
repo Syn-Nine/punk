@@ -5,15 +5,15 @@ game "Pause Example"
 enum state = :PLAYING
 int steps = 0
 
-on pressed(:START) {
+@on pressed(:START) {
     state = state == :PLAYING ? :PAUSED : :PLAYING
 }
 
-update if state == :PLAYING {
+@update if state == :PLAYING {
     steps += 1
 }
 
-draw {
+@draw {
     clear(INK)
     text("ENTER TO TOGGLE PAUSE", 160, 45, WHITE, align = :CENTER)
     text("STEPS " + (steps as string), 160, 76, MINT, align = :CENTER)

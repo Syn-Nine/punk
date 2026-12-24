@@ -8,15 +8,15 @@ int releases = 0
 float cursor_x = 160.0
 bool hover = false
 
-on pressed(:START) {
+@on pressed(:START) {
     confirmations += 1
 }
 
-on released(:START) {
+@on released(:START) {
     releases += 1
 }
 
-update {
+@update {
     auto point = mouse_position()
     hover = mouse_inside() && point[0] >= 40 && point[0] < 90 && point[1] >= 20 && point[1] < 32
     if hover && pressed(:MOUSE_LEFT) {
@@ -28,7 +28,7 @@ update {
     }
 }
 
-draw {
+@draw {
     clear(INK)
     rectangle([40, 20], [50, 12], hover ? MINT : DENIM)
     text("BUY", 64, 19, WHITE, align = :CENTER)

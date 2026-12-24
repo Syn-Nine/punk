@@ -4,11 +4,11 @@
 game "Primitive Gallery"
 int anchor = 84
 
-on pressed(:START) {
+@on pressed(:START) {
     anchor = anchor == 84 ? 236 : 84
 }
 
-draw {
+@draw {
     clear(INK)
     text("PUNK PRIMITIVES", 160, 12, WHITE, align = :CENTER)
     text("ENTER TO MOVE THE CIRCLE", 160, 35, PALE_BLUE, align = :CENTER)

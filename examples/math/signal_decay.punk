@@ -5,16 +5,16 @@ game "Signal Decay"
 float seconds = 0.0
 float signal = 1.0
 
-on pressed(:START) {
+@on pressed(:START) {
     seconds = 0.0
 }
 
-update {
+@update {
     seconds = math::min(seconds + dt, 6.0)
     signal = math::exp(-math::log(2.0) * seconds)
 }
 
-draw {
+@draw {
     clear(INK)
     text("SIGNAL DECAY", 160, 16, WHITE, align = :CENTER)
     text("ENTER / START TO RECHARGE", 160, 38, MINT, align = :CENTER)

@@ -34,7 +34,7 @@ fn void run_control_case(SuiteResult* result, VmControl expected, String name, i
 }
 
 fn void? check_control_case(Session* session, String path, VmControl expected, String name, int mode, int trace) {
-    session.launch_headless(path)!;
+    session.launch_headless(path, 0)!;
     Vm* vm = &session.platform.vm;
     vm.inspect_global("mode")!.ival = mode;
     switch (mode) {

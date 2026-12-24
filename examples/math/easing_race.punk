@@ -10,17 +10,17 @@ int page = 0
 int elapsed_ticks = 0
 list<float> marker_x = [track_start, track_start, track_start, track_start]
 
-on pressed(:LEFT) {
+@on pressed(:LEFT) {
     page = (page + len(families) - 1) % len(families)
     elapsed_ticks = 0
 }
 
-on pressed(:RIGHT) {
+@on pressed(:RIGHT) {
     page = (page + 1) % len(families)
     elapsed_ticks = 0
 }
 
-on pressed(:START) {
+@on pressed(:START) {
     elapsed_ticks = 0
 }
 
@@ -58,7 +58,7 @@ fn race_factors(int family, float t) -> list<float> {
     return [math::easing::smoothstep(0, 1, t), math::easing::smootherstep(0, 1, t)]
 }
 
-update {
+@update {
     elapsed_ticks = math::clamp(elapsed_ticks + 1, 0, duration_ticks)
     float t = elapsed_ticks / duration_ticks
     list<float> positions = [math::mix(track_start, track_finish, math::easing::linear(t))]
@@ -69,7 +69,7 @@ update {
     marker_x = positions
 }
 
-draw {
+@draw {
     clear(INK)
     text("EASING RACE / " + families[page], 160, 6, WHITE, align = :CENTER)
     text("LEFT / RIGHT: FAMILY   ENTER: REPLAY", 160, 24, MINT, align = :CENTER)

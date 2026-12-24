@@ -9,6 +9,7 @@ faultdef HEADLESS_OPTIONS, HEADLESS_SNAPSHOT_SIZE;
 struct HeadlessOptions {
     int ticks;
     int seed;
+    bool fixed_seed;
     long instructions;
     bool draw;
     List{TimedInput} inputs;
@@ -50,7 +51,6 @@ fn TimedInput? parse_timed_input(String text) {
 
 fn void? parse_headless_options(HeadlessOptions* options, String[] args) {
     bool headless = false;
-    bool seed_given = false;
     options.ticks = -1;
     options.instructions = DEFAULT_HEADLESS_INSTRUCTIONS;
     for (usz i = 0; i < args.len; i++) {
@@ -69,7 +69,7 @@ fn void? parse_headless_options(HeadlessOptions* options, String[] args) {
             case "--ticks": options.ticks = value.to_int()!;
             case "--seed":
                 options.seed = value.to_int()!;
-                seed_given = true;
+                options.fixed_seed = true;
             case "--max-instructions": options.instructions = value.to_long()!;
             case "--input": options.inputs.push(parse_timed_input(value)!);
             case "--inspect":
@@ -78,7 +78,7 @@ fn void? parse_headless_options(HeadlessOptions* options, String[] args) {
         }
     }
     if (!headless || options.ticks < 0 || options.instructions < 1) return HEADLESS_OPTIONS~;
-    if (!seed_given) options.seed = new_game_seed();
+    if (!options.fixed_seed) options.seed = new_game_seed();
 }
 
 fn int run_headless_cli(String[] args) {
@@ -96,7 +96,7 @@ fn int run_headless_cli(String[] args) {
     if (catch err = validate_headless_inputs(&session.diagnostics, options.ticks, options.inputs.array_view())) return 1;
     DString snapshot = dstring::new(mem);
     defer snapshot.free();
-    if (catch err = session.launch_headless(args[0], options.seed, options.instructions)) return 1;
+    if (catch err = session.launch_headless(args[0], options.seed, options.instructions, options.fixed_seed)) return 1;
     if (catch err = session.game.run_headless(options.ticks, options.inputs.array_view())) return 1;
     if (options.draw && session.platform.vm.control == RUNNING) {
         if (catch err = session.game.build_draw_frame()) return 1;

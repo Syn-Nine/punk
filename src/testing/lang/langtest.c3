@@ -205,7 +205,7 @@ fn void? execute_cases(SuiteResult* result, String[] cases, RuntimeErrorSpec[] r
     session.diagnostics.file_path = path;
     defer if (session.cart.image != null) session.cart.destroy();
     session.platform.init_headless(&session.diagnostics);
-    if (catch err = session.platform.load_cart(&session.cart, path)) {
+    if (catch err = session.platform.load_cart(&session.cart, path, 0)) {
         session.diagnostics.report();
         return err~;
     }
@@ -268,7 +268,7 @@ fn void run_lifecycle_cases(SuiteResult* result, String path, RuntimeErrorSpec[]
     session.diagnostics.file_path = path;
     session.platform.init_headless(&session.diagnostics);
     defer if (session.cart.image != null) session.cart.destroy();
-    if (catch err = session.platform.load_cart(&session.cart, path)) {
+    if (catch err = session.platform.load_cart(&session.cart, path, 0)) {
         session.diagnostics.report();
         result.skipped += cases.len;
         return;
@@ -314,7 +314,7 @@ fn bool expect_startup_error(String fixture, StartupPhase phase, String message,
     session.diagnostics.file_path = fixture;
     defer if (session.cart.image != null) session.cart.destroy();
     session.platform.init_headless(&session.diagnostics);
-    if (catch err = session.platform.load_cart(&session.cart, fixture)) {
+    if (catch err = session.platform.load_cart(&session.cart, fixture, 0)) {
         session.diagnostics.report();
         return false;
     }

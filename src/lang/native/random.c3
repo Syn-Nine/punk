@@ -1,9 +1,30 @@
 module punk;
 import std::math;
 import std::math::random;
+import std::crypto::entropy;
 
-// Use a signed Punk int so a generated seed can be passed back through --seed.
-fn int new_game_seed() => (int)(uint)(random::rnd() * 0x1.0p32);
+extern fn int browser_getentropy(void* buffer, usz length) @cname("getentropy") @feat(EMSCRIPTEN);
+
+// Keep the full signed 32-bit seed so a generated seed can be replayed via --seed.
+fn int new_game_seed() {
+    int seed;
+    char[] bytes = ((char*)&seed)[:int::size];
+    $if $feat(EMSCRIPTEN):
+        if (browser_getentropy(bytes.ptr, (usz)bytes.len) == 0) return seed;
+    $else
+        if (!@catch(entropy::fill(bytes, timeout: true))) return seed;
+    $endif
+
+    // Use the standard library's best-effort entropy if the OS source fails.
+    random::DefaultRandom fallback;
+    random::seed_entropy(&fallback);
+    return (int)fallback.next_int();
+}
+
+fn void Vm.set_game_seed(&self, int seed) {
+    self.initial_seed = seed;
+    self.random_state = (ulong)(long)seed;
+}
 
 //---------------------------------------------------------
 fn void Compiler.register_random_natives(&self) {

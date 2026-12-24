@@ -61,7 +61,7 @@ fn bool verify_scope_lifecycle() {
     session.diagnostics.file_path = path;
     session.platform.init_headless(&session.diagnostics);
     defer if (session.cart.image != null) session.cart.destroy();
-    if (catch err = session.platform.load_cart(&session.cart, path)) {
+    if (catch err = session.platform.load_cart(&session.cart, path, 0)) {
         session.diagnostics.report();
         return false;
     }
@@ -102,7 +102,7 @@ fn bool verify_restart_interruption(String path, String expected, ExpectedSpan e
     session.diagnostics.file_path = path;
     session.platform.init_headless(&session.diagnostics);
     defer if (session.cart.image != null) session.cart.destroy();
-    if (catch err = session.platform.load_cart(&session.cart, path)) {
+    if (catch err = session.platform.load_cart(&session.cart, path, 0)) {
         session.diagnostics.report();
         return false;
     }

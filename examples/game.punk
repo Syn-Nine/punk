@@ -4,11 +4,11 @@
 game "Arithmetic Demo"
 float result = (1 + 2) / -3.2 * 77
 
-start {
+@start {
     print(result)
 }
 
-draw {
+@draw {
     clear(INK)
     text("ARITHMETIC DEMO", 160, 54, WHITE, align = :CENTER)
     text("RESULT " + (result as string), 160, 84, MINT, align = :CENTER)

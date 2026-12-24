@@ -3,7 +3,7 @@
 
 game "Layered Rectangles"
 
-draw {
+@draw {
     clear(BLACK)
     rectangle([20, 20], [30, 20], WHITE)
     rectangle([25, 25], [10, 30], RED)

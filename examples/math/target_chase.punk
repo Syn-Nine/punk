@@ -8,7 +8,7 @@ float target_x = 96.0
 float target_y = 100.0
 float distance = 0.0
 
-update {
+@update {
     int horizontal = (held(:RIGHT) ? 1 : 0) - (held(:LEFT) ? 1 : 0)
     int vertical = (held(:DOWN) ? 1 : 0) - (held(:UP) ? 1 : 0)
     target_x = math::clamp(target_x + horizontal * 3.0, 10.0, 310.0)
@@ -27,7 +27,7 @@ update {
     distance = math::max(remaining - 2.0, 0.0)
 }
 
-draw {
+@draw {
     clear(INK)
     text("TARGET CHASE", 160, 8, WHITE, align = :CENTER)
     text("ARROWS / D-PAD MOVE THE TARGET", 160, 26, MINT, align = :CENTER)

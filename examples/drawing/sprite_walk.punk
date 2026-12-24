@@ -8,7 +8,7 @@ int facing = 1
 int walk_ticks = 0
 int frame = 0
 
-update {
+@update {
     auto dir = direction()
     if dir[0] != 0 {
         facing = dir[0]
@@ -21,7 +21,7 @@ update {
     }
 }
 
-draw {
+@draw {
     clear(NAVY)
     text("SPRITE WALK", 160, 16, WHITE, align = :CENTER)
     text("LEFT AND RIGHT TO MOVE", 160, 36, PALE_BLUE, align = :CENTER)

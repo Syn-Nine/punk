@@ -4,17 +4,17 @@
 game "Start Action"
 enum state = :TITLE
 
-start {
+@start {
     state = :TITLE
 }
 
-on pressed(:START) {
+@on pressed(:START) {
     if state == :TITLE {
         state = :PLAYING
     }
 }
 
-draw {
+@draw {
     clear(INK)
     if state == :TITLE {
         text("PRESS ENTER OR PAD START", 160, 72, WHITE, align = :CENTER)

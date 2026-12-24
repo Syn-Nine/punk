@@ -7,17 +7,17 @@ vec3 moving = [46, 30, 0]
 vec3 normal = cross(baseline, moving)
 bool swapped = false
 
-on pressed(:START) {
+@on pressed(:START) {
     swapped = !swapped
 }
 
-update {
+@update {
     auto axes = direction()
     moving.y = math::clamp(moving.y + axes[1] * 2, -42, 42)
     normal = swapped ? cross(moving, baseline) : cross(baseline, moving)
 }
 
-draw {
+@draw {
     clear(INK)
     text("CROSS PRODUCT", 160, 6, WHITE, align = :CENTER)
     text("UP/DOWN MOVE  /  ENTER SWAPS", 160, 25, MINT, align = :CENTER)

@@ -8,11 +8,11 @@ mat<2,2> stretch = [1.65, 0, 0, 0.6]
 mat<2,2> rotation = mat::eye(2)
 list<vec2> triangle = [[0, -23], [20, 13], [-20, 13]]
 
-on pressed(:START) {
+@on pressed(:START) {
     swapped = !swapped
 }
 
-update {
+@update {
     angle += direction()[0] * dt * 2.0
     float c = math::cos(angle)
     float s = math::sin(angle)
@@ -27,7 +27,7 @@ fn draw_triangle(mat<2,2> transform, int x, int tint) {
     }
 }
 
-draw {
+@draw {
     clear(INK)
     text("MATRIX TRANSFORM ORDER", 160, 6, WHITE, align = :CENTER)
     text("ARROWS ROTATE  /  ENTER SWAPS", 160, 24, MINT, align = :CENTER)

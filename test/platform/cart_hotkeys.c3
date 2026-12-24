@@ -87,3 +87,47 @@ int count = 1_00
     session.game.begin_simulation()!!;
     assert(session.platform.vm.inspect_global("count")!!.ival == 7);
 }
+
+fn void unseeded_game_reseeds_on_reset_and_reload() @test => @pool() {
+    Path temporary = path::temp_directory(tmem)!!;
+    String directory = string::tformat("%s/punk-reseed-%d", temporary, sdl3::getPerformanceCounter());
+    assert(path::mkdir(directory)!!);
+    defer path::delete((Path)directory)!!;
+    String filename = string::tformat("%s/cart.punk", directory);
+    defer (void)file::delete(filename);
+    write_hotkey_cart(filename, `int roll = rand(-2147483647 - 1..=2147483647)
+@on pressed(:FIRE) { restart }
+`);
+
+    Session session = { .diagnostics.quiet = true };
+    defer session.close_headless();
+    // Give the test a known first seed while exercising the unpinned game policy.
+    session.launch_headless(filename, 17, fixed_seed: false)!!;
+    Vm* vm = &session.platform.vm;
+
+    SdlScancode[*] keys = { F9, F8 };
+    foreach (scancode : keys) {
+        int previous_seed = vm.initial_seed;
+        int previous_roll = vm.inspect_global("roll")!!.ival;
+        SdlEvent key = { .key = { .type = KEY_DOWN, .scancode = scancode } };
+        bool changed = false;
+        for (int attempt = 0; attempt < 3 && !changed; attempt++) {
+            assert(sdl_app_evt(&session, &key) == CONTINUE);
+            session.apply_action()!!;
+            session.game.begin_simulation()!!;
+            changed = vm.initial_seed != previous_seed && vm.inspect_global("roll")!!.ival != previous_roll;
+        }
+        assert(changed);
+    }
+
+    int before_restart = vm.initial_seed;
+    assert(!session.game.fixed_seed);
+    for (int attempt = 0; attempt < 3 && vm.initial_seed == before_restart; attempt++) {
+        TimedInput[*] inputs = {
+            { .tick = 1, .action = FIRE, .down = false },
+            { .tick = 1, .action = FIRE, .down = true },
+        };
+        session.game.run_headless(2, &inputs)!!;
+    }
+    assert(vm.initial_seed != before_restart);
+}

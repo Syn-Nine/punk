@@ -34,11 +34,11 @@ fn roll_matrix(float angle) -> mat<3,3> {
     return [c, -s, 0, s, c, 0, 0, 0, 1]
 }
 
-on pressed(:START) {
+@on pressed(:START) {
     paused = !paused
 }
 
-update {
+@update {
     if !paused {
         pitch = (pitch + dt * 0.73) % (2 * pi)
         yaw = (yaw + dt * 1.07) % (2 * pi)
@@ -47,7 +47,7 @@ update {
     }
 }
 
-draw {
+@draw {
     clear(INK)
     text("WIREFRAME CUBE", 160, 6, WHITE, align = :CENTER)
     text("PITCH X  /  YAW Y  /  ROLL Z", 160, 24, MINT, align = :CENTER)

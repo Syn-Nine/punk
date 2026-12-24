@@ -3,7 +3,7 @@
 
 game "Primitive Marker"
 
-draw {
+@draw {
     clear(BLACK)
     rectangle([20, 30], [8, 8], RED)
     text("FIXED RED MARKER", 160, 145, WHITE, align = :CENTER)

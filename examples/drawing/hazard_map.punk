@@ -4,7 +4,7 @@
 game "Hazard Map"
 list<list<int>> hazards = [[16, 32], [40, 32], [64, 32]]
 
-draw {
+@draw {
     clear(BLACK)
     for pos in hazards {
         rectangle(pos, [6, 6], RED)

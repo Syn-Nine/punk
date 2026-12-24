@@ -24,6 +24,7 @@ struct Game {
     Graphics graphics;
     Scratch scratch;
     bool first_frame;
+    bool fixed_seed;
     bool drawing;
 }
 
@@ -35,13 +36,14 @@ struct Game {
 
 // launch the compiled game
 //---------------------------------------------------------
-fn void? Game.launch(Game* self, Cart* cart, Platform* platform) {
+fn void? Game.launch(Game* self, Cart* cart, Platform* platform, bool fixed_seed = false) {
     platform.diagnostics.info("Launching Game");
     *self = {
         .cart = cart,
         .platform = platform,
         .diagnostics = platform.diagnostics,
         .first_frame = true,
+        .fixed_seed = fixed_seed,
     };
     self.timer_phases = mem::new_array(long, (sz)platform.vm.image.timers.len());
     platform.vm.game = self;
@@ -88,6 +90,7 @@ fn void Game.shutdown(Game* self) {
 //---------------------------------------------------------
 fn void? Game.begin_simulation(Game* self) {
     Vm* vm = &self.platform.vm;
+    if (vm.control == RESTART && !self.fixed_seed) vm.set_game_seed(new_game_seed());
     self.platform.clear_sprite_resources();
     if (self.platform.stop_audio != null) self.platform.stop_audio(self.platform);
     vm.simulation_ticks = 0;

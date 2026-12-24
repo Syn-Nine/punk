@@ -11,7 +11,7 @@ fn void? Session.apply_action(Session* self) {
         case RESET_GAME:
             self.game.input.process();
             self.game.input.clear_edges();
-            self.platform.vm.random_state = (ulong)(long)self.platform.vm.initial_seed;
+            if (self.game.fixed_seed) self.platform.vm.set_game_seed(self.platform.vm.initial_seed);
             self.platform.vm.monotonic_start = clock::now();
             self.platform.vm.control = RESTART;
             self.game.first_frame = true;
@@ -30,7 +30,9 @@ fn void? Session.reload_cart(Session* self) => @pool() {
         diagnostics.report();
         return;
     }
-    if (catch err = vm.init(&diagnostics, cart.image, self.platform.vm.initial_seed)) {
+    bool fixed_seed = self.game.fixed_seed;
+    int seed = fixed_seed ? self.platform.vm.initial_seed : new_game_seed();
+    if (catch err = vm.init(&diagnostics, cart.image, seed)) {
         diagnostics.report();
         return;
     }
@@ -56,7 +58,7 @@ fn void? Session.reload_cart(Session* self) => @pool() {
     self.platform.vm = vm;
     vm = {};
     self.platform.vm.diagnostics = &self.diagnostics;
-    self.game.launch(&self.cart, &self.platform)!;
+    self.game.launch(&self.cart, &self.platform, fixed_seed)!;
     self.game.input = input;
     self.update_title();
 }

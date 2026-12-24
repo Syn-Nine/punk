@@ -14,7 +14,7 @@ struct TimedInput {
 
 
 //---------------------------------------------------------
-fn void? Session.launch_headless(Session* self, String path, int seed = new_game_seed(), long limit = DEFAULT_HEADLESS_INSTRUCTIONS) {
+fn void? Session.launch_headless(Session* self, String path, int seed, long limit = DEFAULT_HEADLESS_INSTRUCTIONS, bool fixed_seed = true) {
     self.platform.init_headless(&self.diagnostics);
     self.diagnostics.file_path = path;
     self.platform.load_cart(&self.cart, path, seed)!;
@@ -22,7 +22,7 @@ fn void? Session.launch_headless(Session* self, String path, int seed = new_game
     Vm* vm = &self.platform.vm;
     vm.limit_instructions = true;
     vm.instructions_remaining = limit;
-    self.game.launch(&self.cart, &self.platform)!;
+    self.game.launch(&self.cart, &self.platform, fixed_seed)!;
     self.game.begin_simulation()!;
 }
 
