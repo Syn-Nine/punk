@@ -2,7 +2,7 @@
 // Controls: Hold Left or Right and release it to see the idle frame.
 
 game "Sprite Walk"
-int atlas = sprite::load("walk.png", 8, 12)
+int atlas = sprite::load("walk.png", frame_width = 8, frame_height = 12)
 float x = 160.0
 int facing = 1
 int walk_ticks = 0
@@ -28,5 +28,5 @@ draw {
     rectangle([0, 120], [320, 60], DARK_TEAL)
     line([0, 120], [319, 120], MINT)
     int row = facing < 0 ? 4 : 0
-    sprite::draw(atlas, row + frame, [x - 4.0, 108.0])
+    sprite::draw(atlas, [x - 4.0, 108.0], frame = row + frame)
 }

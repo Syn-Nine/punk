@@ -401,7 +401,7 @@ fn ref_snapshot(obj& player) -> obj {
 
 @test "reftypes/reference_to_static_storage" {
     static int count = 4
-    forward_award(&count, 2)
+    forward_award(&count, points = 2)
     expect_eq(count, 6)
 }
 

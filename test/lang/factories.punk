@@ -303,7 +303,7 @@ fn configured_guard(int x, int hp = mark_factory_argument(3), int armor = mark_f
 
 @test "factories/defaults-evaluate-once-in-order" {
     obj first = configured_guard(mark_factory_argument(1))
-    obj second = configured_guard(2, 5, 6)
+    obj second = configured_guard(2, hp = 5, armor = 6)
     expect_eq(first, { .x = 1, .hp = 3, .armor = 4 })
     expect_eq(second, { .x = 2, .hp = 5, .armor = 6 })
     expect_eq(evaluation_trace, 134)

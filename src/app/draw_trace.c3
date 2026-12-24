@@ -46,9 +46,9 @@ fn void? write_draw_trace(DString* out, Game* game) {
                 end_draw_trace_command(out, text.alpha);
             case SPRITE:
                 SpriteCmd sprite = cmd.data.sprite;
-                out.appendf("{\"op\":\"sprite\",\"atlas\":%d,\"src\":[%.9g,%.9g,%.9g,%.9g],\"pos\":[%.9g,%.9g],\"flip_x\":%s",
+                out.appendf("{\"op\":\"sprite\",\"atlas\":%d,\"src\":[%.9g,%.9g,%.9g,%.9g],\"pos\":[%.9g,%.9g],\"flip_x\":%s,\"color\":%d",
                     sprite.texture, sprite.src.x, sprite.src.y, sprite.src.w, sprite.src.h,
-                    sprite.dst.x, sprite.dst.y, sprite.flip_x ? "true" : "false");
+                    sprite.dst.x, sprite.dst.y, sprite.flip_x ? "true" : "false", (int)sprite.color);
                 end_draw_trace_command(out, sprite.alpha);
             default: unreachable("unknown drawing command");
         }

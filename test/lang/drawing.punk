@@ -207,7 +207,7 @@ fn face_direction(int previous, int move) -> int {
 }
 
 @test "drawing/sprite_loading_requires_game" {
-    sprite::load("walk.png", 8, 12)
+    sprite::load("walk.png", frame_width = 8, frame_height = 12)
 }
 
 @test "drawing/vector_rectangle_requires_draw_handler" {

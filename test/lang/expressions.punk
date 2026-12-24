@@ -1177,7 +1177,7 @@ fn ch36_touch_shape(obj& state) -> int {
 
 @test "expressions/ch36-default-order-and-explicit-suppression" {
     ch36_trace = 0
-    expect_eq(ch36_phase(9, 8, 7), 987)
+    expect_eq(ch36_phase(first = 9, second = 8, last = 7), 987)
     expect_eq(ch36_trace, 4)
     ch36_trace = 0
     expect_eq(ch36_phase(), 129)
@@ -1191,7 +1191,7 @@ fn ch36_touch_shape(obj& state) -> int {
     expect_eq(first, [1, 9])
     expect_eq(second, [1])
     list<int> original = [7]
-    expect_eq(ch36_add_mark(original), [7, 1])
+    expect_eq(ch36_add_mark(items = original), [7, 1])
     expect_eq(original, [7])
 }
 

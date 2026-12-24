@@ -163,7 +163,10 @@ fn void Platform.draw(Platform* self, Graphics* graphics, Scratch* scratch) {
                 RscTexture* texture = &self.resources.db[data.texture].data.texture;
                 SdlFRect src = { data.src.x, data.src.y, data.src.w, data.src.h };
                 SdlFRect dst = { data.dst.x, data.dst.y, data.dst.w, data.dst.h };
-                sdl3::setTextureAlphaMod(texture.ptr, (char)math::round(data.alpha * 255.0f));
+                self.set_draw_color(data.color, data.alpha);
+                Palette tint = (Palette)data.color;
+                sdl3::setTextureColorMod(texture.ptr, tint.r, tint.g, tint.b);
+                sdl3::setTextureAlphaMod(texture.ptr, (char)math::round(data.alpha * tint.a));
                 if (data.flip_x) {
                     sdl3::renderTextureRotated(renderer, texture.ptr, &src, &dst, 0.0, null, { .horizontal = true });
                 } else {

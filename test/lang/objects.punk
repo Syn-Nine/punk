@@ -1034,7 +1034,7 @@ fn ch31_build_vehicle(obj engine = { .torque = 7 }) -> obj {
 @test "objects/ch31_factory_default_shape" {
     obj standard = ch31_build_vehicle()
     obj custom = { .fuel = 8 }
-    obj vehicle = ch31_build_vehicle(custom)
+    obj vehicle = ch31_build_vehicle(engine = custom)
     expect_eq(standard.engine.torque, 7)
     expect_eq(vehicle.engine.fuel, 8)
     expect_eq(vehicle.engine.contains("torque"), false)

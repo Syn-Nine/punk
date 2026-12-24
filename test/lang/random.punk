@@ -33,7 +33,7 @@
 @test "random/integer_lane" {
     random::srand(80)
     for i in 0..64 {
-        int lane = rand(4)
+        int lane = rand(lower = 4)
         expect_eq(lane >= 0 && lane < 4, true)
     }
 }
@@ -41,42 +41,42 @@
 @test "random/integer_die" {
     random::srand(41)
     for i in 0..48 {
-        int face = rand(1, 7)
+        int face = rand(lower = 1, upper = 7)
         expect_eq(face >= 1 && face <= 6, true)
     }
 }
 
 @test "random/integer_singleton" {
-    expect_eq(rand(1), 0)
-    expect_eq(rand(8, 9), 8)
-    expect_eq(rand(-3, -2), -3)
+    expect_eq(rand(lower = 1), 0)
+    expect_eq(rand(lower = 8, upper = 9), 8)
+    expect_eq(rand(lower = -3, upper = -2), -3)
 }
 
 @test "random/integer_range_selection" {
     auto allowed = -4..=4 by 2
     expect_eq(allowed, [-4, -2, 0, 2, 4])
     for i in 0..24 {
-        int offset = rand(allowed)
+        int offset = rand(lower = allowed)
         expect_eq(allowed.contains(offset), true)
     }
 }
 
 @test "random/empty_range_selection" {
     auto allowed = 4..4
-    int value = rand(allowed)  // Expected error (compile-time or runtime): selection from an empty range.
+    int value = rand(lower = allowed)  // Expected error (compile-time or runtime): selection from an empty range.
 }
 
 @test "random/float_delay" {
     random::srand(55)
     for i in 0..40 {
-        float delay = rand(0.5, 2.0)
+        float delay = rand(lower = 0.5, upper = 2.0)
         expect_eq(delay >= 0.5 && delay < 2.0, true)
     }
 }
 
 @test "random/float_overload_type" {
-    auto lane = rand(4)
-    auto offset = rand(4.0)
+    auto lane = rand(lower = 4)
+    auto offset = rand(lower = 4.0)
     expect_eq(typeof(lane) == int, true)
     expect_eq(typeof(offset) == float, true)
     expect_eq(lane >= 0 && lane < 4, true)
@@ -101,12 +101,12 @@
     random::srand(123)
     list<int> first = []
     for i in 0..12 {
-        first.push(rand(4))
+        first.push(rand(lower = 4))
     }
     random::srand(123)
     list<int> second = []
     for i in 0..12 {
-        second.push(rand(4))
+        second.push(rand(lower = 4))
     }
     expect_eq(first, second)
     expect_eq(len(first), 12)
@@ -115,19 +115,19 @@
 @test "random/seed_mixed_requests" {
     random::srand(70)
     float delay = rand()
-    int lane = rand(5)
-    int reward = rand(10, 20)
+    int lane = rand(lower = 5)
+    int reward = rand(lower = 10, upper = 20)
     random::srand(70)
     expect_eq(rand(), delay)
-    expect_eq(rand(5), lane)
-    expect_eq(rand(10, 20), reward)
+    expect_eq(rand(lower = 5), lane)
+    expect_eq(rand(lower = 10, upper = 20), reward)
 }
 
 fn generate_tiles(int seed, int count) -> list<int> {
     random::srand(seed)
     list<int> tiles = []
     for i in 0..count {
-        tiles.push(rand(3))
+        tiles.push(rand(lower = 3))
     }
     return tiles
 }
@@ -183,7 +183,7 @@ fn award_coin(float roll, float probability) -> bool {
 @test "random/select_loot" {
     list loot = [:COIN, :KEY, :POTION]
     for i in 0..32 {
-        var item = rand(loot)
+        var item = rand(lower = loot)
         expect_eq(loot.contains(item), true)
     }
     expect_eq(loot, [:COIN, :KEY, :POTION])
@@ -191,7 +191,7 @@ fn award_coin(float roll, float probability) -> bool {
 
 @test "random/select_single_coordinate" {
     list<list<int>> available = [[5, 3]]
-    list<int> selected = rand(available)
+    list<int> selected = rand(lower = available)
     expect_eq(selected, [5, 3])
     selected[0] = 6
     expect_eq(available, [[5, 3]])
@@ -201,7 +201,7 @@ fn choose_event(list candidates) -> enum {
     if candidates.is_empty() {
         return :NO_SPAWN
     }
-    return rand(candidates) as enum
+    return rand(lower = candidates) as enum
 }
 
 @test "random/select_empty_guard" {
@@ -212,7 +212,7 @@ fn choose_event(list candidates) -> enum {
 
 @test "random/select_and_mutate_slot" {
     list<int> health = [20, 20, 20]
-    int i = rand(len(health))
+    int i = rand(lower = len(health))
     health[i] -= 5
     expect_eq(health.count(15), 1)
     expect_eq(health.count(20), 2)
@@ -264,7 +264,7 @@ fn choose_event(list candidates) -> enum {
     list choices = [:COIN, :KEY]
     list prizes = []
     for i in 0..6 {
-        prizes.push(rand(choices))
+        prizes.push(rand(lower = choices))
     }
     expect_eq(len(prizes), 6)
     for prize in prizes {
@@ -278,7 +278,7 @@ fn choose_event(list candidates) -> enum {
     list<int> pool = lanes
     list<int> chosen = []
     for draw in 0..3 {
-        int i = rand(len(pool))
+        int i = rand(lower = len(pool))
         chosen.push(pool[i])
         pool.erase_at(i)
     }
@@ -366,7 +366,7 @@ fn ticket_index(list<int> weights, int ticket) -> int {
 @test "random/weighted_integer_draw" {
     list<int> weights = [6, 4, 0]
     for i in 0..40 {
-        int ticket = rand(10)
+        int ticket = rand(lower = 10)
         int choice = ticket_index(weights, ticket)
         expect_eq(choice == 0 || choice == 1, true)
     }
@@ -430,7 +430,7 @@ fn valid_weights(list<int> weights) -> bool {
         }
     }
     expect_eq(free, [[2, 0], [0, 1], [1, 1]])
-    list<int> spawn = rand(free)
+    list<int> spawn = rand(lower = free)
     expect_eq(free.contains(spawn), true)
     expect_eq(occupied.contains(spawn), false)
 }
@@ -448,7 +448,7 @@ fn valid_weights(list<int> weights) -> bool {
     if free.is_empty() {
         state = :FULL
     } else {
-        list<int> spawn = rand(free)
+        list<int> spawn = rand(lower = free)
         expect_eq(free.contains(spawn), true)
     }
     expect_eq(state, :FULL)
@@ -459,7 +459,7 @@ fn terrain_map(int seed, int width, int height) -> list<int> {
     random::srand(seed)
     list<int> tiles = []
     for position in grid(width, height) {
-        tiles.push(rand(3))
+        tiles.push(rand(lower = 3))
     }
     return tiles
 }
@@ -479,7 +479,7 @@ fn wave_schedule(int seed, int count) -> list {
     list types = [:SCOUT, :HEAVY, :DRONE]
     list wave = []
     for i in 0..count {
-        wave.push(rand(types))
+        wave.push(rand(lower = types))
     }
     return wave
 }
@@ -507,7 +507,7 @@ fn make_obstacles(int seed, int requested) -> list<list<int>> {
     int count = math::clamp(requested, 0, len(pool))
     list<list<int>> obstacles = []
     for i in 0..count {
-        int selected = rand(len(pool))
+        int selected = rand(lower = len(pool))
         obstacles.push(pool[selected])
         pool.erase_at(selected)
     }
@@ -533,7 +533,7 @@ fn encounters_for(obj descriptor) -> list {
     list result = []
     list allowed = [:QUIET, :COMBAT, :SHOP]
     for i in 0..(descriptor.count as int) {
-        result.push(rand(allowed))
+        result.push(rand(lower = allowed))
     }
     return result
 }
@@ -555,19 +555,19 @@ fn encounters_for(obj descriptor) -> list {
 @test "random/integer_full_signed_width" {
     random::srand(-2147483647 - 1)
     for i in 0..48 {
-        int choice = rand(-2147483647 - 1, 2147483647)
+        int choice = rand(lower = -2147483647 - 1, upper = 2147483647)
         expect_eq(choice < 2147483647, true)
     }
-    expect_eq(rand(2147483646, 2147483647), 2147483646)
-    expect_eq(rand(-2147483647 - 1, -2147483647), -2147483647 - 1)
+    expect_eq(rand(lower = 2147483646, upper = 2147483647), 2147483646)
+    expect_eq(rand(lower = -2147483647 - 1, upper = -2147483647), -2147483647 - 1)
 }
 
 @test "random/float_adjacent_bounds_remain_half_open" {
     random::srand(29)
     float below_one = 0.99999994
     for i in 0..64 {
-        expect_eq(rand(below_one, 1.0), below_one)
-        expect_eq(rand(-1.0, -below_one), -1.0)
+        expect_eq(rand(lower = below_one, upper = 1.0), below_one)
+        expect_eq(rand(lower = -1.0, upper = -below_one), -1.0)
     }
 }
 
@@ -575,25 +575,25 @@ fn encounters_for(obj descriptor) -> list {
     float edge = 340282346638528859811704183484516925440.0
     random::srand(91)
     for i in 0..32 {
-        float value = rand(-edge, edge)
+        float value = rand(lower = -edge, upper = edge)
         expect_eq(value >= -edge && value < edge, true)
     }
 }
 
 @test "random/overload_types_and_named_operands" {
-    expect_eq(typeof(rand(0, 1.0)) == float, true)
-    expect_eq(typeof(rand(-1.0, 1)) == float, true)
+    expect_eq(typeof(rand(lower = 0, upper = 1.0)) == float, true)
+    expect_eq(typeof(rand(lower = -1.0, upper = 1)) == float, true)
     expect_eq(typeof(random::rand()) == float, true)
     list<int> lanes = [0, 1]
-    expect_eq(typeof(rand(lanes)) == int, true)
-    expect_eq(typeof(rand(grid(2, 2))) == list<int>, true)
+    expect_eq(typeof(rand(lower = lanes)) == int, true)
+    expect_eq(typeof(rand(lower = grid(2, 2))) == list<int>, true)
     expect_eq(rand(upper = 8, lower = 7), 7)
     expect_eq(random::rand(upper = 1), 0)
     var bound = 1
-    expect_eq(typeof(rand(bound)) == var, true)
-    expect_eq(rand(bound), 0)
+    expect_eq(typeof(rand(lower = bound)) == var, true)
+    expect_eq(rand(lower = bound), 0)
     bound = [27]
-    expect_eq(rand(bound), 27)
+    expect_eq(rand(lower = bound), 27)
 }
 
 @test "random/chance_and_noop_operations_preserve_sequence" {
@@ -613,9 +613,9 @@ fn encounters_for(obj descriptor) -> list {
 
 @test "random/chance_replays_mixed_alias_sequence" {
     random::srand(-41)
-    list sequence = [rand(20), random::chance(0.4), random::rand(), random::weighted_index([0, 5])]
+    list sequence = [rand(lower = 20), random::chance(0.4), random::rand(), random::weighted_index([0, 5])]
     random::srand(-41)
-    expect_eq([random::rand(20), random::chance(0.4), rand(), random::weighted_index([0, 5])], sequence)
+    expect_eq([random::rand(lower = 20), random::chance(0.4), rand(), random::weighted_index([0, 5])], sequence)
 }
 
 @test "random/typed_sample_replay_and_full_population" {
@@ -670,7 +670,7 @@ fn encounters_for(obj descriptor) -> list {
     random::srand(243)
     list<int> expected = []
     for i in 0..32 {
-        expected.push(ticket_index(weights, rand(10)))
+        expected.push(ticket_index(weights, rand(lower = 10)))
     }
     random::srand(243)
     list<int> actual = []
@@ -712,20 +712,20 @@ fn build_seeded_encounter(int seed) -> obj {
 
 @test "random/runtime_dynamic_bad_rand_argument" {
     var invalid = "four"
-    rand(invalid)
+    rand(lower = invalid)
 }
 
 @test "random/runtime_reversed_integer_bounds" {
-    rand(9, 3)
+    rand(lower = 9, upper = 3)
 }
 
 @test "random/runtime_equal_float_bounds" {
-    rand(1.0, 1.0)
+    rand(lower = 1.0, upper = 1.0)
 }
 
 @test "random/runtime_nonfinite_float_bound" {
     float zero = 0.0
-    rand(1.0 / zero)
+    rand(lower = 1.0 / zero)
 }
 
 @test "random/runtime_invalid_chance" {
@@ -819,8 +819,8 @@ fn build_seeded_encounter(int seed) -> obj {
     expect_eq(smallest > 0.0, true)
     random::srand(707)
     for i in 0..32 {
-        expect_eq(rand(0.0, smallest), 0.0)
-        expect_eq(rand(-smallest, 0.0), -smallest)
+        expect_eq(rand(lower = 0.0, upper = smallest), 0.0)
+        expect_eq(rand(lower = -smallest, upper = 0.0), -smallest)
     }
 }
 
@@ -828,18 +828,18 @@ fn build_seeded_encounter(int seed) -> obj {
     random::srand(17)
     list<int> stream = []
     for i in 0..24 {
-        stream.push(rand(16))
+        stream.push(rand(lower = 16))
     }
     expect_eq(len(stream.unique()) > 1, true)
     random::srand(18)
     list<int> different = []
     for i in 0..24 {
-        different.push(rand(16))
+        different.push(rand(lower = 16))
     }
     expect_eq(stream != different, true)
     random::srand(17)
     for i in 0..24 {
-        expect_eq(rand(16), stream[i])
+        expect_eq(rand(lower = 16), stream[i])
     }
 }
 
@@ -885,7 +885,7 @@ fn review_read_sample_pool() -> list<int> {
     random::srand(57)
     float expected = rand()
     random::srand(57)
-    expect_eq(typeof(rand(grid(2, 2))) == list<int>, true)
+    expect_eq(typeof(rand(lower = grid(2, 2))) == list<int>, true)
     expect_eq(typeof(random::sample(grid(3, 2), 1)) == list<list<int>>, true)
     expect_eq(false && random::chance(0.5), false)
     expect_eq(true || random::chance(0.5), true)
@@ -928,7 +928,7 @@ fn review_read_sample_pool() -> list<int> {
 
 @test "random/review_runtime_nan_bound_is_rejected" {
     float zero = 0.0
-    rand(zero / zero, 3.0)
+    rand(lower = zero / zero, upper = 3.0)
 }
 
 @test "random/review_runtime_negative_probability_is_rejected" {

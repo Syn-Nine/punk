@@ -1,9 +1,9 @@
 game "Sprite Atlas Rows Smoke"
-int atlas = sprite::load("../../../examples/drawing/walk.png", 8, 12)
+int atlas = sprite::load("../../../examples/drawing/walk.png", frame_width = 8, frame_height = 12)
 
 draw {
     clear(NAVY)
     for frame in 0..8 {
-        sprite::draw(atlas, frame, [100 + 12 * (frame % 4), 90 + 18 * math::div(frame, 4)])
+        sprite::draw(atlas, [100 + 12 * (frame % 4), 90 + 18 * math::div(frame, 4)], frame = frame)
     }
 }

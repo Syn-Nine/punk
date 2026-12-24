@@ -56,14 +56,20 @@ fn VmValue? native_sprite_load(Vm* vm, VmValue[] args) {
     Platform* platform = vm.game.platform;
     String asset = args[0].sval.text;
     String path = asset_path(vm.diagnostics.file_path, asset);
-    RscTexture texture = { .frame_width = args[1].ival, .frame_height = args[2].ival };
-    if (texture.frame_width <= 0 || texture.frame_height <= 0) {
+    bool has_frame_size = args[1].kind != INVALID;
+    if (has_frame_size != (args[2].kind != INVALID)) {
+        vm.native_fault("sprite frame_width and frame_height must be provided together.")!;
+    }
+    RscTexture texture;
+    if (has_frame_size && (args[1].ival <= 0 || args[2].ival <= 0)) {
         vm.native_fault("sprite frame dimensions must be positive.")!;
     }
     if (platform.resources.count >= MAX_RESOURCE_COUNT) {
         vm.native_fault("sprite atlas limit reached.")!;
     }
     vm.read_sprite_atlas(path, &texture)!;
+    texture.frame_width = has_frame_size ? args[1].ival : texture.width;
+    texture.frame_height = has_frame_size ? args[2].ival : texture.height;
     if (texture.width % texture.frame_width || texture.height % texture.frame_height) {
         vm.native_fault("sprite frame dimensions must divide the atlas dimensions.")!;
     }
@@ -83,19 +89,23 @@ fn VmValue? native_sprite(Vm* vm, VmValue[] args) {
         vm.native_fault("sprite atlas handle is not loaded.")!;
     }
     RscTexture texture = resources.db[handle].data.texture;
-    int frame = args[1].ival;
-    int columns = texture.width / texture.frame_width;
-    int rows = texture.height / texture.frame_height;
-    if (frame < 0 || frame >= columns * rows) {
-        vm.native_fault("sprite frame index is out of range.")!;
+    Rect src = { 0, 0, (float)texture.width, (float)texture.height };
+    if (args[2].kind != INVALID) {
+        int frame = args[2].ival;
+        int columns = texture.width / texture.frame_width;
+        int rows = texture.height / texture.frame_height;
+        if (frame < 0 || frame >= columns * rows) {
+            vm.native_fault("sprite frame index is out of range.")!;
+        }
+        src = { (float)(frame % columns * texture.frame_width), (float)(frame / columns * texture.frame_height),
+            (float)texture.frame_width, (float)texture.frame_height };
     }
-    Vec2 pos = vm.drawing_point(args[2])!;
-    bool flip = args[3].kind == BOOL && args[3].bval;
-    float alpha = vm.drawing_alpha(args[4])!;
-    if (alpha == 0) return {};
-    vm.game.graphics.draw_sprite(handle,
-        { (float)(frame % columns * texture.frame_width), (float)(frame / columns * texture.frame_height),
-          (float)texture.frame_width, (float)texture.frame_height },
-        { pos.x, pos.y, (float)texture.frame_width, (float)texture.frame_height }, flip, alpha);
+
+    Vec2 pos = vm.drawing_point(args[1])!;
+    Color color = args[3].kind == INVALID ? (Color)Palette.WHITE : vm.drawing_color(args[3])!;
+    bool flip = args[4].kind == BOOL && args[4].bval;
+    float alpha = vm.drawing_alpha(args[5])!;
+    if (alpha == 0 || color == (Color)Palette.BLANK) return {};
+    vm.game.graphics.draw_sprite(handle, src, { pos.x, pos.y, src.w, src.h }, flip, color, alpha);
     return {};
 }

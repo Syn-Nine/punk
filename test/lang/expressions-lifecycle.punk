@@ -94,7 +94,7 @@ fn ch36_invalidate_rows() -> int {
 
 @test "expressions/ch36-nested-reference-fault-stops-later-selector" {
     ch36_lifecycle_trace = 0
-    ch36_damage(&ch36_rows[ch36_event(1, 1)][ch36_event(2, 0)], ch36_event(3, 5))
+    ch36_damage(&ch36_rows[ch36_event(1, 1)][ch36_event(2, 0)], amount = ch36_event(3, 5))
 }
 
 @test "expressions/ch36-nested-reference-fault-stops-later-selector-recovery" {
@@ -130,7 +130,7 @@ fn ch36_invalidate_rows() -> int {
 @test "expressions/ch36-argument-invalidation-before-body" {
     ch36_lifecycle_trace = 0
     ch36_slots = [30, 40]
-    ch36_damage(&ch36_slots[ch36_event(1, 0)], ch36_grow_slots())
+    ch36_damage(&ch36_slots[ch36_event(1, 0)], amount = ch36_grow_slots())
 }
 
 @test "expressions/ch36-argument-invalidation-before-body-recovery" {

@@ -128,6 +128,13 @@ fn void? Checker.bind_arguments(&self, SourceSpan span, Token callee,
         return SRC_ERROR~;
     }
 
+    for (int index = 0; index < positional; index++) {
+        if (params[index].optional) {
+            return self.type_error(self.ast.expression_span(args[index].value), self.diagnostics.format_message(
+                "optional parameter `%s` must be passed by name.", params[index].name))~;
+        }
+    }
+
     bool[] named;
     defer free(named.ptr);
     if (positional < args.len) {

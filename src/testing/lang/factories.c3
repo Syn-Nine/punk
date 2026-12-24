@@ -70,7 +70,7 @@ fn SuiteResult run_factories_suite() {
         { "incompatible-default", CHECKER, "assignment type is incompatible with target type `int`.", { 1, 24, 9 } },
         { "incompatible-named-argument", CHECKER, "expected argument type `int`.", { 4, 21, 9 } },
         { "unknown-factory-parameter", CHECKER, "function `make_enemy` has no parameter named `health`.", { 4, 16, 6 } },
-        { "duplicate-factory-argument", CHECKER, "parameter `hp` of function `make_enemy` already has an argument.", { 4, 19, 2 } },
+        { "duplicate-factory-argument", CHECKER, "parameter `hp` of function `make_enemy` already has an argument.", { 4, 24, 2 } },
         { "repeated-named-argument", CHECKER, "parameter `hp` of function `make_enemy` already has an argument.", { 4, 24, 2 } },
         { "positional-after-named", CHECKER, "positional arguments must precede named arguments.", { 4, 24, 1 } },
         { "missing-required-factory-argument", CHECKER, "missing argument for parameter `x` of function `make_enemy`.", { 4, 5, 10 } },

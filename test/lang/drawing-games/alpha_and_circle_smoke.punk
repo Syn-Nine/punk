@@ -1,5 +1,5 @@
 game "Alpha and Circle Smoke"
-int atlas = sprite::load("../../../examples/drawing/walk.png", 8, 12)
+int atlas = sprite::load("../../../examples/drawing/walk.png", frame_width = 8, frame_height = 12)
 float half_alpha = 0.5
 
 draw {
@@ -15,9 +15,9 @@ draw {
     circle([60, 45], 1, WHITE)
     text("A", 10, 100, WHITE, alpha = half_alpha, align = :LEFT)
     text("A", 30, 100, WHITE)
-    sprite::draw(atlas, 2, [100, 90], alpha = half_alpha)
-    sprite::draw(atlas, 2, [120, 90])
-    sprite::draw(atlas, 6, [140, 90], alpha = 0)
+    sprite::draw(atlas, [100, 90], frame = 2, alpha = half_alpha)
+    sprite::draw(atlas, [120, 90], frame = 2)
+    sprite::draw(atlas, [140, 90], frame = 6, alpha = 0)
     pixel([6, 5], BLANK, alpha = 1)
     rectangle([15, 12], [0, 4], WHITE, alpha = half_alpha)
 }

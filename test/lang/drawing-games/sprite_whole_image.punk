@@ -1,0 +1,7 @@
+int single = sprite::load("../../../examples/drawing/walk.png")
+int atlas = sprite::load("../../../examples/drawing/walk.png", frame_height = 12, frame_width = 8)
+draw {
+    sprite::draw(single, [0, 0], frame = 0)
+    sprite::draw(atlas, [32, 0], color = RED)
+    sprite::draw(atlas, [64, 0], color = BLANK)
+}

@@ -4,7 +4,7 @@ const ivec2 CELL = [8, 8]
 ivec2 food = [2, 3]
 vec2 fractional = [60.5, 30.25]
 var dynamic = food
-int atlas = sprite::load("../../../examples/drawing/walk.png", 8, 12)
+int atlas = sprite::load("../../../examples/drawing/walk.png", frame_width = 8, frame_height = 12)
 
 draw {
     rectangle(ORIGIN + food * 8, CELL, RED)
@@ -12,5 +12,5 @@ draw {
     pixel(dynamic, RED)
     line(from = ORIGIN, to = fractional, color = WHITE)
     circle(fractional, 3, RED)
-    sprite::draw(atlas, 2, ORIGIN + CELL)
+    sprite::draw(atlas, ORIGIN + CELL, frame = 2)
 }

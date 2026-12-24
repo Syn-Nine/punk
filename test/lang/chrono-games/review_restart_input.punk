@@ -3,7 +3,7 @@ int presses = 0
 int held_updates = 0
 
 start {
-    if rand(2) == 0 {
+    if rand(lower = 2) == 0 {
         restart
     }
 }

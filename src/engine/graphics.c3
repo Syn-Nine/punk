@@ -59,6 +59,7 @@ struct SpriteCmd {
     Rect src;
     Rect dst;
     bool flip_x;
+    Color color;
     float alpha;
 }
 
@@ -262,8 +263,8 @@ fn void Graphics.draw_text(Graphics* self, int addr, int length, float x, float 
 
 // command sprite drawing
 //---------------------------------------------------------
-fn void Graphics.draw_sprite(Graphics* self, TextureId texture, Rect src, Rect dst, bool flip_x, float alpha) {
+fn void Graphics.draw_sprite(Graphics* self, TextureId texture, Rect src, Rect dst, bool flip_x, Color color, float alpha) {
     self.queue.draw({ .kind = SPRITE, .data.sprite = {
-        .src = src, .dst = dst, .texture = texture, .flip_x = flip_x, .alpha = alpha,
+        .src = src, .dst = dst, .texture = texture, .flip_x = flip_x, .color = color, .alpha = alpha,
     } });
 }

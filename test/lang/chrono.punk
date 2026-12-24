@@ -450,7 +450,7 @@ fn reward_replay(int seed, list<bool> attacks) -> list<int> {
     list<int> rewards = []
     for attack in attacks {
         if attack {
-            rewards.push(rand(1, 5))
+            rewards.push(rand(lower = 1, upper = 5))
         }
     }
     return rewards

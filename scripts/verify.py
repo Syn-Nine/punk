@@ -185,7 +185,7 @@ fn smoke_reference_forward(int& value) {
     obj player = { .stats = { .hp = 15 } }
     obj snapshot = player
     int& hp = &player.stats.hp
-    smoke_reference_add(&hp, 4)
+    smoke_reference_add(&hp, points = 4)
     expect_eq(player.stats.hp, 19)
     expect_eq(snapshot.stats.hp, 15)
 }
@@ -382,9 +382,9 @@ fn abs(int x) -> int {
     ))
     cases.append('''@test "smoke/random-seeded-replay" {
     random::srand(91)
-    list first = [rand(), rand(-3, 4), random::chance(0.5)]
+    list first = [rand(), rand(lower = -3, upper = 4), random::chance(0.5)]
     random::srand(91)
-    expect_eq([random::rand(), random::rand(-3, 4), random::chance(0.5)], first)
+    expect_eq([random::rand(), random::rand(lower = -3, upper = 4), random::chance(0.5)], first)
 }
 
 @test "smoke/random-dynamic-sample-contract" {
@@ -836,6 +836,43 @@ def check_input_drawing_cli(executable, work, timeout):
         require([cmd["src"] for cmd in atlas[1:]] ==
                 [[x, y, 8, 12] for y in (0, 12) for x in (0, 8, 16, 24)],
                 f"sprite frames must traverse both atlas rows in order: {atlas}")
+
+        whole = visible(snapshot("test/lang/drawing-games/sprite_whole_image", draw=True))
+        require([(cmd["src"], cmd["color"]) for cmd in whole] ==
+                [([0, 0, 32, 24], 7), ([0, 0, 32, 24], 14)],
+                f"whole-image sprites or palette colors differed: {whole}")
+
+        sprite_probe = work / "sprite_probe.punk"
+        for size in ("frame_width = 8", "frame_height = 12"):
+            sprite_probe.write_text(
+                f'int atlas = sprite::load("examples/drawing/walk.png", {size})\n',
+                encoding="utf-8",
+            )
+            failed = run_game("sprite_probe")
+            require(failed.returncode == 1 and
+                    "sprite frame_width and frame_height must be provided together." in failed.stderr,
+                    f"{size}: expected paired dimensions, got {failed.stderr}")
+
+        sprite_probe.write_text(
+            'int atlas = sprite::load("examples/drawing/walk.png")\n'
+            'draw { sprite::draw(atlas, [0, 0], frame = 1) }\n',
+            encoding="utf-8",
+        )
+        failed = run_game("sprite_probe", draw=True)
+        require(failed.returncode == 1 and "sprite frame index is out of range." in failed.stderr,
+                f"filename-only load should have one frame: {failed.stderr}")
+
+        for source, parameter in (
+            ("fn points(int bonus = 1) {}\n@start { points(2) }", "bonus"),
+            ("@start { rand(10) }", "lower"),
+            ('draw { text("x", 0, 0, WHITE, :CENTER) }', "align"),
+            ("draw { sprite::draw(0, [0, 0], 0) }", "frame"),
+        ):
+            sprite_probe.write_text(source + "\n", encoding="utf-8")
+            failed = run_game("sprite_probe", draw=True)
+            require(failed.returncode == 1 and
+                    f"optional parameter `{parameter}` must be passed by name." in failed.stderr,
+                    f"{source}: expected a named argument diagnostic, got {failed.stderr}")
 
         commands = visible(snapshot("examples/drawing/primitive_gallery", draw=True))
         require([cmd["op"] for cmd in commands] ==

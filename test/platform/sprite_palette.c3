@@ -25,12 +25,17 @@ fn void sprite_load_clamps_rgb_and_preserves_alpha() @test => @pool() {
     assert(sdl3::writeSurfacePixel(atlas, 2, 1, 255, 0, 0, 255));   // Lab selects RED.
     assert(sdl3::savePNG(atlas, atlas_path.zstr_tcopy()));
 
-    String source = "int atlas = sprite::load(\"atlas.png\", 3, 2)\n";
+    String source = `int atlas = sprite::load("atlas.png")
+draw {
+    sprite::draw(atlas, [0, 0], color = RED)
+    sprite::draw(atlas, [3, 0])
+}
+`;
     File script = file::open(game_path, "wb")!!;
     assert(script.write((char[])source)!! == source.len);
     script.close()!!;
 
-    SdlSurface* output = sdl3::createSurface(3, 2, RGBA32);
+    SdlSurface* output = sdl3::createSurface(6, 2, RGBA32);
     assert(output != null);
     defer sdl3::destroySurface(output);
     SdlRenderer* renderer = sdl3::createSoftwareRenderer(output);
@@ -54,7 +59,8 @@ fn void sprite_load_clamps_rgb_and_preserves_alpha() @test => @pool() {
     // Copy the texture without blending so the stored alpha can be read back.
     SdlTexture* texture = platform.resources.db[handle].data.texture.ptr;
     assert(sdl3::setTextureBlendMode(texture, NONE));
-    assert(sdl3::renderTexture(renderer, texture, null, null));
+    SdlFRect dst = { 0, 0, 3, 2 };
+    assert(sdl3::renderTexture(renderer, texture, null, &dst));
     assert(sdl3::renderPresent(renderer));
     Palette[*] expected = { LIME, COBALT, PINK, COBALT, BLACK, RED };
     char[*] alpha = { 73, 155, 255, 0, 255, 255 };
@@ -63,4 +69,16 @@ fn void sprite_load_clamps_rgb_and_preserves_alpha() @test => @pool() {
         assert(sdl3::readSurfacePixel(output, (int)index % 3, (int)index / 3, &r, &g, &b, &a));
         assert(r == color.r && g == color.g && b == color.b && a == alpha[index]);
     }
+
+    // Drawing two copies of one texture must apply the tint per draw.
+    assert(sdl3::setTextureBlendMode(texture, BLEND));
+    session.game.build_draw_frame()!!;
+    platform.draw(&session.game.graphics, &session.game.scratch);
+    assert(sdl3::renderPresent(renderer));
+    char r, g, b, a;
+    assert(sdl3::readSurfacePixel(output, 2, 0, &r, &g, &b, &a));
+    assert(r == 186 && g == 28 && b == 57 && a == 255);
+    assert(sdl3::readSurfacePixel(output, 5, 0, &r, &g, &b, &a));
+    Palette pink = PINK;
+    assert(r == pink.r && g == pink.g && b == pink.b && a == 255);
 }

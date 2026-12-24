@@ -70,7 +70,7 @@ bool turned = false
     }
 
     while snake.contains(food) {
-        ivec2 opt = snake[0] + [rand(30)-15, rand(20)-10] as ivec2
+        ivec2 opt = snake[0] + [rand(0..30)-15, rand(0..20)-10] as ivec2
         if opt.x >= 0 && opt.x < COLUMNS && opt.y >= 0 && opt.y < ROWS {
             food = opt
         }

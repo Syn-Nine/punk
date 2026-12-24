@@ -25,11 +25,12 @@ fn void Compiler.register_drawing_natives(&self) {
         parameter(TYPE_ENUM, "align", optional: true), alpha,
     }, TYPE_INVALID, &native_text);
     self.register_named_builtin("sprite::load", {
-        parameter(TYPE_STRING, "path"), parameter(TYPE_INT, "frame_width"),
-        parameter(TYPE_INT, "frame_height"),
+        parameter(TYPE_STRING, "path"), parameter(TYPE_INT, "frame_width", optional: true),
+        parameter(TYPE_INT, "frame_height", optional: true),
     }, TYPE_INT, &native_sprite_load);
     self.register_named_builtin("sprite::draw", {
-        parameter(TYPE_INT, "atlas"), parameter(TYPE_INT, "frame"), pos,
+        parameter(TYPE_INT, "atlas"), pos, parameter(TYPE_INT, "frame", optional: true),
+        parameter(TYPE_INT, "color", optional: true),
         parameter(TYPE_BOOL, "flip_x", optional: true), alpha,
     }, TYPE_INVALID, &native_sprite);
 }

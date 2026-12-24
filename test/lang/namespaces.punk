@@ -48,9 +48,9 @@ fn enemy_reward(int base, int bonus = 0) -> int {
 
 @test "namespaces/scalar_default" {
     expect_eq(enemy_reward(10), 10)
-    expect_eq(enemy_reward(10, 5), 15)
     expect_eq(enemy_reward(10, bonus = 5), 15)
-    expect_eq(enemy_reward(10, 0), 10)
+    expect_eq(enemy_reward(10, bonus = 5), 15)
+    expect_eq(enemy_reward(10, bonus = 0), 10)
 }
 
 fn stage_points(int base, int multiplier = 1, int award = 0) -> int {
@@ -60,7 +60,7 @@ fn stage_points(int base, int multiplier = 1, int award = 0) -> int {
 @test "namespaces/skip_default" {
     expect_eq(stage_points(10), 10)
     expect_eq(stage_points(10, award = 7), 17)
-    expect_eq(stage_points(10, 2, 7), 27)
+    expect_eq(stage_points(10, multiplier = 2, award = 7), 27)
 }
 
 fn training_setup(int lives = 3, int shields = 1) -> list<int> {
@@ -70,7 +70,7 @@ fn training_setup(int lives = 3, int shields = 1) -> list<int> {
 @test "namespaces/all_defaults" {
     expect_eq(training_setup(), [3, 1])
     expect_eq(training_setup(shields = 4), [3, 4])
-    expect_eq(training_setup(5, 2), [5, 2])
+    expect_eq(training_setup(lives = 5, shields = 2), [5, 2])
 }
 
 fn stamp(int& count) -> int {
@@ -130,7 +130,7 @@ fn spawn_inventory(list<int> items = []) -> list<int> {
     expect_eq(first, [1, 9])
     expect_eq(second, [1])
     list<int> supplied = [7]
-    expect_eq(spawn_inventory(supplied), [7, 1])
+    expect_eq(spawn_inventory(items = supplied), [7, 1])
     expect_eq(supplied, [7])
 }
 
@@ -145,7 +145,7 @@ fn training_ticket(int id = next_ticket()) -> int {
 
 @test "namespaces/fresh_computed_default" {
     expect_eq(training_ticket(), 1)
-    expect_eq(training_ticket(99), 99)
+    expect_eq(training_ticket(id = 99), 99)
     expect_eq(training_ticket(), 2)
 }
 

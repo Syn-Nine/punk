@@ -337,20 +337,20 @@ fn numeric_speed(var input) -> float {
     expect_eq(str::format_int(-12), "-12")
     expect_eq(str::format_int(-2147483647 - 1), "-2147483648")
     expect_eq(str::format_int(width = 4, value = 7), "0007")
-    expect_eq(str::format_int(-7, 4), "-007")
-    expect_eq(str::format_int(12345, 4), "12345")
+    expect_eq(str::format_int(-7, width = 4), "-007")
+    expect_eq(str::format_int(12345, width = 4), "12345")
 }
 
 @test "str_utils/format_float_matrix" {
     expect_eq(str::format_float(2.5), "2.50")
-    expect_eq(str::format_float(12.5, 2), "12.50")
-    expect_eq(str::format_float(0.0, 2), "0.00")
-    expect_eq(str::format_float(12.125, 3), "12.125")
-    expect_eq(str::format_float(12.75, 2), "12.75")
-    expect_eq(str::format_float(-0.25, 2), "-0.25")
-    expect_eq(str::format_float(3.625, 2), "3.62")
-    expect_eq(str::format_float(3.75, 0), "4")
-    expect_eq(str::format_float(1.75, 1), "1.8")
+    expect_eq(str::format_float(12.5, precision = 2), "12.50")
+    expect_eq(str::format_float(0.0, precision = 2), "0.00")
+    expect_eq(str::format_float(12.125, precision = 3), "12.125")
+    expect_eq(str::format_float(12.75, precision = 2), "12.75")
+    expect_eq(str::format_float(-0.25, precision = 2), "-0.25")
+    expect_eq(str::format_float(3.625, precision = 2), "3.62")
+    expect_eq(str::format_float(3.75, precision = 0), "4")
+    expect_eq(str::format_float(1.75, precision = 1), "1.8")
 }
 
 @test "str_utils/format_hex_matrix" {
@@ -466,7 +466,7 @@ fn numeric_speed(var input) -> float {
     int score = 60
     expect_eq(input.trim().try_as_int(&score), true)
     expect_eq(score, -7)
-    expect_eq(str::format_int(score, 4), "-007")
+    expect_eq(str::format_int(score, width = 4), "-007")
     expect_eq(input.ltrim().rtrim(), "-007")
     expect_eq("\t\r\n".trim(), "")
 }
@@ -503,7 +503,7 @@ fn numeric_speed(var input) -> float {
             commit_speed(&speed, parsed, candidate)
         }
     }
-    expect_eq(str::join([str::format_int(difficulty, 2), str::format_float(speed, 2)], "|"), "04|2.50")
+    expect_eq(str::join([str::format_int(difficulty, width = 2), str::format_float(speed, precision = 2)], "|"), "04|2.50")
 }
 
 @test "str_utils/prefix_suffix_empty_and_standalone_call" {
@@ -542,19 +542,19 @@ fn numeric_speed(var input) -> float {
 }
 
 @test "str_utils/negative_format_width" {
-    str::format_int(2, -1)
+    str::format_int(2, width = -1)
 }
 
 @test "str_utils/excess_format_precision" {
-    str::format_float(2.5, 33)
+    str::format_float(2.5, precision = 33)
 }
 
 @test "str_utils/oversized_format_width" {
-    str::format_int(2, 2147483647)
+    str::format_int(2, width = 2147483647)
 }
 
 @test "str_utils/nonfinite_format_float" {
-    str::format_float(math::exp(1000.0), 2)
+    str::format_float(math::exp(1000.0), precision = 2)
 }
 
 @test "str_utils/zero_with_unbounded_decimal_exponent" {
@@ -571,9 +571,9 @@ fn numeric_speed(var input) -> float {
 @test "str_utils/float_at_storage_limits" {
     float value = 0.0
     expect_eq(str::try_as_float("3.4028234663852886e38", &value), true)
-    expect_eq(str::format_float(value, 0), "340282346638528859811704183484516925440")
+    expect_eq(str::format_float(value, precision = 0), "340282346638528859811704183484516925440")
     expect_eq(str::try_as_float("3.4028236e38", &value), false)
-    expect_eq(str::format_float(value, 0), "340282346638528859811704183484516925440")
+    expect_eq(str::format_float(value, precision = 0), "340282346638528859811704183484516925440")
     expect_eq(str::try_as_float("1.401298464324817e-45", &value), true)
     expect_eq(value > 0.0, true)
     float smallest = value
@@ -593,9 +593,9 @@ fn numeric_speed(var input) -> float {
 
 @test "str_utils/formatter_option_registers_in_a_loop" {
     for i in 1..=3 {
-        expect_eq(str::format_int(i, 3), "00" + (i as string))
+        expect_eq(str::format_int(i, width = 3), "00" + (i as string))
         expect_eq(str::format_int(i), i as string)
-        expect_eq(str::format_float(2.5, 0), "2")
+        expect_eq(str::format_float(2.5, precision = 0), "2")
         expect_eq(str::format_float(2.5), "2.50")
     }
 }
