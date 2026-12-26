@@ -838,9 +838,12 @@ def check_input_drawing_cli(executable, work, timeout):
                 f"sprite frames must traverse both atlas rows in order: {atlas}")
 
         whole = visible(snapshot("test/lang/drawing-games/sprite_whole_image", draw=True))
-        require([(cmd["src"], cmd["color"]) for cmd in whole] ==
-                [([0, 0, 32, 24], 7), ([0, 0, 32, 24], 14)],
-                f"whole-image sprites or palette colors differed: {whole}")
+        require([(cmd["src"], cmd.get("size"), cmd["color"]) for cmd in whole] == [
+            ([0, 0, 32, 24], None, 7),
+            ([0, 0, 32, 24], None, 14),
+            ([16, 12, 8, 12], [16, 6], 7),
+            ([0, 0, 32, 24], [12.5, 10], 7),
+        ], f"sprite source rectangles, destination sizes, or palette colors differed: {whole}")
 
         sprite_probe = work / "sprite_probe.punk"
         for size in ("frame_width = 8", "frame_height = 12"):
@@ -852,6 +855,21 @@ def check_input_drawing_cli(executable, work, timeout):
             require(failed.returncode == 1 and
                     "sprite frame_width and frame_height must be provided together." in failed.stderr,
                     f"{size}: expected paired dimensions, got {failed.stderr}")
+
+        for size, diagnostic in (
+            ("width = 8", "sprite width and height must be provided together."),
+            ("height = 12", "sprite width and height must be provided together."),
+            ("width = -1, height = 12", "sprite dimensions must be finite and nonnegative."),
+            ("width = 8, height = math::exp(1000.0)", "sprite dimensions must be finite and nonnegative."),
+        ):
+            sprite_probe.write_text(
+                'int atlas = sprite::load("examples/drawing/walk.png")\n'
+                f'@draw {{ sprite::draw(atlas, [0, 0], {size}) }}\n',
+                encoding="utf-8",
+            )
+            failed = run_game("sprite_probe", draw=True)
+            require(failed.returncode == 1 and diagnostic in failed.stderr,
+                    f"{size}: expected {diagnostic!r}, got {failed.stderr}")
 
         sprite_probe.write_text(
             'int atlas = sprite::load("examples/drawing/walk.png")\n'

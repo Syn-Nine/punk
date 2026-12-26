@@ -32,6 +32,7 @@ fn void Compiler.register_drawing_natives(&self) {
         parameter(TYPE_INT, "atlas"), pos, parameter(TYPE_INT, "frame", optional: true),
         parameter(TYPE_INT, "color", optional: true),
         parameter(TYPE_BOOL, "flip_x", optional: true), alpha,
+        parameter(TYPE_FLOAT, "width", optional: true), parameter(TYPE_FLOAT, "height", optional: true),
     }, TYPE_INVALID, &native_sprite);
 }
 

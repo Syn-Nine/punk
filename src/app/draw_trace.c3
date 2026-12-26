@@ -49,6 +49,9 @@ fn void? write_draw_trace(DString* out, Game* game) {
                 out.appendf("{\"op\":\"sprite\",\"atlas\":%d,\"src\":[%.9g,%.9g,%.9g,%.9g],\"pos\":[%.9g,%.9g],\"flip_x\":%s,\"color\":%d",
                     sprite.texture, sprite.src.x, sprite.src.y, sprite.src.w, sprite.src.h,
                     sprite.dst.x, sprite.dst.y, sprite.flip_x ? "true" : "false", (int)sprite.color);
+                if (sprite.dst.w != sprite.src.w || sprite.dst.h != sprite.src.h) {
+                    out.appendf(",\"size\":[%.9g,%.9g]", sprite.dst.w, sprite.dst.h);
+                }
                 end_draw_trace_command(out, sprite.alpha);
             default: unreachable("unknown drawing command");
         }

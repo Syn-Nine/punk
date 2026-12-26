@@ -4,4 +4,7 @@ int atlas = sprite::load("../../../examples/drawing/walk.png", frame_height = 12
     sprite::draw(single, [0, 0], frame = 0)
     sprite::draw(atlas, [32, 0], color = RED)
     sprite::draw(atlas, [64, 0], color = BLANK)
+    sprite::draw(atlas, [80, 0], height = 6, frame = 6, width = 16)
+    sprite::draw(single, [96, 0], width = 12.5, height = 10)
+    sprite::draw(single, [112, 0], width = 0, height = 8)
 }

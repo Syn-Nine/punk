@@ -105,7 +105,16 @@ fn VmValue? native_sprite(Vm* vm, VmValue[] args) {
     Color color = args[3].kind == INVALID ? (Color)Palette.WHITE : vm.drawing_color(args[3])!;
     bool flip = args[4].kind == BOOL && args[4].bval;
     float alpha = vm.drawing_alpha(args[5])!;
-    if (alpha == 0 || color == (Color)Palette.BLANK) return {};
-    vm.game.graphics.draw_sprite(handle, src, { pos.x, pos.y, src.w, src.h }, flip, color, alpha);
+    bool has_size = args[6].kind != INVALID;
+    if (has_size != (args[7].kind != INVALID)) {
+        vm.native_fault("sprite width and height must be provided together.")!;
+    }
+    float width = has_size ? args[6].stored_float() : src.w;
+    float height = has_size ? args[7].stored_float() : src.h;
+    if (!finite_coordinate(width) || !finite_coordinate(height) || width < 0 || height < 0) {
+        vm.native_fault("sprite dimensions must be finite and nonnegative.")!;
+    }
+    if (width == 0 || height == 0 || alpha == 0 || color == (Color)Palette.BLANK) return {};
+    vm.game.graphics.draw_sprite(handle, src, { pos.x, pos.y, width, height }, flip, color, alpha);
     return {};
 }

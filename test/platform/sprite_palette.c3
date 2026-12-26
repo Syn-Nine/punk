@@ -27,15 +27,15 @@ fn void sprite_load_clamps_rgb_and_preserves_alpha() @test => @pool() {
 
     String source = `int atlas = sprite::load("atlas.png")
 @draw {
-    sprite::draw(atlas, [0, 0], color = RED)
-    sprite::draw(atlas, [3, 0])
+    sprite::draw(atlas, [0, 0], color = RED, width = 6, height = 4)
+    sprite::draw(atlas, [6, 0])
 }
 `;
     File script = file::open(game_path, "wb")!!;
     assert(script.write((char[])source)!! == source.len);
     script.close()!!;
 
-    SdlSurface* output = sdl3::createSurface(6, 2, RGBA32);
+    SdlSurface* output = sdl3::createSurface(9, 4, RGBA32);
     assert(output != null);
     defer sdl3::destroySurface(output);
     SdlRenderer* renderer = sdl3::createSoftwareRenderer(output);
@@ -70,15 +70,19 @@ fn void sprite_load_clamps_rgb_and_preserves_alpha() @test => @pool() {
         assert(r == color.r && g == color.g && b == color.b && a == alpha[index]);
     }
 
-    // Drawing two copies of one texture must apply the tint per draw.
+    // The scaled copy uses nearest sampling and keeps its tint local to the draw.
     assert(sdl3::setTextureBlendMode(texture, BLEND));
     session.game.build_draw_frame()!!;
     platform.draw(&session.game.graphics, &session.game.scratch);
     assert(sdl3::renderPresent(renderer));
     char r, g, b, a;
-    assert(sdl3::readSurfacePixel(output, 2, 0, &r, &g, &b, &a));
-    assert(r == 186 && g == 28 && b == 57 && a == 255);
-    assert(sdl3::readSurfacePixel(output, 5, 0, &r, &g, &b, &a));
+    for (int x = 4; x <= 5; x++) {
+        assert(sdl3::readSurfacePixel(output, x, 1, &r, &g, &b, &a));
+        assert(r == 186 && g == 28 && b == 57 && a == 255);
+    }
+    assert(sdl3::readSurfacePixel(output, 5, 3, &r, &g, &b, &a));
+    assert(r == 211 && g == 27 && b == 27 && a == 255);
+    assert(sdl3::readSurfacePixel(output, 8, 0, &r, &g, &b, &a));
     Palette pink = PINK;
     assert(r == pink.r && g == pink.g && b == pink.b && a == 255);
 }
