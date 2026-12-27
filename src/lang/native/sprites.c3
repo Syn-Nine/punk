@@ -114,7 +114,8 @@ fn VmValue? native_sprite(Vm* vm, VmValue[] args) {
     if (!finite_coordinate(width) || !finite_coordinate(height) || width < 0 || height < 0) {
         vm.native_fault("sprite dimensions must be finite and nonnegative.")!;
     }
+    LayerBlend mode = vm.drawing_mode(args[8])!;
     if (width == 0 || height == 0 || alpha == 0 || color == (Color)Palette.BLANK) return {};
-    vm.game.graphics.draw_sprite(handle, src, { pos.x, pos.y, width, height }, flip, color, alpha);
+    vm.game.graphics.draw_sprite(handle, src, { pos.x, pos.y, width, height }, flip, color, alpha, mode);
     return {};
 }

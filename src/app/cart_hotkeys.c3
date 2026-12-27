@@ -1,6 +1,5 @@
 module punk;
 import sdl3;
-import std::time::clock;
 
 fn void? Session.apply_action(Session* self) {
     SessionAction action = self.action;
@@ -8,13 +7,7 @@ fn void? Session.apply_action(Session* self) {
     switch (action) {
         case NONE: return;
         case RELOAD_CART: self.reload_cart()!;
-        case RESET_GAME:
-            self.game.input.process();
-            self.game.input.clear_edges();
-            if (self.game.fixed_seed) self.platform.vm.set_game_seed(self.platform.vm.initial_seed);
-            self.platform.vm.monotonic_start = clock::now();
-            self.platform.vm.control = RESTART;
-            self.game.first_frame = true;
+
     }
 }
 

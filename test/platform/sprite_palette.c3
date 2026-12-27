@@ -29,6 +29,8 @@ fn void sprite_load_clamps_rgb_and_preserves_alpha() @test => @pool() {
 @draw {
     sprite::draw(atlas, [0, 0], color = RED, width = 6, height = 4)
     sprite::draw(atlas, [6, 0])
+    rectangle([6, 2], [3, 2], OCEAN)
+    sprite::draw(atlas, [6, 2], mode = :MULTIPLY)
 }
 `;
     File script = file::open(game_path, "wb")!!;
@@ -45,6 +47,7 @@ fn void sprite_load_clamps_rgb_and_preserves_alpha() @test => @pool() {
     Session session = { .diagnostics.quiet = true };
     defer session.close_headless();
     Platform* platform = &session.platform;
+    defer platform.blend_targets.destroy();
     platform.init_headless(&session.diagnostics);
     platform.renderer = renderer;
     platform.load_sprite_texture = &load_desktop_sprite;
@@ -85,4 +88,10 @@ fn void sprite_load_clamps_rgb_and_preserves_alpha() @test => @pool() {
     assert(sdl3::readSurfacePixel(output, 8, 0, &r, &g, &b, &a));
     Palette pink = PINK;
     assert(r == pink.r && g == pink.g && b == pink.b && a == 255);
+    assert(sdl3::readSurfacePixel(output, 7, 2, &r, &g, &b, &a));
+    assert(r == 22 && g == 71 && b == 157 && a == 255);
+    assert(sdl3::readSurfacePixel(output, 8, 2, &r, &g, &b, &a));
+    assert(r == 37 && g == 46 && b == 133 && a == 255);
+    assert(sdl3::readSurfacePixel(output, 6, 3, &r, &g, &b, &a));
+    assert(r == 46 && g == 134 && b == 195 && a == 255);
 }

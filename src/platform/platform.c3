@@ -62,6 +62,7 @@ struct Platform {
     SdlWindow* window;
     SdlRenderer* renderer;
     SdlTexture* framebuffer;
+    BlendTargets blend_targets;
     Diagnostics* diagnostics;
     Vm vm;
     Resources resources;
@@ -124,63 +125,71 @@ fn void Platform.draw(Platform* self, Graphics* graphics, Scratch* scratch) {
     DrawQueue* q = &graphics.queue;
     for (int i = 0; i < graphics.queue.length; i++) {
         DrawCmd* cmd = &q.commands[i];
-        switch (cmd.kind) {
-            case BEGIN_PASS:
-                if (cmd.data.pass.target == (TargetId)0) {
-                    sdl3::setRenderTarget(renderer, self.framebuffer);
-                    sdl3::setRenderDrawBlendMode(renderer, BLEND);
-
-                    if (cmd.data.pass.load == CLEAR) {
-                        self.set_draw_color(cmd.data.pass.color, cmd.data.pass.alpha);
-                        sdl3::setRenderDrawColor(self.renderer, 0, 0, 0, 255);
-                        sdl3::renderClear(renderer);
-                    }
-                }
-            case LINE:
-                LineCmd* data = &cmd.data.line;
-                self.set_draw_color(data.color, data.alpha);
-                sdl3::renderLine(renderer, data.from.x, data.from.y, data.to.x, data.to.y);
-
-            case PIXEL:
-                PixelCmd* data = &cmd.data.pixel;
-                self.set_draw_color(data.color, data.alpha);
-                sdl3::renderPoint(renderer, data.pos.x, data.pos.y);
-
-            case RECT:
-                RectCmd* data = &cmd.data.rect;
-                self.set_draw_color(data.color, data.alpha);
-                SdlFRect rect = { data.bounds.x, data.bounds.y, data.bounds.w, data.bounds.h };
-                sdl3::renderFillRect(renderer, &rect);
-
-            case CLEAR:
-                ClearCmd clear = cmd.data.clear;
-                self.set_draw_color(clear.color, clear.alpha);
+        if (cmd.kind == BEGIN_PASS && cmd.data.pass.target == (TargetId)0) {
+            sdl3::setRenderTarget(renderer, self.framebuffer);
+            sdl3::setRenderDrawBlendMode(renderer, BLEND);
+            if (cmd.data.pass.load == CLEAR) {
+                sdl3::setRenderDrawColor(renderer, 0, 0, 0, 255);
                 sdl3::renderClear(renderer);
-            case CIRCLE:
-                self.draw_circle(cmd.data.circle);
-            case SPRITE:
-                SpriteCmd data = cmd.data.sprite;
-                RscTexture* texture = &self.resources.db[data.texture].data.texture;
-                SdlFRect src = { data.src.x, data.src.y, data.src.w, data.src.h };
-                SdlFRect dst = { data.dst.x, data.dst.y, data.dst.w, data.dst.h };
-                self.set_draw_color(data.color, data.alpha);
-                Palette tint = (Palette)data.color;
-                sdl3::setTextureColorMod(texture.ptr, tint.r, tint.g, tint.b);
-                sdl3::setTextureAlphaMod(texture.ptr, (char)math::round(data.alpha * tint.a));
-                if (data.flip_x) {
-                    sdl3::renderTextureRotated(renderer, texture.ptr, &src, &dst, 0.0, null, { .horizontal = true });
-                } else {
-                    sdl3::renderTexture(renderer, texture.ptr, &src, &dst);
-                }
-
-            case TEXT:
-                TextCmd* data = &cmd.data.text;
-                Palette pal = (Palette)(data.color % 64);
-                char alpha = (char)math::round(data.alpha * pal.a);
-                self.fonts.draw_text_rgba(scratch, data.addr, data.length, data.pos.x, data.pos.y, pal.r, pal.g, pal.b, alpha, data.align);
-
-            default: break;
+            }
+        } else if (cmd.mode == NORMAL) {
+            self.draw_command(cmd, scratch);
+        } else if (!self.draw_blended(cmd, scratch)) {
+            self.diagnostics.report_platform_sdl_error("composite a drawing command", sdl3::getError());
+            return;
         }
+    }
+}
+
+fn void Platform.draw_command(Platform* self, DrawCmd* cmd, Scratch* scratch) {
+    SdlRenderer* renderer = self.renderer;
+    switch (cmd.kind) {
+        case LINE:
+            LineCmd* data = &cmd.data.line;
+            self.set_draw_color(data.color, data.alpha);
+            sdl3::renderLine(renderer, data.from.x, data.from.y, data.to.x, data.to.y);
+
+        case PIXEL:
+            PixelCmd* data = &cmd.data.pixel;
+            self.set_draw_color(data.color, data.alpha);
+            sdl3::renderPoint(renderer, data.pos.x, data.pos.y);
+
+        case RECT:
+            RectCmd* data = &cmd.data.rect;
+            self.set_draw_color(data.color, data.alpha);
+            SdlFRect rect = { data.bounds.x, data.bounds.y, data.bounds.w, data.bounds.h };
+            sdl3::renderFillRect(renderer, &rect);
+
+        case CLEAR:
+            ClearCmd clear = cmd.data.clear;
+            self.set_draw_color(clear.color, clear.alpha);
+            sdl3::renderClear(renderer);
+        case CIRCLE:
+            self.draw_circle(cmd.data.circle);
+        case SPRITE:
+            SpriteCmd data = cmd.data.sprite;
+            RscTexture* texture = &self.resources.db[data.texture].data.texture;
+            SdlFRect src = { data.src.x, data.src.y, data.src.w, data.src.h };
+            SdlFRect dst = { data.dst.x, data.dst.y, data.dst.w, data.dst.h };
+            self.set_draw_color(data.color, data.alpha);
+            Palette tint = (Palette)data.color;
+            sdl3::setTextureColorMod(texture.ptr, tint.r, tint.g, tint.b);
+            sdl3::setTextureAlphaMod(texture.ptr, (char)math::round(data.alpha * tint.a));
+            if (cmd.mode != NORMAL) sdl3::setTextureBlendMode(texture.ptr, NONE);
+            defer if (cmd.mode != NORMAL) sdl3::setTextureBlendMode(texture.ptr, BLEND);
+            if (data.flip_x) {
+                sdl3::renderTextureRotated(renderer, texture.ptr, &src, &dst, 0.0, null, { .horizontal = true });
+            } else {
+                sdl3::renderTexture(renderer, texture.ptr, &src, &dst);
+            }
+
+        case TEXT:
+            TextCmd* data = &cmd.data.text;
+            Palette pal = (Palette)(data.color % 64);
+            char alpha = (char)math::round(data.alpha * pal.a);
+            self.fonts.draw_text_rgba(scratch, data.addr, data.length, data.pos.x, data.pos.y, pal.r, pal.g, pal.b, alpha, data.align);
+
+        default: break;
     }
 }
 
@@ -432,6 +441,7 @@ fn void Platform.shutdown(Platform* self) {
     self.diagnostics.info("Shutting Down SDL Platform");
 
     self.shutdown_sdl_audio();
+    self.blend_targets.destroy();
     self.clear_audio_clips();
     self.fonts.shutdown();
     self.clear_screenshot_requests();

@@ -12,7 +12,6 @@ import std::io;
 enum SessionAction {
     NONE,
     RELOAD_CART,
-    RESET_GAME,
 }
 
 // session owns the game, game cart, and platform
@@ -173,9 +172,9 @@ fn SdlAppResult sdl_app_evt(void* appstate, SdlEvent* event) {
         case KEY_DOWN:
             $if !$feat(EMSCRIPTEN):
                 if (event.key.scancode == ESCAPE) return SUCCESS;
-                if (event.key.scancode == F8 || event.key.scancode == F9) {
+                if (event.key.scancode == F9) {
                     if (!event.key.repeat) {
-                        session.action = event.key.scancode == F8 ? RELOAD_CART : RESET_GAME;
+                        session.action = RELOAD_CART;
                     }
                     break;
                 }

@@ -5,24 +5,25 @@ fn void Compiler.register_drawing_natives(&self) {
     CallParameter pos = parameter(TYPE_DRAW_PAIR, "pos");
     CallParameter color = parameter(TYPE_INT, "color");
     CallParameter alpha = parameter(TYPE_FLOAT, "alpha", optional: true);
-    self.register_named_builtin("clear", { color }, TYPE_INVALID, &native_clear);
+    CallParameter mode = parameter(TYPE_ENUM, "mode", optional: true);
+    self.register_named_builtin("clear", { color, mode }, TYPE_INVALID, &native_clear);
     self.register_named_builtin("screenshot", {
         parameter(TYPE_STRING, "filename"),
     }, TYPE_INVALID, &native_screenshot);
-    self.register_named_builtin("pixel", { pos, color, alpha }, TYPE_INVALID, &native_pixel);
+    self.register_named_builtin("pixel", { pos, color, alpha, mode }, TYPE_INVALID, &native_pixel);
     self.register_named_builtin("rectangle", {
-        pos, parameter(TYPE_DRAW_PAIR, "size"), color, alpha,
+        pos, parameter(TYPE_DRAW_PAIR, "size"), color, alpha, mode,
     }, TYPE_INVALID, &native_rect);
     self.register_named_builtin("line", {
-        parameter(TYPE_DRAW_PAIR, "from"), parameter(TYPE_DRAW_PAIR, "to"), color, alpha,
+        parameter(TYPE_DRAW_PAIR, "from"), parameter(TYPE_DRAW_PAIR, "to"), color, alpha, mode,
     }, TYPE_INVALID, &native_line);
     self.register_named_builtin("circle", {
-        pos, parameter(TYPE_INT, "radius"), color, alpha,
+        pos, parameter(TYPE_INT, "radius"), color, alpha, mode,
     }, TYPE_INVALID, &native_circle);
     self.register_named_builtin("text", {
         parameter(TYPE_STRING, "label"), parameter(TYPE_FLOAT, "x"),
         parameter(TYPE_FLOAT, "y"), color,
-        parameter(TYPE_ENUM, "align", optional: true), alpha,
+        parameter(TYPE_ENUM, "align", optional: true), alpha, mode,
     }, TYPE_INVALID, &native_text);
     self.register_named_builtin("sprite::load", {
         parameter(TYPE_STRING, "path"), parameter(TYPE_INT, "frame_width", optional: true),
@@ -32,7 +33,7 @@ fn void Compiler.register_drawing_natives(&self) {
         parameter(TYPE_INT, "atlas"), pos, parameter(TYPE_INT, "frame", optional: true),
         parameter(TYPE_INT, "color", optional: true),
         parameter(TYPE_BOOL, "flip_x", optional: true), alpha,
-        parameter(TYPE_FLOAT, "width", optional: true), parameter(TYPE_FLOAT, "height", optional: true),
+        parameter(TYPE_FLOAT, "width", optional: true), parameter(TYPE_FLOAT, "height", optional: true), mode,
     }, TYPE_INVALID, &native_sprite);
 }
 
@@ -115,7 +116,8 @@ fn VmValue? native_screenshot(Vm* vm, VmValue[] args) {
 fn VmValue? native_clear(Vm* vm, VmValue[] args) {
     vm.require_draw()!;
     Color color = vm.drawing_color(args[0])!;
-    vm.game.graphics.queue.draw({ .kind = CLEAR, .data.clear = { color, 1.0f } });
+    LayerBlend mode = vm.drawing_mode(args[1])!;
+    vm.game.graphics.queue.draw({ .kind = CLEAR, .mode = mode, .data.clear = { color, 1.0f } });
     return {};
 }
 
@@ -124,10 +126,11 @@ fn VmValue? native_clear(Vm* vm, VmValue[] args) {
 struct DrawPaint {
     Color color;
     float alpha;
+    LayerBlend mode;
 }
 
 fn DrawPaint? Vm.drawing_paint(&self, VmValue[] args, int index) {
-    return { self.drawing_color(args[index])!, self.drawing_alpha(args[index + 1])! };
+    return { self.drawing_color(args[index])!, self.drawing_alpha(args[index + 1])!, self.drawing_mode(args[index + 2])! };
 }
 
 fn bool DrawPaint.visible(DrawPaint paint) => paint.alpha > 0 && paint.color != (Color)Palette.BLANK;
@@ -136,7 +139,7 @@ fn VmValue? native_pixel(Vm* vm, VmValue[] args) {
     vm.require_draw()!;
     Vec2 point = vm.drawing_point(args[0])!;
     DrawPaint paint = vm.drawing_paint(args, 1)!;
-    if (paint.visible()) vm.game.graphics.draw_pixel(point.x, point.y, paint.color, paint.alpha);
+    if (paint.visible()) vm.game.graphics.draw_pixel(point.x, point.y, paint.color, paint.alpha, paint.mode);
     return {};
 }
 
@@ -151,7 +154,7 @@ fn VmValue? native_rect(Vm* vm, VmValue[] args) {
         vm.native_fault("rectangle extents cannot be negative.")!;
     }
     if (size.x > 0 && size.y > 0 && paint.visible()) {
-        vm.game.graphics.draw_rect(pos.x, pos.y, size.x, size.y, paint.color, paint.alpha);
+        vm.game.graphics.draw_rect(pos.x, pos.y, size.x, size.y, paint.color, paint.alpha, paint.mode);
     }
     return {};
 }
@@ -163,7 +166,7 @@ fn VmValue? native_line(Vm* vm, VmValue[] args) {
     Vec2 from = vm.drawing_point(args[0])!;
     Vec2 to = vm.drawing_point(args[1])!;
     DrawPaint paint = vm.drawing_paint(args, 2)!;
-    if (paint.visible()) vm.game.graphics.draw_line(from.x, from.y, to.x, to.y, paint.color, paint.alpha);
+    if (paint.visible()) vm.game.graphics.draw_line(from.x, from.y, to.x, to.y, paint.color, paint.alpha, paint.mode);
     return {};
 }
 
@@ -178,7 +181,7 @@ fn VmValue? native_circle(Vm* vm, VmValue[] args) {
         vm.native_fault("circle radius cannot be negative.")!;
     }
     if (paint.visible()) {
-        vm.game.graphics.queue.draw({ .kind = CIRCLE, .data.circle = { center, radius, paint.color, paint.alpha } });
+        vm.game.graphics.queue.draw({ .kind = CIRCLE, .mode = paint.mode, .data.circle = { center, radius, paint.color, paint.alpha } });
     }
     return {};
 }
@@ -192,6 +195,7 @@ fn VmValue? native_text(Vm* vm, VmValue[] args) {
     float y = args[2].fval;
     Color color = vm.drawing_color(args[3])!;
     float alpha = vm.drawing_alpha(args[5])!;
+    LayerBlend mode = vm.drawing_mode(args[6])!;
     if (!finite_coordinate(x) || !finite_coordinate(y)) {
         vm.native_fault("text position must be finite.")!;
     }
@@ -210,6 +214,15 @@ fn VmValue? native_text(Vm* vm, VmValue[] args) {
     Scratch* scratch = &vm.game.scratch;
     int? address = scratch.clone_text(label);
     if (catch err = address) return vm.native_error("draw text buffer is full.");
-    vm.game.graphics.draw_text(address, (int)label.len, x, y, color, alpha, align);
+    vm.game.graphics.draw_text(address, (int)label.len, x, y, color, alpha, align, mode);
     return {};
+}
+
+fn LayerBlend? Vm.drawing_mode(&self, VmValue value) {
+    if (value.kind == INVALID) return NORMAL;
+    String spelling = value.eval.spelling;
+    foreach (mode : LayerBlend::values) {
+        if (spelling[1..] == LayerBlend::names[mode]) return mode;
+    }
+    return self.runtime_error(*self.cursor_span, "unknown drawing blend mode.")~;
 }

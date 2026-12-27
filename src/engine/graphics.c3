@@ -106,6 +106,7 @@ union DrawData {
 
 struct DrawCmd {
     DrawKind kind;
+    LayerBlend mode;
     DrawData data;
 }
 
@@ -185,10 +186,11 @@ fn void Graphics.end_pass(Graphics* self) {
 
 // command a line
 //---------------------------------------------------------
-fn void Graphics.draw_line(Graphics* self, float x0, float y0, float x1, float y1, Color color, float alpha = 1.0f) {
+fn void Graphics.draw_line(Graphics* self, float x0, float y0, float x1, float y1, Color color, float alpha = 1.0f, LayerBlend mode = NORMAL) {
     DrawQueue* q = &self.queue;
     DrawCmd cmd = {
         .kind = LINE,
+        .mode = mode,
         .data = {
             .line = {
                 .from = { x0, y0 },
@@ -205,10 +207,11 @@ fn void Graphics.draw_line(Graphics* self, float x0, float y0, float x1, float y
 
 // command a pixel
 //---------------------------------------------------------
-fn void Graphics.draw_pixel(Graphics* self, float x, float y, Color color, float alpha = 1.0f) {
+fn void Graphics.draw_pixel(Graphics* self, float x, float y, Color color, float alpha = 1.0f, LayerBlend mode = NORMAL) {
     DrawQueue* q = &self.queue;
     DrawCmd cmd = {
         .kind = PIXEL,
+        .mode = mode,
         .data = {
             .pixel = {
                 .pos = { x, y },
@@ -223,10 +226,11 @@ fn void Graphics.draw_pixel(Graphics* self, float x, float y, Color color, float
 
 // command a pixel
 //---------------------------------------------------------
-fn void Graphics.draw_rect(Graphics* self, float x, float y, float w, float h, Color color, float alpha = 1.0f) {
+fn void Graphics.draw_rect(Graphics* self, float x, float y, float w, float h, Color color, float alpha = 1.0f, LayerBlend mode = NORMAL) {
     DrawQueue* q = &self.queue;
     DrawCmd cmd = {
         .kind = RECT,
+        .mode = mode,
         .data = {
             .rect = {
                 .bounds = { x, y, w, h },
@@ -241,10 +245,11 @@ fn void Graphics.draw_rect(Graphics* self, float x, float y, float w, float h, C
 
 // command text drawing
 //---------------------------------------------------------
-fn void Graphics.draw_text(Graphics* self, int addr, int length, float x, float y, Color color = 7, float alpha = 1.0f, TextAlign align = LEFT) {
+fn void Graphics.draw_text(Graphics* self, int addr, int length, float x, float y, Color color = 7, float alpha = 1.0f, TextAlign align = LEFT, LayerBlend mode = NORMAL) {
     DrawQueue* q = &self.queue;
     DrawCmd cmd = {
         .kind = TEXT,
+        .mode = mode,
         .data = {
             .text = {
                 .font = 0,
@@ -263,8 +268,8 @@ fn void Graphics.draw_text(Graphics* self, int addr, int length, float x, float 
 
 // command sprite drawing
 //---------------------------------------------------------
-fn void Graphics.draw_sprite(Graphics* self, TextureId texture, Rect src, Rect dst, bool flip_x, Color color, float alpha) {
-    self.queue.draw({ .kind = SPRITE, .data.sprite = {
+fn void Graphics.draw_sprite(Graphics* self, TextureId texture, Rect src, Rect dst, bool flip_x, Color color, float alpha, LayerBlend mode = NORMAL) {
+    self.queue.draw({ .kind = SPRITE, .mode = mode, .data.sprite = {
         .src = src, .dst = dst, .texture = texture, .flip_x = flip_x, .color = color, .alpha = alpha,
     } });
 }

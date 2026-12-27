@@ -9,7 +9,7 @@ fn void write_hotkey_cart(String filename, String source) {
     assert(output.write((char[])source)!! == source.len);
 }
 
-fn void cart_reset_and_reload_hotkeys() @test => @pool() {
+fn void cart_reload_hotkey() @test => @pool() {
     Path temporary = path::temp_directory(tmem)!!;
     String directory = string::tformat("%s/punk-hotkeys-%d", temporary, sdl3::getPerformanceCounter());
     assert(path::mkdir(directory)!!);
@@ -26,7 +26,6 @@ int roll
     Session session = { .diagnostics.quiet = true };
     defer session.close_headless();
     session.launch_headless(filename, 17)!!;
-    int initial_roll = session.platform.vm.inspect_global("roll")!!.ival;
     session.game.run_headless(3)!!;
 
     write_hotkey_cart(filename, `game "Replacement"
@@ -35,19 +34,14 @@ int count = 1_00
 @every 0.1 { count += 2 }
 @update { count += 3 }
 `);
-    SdlEvent key = { .key = { .type = KEY_DOWN, .scancode = F9 } };
+    SdlEvent key = { .key = { .type = KEY_DOWN, .scancode = F8 } };
     assert(sdl_app_evt(&session, &key) == CONTINUE);
-    assert(session.platform.vm.inspect_global("count")!!.ival == 3);
+    assert(session.action == NONE);
     session.apply_action()!!;
-    assert(session.platform.vm.control == RESTART);
-    session.game.begin_simulation()!!;
-    assert(session.cart.image.game_title == "Original");
-    assert(session.platform.vm.inspect_global("count")!!.ival == 0);
-    assert(session.platform.vm.inspect_global("roll")!!.ival == initial_roll);
-    session.game.run_headless(2)!!;
+    assert(session.platform.vm.inspect_global("count")!!.ival == 3);
 
-    // Holding or releasing F8 does not reload the changed source.
-    key.key.scancode = F8;
+    // Holding or releasing F9 does not reload the changed source.
+    key.key.scancode = F9;
     key.key.repeat = true;
     assert(sdl_app_evt(&session, &key) == CONTINUE);
     key.key.repeat = false;
@@ -80,7 +74,7 @@ int count = 1_00
     assert(session.cart.image == active_image);
     assert(!session.diagnostics.has_errors);
 
-    // A failed reload leaves F8 ready to retry when the file is fixed.
+    // A failed reload leaves F9 ready to retry when the file is fixed.
     write_hotkey_cart(filename, "int count = 7\n");
     assert(sdl_app_evt(&session, &key) == CONTINUE);
     session.apply_action()!!;
@@ -88,7 +82,7 @@ int count = 1_00
     assert(session.platform.vm.inspect_global("count")!!.ival == 7);
 }
 
-fn void unseeded_game_reseeds_on_reset_and_reload() @test => @pool() {
+fn void unseeded_game_reseeds_on_reload_and_script_restart() @test => @pool() {
     Path temporary = path::temp_directory(tmem)!!;
     String directory = string::tformat("%s/punk-reseed-%d", temporary, sdl3::getPerformanceCounter());
     assert(path::mkdir(directory)!!);
@@ -105,20 +99,17 @@ fn void unseeded_game_reseeds_on_reset_and_reload() @test => @pool() {
     session.launch_headless(filename, 17, fixed_seed: false)!!;
     Vm* vm = &session.platform.vm;
 
-    SdlScancode[*] keys = { F9, F8 };
-    foreach (scancode : keys) {
-        int previous_seed = vm.initial_seed;
-        int previous_roll = vm.inspect_global("roll")!!.ival;
-        SdlEvent key = { .key = { .type = KEY_DOWN, .scancode = scancode } };
-        bool changed = false;
-        for (int attempt = 0; attempt < 3 && !changed; attempt++) {
-            assert(sdl_app_evt(&session, &key) == CONTINUE);
-            session.apply_action()!!;
-            session.game.begin_simulation()!!;
-            changed = vm.initial_seed != previous_seed && vm.inspect_global("roll")!!.ival != previous_roll;
-        }
-        assert(changed);
+    int previous_seed = vm.initial_seed;
+    int previous_roll = vm.inspect_global("roll")!!.ival;
+    SdlEvent key = { .key = { .type = KEY_DOWN, .scancode = F9 } };
+    bool changed = false;
+    for (int attempt = 0; attempt < 3 && !changed; attempt++) {
+        assert(sdl_app_evt(&session, &key) == CONTINUE);
+        session.apply_action()!!;
+        session.game.begin_simulation()!!;
+        changed = vm.initial_seed != previous_seed && vm.inspect_global("roll")!!.ival != previous_roll;
     }
+    assert(changed);
 
     int before_restart = vm.initial_seed;
     assert(!session.game.fixed_seed);
@@ -152,7 +143,7 @@ fn void reload_rereads_imports_and_retains_active_sources_on_failure() @test => 
     session.launch_headless(root, 17)!!;
     assert(session.platform.vm.inspect_global("result")!!.sval.text == "first");
 
-    SdlEvent key = { .key = { .type = KEY_DOWN, .scancode = F8 } };
+    SdlEvent key = { .key = { .type = KEY_DOWN, .scancode = F9 } };
     ProgramImage* original = session.cart.image;
     write_hotkey_cart(dependency, "fn label() -> string { return missing_name }\n");
     assert(sdl_app_evt(&session, &key) == CONTINUE);

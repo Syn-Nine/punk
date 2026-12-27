@@ -891,6 +891,31 @@ def check_input_drawing_cli(executable, work, timeout):
                     f"optional parameter `{parameter}` must be passed by name." in failed.stderr,
                     f"{source}: expected a named argument diagnostic, got {failed.stderr}")
 
+        blend_probe = work / "blend_probe.punk"
+        blend_probe.write_text(
+            'int atlas = sprite::load("examples/drawing/walk.png")\n'
+            '@draw {\n'
+            '    clear(INK, mode = :SCREEN)\n'
+            '    pixel([0, 0], RED, mode = :DARKEN)\n'
+            '    line([1, 0], [4, 0], GREEN, mode = :ADDITION)\n'
+            '    rectangle([0, 2], [5, 5], WHITE, mode = :MULTIPLY)\n'
+            '    circle([10, 10], 2, BLUE, mode = :EXCLUSION)\n'
+            '    text("blend", 0, 12, WHITE, mode = :SOFT_LIGHT)\n'
+            '    sprite::draw(atlas, [20, 20], frame = 0, mode = :LUMINOSITY)\n'
+            '    pixel([9, 9], WHITE, mode = :NORMAL)\n'
+            '}\n', encoding="utf-8",
+        )
+        blended = visible(snapshot("blend_probe", draw=True))
+        require([(cmd["op"], cmd.get("mode")) for cmd in blended] == [
+            ("clear", "SCREEN"), ("pixel", "DARKEN"), ("line", "ADDITION"),
+            ("rect", "MULTIPLY"), ("circle", "EXCLUSION"), ("text", "SOFT_LIGHT"),
+            ("sprite", "LUMINOSITY"), ("pixel", None),
+        ], f"blend modes were bound incorrectly: {blended}")
+        blend_probe.write_text('@draw { clear(WHITE, mode = :NO_SUCH_MODE) }\n', encoding="utf-8")
+        failed = run_game("blend_probe", draw=True)
+        require(failed.returncode == 1 and "unknown drawing blend mode." in failed.stderr,
+                f"invalid blend mode was accepted: {failed.stderr}")
+
         commands = visible(snapshot("examples/drawing/primitive_gallery", draw=True))
         require([cmd["op"] for cmd in commands] ==
                 ["clear", "text", "text", "line", "rect", "circle", "pixel", "text", "text", "text"],
