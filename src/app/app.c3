@@ -267,7 +267,7 @@ fn void Session.shutdown(Session* self) {
 
     self.diagnostics.report();
     free(self.diagnostics.file_path.ptr);
-    self.diagnostics.destroy();
     self.cart.destroy();
+    self.diagnostics.destroy();
 }
 

@@ -49,6 +49,9 @@ fn void? Session.reload_cart(Session* self) => @pool() {
     self.platform.clear_audio_clips();
     self.platform.vm.destroy();
     self.cart.destroy();
+    self.diagnostics.clear_imports();
+    self.diagnostics.imports = diagnostics.imports;
+    diagnostics.imports = {};
 
     self.cart = cart;
     cart = {};

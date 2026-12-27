@@ -1553,6 +1553,71 @@ def check_identifier_diagnostics(executable, work, timeout):
     return 0
 
 
+def check_imports(executable, work, timeout):
+    directory = work / "import-cart"
+    nested = directory / "lib"
+    nested.mkdir(parents=True)
+    root = directory / "game.punk"
+    child = nested / "module.punk"
+    shared = directory / "shared.punk"
+
+    def write(path, source):
+        path.write_text(source, encoding="utf-8")
+
+    def run():
+        return subprocess.run(
+            [executable, "run", str(root.relative_to(work)), "--headless", "--ticks", "0",
+             "--inspect", "result", "--draw"],
+            cwd=work, capture_output=True, text=True, timeout=timeout,
+        )
+
+    def expect_error(path, line, message, source=None):
+        result = run()
+        if (result.returncode != 1 or result.stdout or f"{path}:{line}:" not in result.stderr
+                or message not in result.stderr or (source is not None and source not in result.stderr)):
+            raise ValueError(f"expected {path}:{line}: {message}, got {result.stderr}")
+
+    try:
+        shutil.copyfile(work / "examples/drawing/walk.png", nested / "atlas.png")
+        write(root, 'game "Imports"\nconst int BEFORE = 2\nimport "lib/module.punk"\n'
+                    'import "./shared.punk"\nint result = imported()\n')
+        write(child, 'import "../shared.punk"\nconst int OFFSET = BEFORE + BASE\n'
+                     'int atlas = sprite::load("atlas.png")\nfn imported() -> int { return OFFSET }\n'
+                     '@draw { sprite::draw(atlas, [0, 0]) }\n')
+        write(shared, "const int BASE = 40\n")
+        result = run()
+        if result.returncode:
+            raise ValueError(result.stderr)
+        snapshot = json.loads(result.stdout)
+        if snapshot["state"] != {"result": 42} or snapshot["draw"][-1]["src"] != [0, 0, 32, 24]:
+            raise ValueError("nested import, shared scope, deduplication, or relative sprite load failed")
+
+        write(shared, '\nint invalid = no_such_imported_name\n')
+        expect_error(shared, 2, "failed to resolve identifier", "int invalid = no_such_imported_name")
+        invalid_lexeme = chr(96) + "bad" + chr(96)
+        write(shared, f'\nint invalid = {invalid_lexeme}\n')
+        expect_error(shared, 2, "unexpected character", f"int invalid = {invalid_lexeme}")
+        write(shared, '\nconst int BASE = 40\nint crash = math::div(1, 0)\n')
+        expect_error(shared, 3, "divide by zero", "int crash = math::div(1, 0)")
+        write(shared, 'import "./game.punk"\n')
+        expect_error(shared, 1, "circular import", "module.punk ->")
+        write(shared, 'import "missing.punk"\n')
+        expect_error(shared, 1, "failed to read file", 'import "missing.punk"')
+        write(shared, 'game "Wrong title"\n')
+        expect_error(shared, 1, "game title must be declared in the root script.")
+        write(shared, 'import "/absolute.punk"\n')
+        expect_error(shared, 1, "import requires a relative .punk path.")
+        write(shared, 'fn misplaced() { import "game.punk" }\n')
+        expect_error(shared, 1, "imports must be declared at module scope.")
+        write(shared, 'const int BASE = 40\n@draw {}\n')
+        expect_error(child, 5, "game handler is already declared.")
+    except (ValueError, OSError, KeyError, IndexError, subprocess.TimeoutExpired) as error:
+        print(f"Import CLI verification failed: {error}", file=sys.stderr)
+        return 1
+    print("Import CLI tests passed.")
+    return 0
+
+
 def check_game_paths_and_examples(executable, work, timeout):
     print("== game paths and examples ==", flush=True)
 
@@ -1641,9 +1706,10 @@ def main():
             lifetimes_cli = check_lifetimes_cli(executable, work, options.timeout)
             diagnostic_spans = check_diagnostic_spans(executable, work, options.timeout)
             identifier_diagnostics = check_identifier_diagnostics(executable, work, options.timeout)
+            imports = check_imports(executable, work, options.timeout)
             paths = check_game_paths_and_examples(executable, work, options.timeout)
             return (language or symbols or headless or audio or input_drawing or math_cli or vectors_cli
-                    or matrices_cli or lifetimes_cli or diagnostic_spans or identifier_diagnostics or paths)
+                    or matrices_cli or lifetimes_cli or diagnostic_spans or identifier_diagnostics or imports or paths)
         except (OSError, ValueError) as error:
             print(f"Headless verification failed: {error}", file=sys.stderr)
             return 1

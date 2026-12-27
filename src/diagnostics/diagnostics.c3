@@ -50,7 +50,13 @@ struct Diagnostic {
     String help;
 }
 
+struct ImportedSource {
+    String path;
+    ByteBuffer buffer;
+}
+
 struct Diagnostics (Printable) {
+    List{ImportedSource} imports;
     List{Diagnostic} entries;
     List{String} owned_messages;
     ByteBuffer* file_bytes;
@@ -101,6 +107,7 @@ fn void Diagnostics.clear(Diagnostics* self) {
 //---------------------------------------------------------
 fn void Diagnostics.destroy(Diagnostics* self) {
     self.clear();
+    self.clear_imports();
     *self = {};
 }
 
@@ -221,16 +228,33 @@ fn sz? Diagnostics.to_format(&self, Formatter* formatter) @dynamic {
     DString report = dstring::new(mem);
     defer report.free();
 
-    String source = self.file_bytes != null ? (String)self.file_bytes.bytes : "";
     sz written = 0;
 
     foreach (entry : self.entries) {
         report.clear();
-        append_diagnostic(&report, &entry, source, self.file_path);
+        append_diagnostic(&report, &entry, self.source_text(entry.span.file_id), self.source_path(entry.span.file_id));
         written += formatter.print(report.str_view())!;
     }
 
     return written;
 }
 
+
+fn String Diagnostics.source_path(&self, int file_id) {
+    if (file_id > 0 && file_id <= self.imports.len()) return self.imports[(sz)file_id - 1].path;
+    return self.file_path;
+}
+
+fn String Diagnostics.source_text(&self, int file_id) {
+    if (file_id > 0 && file_id <= self.imports.len()) return (String)self.imports[(sz)file_id - 1].buffer.bytes;
+    return self.file_bytes == null ? "" : (String)self.file_bytes.bytes;
+}
+
+fn void Diagnostics.clear_imports(&self) {
+    foreach (&source : self.imports) {
+        byte_buffer_release(&source.buffer);
+        free(source.path.ptr);
+    }
+    self.imports.free();
+}
 

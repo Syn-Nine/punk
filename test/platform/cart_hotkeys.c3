@@ -131,3 +131,41 @@ fn void unseeded_game_reseeds_on_reset_and_reload() @test => @pool() {
     }
     assert(vm.initial_seed != before_restart);
 }
+
+fn void reload_rereads_imports_and_retains_active_sources_on_failure() @test => @pool() {
+    Path temporary = path::temp_directory(tmem)!!;
+    String directory = string::tformat("%s/punk-import-reload-%d", temporary, sdl3::getPerformanceCounter());
+    assert(path::mkdir(directory)!!);
+    defer path::delete((Path)directory)!!;
+    String root = string::tformat("%s/cart.punk", directory);
+    String dependency = string::tformat("%s/values.punk", directory);
+    defer (void)file::delete(root);
+    defer (void)file::delete(dependency);
+
+    write_hotkey_cart(root, "import \"values.punk\"\nstring result = label()\n");
+    String first = "fn label() -> string { return \"first\" }\n";
+    String second = "fn label() -> string { return \"second\" }\n";
+    write_hotkey_cart(dependency, first);
+
+    Session session = { .diagnostics.quiet = true };
+    defer session.close_headless();
+    session.launch_headless(root, 17)!!;
+    assert(session.platform.vm.inspect_global("result")!!.sval.text == "first");
+
+    SdlEvent key = { .key = { .type = KEY_DOWN, .scancode = F8 } };
+    ProgramImage* original = session.cart.image;
+    write_hotkey_cart(dependency, "fn label() -> string { return missing_name }\n");
+    assert(sdl_app_evt(&session, &key) == CONTINUE);
+    session.apply_action()!!;
+    assert(session.cart.image == original);
+    assert(session.diagnostics.source_text(1) == first);
+    assert(session.platform.vm.inspect_global("result")!!.sval.text == "first");
+
+    write_hotkey_cart(dependency, second);
+    assert(sdl_app_evt(&session, &key) == CONTINUE);
+    session.apply_action()!!;
+    session.game.begin_simulation()!!;
+    assert(session.diagnostics.source_path(1) == dependency);
+    assert(session.diagnostics.source_text(1) == second);
+    assert(session.platform.vm.inspect_global("result")!!.sval.text == "second");
+}

@@ -19,6 +19,7 @@ struct Parser {
     Ast* ast;
     ProgramImage* image;
     Diagnostics* diagnostics;
+    ModuleParse* module_parse;
 }
 
 
@@ -154,9 +155,9 @@ fn void? Parser.consume_eol(Parser* p) {
 
 
 //---------------------------------------------------------
-fn void? Parser.init(Parser* p, Ast* ast, Diagnostics* diagnostics, ByteBuffer buffer) {
+fn void? Parser.init(Parser* p, Ast* ast, Diagnostics* diagnostics, ByteBuffer buffer, int file_id = 0) {
     p.diagnostics = diagnostics;
-    p.lexer.init(diagnostics, buffer);
+    p.lexer.init(diagnostics, buffer, file_id);
     p.next = p.lexer.scan_token()!;
     p.next_next = p.lexer.scan_token()!;
     p.ast = ast;
@@ -175,17 +176,34 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
     p.init(ast, diagnostics, buffer)!;
     
     SourceSpan span = p.next.span;
-    StmtIdList global;
-    bool game_declared = false;
-    bool[HandlerKind::len] handlers;
+    ModuleParse state = { .source_bytes = buffer.bytes.len };
+    p.module_parse = &state;
+    defer p.module_parse = null;
+    defer (catch err) state.globals.free();
+    p.parse_module_file()!;
+    span = p.finish_span(span);
+    return p.push_stmt(BLOCK, span, { .block_stmt = { .body = state.globals } });
+}
+
+
+fn void? Parser.parse_module_file(Parser* p) {
+    Diagnostics* diagnostics = p.diagnostics;
+    ModuleParse* state = p.module_parse;
+    state.active[state.depth++] = p.lexer.file;
+    defer state.depth--;
     while (!p.is_at_end()) {
+        if (p.check(IDENTIFIER) && p.next.text == "import") {
+            p.import_source()!;
+            continue;
+        }
         if (p.next.text == "game" && p.check_next(STRING)) {
             Token title = p.advance()!;
-            if (game_declared) {
+            if (p.lexer.file != 0) return p.syntax_error(title.span, "game title must be declared in the root script.")~;
+            if (state.game_declared) {
                 diagnostics.error(PARSER, title.span, "game is already declared.");
                 return SRC_ERROR~;
             }
-            game_declared = true;
+            state.game_declared = true;
             p.image.game_title = p.advance()!.text;
             p.consume_eol()!;
             continue;
@@ -202,11 +220,11 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
             id = p.statement()!;
         }
         if (STMT_INVALID == id) continue;
-        Statement* stmt = &ast.statements[id];
+        Statement* stmt = &p.ast.statements[id];
         switch (stmt.kind) {
             case CONST:
             case VAR_DECL_GROUP:
-                global.push(id);
+                state.globals.push(id);
             case STATIC_DECL_GROUP:
                 diagnostics.report_parser_consume_error(stmt.span, "static declarations require a local scope.");
                 return SRC_ERROR~;
@@ -214,11 +232,11 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
             case HANDLER:
                 HandlerKind handler = stmt.handler_stmt.kind;
                 if (handler == START || handler == UPDATE || handler == DRAW) {
-                    if (handlers[handler]) {
+                    if (state.handlers[handler]) {
                         diagnostics.error(PARSER, stmt.span, "game handler is already declared.");
                         return SRC_ERROR~;
                     }
-                    handlers[handler] = true;
+                    state.handlers[handler] = true;
                 }
             default:
                 diagnostics.report_parser_invalid_statement_in_global(stmt.span);
@@ -226,8 +244,6 @@ fn StmtId? Parser.parse_module(Parser* p, Ast* ast, Diagnostics* diagnostics, By
         }
     }
 
-    span = p.finish_span(span);
-    return p.push_stmt(BLOCK, span, { .block_stmt = { .body = global } });
 }
 
 
@@ -254,6 +270,9 @@ fn StmtId? Parser.statement(Parser* p) {
         case AT:
             return p.syntax_error(p.next.span, "game handlers must be declared at module scope.")~;
         case IDENTIFIER:
+            if (p.next.text == "import" && p.check_next(STRING)) {
+                return p.syntax_error(p.next.span, "imports must be declared at module scope.")~;
+            }
             if (p.check_next(L_PAREN)) return p.call_stmt();
         case TYPE_KIND:
             return p.syntax_error(p.next.span, "TypeKind is not a user-declarable type.")~;

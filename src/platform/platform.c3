@@ -378,39 +378,39 @@ fn void Platform.present(Platform* self) {
 
 // read file bytes
 //---------------------------------------------------------
-fn void? Diagnostics.read_game_source(Diagnostics* self, String path, ByteBuffer* output) {
+fn void? Diagnostics.read_game_source(Diagnostics* self, String path, ByteBuffer* output, SourceSpan span = {}) {
     self.info(string::tformat("Reading File: \"%s\"", path));
     *output = {};
 
     // check if file exists
     File? fp = file::open(path, "rb");
     if (catch err = fp) {
-        self.report_platform_failed_to_read_file(path);
+        self.report_platform_failed_to_read_file(path, span);
         return IO_ERROR~;
     }
     defer fp.close();
 
     long? size = fp.size();
     if (catch err = size) {
-        self.report_platform_failed_to_read_file(path);
+        self.report_platform_failed_to_read_file(path, span);
         return IO_ERROR~;
     }
 
     if (size > MAX_SCRIPT_BYTES) {
-        self.report_platform_script_size_limit_exceeded(size, MAX_SCRIPT_BYTES);
+        self.report_platform_script_size_limit_exceeded(size, MAX_SCRIPT_BYTES, span);
         return IO_ERROR~;
     }
 
     if (size == 0) return;
     char[]? storage = alloc::alloc_array_try(mem, char, (sz)size);
     if (catch err = storage) {
-        self.error(PLATFORM, {}, self.format_message("could not allocate a read buffer for `%s`.", path));
+        self.error(PLATFORM, span, self.format_message("could not allocate a read buffer for `%s`.", path));
         return IO_ERROR~;
     }
     char[]? buf = io::read_buffer_to_end(fp, storage);
     if (catch err = buf) {
         free(storage.ptr);
-        self.report_platform_failed_to_read_file(path);
+        self.report_platform_failed_to_read_file(path, span);
         return IO_ERROR~;
     }
 

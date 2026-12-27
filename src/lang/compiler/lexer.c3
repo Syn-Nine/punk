@@ -25,7 +25,8 @@ struct Lexer {
 
 
 //---------------------------------------------------------
-fn void Lexer.init(Lexer* lex, Diagnostics* diagnostics, ByteBuffer buffer) {
+fn void Lexer.init(Lexer* lex, Diagnostics* diagnostics, ByteBuffer buffer, int file_id = 0) {
+    lex.file = file_id;
     lex.diagnostics = diagnostics;
     lex.buffer = buffer;
     lex.line = 1;
@@ -335,7 +336,7 @@ fn Token? Lexer.scan_token(Lexer* lex, bool skip_newlines = false) {
                 }
 
                 // unexpected character
-                SourceSpan span = { 0, lex.line, lex.start, lex.current };
+                SourceSpan span = { lex.file, lex.line, lex.start, lex.current };
                 lex.diagnostics.report_lexer_unexpected_character(span, c);
                 return SRC_ERROR~;
         }

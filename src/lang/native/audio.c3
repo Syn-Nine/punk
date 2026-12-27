@@ -33,7 +33,7 @@ fn void? Vm.require_audio(Vm* vm) {
 fn VmValue? native_audio_load(Vm* vm, VmValue[] args) {
     vm.require_audio()!;
     Platform* platform = vm.game.platform;
-    String path = asset_path(vm.diagnostics.file_path, args[0].sval.text);
+    String path = asset_path(vm.diagnostics.source_path(vm.cursor_span.file_id), args[0].sval.text);
     foreach (index, clip : platform.audio_clips) {
         if (clip.path == path) return int_value((int)index);
     }

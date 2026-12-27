@@ -55,7 +55,7 @@ fn VmValue? native_sprite_load(Vm* vm, VmValue[] args) {
     }
     Platform* platform = vm.game.platform;
     String asset = args[0].sval.text;
-    String path = asset_path(vm.diagnostics.file_path, asset);
+    String path = asset_path(vm.diagnostics.source_path(vm.cursor_span.file_id), asset);
     bool has_frame_size = args[1].kind != INVALID;
     if (has_frame_size != (args[2].kind != INVALID)) {
         vm.native_fault("sprite frame_width and frame_height must be provided together.")!;
